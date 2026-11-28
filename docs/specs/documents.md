@@ -1,6 +1,6 @@
 # Spec: Documents (legal texts from one Markdown source, for the website and as PDF)
 
-> Status: Accepted, 2026-11-28 - A0 to A3a in review. The maintainer accepted every decision and answered the open
+> Status: Accepted, 2026-11-28 - A0 to A3b in review. The maintainer accepted every decision and answered the open
 > questions on 2026-11-28.
 > Builds on [`foundation-refactor.md`](foundation-refactor.md): its module rules, foundation E-12 (the manual look
 > check) and V7, which this arc supersedes for legal prose. This spec is also the decision record for the arc. Its
@@ -139,7 +139,9 @@ packages/documents/                 @skillsite/documents
                                     from A4 also dist/<slug>.pdf
   src/text.ts                       a tree's text, one line per block: what tree-equals-page and
                                     tree-equals-PDF compare with
-  src/pdf.ts                        `pnpm documents:pdf [--out <dir>] [--png]` (A3b)
+  src/pdf.ts                        `pnpm documents:pdf [--out <dir>] [--png]` (A3b); the walker's input goes
+                                    to dist/typst/, inside Typst's root
+  src/pdf-reader.ts                 reads a PDF back for the tests (`unpdf`, a dev dependency)
   src/index.ts                      export ".": getDocument(slug), webMeta(meta), documentTextLines(body),
                                     node types; starts with import "server-only"
   src/meta.ts                       export ./meta: versions and dates from dist/meta.json (E-15)
@@ -406,19 +408,20 @@ This table is the public record of the brand's document design. A3a builds it; t
   - head and foot on every page
   - clickable links and embedded fonts
 - _Acceptance criteria:_
-  - [ ] A lasting test per PDF compares its extracted text (`unpdf`, page chrome removed) with the tree's text.
+  - [x] A lasting test per PDF compares its extracted text (`unpdf`, page chrome removed) with the tree's text.
         Both sides get the same normalisation: U+00AD is dropped, `-` followed by whitespace becomes `-`, and every
-        other whitespace run becomes one space.
-  - [ ] A two-sentence paragraph comes out as one line in the extracted text (no line end between the
+        other whitespace run becomes one space. _(A3b: `/` as well, as Typst also ends a line after a slash, as in
+        "WhatsApp/" / "Meta".)_
+  - [x] A two-sentence paragraph comes out as one line in the extracted text (no line end between the
         sentences).
-  - [ ] Every link annotation is `https:`, `mailto:` or `tel:` (no relative `/URI`), or an internal destination.
-  - [ ] A fixture holds one node of every registered type and one link of every kind, and it compiles. A fixture
+  - [x] Every link annotation is `https:`, `mailto:` or `tel:` (no relative `/URI`), or an internal destination.
+  - [x] A fixture holds one node of every registered type and one link of every kind, and it compiles. A fixture
         with an unknown type fails.
-  - [ ] Two builds give byte-identical PDFs. The metadata names the business as author and nothing about AI. The
+  - [x] Two builds give byte-identical PDFs. The metadata names the business as author and nothing about AI. The
         PDF text contains "Stand: Juli 2026".
-  - [ ] veraPDF (the pinned `verapdf/cli` image, run locally) passes PDF/A-2a and PDF/UA-1 for all three PDFs. The
+  - [x] veraPDF (the pinned `verapdf/cli` image, run locally) passes PDF/A-2a and PDF/UA-1 for all three PDFs. The
         summary goes into _How it was checked_.
-  - [ ] Mutation probes, each failing tree-equals-PDF and then restored:
+  - [x] Mutation probes, each failing tree-equals-PDF and then restored:
     - a node function that drops its text
     - a real space removed next to a line-end hyphen
   - [ ] PNG previews of every page per open question 6. The PDFs are not committed.
