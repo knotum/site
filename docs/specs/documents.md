@@ -252,7 +252,7 @@ This table is the public record of the brand's document design. A3a builds it; t
 | Lists                         | round bullet 1.5 mm in `ink-soft`, indent 5 mm, 1.6 mm between items                                                                                                                                                                                                                                                                                    |
 | Links                         | `ink`, underlined; coral is never a text colour                                                                                                                                                                                                                                                                                                         |
 | Note box                      | `legalBasis`, `detailList`: fill `surface-2`, radius 3.7 mm, padding 3.4 / 5 mm, 10 pt, label bold, unbreakable                                                                                                                                                                                                                                         |
-| Panel                         | border 0.75 pt `line`, radius 3.7 mm, padding 5 mm, unbreakable (open question 3)                                                                                                                                                                                                                                                                       |
+| Panel                         | border 0.75 pt `line`, radius 3.7 mm, padding 5 mm; breaks only between its parts, each part unbreakable (open question 3)                                                                                                                                                                                                                              |
 | Form                          | the form is unbreakable; `field`: label, then a line in `line`, 9 mm line pitch; `signature`: a 70 mm line with the label below; `formNote` 8.5 pt `ink-soft`                                                                                                                                                                                           |
 | Table (kit only, unused here) | header bar `surface-2` with 2.5 mm top radius, 8.2 pt caps 700 +0.1em, a 2 px `navy` rule below; rows with 1 px `line` separators, no vertical rules, padding 3 mm, first column bold                                                                                                                                                                   |
 | Coral                         | only in the page-1 line and the accent stroke                                                                                                                                                                                                                                                                                                           |
@@ -404,7 +404,7 @@ This table is the public record of the brand's document design. A3a builds it; t
   - **Docs:** `AGENTS.md` lists `pnpm documents:pdf` under _Commands_.
 - _Check:_ the three PDFs and the PNG of every page:
   - the breaks, with no widows or orphans
-  - no split box or form, and no heading alone at a page end
+  - no split box, form or panel part, and no heading alone at a page end
   - head and foot on every page
   - clickable links and embedded fonts
 - _Acceptance criteria:_
@@ -425,6 +425,8 @@ This table is the public record of the brand's document design. A3a builds it; t
   - [x] Mutation probes, each failing tree-equals-PDF and then restored:
     - a node function that drops its text
     - a real space removed next to a line-end hyphen
+  - [x] A panel breaks between its parts, never inside one, and does not move to the next page as a whole.
+        _(A3b: the maintainer's ruling on open question 3; a synthetic panel taller than a page checks it.)_
   - [ ] PNG previews of every page per open question 6. The PDFs are not committed.
 
 **A4 - Build and delivery.** _(after A3b)_
@@ -490,6 +492,8 @@ The numbers stay, because the slices cite them.
      use the `surface-2` fill. The AGB PDF shows the same panel, because the partial is one source.
    - _Reason:_ the border sets the long statutory part apart from the shorter note boxes and uses no toner across
      a full page.
+   - _Decided (A3b):_ the panel may break between its three parts; each part stays whole. As one unbreakable box
+     (about 211 mm) it left page 1 of the withdrawal PDF two-thirds empty.
 4. **The withdrawal PDF has no text for a subtitle or eyebrow.** The brief requires `lead` and `description` for
    every document, and the withdrawal notice has no such text today.
    - _Proposal:_ the withdrawal PDF shows only the title and "Stand". The schema requires `badge`, `shortTitle`,

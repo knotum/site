@@ -93,7 +93,10 @@
   entry: (node, ctx, render) => block(width: 100%, above: 5mm, below: 5mm, blocks(node.children, ctx, render)),
   // The provider's postal address, one line each, with the room below it that the web leaves above the next paragraph.
   contactAddress: (node, ctx, render) => block(below: 6mm, par(node.lines.join(linebreak()))),
-  panel: (node, ctx, render) => panel(blocks(node.children, ctx, render)),
+  // The panel: it may break between its parts, such as the three parts of the statutory notice, but never inside one.
+  panel: (node, ctx, render) => panel(
+    node.children.map(child => block(width: 100%, breakable: false, render(child, ctx))).join(),
+  ),
   // A form: its lines in source order, and its note (the last line, if any) in small print below.
   form: (node, ctx, render) => {
     let footnote = node.children.find(item => item.type == "formNote")
