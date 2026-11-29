@@ -3,7 +3,7 @@
  * like the React map, it draws every node type of the registry, and a type it
  * does not know stops the build. A synthetic document with every type and
  * every link kind compiles and shows its text; a paragraph's sentences stay
- * in one line.
+ * in one line, while a break and each line of the contact address end one.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -172,6 +172,19 @@ test("the fixture compiles as a PDF that shows its title block and its text", ()
 
 test("a paragraph of two sentences comes out as one line: the source's line end is no line end in the PDF", () => {
   expect(contents.lines).toContain("Ein erster Satz. Ein zweiter Satz.");
+});
+
+test("a break and the contact address's lines end lines in the PDF", () => {
+  expect(contents.lines).toEqual(
+    expect.arrayContaining(["Zeile eins", "Zeile zwei"]),
+  );
+  const address = nodesIn(fixture.body).find(
+    (node) => node.type === "contactAddress",
+  );
+  if (address?.type !== "contactAddress") throw new Error("no contact address");
+  expect(contents.lines).toEqual(
+    expect.arrayContaining([...(address.lines as string[])]),
+  );
 });
 
 test("a node type the walker does not know stops the build with its name", () => {
