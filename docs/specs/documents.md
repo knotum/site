@@ -427,7 +427,7 @@ This table is the public record of the brand's document design. A3a builds it; t
     - a real space removed next to a line-end hyphen
   - [x] A panel breaks between its parts, never inside one, and does not move to the next page as a whole.
         _(A3b: the maintainer's ruling on open question 3; a synthetic panel taller than a page checks it.)_
-  - [ ] PNG previews of every page per open question 6. The PDFs are not committed.
+  - [x] PNG previews of every page per open question 6. The PDFs are not committed.
 
 **A4 - Build and delivery.** _(after A3b)_
 
