@@ -413,8 +413,9 @@ This table is the public record of the brand's document design. A3a builds it; t
         other whitespace run becomes one space. _(A3b: `/` as well, as Typst also ends a line after a slash, as in
         "WhatsApp/" / "Meta".)_
   - [x] A two-sentence paragraph comes out as one line in the extracted text (no line end between the
-        sentences).
+        sentences). _(A3b: a `break` and each line of the contact address do end a line.)_
   - [x] Every link annotation is `https:`, `mailto:` or `tel:` (no relative `/URI`), or an internal destination.
+        _(A3b: an internal one names its section's id and lands on the page of that section's heading.)_
   - [x] A fixture holds one node of every registered type and one link of every kind, and it compiles. A fixture
         with an unknown type fails.
   - [x] Two builds give byte-identical PDFs. The metadata names the business as author and nothing about AI. The
