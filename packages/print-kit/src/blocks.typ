@@ -25,10 +25,10 @@
   }
 })
 
-// A bordered panel that sets a long passage apart; it never breaks across pages.
+// A bordered panel that sets a long passage apart. It may break across pages; a block in it that must stay whole is
+// the caller's `block(breakable: false, ..)`. Each part of a broken panel gets its own border.
 #let panel(body) = block(
   width: 100%,
-  breakable: false,
   stroke: 0.75pt + tokens.line,
   radius: 3.7mm,
   inset: 5mm,

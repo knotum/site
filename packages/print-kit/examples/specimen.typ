@@ -57,7 +57,7 @@ Ein Gruppentitel ordnet die folgenden Blöcke, ohne eine Überschrift zu sein.
   === Ein Abschnitt im Rahmen
 
   Ein Rahmen setzt einen längeren Abschnitt vom übrigen Text ab.
-  Er bricht nie über eine Seite und trägt keine Füllfarbe.
+  Er darf über eine Seite umbrechen und trägt keine Füllfarbe.
 
   Ein zweiter Absatz im Rahmen zeigt den Absatzabstand innerhalb des Rahmens.
 ]
