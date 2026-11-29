@@ -20,16 +20,26 @@ const MM = 72 / 25.4;
  */
 const MARGIN = { top: 30 * MM, bottom: 22 * MM };
 
-/** A link annotation: its URI, or an internal destination. */
+/**
+ * A link annotation: its URI, or an internal destination. Typst writes a
+ * named destination for each label a link goes to, so an internal link
+ * carries the label's name (`dest`) and the page that name resolves to
+ * (`destPage`, from 1). An explicit destination (a page and a position) has
+ * no name.
+ */
 export interface PdfLink {
   uri?: string;
   internal: boolean;
+  dest?: string;
+  destPage?: number;
 }
 
 export interface PdfContents {
   pages: number;
   /** The body's text, one entry per extracted line, page after page, without the head and the footer. */
   lines: string[];
+  /** The same lines, page by page: `pageLines[0]` is page 1. */
+  pageLines: string[][];
   links: PdfLink[];
   /** The document information dictionary. */
   info: Record<string, unknown>;
@@ -49,9 +59,24 @@ interface LinkAnnotation {
   dest?: unknown;
 }
 
+/** A page's extracted text as its non-empty lines. */
+const linesOf = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
 export async function readPdf(bytes: Uint8Array): Promise<PdfContents> {
   // pdf.js takes the buffer over; hand it a copy.
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  /** The page (from 1) a named destination resolves to. */
+  const pageOf = async (name: string) => {
+    const [ref] = ((await pdf.getDestination(name)) ?? []) as unknown[];
+    if (ref === undefined || ref === null || typeof ref !== "object") {
+      return undefined;
+    }
+    return (await pdf.getPageIndex(ref as never)) + 1;
+  };
   try {
     const pageTexts: string[] = [];
     const links: PdfLink[] = [];
@@ -73,20 +98,23 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfContents> {
       );
       for (const annotation of (await page.getAnnotations()) as LinkAnnotation[]) {
         if (annotation.subtype !== "Link") continue;
+        const internal =
+          annotation.dest !== undefined && annotation.dest !== null;
+        const dest =
+          typeof annotation.dest === "string" ? annotation.dest : undefined;
         links.push({
           uri: annotation.unsafeUrl,
-          internal: annotation.dest !== undefined && annotation.dest !== null,
+          internal,
+          dest,
+          destPage: dest === undefined ? undefined : await pageOf(dest),
         });
       }
     }
     const { info, metadata } = await pdf.getMetadata();
     return {
       pages: pdf.numPages,
-      lines: pageTexts
-        .join("\n")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== ""),
+      lines: pageTexts.flatMap(linesOf),
+      pageLines: pageTexts.map(linesOf),
       links,
       info: info as Record<string, unknown>,
       xmp: (metadata as { getRaw(): string } | null)?.getRaw() ?? "",

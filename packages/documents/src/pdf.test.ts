@@ -135,6 +135,35 @@ describe.each(documents.map((tree) => [tree.slug, tree] as const))(
       );
     });
 
+    test("every link to a section goes to that section's heading, by its id", () => {
+      const { links, pageLines } = pdfOf(slug).contents;
+      const internal = links.filter((link) => link.internal);
+      // A link that wraps over a line end gives one annotation per line, and a section may be linked more than once.
+      expect(new Set(internal.map((link) => link.dest))).toEqual(
+        new Set(
+          linksOf(tree).flatMap(({ kind, href }) =>
+            kind === "anchor" ? [href.slice(1)] : [],
+          ),
+        ),
+      );
+      const headings = new Map(
+        nodesIn(tree.body).flatMap((node) =>
+          node.type === "section"
+            ? [[String(node.id), String(node.heading)] as const]
+            : [],
+        ),
+      );
+      for (const { dest, destPage } of internal) {
+        const heading = headings.get(String(dest));
+        expect(heading, `a section with the id "${dest}"`).toBeDefined();
+        expect(destPage, `the page of "${dest}"`).toBeDefined();
+        expect(
+          normalizePdfText(pageLines[(destPage ?? 0) - 1] ?? []),
+          `"${dest}" on page ${destPage}`,
+        ).toContain(normalizePdfText([heading ?? ""]));
+      }
+    });
+
     test("its metadata names the title and the business as author, dates it on the effective date and says nothing about AI", () => {
       const { info, xmp } = pdfOf(slug).contents;
       expect(info.Title).toBe(tree.meta.title.replaceAll("\u00AD", ""));
