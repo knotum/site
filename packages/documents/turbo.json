@@ -3,7 +3,16 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      // The build typesets the PDFs with the print kit's files: a kit change has to rebuild them, or a cached build
+      // would hand the app the old PDFs. The `dev` script in package.json watches the kit's sources the same way, but
+      // never `.cache/`: each write of the Typst download there would restart it mid-download.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/print-kit/**",
+        "!$TURBO_ROOT$/packages/print-kit/.cache/**",
+        "!$TURBO_ROOT$/packages/print-kit/.turbo/**"
+      ]
     },
     "typecheck": {
       "dependsOn": ["build"]

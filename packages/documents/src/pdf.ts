@@ -6,20 +6,20 @@
  *
  *   pnpm documents:pdf [--out <dir>] [--png]
  *
- * `--out` defaults to `dist/` (gitignored), where A4 lets the documents build
- * write them. `--png` also writes every page as `<slug>-<page>.png` at
- * 144 ppi, for the page review. A relative `--out` counts from the directory
- * pnpm starts the command in (`INIT_CWD`): the repository root for
- * `pnpm documents:pdf`.
+ * `--out` defaults to `dist/` (gitignored), where the documents build
+ * (`build.ts`) writes them as well. `--png` also writes every page as
+ * `<slug>-<page>.png` at 144 ppi, for the page review. A relative `--out`
+ * counts from the directory pnpm starts the command in (`INIT_CWD`): the
+ * repository root for `pnpm documents:pdf`.
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { readDocuments } from "./build.ts";
 import { DocumentError } from "./parse/index.ts";
 import { brand, domains, provider } from "./provider.ts";
+import { readDocuments } from "./read.ts";
 import type { DocumentTree } from "./schema/index.ts";
 
 const packageRoot = path.join(import.meta.dirname, "..");

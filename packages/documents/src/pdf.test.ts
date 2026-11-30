@@ -16,7 +16,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { readDocuments } from "./build.ts";
 import {
   expectedPdfLines,
   nodesIn,
@@ -27,6 +26,7 @@ import {
 } from "./pdf-reader.ts";
 import { pdfDocuments, writePdfs } from "./pdf.ts";
 import { provider } from "./provider.ts";
+import { readDocuments } from "./read.ts";
 import type { DocumentTree, Link } from "./schema/index.ts";
 
 const packageRoot = path.join(import.meta.dirname, "..");

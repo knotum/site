@@ -5,11 +5,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./provider": "./src/provider.ts",
-    "./meta": "./src/meta.ts"
+    "./meta": "./src/meta.ts",
+    "./*.pdf": "./dist/*.pdf"
   },
   "scripts": {
     "build": "node src/build.ts",
-    "dev": "node --watch-path=content --watch-path=src src/build.ts",
+    "dev": "node --watch-path=content --watch-path=src --watch-path=typst --watch-path=../print-kit/lib.typ --watch-path=../print-kit/src --watch-path=../print-kit/fonts --watch-path=../print-kit/assets src/build.ts",
     "lint": "eslint",
     "pdf": "node src/pdf.ts",
     "test": "vitest run",
