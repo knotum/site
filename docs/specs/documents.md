@@ -1,6 +1,6 @@
 # Spec: Documents (legal texts from one Markdown source, for the website and as PDF)
 
-> Status: Accepted, 2026-11-28 - A0 to A3b in review. The maintainer accepted every decision and answered the open
+> Status: Accepted, 2026-11-28 - A0 to A4 in review. The maintainer accepted every decision and answered the open
 > questions on 2026-11-28.
 > Builds on [`foundation-refactor.md`](foundation-refactor.md): its module rules, foundation E-12 (the manual look
 > check) and V7, which this arc supersedes for legal prose. This spec is also the decision record for the arc. Its
@@ -135,8 +135,9 @@ packages/documents/                 @skillsite/documents
   src/labels.ts                     shared labels (E-14)
   src/schema/                       frontmatter + node schemas = the registry (E-04)
   src/parse/                        remark pipeline, directive guard, placeholder/ref/partial/date resolution
-  src/build.ts                      content -> dist/documents.json (every tree, by slug) + dist/meta.json;
-                                    from A4 also dist/<slug>.pdf
+  src/read.ts                       content/ -> every tree; what the build and the PDF command read
+  src/build.ts                      content -> dist/documents.json (every tree, by slug) + dist/meta.json
+                                    + dist/<slug>.pdf (A4)
   src/text.ts                       a tree's text, one line per block: what tree-equals-page and
                                     tree-equals-PDF compare with
   src/pdf.ts                        `pnpm documents:pdf [--out <dir>] [--png]` (A3b); the walker's input goes
@@ -154,6 +155,7 @@ apps/marketing/src/
   components/docs/document.tsx      React renderer map over the registry, using today's Doc* components
   app/{agb,datenschutz,impressum}/page.tsx      read getDocument(...), render DocShell/DocHero as today
   app/{agb,widerruf,datenschutz}.pdf/route.ts   static PDF responses (A4)
+  lib/pdf-response.ts               the PDF routes' response; their paths are `pdfPaths` in lib/routes.ts (A4)
 ```
 
 A new document is a Markdown file with frontmatter. A `web` target adds a `page.tsx` under `app/<slug>/`, and a
@@ -447,10 +449,11 @@ This table is the public record of the brand's document design. A3a builds it; t
   - Each PDF opened and downloaded from the `just smoke` server and from `just docker-run`, without submitting
     anything.
 - _Acceptance criteria:_
-  - [ ] A smoke test: each PDF answers 200 with `application/pdf`.
-  - [ ] The fixture diff adds exactly the link texts and nothing else.
+  - [x] A smoke test: each PDF answers 200 with `application/pdf`. _(A4: with this build's bytes; and each page
+        links exactly its PDFs as downloads, the Impressum none.)_
+  - [x] The fixture diff adds exactly the link texts and nothing else.
   - [ ] `just check` and the CI Docker build pass, and the image serves all three PDFs.
-  - [ ] No PDF is in git, `public/` is unchanged, and the runner-stage `COPY` whitelist test is unchanged.
+  - [x] No PDF is in git, `public/` is unchanged, and the runner-stage `COPY` whitelist test is unchanged.
   - [ ] The markup comparison shows only the links. Before/after screenshots.
 
 ## Timeline / phasing
