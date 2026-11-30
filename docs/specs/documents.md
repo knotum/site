@@ -437,8 +437,8 @@ This table is the public record of the brand's document design. A3a builds it; t
   - **Build:** the documents `build` also writes the PDFs, so every `next build` and every image has them.
   - **Docker:** the build stage installs `xz-utils` and runs the same runner (E-06), with the tarball in a cache
     mount.
-  - **Routes:** add the route handlers (E-11) with `Content-Type: application/pdf` and the same cache policy as
-    the legal pages. A deploy never serves a stale PDF.
+  - **Routes:** add the route handlers (E-11) with `Content-Type: application/pdf` and
+    `Cache-Control: no-cache`, so a deploy never serves a stale PDF (open question 13).
   - **Links:** `SmartLink` renders file URLs (`/x.pdf`) as a plain `<a>` with `download` instead of prefetching
     them through `next/link`, covered by a unit test. Add the links (open question 5).
   - **Paths:** the PDF paths get their own constant, not `routes`, so they stay out of the sitemap and the page
@@ -476,7 +476,8 @@ The slices run strictly in sequence; each builds on the previous tree and render
 ### For the maintainer
 
 None open. The maintainer accepted each proposal below on 2026-11-28; question 2 with a change, recorded there.
-Questions 10 to 12 came up in A3b and were decided on 2026-11-30. The numbers stay, because the slices cite them.
+Questions 10 to 12 came up in A3b, question 13 in A4; all four were decided on 2026-11-30. The numbers stay,
+because the slices cite them.
 
 1. **How long the wording fixtures live.** `docs/testing.md` rule 4 removes "nothing changed" checks when their
    PR merges.
@@ -535,6 +536,10 @@ Questions 10 to 12 came up in A3b and were decided on 2026-11-30. The numbers st
     - The withdrawal notice names no phone number, which the model in Annex 1 to Art. 246a EGBGB lists.
     - A line may break between "Art." and its number.
     - _Decided:_ both go into the follow-up text PR.
+13. **The cache policy of the PDFs.** The legal pages get `s-maxage=31536000` from Next.js. Cloudflare caches a URL
+    ending in `.pdf` and honours that header, but passes the pages through, so a deploy could serve an old PDF for
+    up to a year.
+    - _Decided:_ the PDF routes send `Cache-Control: no-cache`, unlike the pages.
 
 ## Rules for implementing agents
 
