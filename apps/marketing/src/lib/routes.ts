@@ -38,6 +38,17 @@ export const routes = {
 export type RouteKey = keyof typeof routes;
 
 /**
+ * The legal texts as PDF files, each served by `app/<slug>.pdf/route.ts` from
+ * the documents build. Files, not pages: kept out of `routes`, so they stay
+ * out of the sitemap and the smoke test's page loop.
+ */
+export const pdfPaths = {
+  agb: "/agb.pdf",
+  widerruf: "/widerruf.pdf",
+  datenschutz: "/datenschutz.pdf",
+} as const;
+
+/**
  * Routes that exist but must stay out of search: they belong to a single
  * customer or invoice, never to a visitor arriving from Google. Declaring it
  * here keeps `robots.ts` and `sitemap.ts` from contradicting each other.

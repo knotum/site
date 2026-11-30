@@ -55,6 +55,10 @@ const nextConfig: NextConfig = {
   env: { APP_VERSION: version },
   // Internal packages ship TypeScript sources; Next compiles them in place.
   transpilePackages: ["@skillsite/ui", "@skillsite/documents"],
+  // A PDF import is its bytes (`src/pdf.d.ts`): the legal PDFs' route handlers prerender them into the build
+  // (`app/<slug>.pdf/route.ts`). A global rule, as a per-import attribute fails in 16.4.5 (E-11 of
+  // docs/specs/documents.md).
+  turbopack: { rules: { "*.pdf": { type: "bytes" } } },
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS
     ? process.env.ALLOWED_DEV_ORIGINS.split(",")
     : [],

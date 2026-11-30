@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { collectErrors, isolate, stubAvailability } from "./helpers";
-import { indexablePaths, SITE_URL } from "../src/lib/routes";
+import { indexablePaths, pdfPaths, SITE_URL } from "../src/lib/routes";
 
 /** Only the home page declares the root canonical; every other page, the 404 included, must not inherit it. */
 async function expectRootCanonicalOnlyOnHome(page: Page, path: string) {
@@ -114,3 +117,25 @@ test("a route in running text navigates without a page load", async ({
   await expect(page).toHaveURL(/\/preise$/);
   expect(await page.evaluate(() => "navigationMarker" in window)).toBe(true);
 });
+
+/** The PDFs the documents build wrote for this build (`packages/documents/dist/`). */
+const builtPdf = (file: string) =>
+  readFileSync(path.join(__dirname, "../../../packages/documents/dist", file));
+
+for (const pdfPath of Object.values(pdfPaths)) {
+  test(`${pdfPath} answers with the PDF of this build`, async ({ request }) => {
+    const response = await request.get(pdfPath);
+    expect(response.status()).toBe(200);
+    expect(response.headers()).toMatchObject({
+      "content-type": "application/pdf",
+      "content-disposition": `inline; filename="${pdfPath.slice(1)}"`,
+      // Every cache checks back first: a deploy never serves an earlier PDF.
+      "cache-control": "no-cache",
+    });
+    const body = await response.body();
+    expect(body.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(body.equals(builtPdf(pdfPath.slice(1))), "the built file").toBe(
+      true,
+    );
+  });
+}
