@@ -15,7 +15,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * The link rule: a route goes through next/link, an http(s) address opens in a
- * new tab, a mailto:, tel: or #anchor link is a plain anchor.
+ * new tab, a mailto:, tel: or #anchor link is a plain anchor, and a file on the
+ * site (`/agb.pdf`) is a plain anchor with `download`.
  */
 export const SmartLinks: Story = {
   render: () => (
@@ -36,6 +37,9 @@ export const SmartLinks: Story = {
       </li>
       <li>
         <SmartLink href="#abschnitt">Sprung: #abschnitt</SmartLink>
+      </li>
+      <li>
+        <SmartLink href="/agb.pdf">Datei: /agb.pdf</SmartLink>
       </li>
     </ul>
   ),
