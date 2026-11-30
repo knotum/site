@@ -29,6 +29,9 @@ The print kit (`packages/print-kit`) stays dependency-free, so its own tests use
 (`just test` runs them): the specimen compiles through the pinned Typst as PDF/A-2a and PDF/UA-1 with the kit's
 fonts only, and the runner refuses a wrong SHA-256 and ignores a Typst on the `PATH`. Drift tests in
 [`tests/`](../tests/) keep its colours and logo equal to the website's. The look of its pages stays a manual check.
+PDF/A-2a and PDF/UA-1 conformance of the legal PDFs is a local check, with veraPDF 1.30.4 pinned by digest:
+`docker run --rm --network none -v <dir>:/data verapdf/cli@sha256:3252b49319482369382ab44bcc661d5f7ac6f14d0d5d84a62df2d89b936c28c0 --flavour 2a /data`,
+and again with `--flavour ua1`.
 
 ## Page layer
 

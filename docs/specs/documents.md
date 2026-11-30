@@ -473,7 +473,7 @@ The slices run strictly in sequence; each builds on the previous tree and render
 ### For the maintainer
 
 None open. The maintainer accepted each proposal below on 2026-11-28; question 2 with a change, recorded there.
-The numbers stay, because the slices cite them.
+Questions 10 to 12 came up in A3b and were decided on 2026-11-30. The numbers stay, because the slices cite them.
 
 1. **How long the wording fixtures live.** `docs/testing.md` rule 4 removes "nothing changed" checks when their
    PR merges.
@@ -524,6 +524,14 @@ The numbers stay, because the slices cite them.
    page 1.
    - _Proposal:_ page 1 only. Following pages get the small lockup and a hairline.
    - _Reason:_ "calm, not colourful" is the document rule, and a long document gets no dark band on every page.
+10. **A line-end `/` in tree-equals-PDF.** Typst ends a line after "WhatsApp/".
+    - _Decided:_ the normalisation treats `/` plus whitespace like `-` plus whitespace.
+11. **The veraPDF image.**
+    - _Decided:_ pinned by digest in [`docs/testing.md`](../testing.md) (veraPDF 1.30.4), so the check repeats.
+12. **Wording points found in A3b** (on `main` as they are, unchanged by this arc).
+    - The withdrawal notice names no phone number, which the model in Annex 1 to Art. 246a EGBGB lists.
+    - A line may break between "Art." and its number.
+    - _Decided:_ both go into the follow-up text PR.
 
 ## Rules for implementing agents
 
