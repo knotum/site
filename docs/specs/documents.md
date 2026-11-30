@@ -452,7 +452,7 @@ This table is the public record of the brand's document design. A3a builds it; t
   - [x] A smoke test: each PDF answers 200 with `application/pdf`. _(A4: with this build's bytes; and each page
         links exactly its PDFs as downloads, the Impressum none.)_
   - [x] The fixture diff adds exactly the link texts and nothing else.
-  - [ ] `just check` and the CI Docker build pass, and the image serves all three PDFs.
+  - [x] `just check` and the CI Docker build pass, and the image serves all three PDFs.
   - [x] No PDF is in git, `public/` is unchanged, and the runner-stage `COPY` whitelist test is unchanged.
   - [x] The markup comparison shows only the links. Before/after screenshots.
 
