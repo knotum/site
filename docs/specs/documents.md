@@ -454,7 +454,7 @@ This table is the public record of the brand's document design. A3a builds it; t
   - [x] The fixture diff adds exactly the link texts and nothing else.
   - [ ] `just check` and the CI Docker build pass, and the image serves all three PDFs.
   - [x] No PDF is in git, `public/` is unchanged, and the runner-stage `COPY` whitelist test is unchanged.
-  - [ ] The markup comparison shows only the links. Before/after screenshots.
+  - [x] The markup comparison shows only the links. Before/after screenshots.
 
 ## Timeline / phasing
 
