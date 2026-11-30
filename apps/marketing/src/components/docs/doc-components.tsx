@@ -1,6 +1,7 @@
-import { ExternalLink, type LucideIcon, Scale } from "lucide-react";
+import { Download, ExternalLink, type LucideIcon, Scale } from "lucide-react";
 
 import { Container } from "@skillsite/ui/layout/container";
+import { Button } from "@skillsite/ui/primitives/button";
 import { Card } from "@skillsite/ui/primitives/card";
 import { InfoRow } from "@skillsite/ui/primitives/info-row";
 import { SmartLink, TextLink } from "@skillsite/ui/primitives/link";
@@ -50,6 +51,8 @@ type DocHeroProps = {
   title: React.ReactNode;
   lead: React.ReactNode;
   facts?: Array<{ icon: LucideIcon; label: string; children: React.ReactNode }>;
+  /** File links below the facts, such as the page's text as PDF; each one downloads its file. */
+  downloads?: ReadonlyArray<{ label: string; href: string }>;
 };
 
 export function DocHero({
@@ -58,6 +61,7 @@ export function DocHero({
   title,
   lead,
   facts,
+  downloads,
 }: DocHeroProps) {
   return (
     <Card className="p-6 sm:p-8">
@@ -98,6 +102,20 @@ export function DocHero({
               );
             })}
           </div>
+        ) : null}
+        {downloads?.length ? (
+          <ul className="mt-4 flex flex-wrap gap-3">
+            {downloads.map((download) => (
+              <li key={download.href}>
+                <Button asChild variant="outline" size="sm">
+                  <SmartLink href={download.href}>
+                    <Download className="size-4" aria-hidden />
+                    {download.label}
+                  </SmartLink>
+                </Button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </Reveal>
     </Card>

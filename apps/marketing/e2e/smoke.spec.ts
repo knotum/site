@@ -139,3 +139,29 @@ for (const pdfPath of Object.values(pdfPaths)) {
     );
   });
 }
+
+// The labels and targets of open question 5 in docs/specs/documents.md, written out: a swapped link fails here.
+// The Impressum has no PDF.
+const pdfLinks: Record<string, [name: string, href: string][]> = {
+  "/agb": [
+    ["Als PDF herunterladen", "/agb.pdf"],
+    ["Widerrufsbelehrung als PDF", "/widerruf.pdf"],
+  ],
+  "/datenschutz": [["Als PDF herunterladen", "/datenschutz.pdf"]],
+  "/impressum": [],
+};
+
+for (const [pagePath, links] of Object.entries(pdfLinks)) {
+  test(`${pagePath} links its PDFs, and only those, as downloads`, async ({
+    page,
+  }) => {
+    await isolate(page);
+    await page.goto(pagePath);
+    const downloads = page.getByRole("main").locator("a[download]");
+    await expect(downloads).toHaveCount(links.length);
+    for (const [index, [name, href]] of links.entries()) {
+      await expect(downloads.nth(index)).toHaveAccessibleName(name);
+      await expect(downloads.nth(index)).toHaveAttribute("href", href);
+    }
+  });
+}
