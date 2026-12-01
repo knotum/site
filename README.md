@@ -81,7 +81,7 @@ Traefik configuration (Authenticated Origin Pulls as the default TLS option, for
 #303), not this repo.
 
 The platform's one flow, documented in skillforge:
-[`release-flow.md`](https://github.com/Nachhilfe-Leon-Weimann/skillforge/blob/main/docs/specs/release-flow.md)
-(the why), [rolling back](https://github.com/Nachhilfe-Leon-Weimann/skillforge#rolling-back), and
+[`release-flow.md`](https://github.com/knotum/api/blob/main/docs/specs/release-flow.md)
+(the why), [rolling back](https://github.com/knotum/api#rolling-back), and
 [`skill-platform-workflows`](https://github.com/Nachhilfe-Leon-Weimann/skill-platform-workflows) (the
 deploy).
