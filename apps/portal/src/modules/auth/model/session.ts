@@ -1,5 +1,5 @@
 /**
- * A portal session: the BFF's own session, with a SkillForge `user_session` behind it. It lives only on the server
+ * A portal session: the BFF's own session, with a knotum API `user_session` behind it. It lives only on the server
  * (AH-5); the browser holds its random ID in the session cookie and nothing else.
  */
 export type PortalSession = {
@@ -9,7 +9,7 @@ export type PortalSession = {
   /** Epoch milliseconds. */
   readonly accessExpiresAt: number;
   readonly refreshToken: string;
-  /** Epoch milliseconds: the SkillForge session ends for good here; refreshing does not extend it. */
+  /** Epoch milliseconds: the knotum API session ends for good here; refreshing does not extend it. */
   readonly refreshExpiresAt: number;
   readonly userId: string;
   readonly partyId: string | null;
@@ -60,11 +60,11 @@ export function isAdmin(roles: readonly string[]): boolean {
 
 /** Why a login failed; the login form shows one message per reason. */
 export type LoginFailure =
-  /** Every wrong-credential case: SkillForge's `invalid_grant` has one body for all of them. */
+  /** Every wrong-credential case: the knotum API's `invalid_grant` has one body for all of them. */
   | "invalid_credentials"
   | "throttled"
   | "not_admin"
-  /** The SkillForge variables are missing, or SkillForge refused the portal's client. */
+  /** The knotum API variables are missing, or the knotum API refused the portal's client. */
   | "not_configured"
   | "unreachable";
 

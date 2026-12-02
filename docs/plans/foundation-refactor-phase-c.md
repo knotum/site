@@ -1,4 +1,4 @@
-# Foundation Refactor - Phase C (Design system in `@skillsite/ui`) Implementation Plan
+# Foundation Refactor - Phase C (Design system in `@knotum/ui`) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
@@ -22,7 +22,7 @@
 > `source <scratch>/toolkit.sh` (it sets `WORKTREE`, `SCRATCH`, `BASE`, `serve` and `stop`; _Verification
 > toolkit_) and names directories explicitly.
 
-**Goal:** Make `@skillsite/ui` the design system of the spec's target shape - grouped modules and styles with an
+**Goal:** Make `@knotum/ui` the design system of the spec's target shape - grouped modules and styles with an
 explicit export map (C1), variants on CVA with role names and `Button asChild` (C2), every design value a named
 token (C3), one typography API (C4), layout and shell in the package (C5), primitives for the hand-built duplicates
 (C6) - without changing a rendered pixel - and, beside that stack, run the headless-widget spike that gates C8
@@ -65,7 +65,7 @@ React 19.3.0, TypeScript 7.0.2, Tailwind CSS 4.3.3, tailwind-merge 3.7.0, Vitest
 - Visible text is never edited; bulk edits over German files only with UTF-8-safe tools (`perl -CSD -pi -e ...`).
 - Every new theme token or utility is registered in `cn` (`packages/ui/src/utils/cn.ts`) with a test; the drift
   test fails otherwise. Never raise a `design-ratchet.json` count; when one drops, run `just ratchet-update`.
-- `@skillsite/ui` imports nothing from an app. Stories and tests are never exported; a new module gets its export
+- `@knotum/ui` imports nothing from an app. Stories and tests are never exported; a new module gets its export
   in `packages/ui/package.json` in the same commit (`exports.test.ts` enforces it from Task 1 on).
 - `just check` green before every commit. Commit with the task's PR title as the message: plain, **no trailer of
   any kind**. Never name the maintainer (write "the maintainer"). Push, PR and merge follow the rules file of the
@@ -1085,7 +1085,7 @@ Known properties of the pipeline (measured, so nobody is surprised):
 ## Review Focus
 
 1. **A story, test or old flat path that still resolves** (E-07). The wildcard `"./*": "./src/*.tsx"` resolves
-   `@skillsite/ui/button.stories` today. Task 1's `exports.test.ts` asserts that the export map equals the set of
+   `@knotum/ui/button.stories` today. Task 1's `exports.test.ts` asserts that the export map equals the set of
    modules and that `*.stories`, `*.test` and the old flat paths fail with "not defined by exports".
 2. **CVA reordering classes.** tailwind-merge keeps the later of two conflicting classes, so base -> variant ->
    size -> `className` is load-bearing. Task 2's `button.test.tsx` pins the exact class string of a
@@ -1171,7 +1171,7 @@ Given by the controller for this phase (not reopened):
   reads the theme through `styles/theme.css` and its imported parts.
 - **styles/ split in C1 (controller ruling):** `packages/ui/styles/theme.css` becomes the entry file that imports
   `tokens.css`, `base.css`, `components.css` and `motion.css` in a fixed order (move only; built CSS
-  byte-identical). The app's `@import "@skillsite/ui/styles/theme.css"` does not change.
+  byte-identical). The app's `@import "@knotum/ui/styles/theme.css"` does not change.
 - Ratchet: C3 drops `color-mix(`, `text-[`, `shadow-[`, `rounded-[`, `-[clamp(` and hex to the allow-listed rest.
 - E-09 carry-over: Escape in the desktop "Online lernen" dropdown does not return focus to its trigger
   (`apps/marketing/src/components/layout/navbar.tsx`). It belongs to C8 (one dismiss logic); this plan records it
@@ -1223,7 +1223,7 @@ Rulings by the planner (from the spec and the code; stated in the PR bodies):
   `--on-inverse-soft`, `--on-inverse-muted`) are added as aliases and utilities; existing hue-named utilities keep
   working and are not renamed in C3. New tokens are defined on the roles (`accent-tint-*` on `--accent`).
 - **C3 TS hex:** `theme-color` (layout), the manifest and the WhatsApp QR code read `brandColors` from
-  `@skillsite/ui/tokens/colors`. The Open Graph image keeps its literals (see _Open points_), allow-listed.
+  `@knotum/ui/tokens/colors`. The Open Graph image keeps its literals (see _Open points_), allow-listed.
 - **Not in C3** (not in the spec's list, not counted by the ratchet; listed so nobody "fixes" them in passing):
   4 `leading-[..]` and 5 `tracking-[..]`, other arbitrary lengths (`h-[1.05em]`, `mt-[0.7rem]`,
   `underline-offset-[3px]`, `border-[1.5px]`, grid templates, `[--lift:..]`, `[--reveal-travel:6px]`,
@@ -1292,7 +1292,7 @@ Given by the controller, wave 3 (C7):
 
 Rulings by the planner, wave 3 (C7):
 
-- **All libraries are devDependencies** of `@skillsite/ui` on the spike branch: nothing ships, and C8 adds the
+- **All libraries are devDependencies** of `@knotum/ui` on the spike branch: nothing ships, and C8 adds the
   chosen one as a real dependency.
 - **One shared look (`look.ts`), per-library motion (`radix/motion.ts`, `rac/motion.ts`):** styling cannot
   explain a difference, and the motion recipes are exactly where the libraries differ.
@@ -1553,28 +1553,28 @@ lines in the phase-B plan."
 
 - Produces - every later task imports exactly these paths:
 
-| Old specifier                       | New specifier                                                                                        |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@skillsite/ui/accordion`           | `@skillsite/ui/primitives/accordion`                                                                 |
-| `@skillsite/ui/button`              | `@skillsite/ui/primitives/button`                                                                    |
-| `@skillsite/ui/card`                | `@skillsite/ui/primitives/card`                                                                      |
-| `@skillsite/ui/tag`                 | `@skillsite/ui/primitives/tag`                                                                       |
-| (not imported by the app)           | `@skillsite/ui/primitives/check-mark`                                                                |
-| `@skillsite/ui/eyebrow`             | `@skillsite/ui/typography/eyebrow`                                                                   |
-| `@skillsite/ui/typography`          | `.../typography/heading` (`Heading`, `HeadingSize`)                                                  |
-|                                     | `.../typography/text` (`Text`, `TextSize`, `TextTone`, `Address`)                                    |
-|                                     | `.../typography/lead` (`Lead`)                                                                       |
-|                                     | `.../typography/prose` (`H1`, `H2`, `H3`, `P`, `Small`, `Muted`, `InlineLink`)                       |
-| `@skillsite/ui/field`               | `@skillsite/ui/forms/field`                                                                          |
-| `@skillsite/ui/select`              | `@skillsite/ui/forms/select`                                                                         |
-| (not imported by the app)           | `@skillsite/ui/forms/switch`, `@skillsite/ui/overlays/dialog`                                        |
-| `@skillsite/ui/section-header`      | `@skillsite/ui/layout/section-header`                                                                |
-| `@skillsite/ui/reveal`              | `@skillsite/ui/motion/reveal`                                                                        |
-| `@skillsite/ui/count-up`            | `@skillsite/ui/motion/count-up`                                                                      |
-| `@skillsite/ui/animated-check-mark` | `@skillsite/ui/motion/animated-check-mark`                                                           |
-| `@skillsite/ui/utils`               | `@skillsite/ui/utils/cn`                                                                             |
-| `@skillsite/ui/hooks/<name>`        | unchanged (`use-body-scroll-lock`, `use-count-up`, `use-hydrated`, `use-in-view`, `use-media-query`) |
-| `@skillsite/ui/styles/theme.css`    | unchanged (now imports `tokens.css`, `base.css`, `components.css`, `motion.css`)                     |
+| Old specifier                    | New specifier                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@knotum/ui/accordion`           | `@knotum/ui/primitives/accordion`                                                                    |
+| `@knotum/ui/button`              | `@knotum/ui/primitives/button`                                                                       |
+| `@knotum/ui/card`                | `@knotum/ui/primitives/card`                                                                         |
+| `@knotum/ui/tag`                 | `@knotum/ui/primitives/tag`                                                                          |
+| (not imported by the app)        | `@knotum/ui/primitives/check-mark`                                                                   |
+| `@knotum/ui/eyebrow`             | `@knotum/ui/typography/eyebrow`                                                                      |
+| `@knotum/ui/typography`          | `.../typography/heading` (`Heading`, `HeadingSize`)                                                  |
+|                                  | `.../typography/text` (`Text`, `TextSize`, `TextTone`, `Address`)                                    |
+|                                  | `.../typography/lead` (`Lead`)                                                                       |
+|                                  | `.../typography/prose` (`H1`, `H2`, `H3`, `P`, `Small`, `Muted`, `InlineLink`)                       |
+| `@knotum/ui/field`               | `@knotum/ui/forms/field`                                                                             |
+| `@knotum/ui/select`              | `@knotum/ui/forms/select`                                                                            |
+| (not imported by the app)        | `@knotum/ui/forms/switch`, `@knotum/ui/overlays/dialog`                                              |
+| `@knotum/ui/section-header`      | `@knotum/ui/layout/section-header`                                                                   |
+| `@knotum/ui/reveal`              | `@knotum/ui/motion/reveal`                                                                           |
+| `@knotum/ui/count-up`            | `@knotum/ui/motion/count-up`                                                                         |
+| `@knotum/ui/animated-check-mark` | `@knotum/ui/motion/animated-check-mark`                                                              |
+| `@knotum/ui/utils`               | `@knotum/ui/utils/cn`                                                                                |
+| `@knotum/ui/hooks/<name>`        | unchanged (`use-body-scroll-lock`, `use-count-up`, `use-hydrated`, `use-in-view`, `use-media-query`) |
+| `@knotum/ui/styles/theme.css`    | unchanged (now imports `tokens.css`, `base.css`, `components.css`, `motion.css`)                     |
 
 - Produces: `cn` in `packages/ui/src/utils/cn.ts`; its test `packages/ui/src/utils/cn.test.ts` reads the theme as
   `styles/theme.css`'s parts in `@import` order. Raw tokens and the `@theme` blocks live in
@@ -1583,13 +1583,13 @@ lines in the phase-B plan."
   non-test module under `src/` - a later task that adds a module adds its export in the same commit.
 
 **Background (measured on this tree).** `packages/ui/package.json` exports `"./*": "./src/*.tsx"`, so
-`require.resolve("@skillsite/ui/button.stories")` resolves to the story. The app imports 12 flat module paths, 4 of
+`require.resolve("@knotum/ui/button.stories")` resolves to the story. The app imports 12 flat module paths, 4 of
 the 5 hooks and `typography` (22 import lines, all single-line). `theme.css` (459 lines) has these sections in this
 order: header, `@custom-variant dark`, raw `:root`/dark tokens, `@theme inline`, motion `@theme`, `@layer base`,
 the `@utility` recipes `bg-coral-gradient` ... `no-scrollbar`, `@utility lift`, keyframes, `.check-draw`,
 `.reveal`. A dry run of this task on the phase-B tip gave: built CSS byte-identical (same chunk
 `06rdialik264u.css`) with the styles split, the HTML snapshot of all 14 URLs identical, static checks, build and
-tests green (`@skillsite/ui` 5 files / 29 tests), Storybook built with the same six story ids.
+tests green (`@knotum/ui` 5 files / 29 tests), Storybook built with the same six story ids.
 
 - [ ] **Step 1: Toolkit and before state.** Write `<scratch>/toolkit.sh` and the four toolkit scripts
       (_Verification toolkit_), then:
@@ -1643,17 +1643,17 @@ test("each export path names its group and file", () => {
 });
 
 test("an exported module resolves", () => {
-  expect(require.resolve("@skillsite/ui/primitives/button")).toMatch(
+  expect(require.resolve("@knotum/ui/primitives/button")).toMatch(
     /src\/primitives\/button\.tsx$/,
   );
 });
 
 test("stories, tests and ungrouped paths do not resolve", () => {
   for (const specifier of [
-    "@skillsite/ui/primitives/button.stories",
-    "@skillsite/ui/primitives/button.test",
-    "@skillsite/ui/button",
-    "@skillsite/ui/src/primitives/button.tsx",
+    "@knotum/ui/primitives/button.stories",
+    "@knotum/ui/primitives/button.test",
+    "@knotum/ui/button",
+    "@knotum/ui/src/primitives/button.tsx",
   ]) {
     expect(() => require.resolve(specifier), specifier).toThrow(
       /not defined by "exports"/,
@@ -1666,7 +1666,7 @@ test("stories, tests and ungrouped paths do not resolve", () => {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/exports.test.ts
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/exports.test.ts
 ```
 
 Expected: 3 failed, 1 passed - "every module is exported" (received `['./src/*.tsx', …]`), "an exported module
@@ -1915,7 +1915,7 @@ The rest of the file stays as it is (its `tokens()` and `@utility` checks run on
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: PASS, 5 files, 29 tests (24 before, 4 in `exports.test.ts`, 1 "theme.css imports its parts in a fixed
@@ -1924,7 +1924,7 @@ order").
 - [ ] **Step 11: Rewrite the app imports.** Save as `<scratch>/c1-imports.mjs`:
 
 ```js
-// C1 codemod: rewrite `@skillsite/ui/<file>` imports in apps/*/src to the grouped paths.
+// C1 codemod: rewrite `@knotum/ui/<file>` imports in apps/*/src to the grouped paths.
 // Usage (repo root): node <this file>
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -1963,13 +1963,11 @@ const TYPOGRAPHY = {
 let changed = 0;
 for (const file of globSync("apps/*/src/**/*.{ts,tsx,mts}")) {
   const before = readFileSync(file, "utf8");
-  let after = before.replace(
-    /from "@skillsite\/ui\/([a-z-]+)"/g,
-    (match, name) =>
-      MOVED[name] ? `from "@skillsite/ui/${MOVED[name]}"` : match,
+  let after = before.replace(/from "@knotum\/ui\/([a-z-]+)"/g, (match, name) =>
+    MOVED[name] ? `from "@knotum/ui/${MOVED[name]}"` : match,
   );
   after = after.replace(
-    /import \{([^}]*)\} from "@skillsite\/ui\/typography";/g,
+    /import \{([^}]*)\} from "@knotum\/ui\/typography";/g,
     (_, list) => {
       const groups = new Map();
       for (const raw of list
@@ -1985,7 +1983,7 @@ for (const file of globSync("apps/*/src/**/*.{ts,tsx,mts}")) {
       return [...groups]
         .map(
           ([target, names]) =>
-            `import { ${names.join(", ")} } from "@skillsite/ui/typography/${target}";`,
+            `import { ${names.join(", ")} } from "@knotum/ui/typography/${target}";`,
         )
         .join("\n");
     },
@@ -2001,7 +1999,7 @@ console.log(`rewrote ${changed} files`);
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/c1-imports.mjs" && pnpm format
-grep -rnE '"@skillsite/ui/(accordion|animated-check-mark|button|card|count-up|eyebrow|field|reveal|section-header|select|tag|typography|utils)"' "$WORKTREE/apps"
+grep -rnE '"@knotum/ui/(accordion|animated-check-mark|button|card|count-up|eyebrow|field|reveal|section-header|select|tag|typography|utils)"' "$WORKTREE/apps"
 ```
 
 Expected: `rewrote 39 files`; the `grep` prints nothing. Afterwards the app imports `typography/heading` 14x,
@@ -2009,8 +2007,8 @@ Expected: `rewrote 39 files`; the `grep` prints nothing. Afterwards the app impo
 
 - [ ] **Step 12: Documentation.**
   - `CLAUDE.md`, _Layout_: replace the line
-    `packages/ui/           @skillsite/ui - tokens (styles/theme.css), primitives, hooks, Storybook` with
-    `packages/ui/           @skillsite/ui - src/<group>/<name> exported as @skillsite/ui/<group>/<name>; styles/theme.css imports tokens, base, components, motion; Storybook`.
+    `packages/ui/           @knotum/ui - tokens (styles/theme.css), primitives, hooks, Storybook` with
+    `packages/ui/           @knotum/ui - src/<group>/<name> exported as @knotum/ui/<group>/<name>; styles/theme.css imports tokens, base, components, motion; Storybook`.
   - `docs/specs/foundation-refactor.md`, _Problem statement_: the link `[`utils.ts`](../../packages/ui/src/utils.ts)`
     becomes `[`utils.ts`](../../packages/ui/src/utils/cn.ts)` (the text keeps describing the audited state).
 - [ ] **Step 13: Prove the result identical.**
@@ -2022,7 +2020,7 @@ serve "$WORKTREE" 3111
 node "$SCRATCH/snapshot-html.mjs" "$WORKTREE" http://localhost:3111 "$SCRATCH/html-after"
 stop 3111
 diff -r "$SCRATCH/html-before" "$SCRATCH/html-after" && echo IDENTICAL
-cd "$WORKTREE" && pnpm --filter @skillsite/ui build-storybook --output-dir "$SCRATCH/storybook"
+cd "$WORKTREE" && pnpm --filter @knotum/ui build-storybook --output-dir "$SCRATCH/storybook"
 node -e 'console.log(Object.keys(require(process.argv[1]).entries).join(" "))' "$SCRATCH/storybook/index.json"
 ```
 
@@ -2038,7 +2036,7 @@ PR body: Summary (groups, split typography module, styles split into tokens/base
 unchanged `theme.css` entry, explicit exports, 39 app files rewritten, docs lines); _Evidence_: `exports.test.ts`
 red -> green, `diff -r` of the HTML snapshots empty (14 URLs + CSS), Storybook ids unchanged; _Deviations from the
 plan_; _How to check_: nothing visible - open `/`, `/termin` and `/datenschutz` at 390 and 1280 px, light and
-dark, and `pnpm storybook` (three story groups as before); try `import "@skillsite/ui/primitives/button.stories"`
+dark, and `pnpm storybook` (three story groups as before); try `import "@knotum/ui/primitives/button.stories"`
 in an app file - the build fails to resolve it.
 
 ---
@@ -2064,7 +2062,7 @@ in an app file - the build fails to resolve it.
 
 - Consumes: the module paths of Task 1.
 - Produces (Task 3 and later rely on these):
-  - `Button` in `@skillsite/ui/primitives/button`: props of `<button>` plus
+  - `Button` in `@knotum/ui/primitives/button`: props of `<button>` plus
     `variant?: "primary" | "secondary" | "outline" | "inverse" | "ghost"` (default `primary`),
     `size?: "sm" | "md" | "lg"` (default `md`) and `asChild?: boolean`. `LinkButton` and `buttonClasses` no longer
     exist; a link that looks like a button is `<Button asChild ...><Link href=...>...</Link></Button>` (or `<a>`
@@ -2104,12 +2102,12 @@ Expected: 14 route lines and `1 stylesheet(s)`. Leave 3110 running.
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm add --filter @skillsite/ui class-variance-authority@^0.7.1 @radix-ui/react-slot@^1.3.3
+cd "$WORKTREE" && pnpm add --filter @knotum/ui class-variance-authority@^0.7.1 @radix-ui/react-slot@^1.3.3
 cd "$WORKTREE" && pnpm install --frozen-lockfile
 ```
 
 Expected: `packages/ui/package.json` gains both under `dependencies`. The lockfile also re-resolves the peer suffix
-of `@skillsite/ui`'s `next` devDependency (it now lists `@playwright/test`); that is pnpm's deduplication - keep it.
+of `@knotum/ui`'s `next` devDependency (it now lists `@playwright/test`); that is pnpm's deduplication - keep it.
 
 - [ ] **Step 3: Write the failing tests.** Replace `packages/ui/src/primitives/button.test.tsx` with:
 
@@ -2200,7 +2198,7 @@ test("Text tones on inverse surfaces are named by role", () => {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/primitives src/typography
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/primitives src/typography
 ```
 
 Expected: FAIL - "asChild renders the child element" (no link role), "the class order" (no `bg-navy`), the Tag
@@ -2404,7 +2402,7 @@ export function Address({
 ```
 
 - [ ] **Step 7: Run the package tests.**
-      `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run` - expected:
+      `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run` - expected:
       PASS, 6 files, 31 tests.
 - [ ] **Step 8: `LinkButton` call sites to `Button asChild`.** Save as `<scratch>/c2-link-button.mjs`:
 
@@ -2492,7 +2490,7 @@ for (const file of globSync("apps/*/src/**/*.tsx")) {
   }
   // Imports: LinkButton -> Button; next/link where an internal link was written.
   source = source.replace(
-    /import \{([^}]*)\} from "@skillsite\/ui\/primitives\/button";/,
+    /import \{([^}]*)\} from "@knotum\/ui\/primitives\/button";/,
     (_, list) => {
       const names = new Set(
         list
@@ -2502,7 +2500,7 @@ for (const file of globSync("apps/*/src/**/*.tsx")) {
       );
       names.delete("LinkButton");
       names.add("Button");
-      return `import { ${[...names].sort().join(", ")} } from "@skillsite/ui/primitives/button";`;
+      return `import { ${[...names].sort().join(", ")} } from "@knotum/ui/primitives/button";`;
     },
   );
   if (internal && !/import Link from "next\/link";/.test(source)) {
@@ -2598,7 +2596,7 @@ class names `text-on-navy`/`text-on-navy-soft` stay everywhere.) The `Select` in
 ```
 
 - [ ] **Step 12: Convention line.** `CLAUDE.md`, _Conventions_, after the bullet about building pages from
-      `@skillsite/ui` components, add:
+      `@knotum/ui` components, add:
 
 ```markdown
 - Variants are CVA maps named by role (`variant: primary | secondary | inverse | outline | ghost`,
@@ -2615,7 +2613,7 @@ serve "$WORKTREE" 3111
 node "$SCRATCH/snapshot-html.mjs" "$WORKTREE" http://localhost:3111 "$SCRATCH/html-after"
 diff -r "$SCRATCH/html-before" "$SCRATCH/html-after" && echo IDENTICAL
 node "$SCRATCH/compare-computed.mjs" "$WORKTREE" http://localhost:3110 http://localhost:3111 > "$SCRATCH/computed.txt"; tail -2 "$SCRATCH/computed.txt"
-cd "$WORKTREE" && pnpm --filter @skillsite/ui build-storybook --output-dir "$SCRATCH/storybook"
+cd "$WORKTREE" && pnpm --filter @knotum/ui build-storybook --output-dir "$SCRATCH/storybook"
 stop 3110; stop 3111; git -C "$WORKTREE" worktree remove --force "$SCRATCH/before"
 ```
 
@@ -2673,7 +2671,7 @@ and any page's CTA section (white button), footer logo; 390 and 1280 px, light a
   - prose sizes for C4: `prose-h2`, `prose-h3`, `prose-body`, `prose-sm`, `prose-xs`
   - CSS variables: `--accent`, `--accent-2`, `--on-accent`, `--inverse`, `--on-inverse`, `--on-inverse-soft`,
     `--on-inverse-muted`, `--focus-ring-width`, `--focus-ring-offset`, `--focus-ring-color`
-  - `brandColors` in `@skillsite/ui/tokens/colors`: `{ bg, bgDark, surface, ink, inkSoft, navy, coral }`
+  - `brandColors` in `@knotum/ui/tokens/colors`: `{ bg, bgDark, surface, ink, inkSoft, navy, coral }`
   - `<scratch>/c3-map.mjs` shape `[file, from, to, count]` - wave 2 reuses the toolkit's `expect-html.mjs` (whole
     tokens, with `normalize-snapshot.mjs`) and
     `probe-classes.mjs` with its own map
@@ -3016,7 +3014,7 @@ test("--text-prose-body is the body size with leading-7", () => {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/utils src/tokens
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/utils src/tokens
 ```
 
 Expected: FAIL - `colors.test.ts` (cannot resolve `./colors`), all prose tests (`undefined`), "fluid spacings
@@ -3412,7 +3410,7 @@ export function cn(...inputs: ClassValue[]) {
 ```
 
 - [ ] **Step 7: Run the package tests.**
-      `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run` - expected:
+      `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run` - expected:
       PASS, 8 files, 47 tests. If a drift test fails for a token, register it in the matching group - do not
       loosen the test.
 - [ ] **Step 8: Replace the arbitrary values by token classes.** Save the class map as `<scratch>/c3-map.mjs`
@@ -3609,7 +3607,7 @@ Expected: `129 replacements in 36 files`. The `perl` line updates the expected c
 the child element" (the class names changed by design; their order did not).
 
 - [ ] **Step 9: Hex values from the TS mirror.**
-  - `apps/marketing/src/app/layout.tsx`: add `import { brandColors } from "@skillsite/ui/tokens/colors";` after the
+  - `apps/marketing/src/app/layout.tsx`: add `import { brandColors } from "@knotum/ui/tokens/colors";` after the
     `cn` import; the two `themeColor` colours become `brandColors.bg` and `brandColors.bgDark`.
   - `apps/marketing/src/app/manifest.ts`: add the same import after the `brand` import;
     `background_color: brandColors.bg`, `theme_color: brandColors.bg`.
@@ -3648,7 +3646,7 @@ key order). Any count other than these: stop and report.
 
 - [ ] **Step 12: Static checks and tests.**
       `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm format && just static-checks && just test`. Expected:
-      green; `@skillsite/ui` 8 files / 47 tests.
+      green; `@knotum/ui` 8 files / 47 tests.
 - [ ] **Step 13: Positive control.** Prove both computed-style tools see a one-step change, also behind `hover:`,
       before trusting their silence (the `compare-computed` line needs a 600000 ms timeout or a background run):
 
@@ -3757,9 +3755,9 @@ the footer's theme toggle (Tab: white ring), the mobile menu at 390 px (glass he
 
 **Interfaces:**
 
-- Consumes: `Heading` (`@skillsite/ui/typography/heading`), the prose tokens of Task 3 (`text-prose-h2`,
+- Consumes: `Heading` (`@knotum/ui/typography/heading`), the prose tokens of Task 3 (`text-prose-h2`,
   `text-prose-h3`, `text-prose-body`, `text-prose-sm`, `text-prose-xs`).
-- Produces: `@skillsite/ui/typography/prose` exports exactly `ProseH2`, `ProseH3`, `ProseP` (each
+- Produces: `@knotum/ui/typography/prose` exports exactly `ProseH2`, `ProseH3`, `ProseP` (each
   `React.HTMLAttributes` of its element) and `InlineLink({ variant?: "site" | "doc" })`. `H1`, `H2`, `H3`, `P`,
   `Small` and `Muted` no longer exist; a legal page title is `<Heading as="h1" size="h1">`.
 - Produces: the toolkit's `apply-map.mjs`/`expect-html.mjs` map format with `(html)` and snapshot-limited entries
@@ -3888,7 +3886,7 @@ test("the typography group exports one API", () => {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/typography
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/typography
 ```
 
 Expected: FAIL - "the prose module exports only the legal-text API", "prose headings and paragraphs render on
@@ -3983,7 +3981,7 @@ const NAV = A + "components/docs/doc-section-nav.tsx";
 // prettier-ignore
 export const REPLACEMENTS = [
   // Components: the doc variants of H1/H2/H3/P become Heading and the Prose module.
-  [DOCS, 'import { H1, H2, H3, InlineLink } from "@skillsite/ui/typography/prose";', 'import { Heading } from "@skillsite/ui/typography/heading";\nimport { InlineLink, ProseH2, ProseH3 } from "@skillsite/ui/typography/prose";', 1],
+  [DOCS, 'import { H1, H2, H3, InlineLink } from "@knotum/ui/typography/prose";', 'import { Heading } from "@knotum/ui/typography/heading";\nimport { InlineLink, ProseH2, ProseH3 } from "@knotum/ui/typography/prose";', 1],
   [DOCS, '<H1 variant="doc" className="mt-5">', '<Heading as="h1" size="h1" className="mt-5">', 1],
   [DOCS, "</H1>", "</Heading>", 1],
   [DOCS, '<H2 variant="doc" className="max-w-3xl">', '<ProseH2 className="max-w-3xl">', 1],
@@ -3991,7 +3989,7 @@ export const REPLACEMENTS = [
   [DOCS, '<H3 variant="doc" className="text-lg">', "<ProseH3>", 1],
   [DOCS, "</H3>", "</ProseH3>", 1],
   ...["app/agb/page.tsx", "app/datenschutz/page.tsx", "app/impressum/page.tsx"].flatMap((page, i) => [
-    [A + page, 'import { InlineLink, P } from "@skillsite/ui/typography/prose";', 'import { InlineLink, ProseP } from "@skillsite/ui/typography/prose";', 1],
+    [A + page, 'import { InlineLink, P } from "@knotum/ui/typography/prose";', 'import { InlineLink, ProseP } from "@knotum/ui/typography/prose";', 1],
     [A + page, '<P variant="doc"', "<ProseP", [27, 48, 2][i]],
     [A + page, "</P>", "</ProseP>", [27, 48, 2][i]],
   ]),
@@ -4021,10 +4019,10 @@ underline).
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && just ratchet-update && just static-checks && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && just ratchet-update && just static-checks && pnpm --filter @knotum/ui exec vitest run
 ```
 
-Expected: `lowered raw-text-size: 21 -> 7`; green; `@skillsite/ui` 9 files / 51 tests.
+Expected: `lowered raw-text-size: 21 -> 7`; green; `@knotum/ui` 9 files / 51 tests.
 
 - [ ] **Step 7: Prove the result identical** (the `compare-computed` line needs a 600000 ms timeout or a
       background run).
@@ -4267,7 +4265,7 @@ for (const [prose, size] of Object.entries({ ...proseTokens, ...uiTokens })) {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/typography src/tokens
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/typography src/tokens
 ```
 
 Expected: FAIL - 4 of the 12 tests in `src/typography` ("Text tones on inverse surfaces are named by role", "a
@@ -4492,7 +4490,7 @@ In `packages/ui/src/utils/cn.ts`, after `"prose-xs",` in the `text` list, add:
         "tag",
 ```
 
-Run the command of Step 3 again, then `pnpm --filter @skillsite/ui exec vitest run`. Expected: PASS; 9 files /
+Run the command of Step 3 again, then `pnpm --filter @knotum/ui exec vitest run`. Expected: PASS; 9 files /
 60 tests.
 
 - [ ] **Step 6: The call sites.** Save the map as `<scratch>/c4b-map.mjs`:
@@ -4521,8 +4519,8 @@ const ALL = [
   "zahlung_re_x_betrag_abc.txt",
   "gibt-es-nicht.txt",
 ];
-const EYEBROW = 'import { Eyebrow } from "@skillsite/ui/typography/eyebrow";\n';
-const HEADING = 'import { Heading } from "@skillsite/ui/typography/heading";\n';
+const EYEBROW = 'import { Eyebrow } from "@knotum/ui/typography/eyebrow";\n';
+const HEADING = 'import { Heading } from "@knotum/ui/typography/heading";\n';
 
 // prettier-ignore
 export const REPLACEMENTS = [
@@ -4548,7 +4546,7 @@ export const REPLACEMENTS = [
   [A + "app/ablauf/page.tsx", '<span className="text-eyebrow uppercase text-accent-blue">\n                Unser Klassenzimmer\n              </span>', '<Eyebrow dot={false} tone="inverse-accent">\n                Unser Klassenzimmer\n              </Eyebrow>', 1],
   [A + "components/sections/cta-section.tsx", HEADING, EYEBROW + HEADING, 1],
   [A + "components/sections/cta-section.tsx", '<span className="text-eyebrow uppercase text-on-accent-90">\n          {eyebrow}\n        </span>', '<Eyebrow dot={false} tone="on-accent">\n          {eyebrow}\n        </Eyebrow>', 1],
-  [A + "components/layout/footer.tsx", 'import { contactDetails } from "@/content/contact";\n', 'import { contactDetails } from "@/content/contact";\nimport { Eyebrow } from "@skillsite/ui/typography/eyebrow";\n', 1],
+  [A + "components/layout/footer.tsx", 'import { contactDetails } from "@/content/contact";\n', 'import { contactDetails } from "@/content/contact";\nimport { Eyebrow } from "@knotum/ui/typography/eyebrow";\n', 1],
   [A + "components/layout/footer.tsx", '<p className="text-eyebrow uppercase text-on-navy-muted">{title}</p>', '<Eyebrow as="p" dot={false} tone="inverse-muted">\n        {title}\n      </Eyebrow>', 1],
   [A + "components/booking/booker.tsx", HEADING, EYEBROW + HEADING, 1],
   [A + "components/booking/booker.tsx", '<span className="inline-flex items-center gap-2.25 text-eyebrow uppercase text-accent-blue">\n            <span className="size-1.75 rounded-full bg-coral" aria-hidden />\n            Buchung\n          </span>', '<Eyebrow tone="inverse-accent">Buchung</Eyebrow>', 1],
@@ -4562,11 +4560,11 @@ export const REPLACEMENTS = [
   [U + "forms/select.tsx", '    eyebrow: "text-accent-blue",\n', '    eyebrow: "inverse-accent",\n', 1],
   [U + "forms/select.tsx", '<span className={cn("text-eyebrow uppercase", t.eyebrow)}>\n            {hideLabel ? null : label}\n          </span>', "<Eyebrow dot={false} tone={t.eyebrow}>\n            {hideLabel ? null : label}\n          </Eyebrow>", 1],
   // Raw headings -> Heading (role size, plain wrap, default tone).
-  [A + "components/sections/subject-cards.tsx", 'import { Tag } from "@skillsite/ui/primitives/tag";\n', 'import { Tag } from "@skillsite/ui/primitives/tag";\n' + HEADING, 1],
+  [A + "components/sections/subject-cards.tsx", 'import { Tag } from "@knotum/ui/primitives/tag";\n', 'import { Tag } from "@knotum/ui/primitives/tag";\n' + HEADING, 1],
   [A + "components/sections/subject-cards.tsx", '<h3 className="mt-5 font-heading text-card-title font-bold text-ink">\n        {subject.name}\n      </h3>', '<Heading\n        as="h3"\n        size="card-title"\n        wrap="normal"\n        tone="default"\n        className="mt-5"\n      >\n        {subject.name}\n      </Heading>', 1],
-  [A + "components/sections/benefit-grid.tsx", 'import { Reveal } from "@skillsite/ui/motion/reveal";\n', 'import { Reveal } from "@skillsite/ui/motion/reveal";\n' + HEADING, 1],
+  [A + "components/sections/benefit-grid.tsx", 'import { Reveal } from "@knotum/ui/motion/reveal";\n', 'import { Reveal } from "@knotum/ui/motion/reveal";\n' + HEADING, 1],
   [A + "components/sections/benefit-grid.tsx", '<h3 className="mb-1.5 font-heading text-card-title-sm font-bold text-ink">\n            {benefit.title}\n          </h3>', '<Heading\n            as="h3"\n            size="card-title-sm"\n            wrap="normal"\n            tone="default"\n            className="mb-1.5"\n          >\n            {benefit.title}\n          </Heading>', 1],
-  [A + "components/sections/step-grid.tsx", 'import { Reveal } from "@skillsite/ui/motion/reveal";\n', 'import { Reveal } from "@skillsite/ui/motion/reveal";\n' + HEADING, 1],
+  [A + "components/sections/step-grid.tsx", 'import { Reveal } from "@knotum/ui/motion/reveal";\n', 'import { Reveal } from "@knotum/ui/motion/reveal";\n' + HEADING, 1],
   [A + "components/sections/step-grid.tsx", '<h3 className="mt-3 font-heading text-step-title font-bold text-ink">\n              {step.title}\n            </h3>', '<Heading\n              as="h3"\n              size="step-title"\n              wrap="normal"\n              tone="default"\n              className="mt-3"\n            >\n              {step.title}\n            </Heading>', 1],
 ];
 ```
@@ -4587,7 +4585,7 @@ className" (the size token changed; the order did not).
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && just ratchet-update && just static-checks && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && just ratchet-update && just static-checks && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `lowered raw-text-size: 7 -> 0`; green; 9 files / 60 tests.
@@ -4725,9 +4723,9 @@ Expected: `1 failed`, `10 passed` - `/faecher` with `heading 2 of 21 ... Expecte
 ```tsx
 import Link from "next/link";
 
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Tag } from "@skillsite/ui/primitives/tag";
-import { Heading } from "@skillsite/ui/typography/heading";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Tag } from "@knotum/ui/primitives/tag";
+import { Heading } from "@knotum/ui/typography/heading";
 import { subjects } from "@/content/subjects";
 import { ArrowRight } from "lucide-react";
 
@@ -4854,15 +4852,15 @@ look as before; with VoiceOver's rotor (headings) the cards are level 2; `/` unc
 
 - Consumes: Task 4b's typography.
 - Produces:
-  - `Container({ size?: "page" | "faq" | "testimonials" })` in `@skillsite/ui/layout/container` - `page`
+  - `Container({ size?: "page" | "faq" | "testimonials" })` in `@knotum/ui/layout/container` - `page`
     (default): `mx-auto w-full max-w-page px-6`; `faq`: `mx-auto max-w-205 px-6`; `testimonials`:
     `mx-auto max-w-220 px-6`.
   - `Section({ surface?, bleed?, spacing?: "default" | "sm", containerClassName?, ...section props })` in
-    `@skillsite/ui/layout/section`.
+    `@knotum/ui/layout/section`.
   - `PageHeader({ eyebrow?, title, lead?, align?, variant?: "page" | "section", size?, className?, titleClassName?,
-leadClassName?, children? })` in `@skillsite/ui/layout/page-header` - `page`: the `h1` intro in a Container,
+leadClassName?, children? })` in `@knotum/ui/layout/page-header` - `page`: the `h1` intro in a Container,
     revealed on mount; `section`: the former `SectionHeader` (`h2`, revealed in view). `SectionHeader` and
-    `@skillsite/ui/layout/section-header` no longer exist.
+    `@knotum/ui/layout/section-header` no longer exist.
 
 **Background (measured on the tree after Task 4c).** `Container` (17 importers), `Section` (7) and `PageHeader` (6)
 live in `apps/marketing/src/components/layout`; `SectionHeader` (6 uses in `page.tsx`, `online-lernen`, `ablauf`)
@@ -4987,7 +4985,7 @@ test("the section variant is an h2 intro, revealed in view", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/layout`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/layout`.
 Expected: FAIL - `Failed to resolve import "./page-header"`.
 
 - [ ] **Step 3: The layout modules.** Create `packages/ui/src/layout/container.tsx`:
@@ -5215,7 +5213,7 @@ for (const [k, v] of Object.entries(j.exports)) {
   e["./layout/section"] = "./src/layout/section.tsx";
 }
 j.exports = e; fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");'
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: PASS, 10 files / 64 tests.
@@ -5230,14 +5228,14 @@ Expected: PASS, 10 files / 64 tests.
 import { globSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const MOVED = {
-  "@/components/layout/container": "@skillsite/ui/layout/container",
-  "@/components/layout/section": "@skillsite/ui/layout/section",
-  "@/components/layout/page-header": "@skillsite/ui/layout/page-header",
+  "@/components/layout/container": "@knotum/ui/layout/container",
+  "@/components/layout/section": "@knotum/ui/layout/section",
+  "@/components/layout/page-header": "@knotum/ui/layout/page-header",
 };
 const SECTION_HEADER =
-  'import { SectionHeader } from "@skillsite/ui/layout/section-header";\n';
+  'import { SectionHeader } from "@knotum/ui/layout/section-header";\n';
 const PAGE_HEADER =
-  'import { PageHeader } from "@skillsite/ui/layout/page-header";\n';
+  'import { PageHeader } from "@knotum/ui/layout/page-header";\n';
 
 let files = 0;
 let sectionHeaders = 0;
@@ -5264,8 +5262,8 @@ const faq = "apps/marketing/src/components/sections/faq-section.tsx";
 const faqSource = readFileSync(faq, "utf8");
 const faqNext = faqSource
   .replace(
-    'import { Reveal } from "@skillsite/ui/motion/reveal";\n',
-    'import { Container } from "@skillsite/ui/layout/container";\nimport { Reveal } from "@skillsite/ui/motion/reveal";\n',
+    'import { Reveal } from "@knotum/ui/motion/reveal";\n',
+    'import { Container } from "@knotum/ui/layout/container";\nimport { Reveal } from "@knotum/ui/motion/reveal";\n',
   )
   .replace(
     '<div className="mx-auto max-w-205 px-6 py-section">',
@@ -5307,8 +5305,8 @@ for (let depth = 1, match; (match = tags.exec(quotesSource));) {
   }
 }
 quotesSource = quotesSource.replace(
-  'import { Eyebrow } from "@skillsite/ui/typography/eyebrow";\n',
-  'import { Container } from "@skillsite/ui/layout/container";\nimport { Eyebrow } from "@skillsite/ui/typography/eyebrow";\n',
+  'import { Eyebrow } from "@knotum/ui/typography/eyebrow";\n',
+  'import { Container } from "@knotum/ui/layout/container";\nimport { Eyebrow } from "@knotum/ui/typography/eyebrow";\n',
 );
 if (quotesSource.split("Container").length !== 4) {
   console.error(`${quotes}: expected markers not found`);
@@ -5379,7 +5377,7 @@ from the plan_; _How to check_: `/`, `/faecher`, `/ablauf`, `/online-lernen` (pa
 - Produces: `Split({ align?: "center" | "start" | "stretch", gap?: "split" | "split-hero" | "split-about" | "5",
 ratio?: "1/1" | "1.15/0.85" | "1.05/0.95" | "0.9/1.1" | "1.25/1" })` (defaults center / split / 1/1) and
   `CardGrid({ gap?: "5" | "4", columns?: "sm-3" | "sm-2" | "sm-2-lg-3" | "md-2" })` (defaults 5 / sm-3), in
-  `@skillsite/ui/layout/split` and `@skillsite/ui/layout/card-grid`. Both render a `div` with
+  `@knotum/ui/layout/split` and `@knotum/ui/layout/card-grid`. Both render a `div` with
   `grid` + the variants in that order + `className`.
 
 **Background (measured on the tree after Task 5a).** Seven page-level two-column grids (`page.tsx` hero,
@@ -5448,7 +5446,7 @@ test("CardGrid is a card grid: gap, then the columns per breakpoint", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/layout`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/layout`.
 Expected: FAIL - `Failed to resolve import "./card-grid"`.
 
 - [ ] **Step 3: The components.** Create `packages/ui/src/layout/split.tsx`:
@@ -5546,7 +5544,7 @@ for (const [k, v] of Object.entries(j.exports)) {
   if (k === "./layout/section") e["./layout/split"] = "./src/layout/split.tsx";
 }
 j.exports = e; fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");'
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: PASS, 11 files / 66 tests.
@@ -5581,8 +5579,8 @@ const ELEMENTS = [
   [A + "components/sections/step-grid.tsx", '<div className={cn("grid gap-5 sm:grid-cols-3", className)}>', "<CardGrid className={className}>"],
 ];
 const IMPORTS = {
-  Split: 'import { Split } from "@skillsite/ui/layout/split";\n',
-  CardGrid: 'import { CardGrid } from "@skillsite/ui/layout/card-grid";\n',
+  Split: 'import { Split } from "@knotum/ui/layout/split";\n',
+  CardGrid: 'import { CardGrid } from "@knotum/ui/layout/card-grid";\n',
 };
 
 /** Replace one element's opening tag and its matching </div>. */
@@ -5614,9 +5612,9 @@ for (const [file, open, newOpen] of ELEMENTS) {
   let source = files.get(file) ?? readFileSync(file, "utf8");
   source = replaceElement(source, open, newOpen, name, file);
   if (!source.includes(IMPORTS[name])) {
-    // After the last @skillsite/ui import.
+    // After the last @knotum/ui import.
     const imports = [
-      ...source.matchAll(/^import [^;]+ from "@skillsite\/ui\/[^"]+";\n/gm),
+      ...source.matchAll(/^import [^;]+ from "@knotum\/ui\/[^"]+";\n/gm),
     ];
     const last = imports.at(-1);
     const at = last.index + last[0].length;
@@ -5681,9 +5679,9 @@ states; _Deviations from the plan_; _How to check_: `/`, `/kontakt`, `/online-le
 **Interfaces:**
 
 - Consumes: Tasks 5a and 5b.
-- Produces: `@skillsite/ui/shell/fonts` (`fontVariables`: the two next/font variable classes, for `<html>`),
-  `@skillsite/ui/shell/theme-provider` (`ThemeProvider`), `@skillsite/ui/shell/theme-toggle` (`ThemeToggle`),
-  `@skillsite/ui/shell/logo` (`Logo({ name, tagline, src, showText?, tone?, className?, textClassName? })`). The
+- Produces: `@knotum/ui/shell/fonts` (`fontVariables`: the two next/font variable classes, for `<html>`),
+  `@knotum/ui/shell/theme-provider` (`ThemeProvider`), `@knotum/ui/shell/theme-toggle` (`ThemeToggle`),
+  `@knotum/ui/shell/logo` (`Logo({ name, tagline, src, showText?, tone?, className?, textClassName? })`). The
   package depends on `next-themes`; the app no longer does. `apps/marketing/src/components/layout` holds
   `navbar.tsx`, `footer.tsx`, `ios-toolbar-tint.tsx` only.
 
@@ -5786,7 +5784,7 @@ const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
 // next/font's @font-face rules follow the import order: imported after the global
 // stylesheet they move to the end of the built CSS (the C5 font spike).
 test("the brand fonts are imported before the global stylesheet", () => {
-  const fonts = layout.indexOf('from "@skillsite/ui/shell/fonts";');
+  const fonts = layout.indexOf('from "@knotum/ui/shell/fonts";');
   const globals = layout.indexOf('import "./globals.css";');
   expect(fonts, "the fonts import").toBeGreaterThan(-1);
   expect(globals, "the globals.css import").toBeGreaterThan(-1);
@@ -5796,8 +5794,8 @@ test("the brand fonts are imported before the global stylesheet", () => {
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/shell
-cd "$WORKTREE" && pnpm --filter @skillsite/marketing exec vitest run src/app/layout-imports.test.ts
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/shell
+cd "$WORKTREE" && pnpm --filter @knotum/marketing exec vitest run src/app/layout-imports.test.ts
 ```
 
 Expected: both FAIL - `Failed to resolve import "./logo"`, and
@@ -5811,9 +5809,9 @@ cd "$WORKTREE" && mkdir -p packages/ui/src/shell
 git mv apps/marketing/src/components/theme-provider.tsx packages/ui/src/shell/theme-provider.tsx
 git mv apps/marketing/src/components/layout/theme-toggle.tsx packages/ui/src/shell/theme-toggle.tsx
 git mv apps/marketing/src/components/layout/logo.tsx packages/ui/src/shell/logo.tsx
-perl -CSD -pi -e 's#from "\@skillsite/ui/utils/cn"#from "../utils/cn"#; s#from "\@skillsite/ui/hooks/use-hydrated"#from "../hooks/use-hydrated"#' packages/ui/src/shell/theme-toggle.tsx
-pnpm add --filter @skillsite/ui next-themes@^0.4.6
-pnpm remove --filter @skillsite/marketing next-themes
+perl -CSD -pi -e 's#from "\@knotum/ui/utils/cn"#from "../utils/cn"#; s#from "\@knotum/ui/hooks/use-hydrated"#from "../hooks/use-hydrated"#' packages/ui/src/shell/theme-toggle.tsx
+pnpm add --filter @knotum/ui next-themes@^0.4.6
+pnpm remove --filter @knotum/marketing next-themes
 pnpm install --frozen-lockfile
 node -e '
 const fs = require("fs"); const p = "packages/ui/package.json";
@@ -5927,7 +5925,7 @@ const hanken = Hanken_Grotesk({
 export const fontVariables = `${bricolage.variable} ${hanken.variable}`;
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run`.
 Expected: PASS, 12 files / 69 tests (the fonts module has no unit test - next/font only runs in the Next and
 Storybook builds; Step 7 proves it).
 
@@ -5952,15 +5950,15 @@ const socialBody = social.slice(social.indexOf("type IconType"));
 
 // prettier-ignore
 const REPLACEMENTS = [
-  [LAYOUT, 'import type { Metadata, Viewport } from "next";\nimport { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";\n\nimport "./globals.css";\nimport { cn } from "@skillsite/ui/utils/cn";\n', 'import type { Metadata, Viewport } from "next";\n\n// The fonts come first: their @font-face rules stay ahead of globals.css in the built CSS.\nimport { fontVariables } from "@skillsite/ui/shell/fonts";\n\nimport "./globals.css";\n', 1],
-  [LAYOUT, 'import { ThemeProvider } from "@/components/theme-provider";\n', 'import { ThemeProvider } from "@skillsite/ui/shell/theme-provider";\n', 1],
+  [LAYOUT, 'import type { Metadata, Viewport } from "next";\nimport { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";\n\nimport "./globals.css";\nimport { cn } from "@knotum/ui/utils/cn";\n', 'import type { Metadata, Viewport } from "next";\n\n// The fonts come first: their @font-face rules stay ahead of globals.css in the built CSS.\nimport { fontVariables } from "@knotum/ui/shell/fonts";\n\nimport "./globals.css";\n', 1],
+  [LAYOUT, 'import { ThemeProvider } from "@/components/theme-provider";\n', 'import { ThemeProvider } from "@knotum/ui/shell/theme-provider";\n', 1],
   [LAYOUT, 'const bricolage = Bricolage_Grotesque({\n  subsets: ["latin"],\n  variable: "--font-bricolage",\n  display: "swap",\n});\n\nconst hanken = Hanken_Grotesk({\n  subsets: ["latin"],\n  variable: "--font-hanken",\n  display: "swap",\n});\n\n', "", 1],
   [LAYOUT, "className={cn(bricolage.variable, hanken.variable)}", "className={fontVariables}", 1],
-  [NAVBAR, 'import { Logo } from "@/components/layout/logo";\n', 'import { Logo } from "@skillsite/ui/shell/logo";\n', 1],
+  [NAVBAR, 'import { Logo } from "@/components/layout/logo";\n', 'import { Logo } from "@knotum/ui/shell/logo";\n', 1],
   [NAVBAR, 'import { primaryCta, primaryNav, platformNav } from "@/content/site";', 'import { brand, primaryCta, primaryNav, platformNav } from "@/content/site";', 1],
   [NAVBAR, "<Logo />", `<Logo ${LOGO_PROPS} />`, 1],
   [FOOTER, 'import Link from "next/link";\n', 'import Link from "next/link";\nimport {\n  SiDiscord,\n  SiGithub,\n  SiInstagram,\n  SiTiktok,\n  SiWhatsapp,\n  SiYoutube,\n} from "@icons-pack/react-simple-icons";\n', 1],
-  [FOOTER, 'import { Logo } from "@/components/layout/logo";\nimport { SocialLinks } from "@/components/layout/social-links";\nimport { ThemeToggle } from "@/components/layout/theme-toggle";\nimport { primaryNav, platformNav } from "@/content/site";\n', 'import { Logo } from "@skillsite/ui/shell/logo";\nimport { ThemeToggle } from "@skillsite/ui/shell/theme-toggle";\nimport { cn } from "@skillsite/ui/utils/cn";\nimport { brand, primaryNav, platformNav } from "@/content/site";\nimport { socials, type SocialKey } from "@/content/socials";\n', 1],
+  [FOOTER, 'import { Logo } from "@/components/layout/logo";\nimport { SocialLinks } from "@/components/layout/social-links";\nimport { ThemeToggle } from "@/components/layout/theme-toggle";\nimport { primaryNav, platformNav } from "@/content/site";\n', 'import { Logo } from "@knotum/ui/shell/logo";\nimport { ThemeToggle } from "@knotum/ui/shell/theme-toggle";\nimport { cn } from "@knotum/ui/utils/cn";\nimport { brand, primaryNav, platformNav } from "@/content/site";\nimport { socials, type SocialKey } from "@/content/socials";\n', 1],
   [FOOTER, '<Logo tone="inverse" />', `<Logo ${LOGO_PROPS} tone="inverse" />`, 1],
   [FOOTER, "\nexport function Footer() {", `\n${socialBody.trimEnd()}\n\nexport function Footer() {`, 1],
 ];
@@ -5997,7 +5995,7 @@ Then run the import-order test:
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/marketing exec vitest run
+cd "$WORKTREE" && pnpm --filter @knotum/marketing exec vitest run
 ```
 
 Expected: `3 files rewritten, social-links.tsx folded into footer.tsx`; the layout folder lists `footer.tsx`,
@@ -6051,7 +6049,7 @@ export default preview;
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && pnpm format && just ratchet-update && just static-checks
-cd "$WORKTREE" && pnpm --filter @skillsite/ui build-storybook --output-dir "$SCRATCH/storybook"
+cd "$WORKTREE" && pnpm --filter @knotum/ui build-storybook --output-dir "$SCRATCH/storybook"
 ```
 
 Expected: `lowered raw-button: 13 -> 12`; green; Storybook builds.
@@ -6083,7 +6081,7 @@ Storybook build (`python3 -m http.server 6107 --directory "$SCRATCH/storybook"`,
       `refactor(ui): move theme, logo and fonts into the package`.
 
 PR body: Summary (the font spike's result and decision; `fonts`, `ThemeProvider`, `ThemeToggle`, `Logo` with brand
-props in `@skillsite/ui/shell`; `next-themes` a package dependency; social links folded into the footer; Storybook
+props in `@knotum/ui/shell`; `next-themes` a package dependency; social links folded into the footer; Storybook
 renders the brand fonts); _What changes for a visitor_: nothing - HTML and CSS identical apart from the hashed font
 class names, `compare-computed` 72 page states; _Deviations from the plan_; _How to check_: any two pages at 390
 and 1280 px, light and dark (headings in Bricolage, text in Hanken, as before); the footer: logo, social icons,
@@ -6160,7 +6158,7 @@ profile-photo,code-typewriter,cta-section}.tsx`, `components/booking/{booker,boo
 
 - Consumes: Task 5c's tree; `Reveal`, `cn`, `Slot`.
 - Produces:
-  - `Card({ tone?, surface?, radius?, lift?, asChild?, ...div props })` in `@skillsite/ui/primitives/card`, a client
+  - `Card({ tone?, surface?, radius?, lift?, asChild?, ...div props })` in `@knotum/ui/primitives/card`, a client
     module. `tone`: `default` | `inverse` (`bg-navy shadow-card`) | `accent` (`bg-coral-gradient text-white`).
     `surface` (default tone only): `raised` (default: `border border-line bg-surface shadow-card`) | `flat` (no
     shadow) | `inset` (`bg-bg`, no shadow) | `subtle` (`bg-surface-2`) | `doc` (`bg-surface-2/60`) | `frame` (border
@@ -6331,7 +6329,7 @@ test("Reveal as={Card} is one element with the reveal and the card classes", () 
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/primitives/card`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/primitives/card`.
 Expected: FAIL - 4 of the 5 tests (only "the default card is the raised surface ..." passes).
 
 - [ ] **Step 3: Card and Reveal.** Replace `packages/ui/src/primitives/card.tsx` with:
@@ -6583,7 +6581,7 @@ export function Reveal<T extends ElementType = "div">({
 }
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run`. Expected: PASS,
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run`. Expected: PASS,
 13 files / 74 tests.
 
 - [ ] **Step 4: The call sites.** Save as `<scratch>/c6a-map.mjs` and apply it:
@@ -6593,14 +6591,14 @@ Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui 
 // asChild for link cards; Reveal as={Card} where the Reveal is the card).
 // [file, from, to, count]; apply with apply-map.mjs, then `pnpm format`.
 const A = "apps/marketing/src";
-const CARD = 'import { Card } from "@skillsite/ui/primitives/card";\n';
+const CARD = 'import { Card } from "@knotum/ui/primitives/card";\n';
 const importAfter = (file, line) => [file, line, line + CARD, 1];
 
 export const REPLACEMENTS = [
   // Home: the two floating callouts on the hero photo.
   importAfter(
     `${A}/app/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/app/page.tsx`,
@@ -6618,7 +6616,7 @@ export const REPLACEMENTS = [
   // /kontakt: the WhatsApp card and the two side cards are link cards that lift.
   importAfter(
     `${A}/app/kontakt/page.tsx`,
-    'import { Reveal } from "@skillsite/ui/motion/reveal";\n',
+    'import { Reveal } from "@knotum/ui/motion/reveal";\n',
   ),
   [
     `${A}/app/kontakt/page.tsx`,
@@ -6673,7 +6671,7 @@ export const REPLACEMENTS = [
   // /online-lernen: six surfaces, each the Reveal itself.
   importAfter(
     `${A}/app/online-lernen/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/app/online-lernen/page.tsx`,
@@ -6715,7 +6713,7 @@ export const REPLACEMENTS = [
   // /faecher: the topic cards.
   importAfter(
     `${A}/app/faecher/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/app/faecher/page.tsx`,
@@ -6727,7 +6725,7 @@ export const REPLACEMENTS = [
   // /ueber-mich: the quote panel (navy) and the principles.
   importAfter(
     `${A}/app/ueber-mich/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/app/ueber-mich/page.tsx`,
@@ -6771,7 +6769,7 @@ export const REPLACEMENTS = [
   // /ablauf: the Discord panel keeps its Reveal wrapper (see Task 6a, Background).
   importAfter(
     `${A}/app/ablauf/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/app/ablauf/page.tsx`,
@@ -6796,7 +6794,7 @@ export const REPLACEMENTS = [
   // Sections.
   importAfter(
     `${A}/components/sections/subject-cards.tsx`,
-    'import { Tag } from "@skillsite/ui/primitives/tag";\n',
+    'import { Tag } from "@knotum/ui/primitives/tag";\n',
   ),
   [
     `${A}/components/sections/subject-cards.tsx`,
@@ -6819,7 +6817,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/step-grid.tsx`,
-    'import { Reveal } from "@skillsite/ui/motion/reveal";\n',
+    'import { Reveal } from "@knotum/ui/motion/reveal";\n',
   ),
   [
     `${A}/components/sections/step-grid.tsx`,
@@ -6831,7 +6829,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/benefit-grid.tsx`,
-    'import { Reveal } from "@skillsite/ui/motion/reveal";\n',
+    'import { Reveal } from "@knotum/ui/motion/reveal";\n',
   ),
   [
     `${A}/components/sections/benefit-grid.tsx`,
@@ -6841,7 +6839,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/profile-photo.tsx`,
-    'import { cn } from "@skillsite/ui/utils/cn";\n',
+    'import { cn } from "@knotum/ui/utils/cn";\n',
   ),
   [
     `${A}/components/sections/profile-photo.tsx`,
@@ -6868,7 +6866,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/code-typewriter.tsx`,
-    'import { useInView } from "@skillsite/ui/hooks/use-in-view";\n',
+    'import { useInView } from "@knotum/ui/hooks/use-in-view";\n',
   ),
   [
     `${A}/components/sections/code-typewriter.tsx`,
@@ -6893,7 +6891,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/cta-section.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/components/sections/cta-section.tsx`,
@@ -6905,7 +6903,7 @@ export const REPLACEMENTS = [
   // Booking: the booker shell, the navy slot summary, the confirmation, the consent box.
   importAfter(
     `${A}/components/booking/booker.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/components/booking/booker.tsx`,
@@ -6964,7 +6962,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/booking/booking-form.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
   ),
   [
     `${A}/components/booking/booking-form.tsx`,
@@ -7062,7 +7060,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/docs/doc-section-nav.tsx`,
-    'import { cn } from "@skillsite/ui/utils/cn";\n',
+    'import { cn } from "@knotum/ui/utils/cn";\n',
   ),
   [
     `${A}/components/docs/doc-section-nav.tsx`,
@@ -7318,7 +7316,7 @@ test("IconBadge centres its icon at a measured size, shape and tone", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/primitives/icons`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/primitives/icons`.
 Expected: FAIL - `Failed to resolve import "./icon-badge"`.
 
 - [ ] **Step 3: The primitives.** Create `packages/ui/src/primitives/icon-button.tsx`:
@@ -7466,7 +7464,7 @@ export function IconBadge({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/add-exports.mjs" primitives/icon-badge primitives/icon-button
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `2 exports added`; PASS, 14 files / 79 tests.
@@ -7478,16 +7476,15 @@ Expected: `2 exports added`; PASS, 14 files / 79 tests.
 // IconBadge. [file, from, to, count]; apply with apply-map.mjs, then `pnpm format`.
 const A = "apps/marketing/src";
 const BUTTON =
-  'import { IconButton } from "@skillsite/ui/primitives/icon-button";\n';
-const BADGE =
-  'import { IconBadge } from "@skillsite/ui/primitives/icon-badge";\n';
+  'import { IconButton } from "@knotum/ui/primitives/icon-button";\n';
+const BADGE = 'import { IconBadge } from "@knotum/ui/primitives/icon-badge";\n';
 const importAfter = (file, line, add) => [file, line, line + add, 1];
 
 export const REPLACEMENTS = [
   // Booker: month navigation, the aside rows, the state circle, the confirmation.
   importAfter(
     `${A}/components/booking/booker.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE + BUTTON,
   ),
   [
@@ -7579,7 +7576,7 @@ export const REPLACEMENTS = [
   // Booking form: the back button.
   importAfter(
     `${A}/components/booking/booking-form.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BUTTON,
   ),
   [
@@ -7606,7 +7603,7 @@ export const REPLACEMENTS = [
   // Navbar: the menu toggle (no hover feedback, inline-flex).
   importAfter(
     `${A}/components/layout/navbar.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n',
     BUTTON,
   ),
   [
@@ -7637,7 +7634,7 @@ export const REPLACEMENTS = [
   // Testimonials (not rendered today): the previous/next buttons.
   importAfter(
     `${A}/components/sections/testimonials.tsx`,
-    'import { Eyebrow } from "@skillsite/ui/typography/eyebrow";\n',
+    'import { Eyebrow } from "@knotum/ui/typography/eyebrow";\n',
     BUTTON,
   ),
   [
@@ -7684,7 +7681,7 @@ export const REPLACEMENTS = [
   // Icon badges on the pages.
   importAfter(
     `${A}/app/online-lernen/page.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE,
   ),
   [
@@ -7699,7 +7696,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/app/faecher/page.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE,
   ),
   [
@@ -7718,7 +7715,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/subject-cards.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE,
   ),
   [
@@ -7737,7 +7734,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/benefit-grid.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE,
   ),
   [
@@ -7752,7 +7749,7 @@ export const REPLACEMENTS = [
   ],
   importAfter(
     `${A}/components/sections/lesson-timeline.tsx`,
-    'import { Text } from "@skillsite/ui/typography/text";\n',
+    'import { Text } from "@knotum/ui/typography/text";\n',
     BADGE,
   ),
   [
@@ -7773,7 +7770,7 @@ export const REPLACEMENTS = [
   // Legal pages: the hero facts' badge (grid-centred).
   importAfter(
     `${A}/components/docs/doc-components.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n',
     BADGE,
   ),
   [
@@ -8053,7 +8050,7 @@ test("InfoRow puts the icon in its badge next to the value", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/primitives/labels`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/primitives/labels`.
 Expected: FAIL - `Failed to resolve import "./check-list"`.
 
 - [ ] **Step 3: The primitives.** Create `packages/ui/src/primitives/pill.tsx`:
@@ -8266,7 +8263,7 @@ export function InfoRow({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/add-exports.mjs" primitives/check-list primitives/info-row primitives/pill
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `3 exports added`; PASS, 15 files / 82 tests.
@@ -8277,12 +8274,12 @@ Expected: `3 exports added`; PASS, 15 files / 82 tests.
 // C6c: hand-built pills become Pill, the two check lists CheckList, the icon +
 // value rows InfoRow. [file, from, to, count]; apply-map.mjs, then `pnpm format`.
 const A = "apps/marketing/src";
-const PILL = 'import { Pill } from "@skillsite/ui/primitives/pill";\n';
+const PILL = 'import { Pill } from "@knotum/ui/primitives/pill";\n';
 const CHECKS =
-  'import { CheckList } from "@skillsite/ui/primitives/check-list";\n';
-const INFO = 'import { InfoRow } from "@skillsite/ui/primitives/info-row";\n';
+  'import { CheckList } from "@knotum/ui/primitives/check-list";\n';
+const INFO = 'import { InfoRow } from "@knotum/ui/primitives/info-row";\n';
 const MARK =
-  'import { AnimatedCheckMark } from "@skillsite/ui/motion/animated-check-mark";\n';
+  'import { AnimatedCheckMark } from "@knotum/ui/motion/animated-check-mark";\n';
 
 export const REPLACEMENTS = [
   // /ablauf: the platform pills and the highlight list on the Discord panel.
@@ -8358,8 +8355,8 @@ export const REPLACEMENTS = [
   // /online-lernen: the "Technik" label.
   [
     `${A}/app/online-lernen/page.tsx`,
-    'import { Tag } from "@skillsite/ui/primitives/tag";\n',
-    'import { Tag } from "@skillsite/ui/primitives/tag";\n' + PILL,
+    'import { Tag } from "@knotum/ui/primitives/tag";\n',
+    'import { Tag } from "@knotum/ui/primitives/tag";\n' + PILL,
     1,
   ],
   [
@@ -8376,8 +8373,8 @@ export const REPLACEMENTS = [
   // /kontakt: the "Jetzt anschreiben" label on the WhatsApp card.
   [
     `${A}/app/kontakt/page.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
-    'import { Card } from "@skillsite/ui/primitives/card";\n' + PILL,
+    'import { Card } from "@knotum/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n' + PILL,
     1,
   ],
   [
@@ -8398,7 +8395,7 @@ export const REPLACEMENTS = [
   // Legal pages: the hero badge and the hero facts.
   [
     `${A}/components/docs/doc-components.tsx`,
-    'import { IconBadge } from "@skillsite/ui/primitives/icon-badge";\n',
+    'import { IconBadge } from "@knotum/ui/primitives/icon-badge";\n',
     INFO + PILL,
     1,
   ],
@@ -8464,9 +8461,8 @@ export const REPLACEMENTS = [
   // Booker: the aside rows move to the package; the booked slot is a summary row.
   [
     `${A}/components/booking/booker.tsx`,
-    'import { IconButton } from "@skillsite/ui/primitives/icon-button";\n',
-    'import { IconButton } from "@skillsite/ui/primitives/icon-button";\n' +
-      INFO,
+    'import { IconButton } from "@knotum/ui/primitives/icon-button";\n',
+    'import { IconButton } from "@knotum/ui/primitives/icon-button";\n' + INFO,
     1,
   ],
   [
@@ -8597,7 +8593,7 @@ pages from the duplicates`.
 
 - Consumes: Task 6b (`IconBadge`), Task 5a (`Container`), Task 4b (typography).
 - Produces: `CenteredState({ icon, title, children? })` and `StatusPage({ eyebrow, title, lead, actions, children? })`
-  in `@skillsite/ui/layout/*` (the spec's _Target shape_ puts both in `layout/`).
+  in `@knotum/ui/layout/*` (the spec's _Target shape_ puts both in `layout/`).
 
 **Background (measured on the tree after Task 6c).** `CenteredState` is the booker's private helper, moved verbatim
 (its circle is `IconBadge as="div" size="14" shape="full" tone="accent-16"` since 6b); the booker keeps its seven
@@ -8695,7 +8691,7 @@ test("StatusPage: eyebrow, h1, lead, actions, then the extra lines", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/layout/states`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/layout/states`.
 Expected: FAIL - `Failed to resolve import "./centered-state"`.
 
 - [ ] **Step 3: The components.** Create `packages/ui/src/layout/centered-state.tsx`:
@@ -8785,7 +8781,7 @@ export function StatusPage({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/add-exports.mjs" layout/centered-state layout/status-page
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `2 exports added`; PASS, 16 files / 84 tests.
@@ -8796,13 +8792,12 @@ Expected: `2 exports added`; PASS, 16 files / 84 tests.
 // C6d: the booker's private CenteredState moves to the package; the three status
 // pages become StatusPage. [file, from, to, count]; apply-map.mjs, then `pnpm format`.
 const A = "apps/marketing/src";
-const STATUS =
-  'import { StatusPage } from "@skillsite/ui/layout/status-page";\n';
+const STATUS = 'import { StatusPage } from "@knotum/ui/layout/status-page";\n';
 const imports = (...names) =>
   names
     .map((name) => {
       const [group, module, symbol] = name.split(":");
-      return `import { ${symbol} } from "@skillsite/ui/${group}/${module}";\n`;
+      return `import { ${symbol} } from "@knotum/ui/${group}/${module}";\n`;
     })
     .join("");
 
@@ -8810,14 +8805,14 @@ export const REPLACEMENTS = [
   // Booker.
   [
     `${A}/components/booking/booker.tsx`,
-    'import { IconBadge } from "@skillsite/ui/primitives/icon-badge";\n',
+    'import { IconBadge } from "@knotum/ui/primitives/icon-badge";\n',
     "",
     1,
   ],
   [
     `${A}/components/booking/booker.tsx`,
-    'import { Select } from "@skillsite/ui/forms/select";\n',
-    'import { Select } from "@skillsite/ui/forms/select";\nimport { CenteredState } from "@skillsite/ui/layout/centered-state";\n',
+    'import { Select } from "@knotum/ui/forms/select";\n',
+    'import { Select } from "@knotum/ui/forms/select";\nimport { CenteredState } from "@knotum/ui/layout/centered-state";\n',
     1,
   ],
   [
@@ -9059,7 +9054,7 @@ animated height in the package`.
 
 - Consumes: Task 6d's tree.
 - Produces: `Collapsible({ open, ...inner div props })` and `AnimatedHeight({ className?, children })` in
-  `@skillsite/ui/motion/*`. C8 reuses `Collapsible`; the "one dismiss logic" is C8's, not this task's.
+  `@knotum/ui/motion/*`. C8 reuses `Collapsible`; the "one dismiss logic" is C8's, not this task's.
 
 **Background (measured on the tree after Task 6d).** The accordion (package) and the mobile menu's "Online lernen"
 list write the same collapsible: an outer grid animating `grid-template-rows` 0fr <-> 1fr and an inner
@@ -9156,7 +9151,7 @@ test("AnimatedHeight follows the height of its content", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/motion`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/motion`.
 Expected: FAIL - `Failed to resolve import "./animated-height"`.
 
 - [ ] **Step 3: The components.** Create `packages/ui/src/motion/collapsible.tsx`:
@@ -9246,7 +9241,7 @@ export function AnimatedHeight({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/add-exports.mjs" motion/animated-height motion/collapsible
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `2 exports added`; PASS, 17 files / 87 tests.
@@ -9308,8 +9303,8 @@ export const REPLACEMENTS = [
   // Mobile menu: the "Online lernen" sub-list.
   [
     `${A}/components/layout/navbar.tsx`,
-    'import { Container } from "@skillsite/ui/layout/container";\n',
-    'import { Container } from "@skillsite/ui/layout/container";\nimport { Collapsible } from "@skillsite/ui/motion/collapsible";\n',
+    'import { Container } from "@knotum/ui/layout/container";\n',
+    'import { Container } from "@knotum/ui/layout/container";\nimport { Collapsible } from "@knotum/ui/motion/collapsible";\n',
     1,
   ],
   [
@@ -9345,8 +9340,8 @@ export const REPLACEMENTS = [
   // Booker: AnimatedHeight from the package.
   [
     `${A}/components/booking/booker.tsx`,
-    'import { CenteredState } from "@skillsite/ui/layout/centered-state";\n',
-    'import { CenteredState } from "@skillsite/ui/layout/centered-state";\nimport { AnimatedHeight } from "@skillsite/ui/motion/animated-height";\n',
+    'import { CenteredState } from "@knotum/ui/layout/centered-state";\n',
+    'import { CenteredState } from "@knotum/ui/layout/centered-state";\nimport { AnimatedHeight } from "@knotum/ui/motion/animated-height";\n',
     1,
   ],
   [
@@ -9441,7 +9436,7 @@ links on one link rule`.
 **Interfaces:**
 
 - Consumes: Task 6e's tree; `next/link`, `lucide-react` (peer dependencies of the package).
-- Produces, in `@skillsite/ui/primitives/link`:
+- Produces, in `@knotum/ui/primitives/link`:
   - `SmartLink({ href, ...anchor props without target/rel })` - **the one link rule:** a route goes through
     `next/link`; an `http(s):` address opens in a new tab with `rel="noopener noreferrer"`; `mailto:`, `tel:` and
     `#anchor` links are plain anchors. Callers cannot set `target` or `rel`.
@@ -9598,7 +9593,7 @@ test("NavLink shows the active entry per variant; aria-current is the caller's",
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/primitives/link`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/primitives/link`.
 Expected: FAIL - `Failed to resolve import "./link"`.
 
 - [ ] **Step 3: The link module.** Create `packages/ui/src/primitives/link.tsx`:
@@ -9741,7 +9736,7 @@ export function NavLink({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/add-exports.mjs" primitives/link
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run
 ```
 
 Expected: `1 exports added`; PASS, 18 files / 91 tests.
@@ -9755,14 +9750,14 @@ Expected: `1 exports added`; PASS, 18 files / 91 tests.
 // [file, from, to, count]; apply-map.mjs, then `pnpm format`.
 const A = "apps/marketing/src";
 const LINK = (...names) =>
-  `import { ${names.join(", ")} } from "@skillsite/ui/primitives/link";\n`;
+  `import { ${names.join(", ")} } from "@knotum/ui/primitives/link";\n`;
 
 export const REPLACEMENTS = [
   // Footer: FooterLink (the same rule) becomes TextLink; legal and social links.
   [
     `${A}/components/layout/footer.tsx`,
-    'import { Logo } from "@skillsite/ui/shell/logo";\n',
-    'import { TextLink } from "@skillsite/ui/primitives/link";\nimport { Logo } from "@skillsite/ui/shell/logo";\n',
+    'import { Logo } from "@knotum/ui/shell/logo";\n',
+    'import { TextLink } from "@knotum/ui/primitives/link";\nimport { Logo } from "@knotum/ui/shell/logo";\n',
     1,
   ],
   [
@@ -9864,8 +9859,8 @@ function FooterLink({
   [`${A}/app/termin/page.tsx`, 'import Link from "next/link";\n\n', "", 1],
   [
     `${A}/app/termin/page.tsx`,
-    'import { PageHeader } from "@skillsite/ui/layout/page-header";\n',
-    'import { PageHeader } from "@skillsite/ui/layout/page-header";\n' +
+    'import { PageHeader } from "@knotum/ui/layout/page-header";\n',
+    'import { PageHeader } from "@knotum/ui/layout/page-header";\n' +
       LINK("ArrowLink"),
     1,
   ],
@@ -9894,8 +9889,8 @@ function FooterLink({
   [`${A}/app/zahlung/page.tsx`, 'import Link from "next/link";\n', "", 1],
   [
     `${A}/app/zahlung/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
-    'import { Button } from "@skillsite/ui/primitives/button";\n' +
+    'import { Button } from "@knotum/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n' +
       LINK("TextLink"),
     1,
   ],
@@ -9913,8 +9908,8 @@ function FooterLink({
   // Mobile menu: the rows.
   [
     `${A}/components/layout/navbar.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
-    'import { Button } from "@skillsite/ui/primitives/button";\n' +
+    'import { Button } from "@knotum/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n' +
       LINK("NavLink"),
     1,
   ],
@@ -9973,7 +9968,7 @@ function FooterLink({
   // Legal pages: the section nav and every InlineLink that is not a route.
   [
     `${A}/components/docs/doc-section-nav.tsx`,
-    'import { cn } from "@skillsite/ui/utils/cn";\n',
+    'import { cn } from "@knotum/ui/utils/cn";\n',
     LINK("NavLink"),
     1,
   ],
@@ -10004,8 +9999,8 @@ function FooterLink({
     return [
       [
         `${A}/app/${page}/page.tsx`,
-        'import { InlineLink, ProseP } from "@skillsite/ui/typography/prose";\n',
-        'import { ProseP } from "@skillsite/ui/typography/prose";\n' +
+        'import { InlineLink, ProseP } from "@knotum/ui/typography/prose";\n',
+        'import { ProseP } from "@knotum/ui/typography/prose";\n' +
           LINK("TextLink"),
         1,
       ],
@@ -10015,8 +10010,8 @@ function FooterLink({
   }),
   [
     `${A}/app/agb/page.tsx`,
-    'import { InlineLink, ProseP } from "@skillsite/ui/typography/prose";\n',
-    'import { InlineLink, ProseP } from "@skillsite/ui/typography/prose";\n' +
+    'import { InlineLink, ProseP } from "@knotum/ui/typography/prose";\n',
+    'import { InlineLink, ProseP } from "@knotum/ui/typography/prose";\n' +
       LINK("TextLink"),
     1,
   ],
@@ -10044,8 +10039,8 @@ function FooterLink({
   // Buttons that open another site: the anchor follows the rule.
   [
     `${A}/app/online-lernen/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
-    'import { Button } from "@skillsite/ui/primitives/button";\n' +
+    'import { Button } from "@knotum/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n' +
       LINK("SmartLink"),
     1,
   ],
@@ -10058,8 +10053,8 @@ function FooterLink({
   [`${A}/app/online-lernen/page.tsx`, "</a>", "</SmartLink>", 2],
   [
     `${A}/app/preise/page.tsx`,
-    'import { Button } from "@skillsite/ui/primitives/button";\n',
-    'import { Button } from "@skillsite/ui/primitives/button";\n' +
+    'import { Button } from "@knotum/ui/primitives/button";\n',
+    'import { Button } from "@knotum/ui/primitives/button";\n' +
       LINK("SmartLink"),
     1,
   ],
@@ -10202,7 +10197,7 @@ offsets"; in `packages/ui/src/typography/typography.test.tsx`, remove `"InlineLi
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run src/typography
+cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run src/typography
 cd "$WORKTREE" && just build && cd apps/marketing && pnpm exec playwright test -g "navigates without a page load"
 ```
 
@@ -10218,14 +10213,14 @@ Expected: FAIL - the two export-list tests (`InlineLink` is still exported); the
 // The "(html)" entries are the expected server-HTML change (expect-html.mjs).
 const A = "apps/marketing/src";
 const LINK = (...names) =>
-  `import { ${names.join(", ")} } from "@skillsite/ui/primitives/link";\n`;
+  `import { ${names.join(", ")} } from "@knotum/ui/primitives/link";\n`;
 
 export const REPLACEMENTS = [
   // /agb: "Preisübersicht" is a route.
   [
     `${A}/app/agb/page.tsx`,
-    'import { InlineLink, ProseP } from "@skillsite/ui/typography/prose";\n',
-    'import { ProseP } from "@skillsite/ui/typography/prose";\n',
+    'import { InlineLink, ProseP } from "@knotum/ui/typography/prose";\n',
+    'import { ProseP } from "@knotum/ui/typography/prose";\n',
     1,
   ],
   [
@@ -10242,7 +10237,7 @@ export const REPLACEMENTS = [
   // Booking form: "AGB" and "Datenschutzerklärung" are routes.
   [
     `${A}/components/booking/booking-form.tsx`,
-    'import { InlineLink } from "@skillsite/ui/typography/prose";\n',
+    'import { InlineLink } from "@knotum/ui/typography/prose";\n',
     LINK("TextLink"),
     1,
   ],
@@ -10262,15 +10257,15 @@ export const REPLACEMENTS = [
   // Legal pages: the provider links and the link list.
   [
     `${A}/components/docs/doc-components.tsx`,
-    'import { InfoRow } from "@skillsite/ui/primitives/info-row";\n',
-    'import { InfoRow } from "@skillsite/ui/primitives/info-row";\n' +
+    'import { InfoRow } from "@knotum/ui/primitives/info-row";\n',
+    'import { InfoRow } from "@knotum/ui/primitives/info-row";\n' +
       LINK("SmartLink", "TextLink"),
     1,
   ],
   [
     `${A}/components/docs/doc-components.tsx`,
-    'import { InlineLink, ProseH2, ProseH3 } from "@skillsite/ui/typography/prose";\n',
-    'import { ProseH2, ProseH3 } from "@skillsite/ui/typography/prose";\n',
+    'import { InlineLink, ProseH2, ProseH3 } from "@knotum/ui/typography/prose";\n',
+    'import { ProseH2, ProseH3 } from "@knotum/ui/typography/prose";\n',
     1,
   ],
   [
@@ -10317,9 +10312,8 @@ export const REPLACEMENTS = [
   // /kontakt: the WhatsApp card.
   [
     `${A}/app/kontakt/page.tsx`,
-    'import { Card } from "@skillsite/ui/primitives/card";\n',
-    'import { Card } from "@skillsite/ui/primitives/card";\n' +
-      LINK("SmartLink"),
+    'import { Card } from "@knotum/ui/primitives/card";\n',
+    'import { Card } from "@knotum/ui/primitives/card";\n' + LINK("SmartLink"),
     1,
   ],
   [
@@ -10383,7 +10377,7 @@ export function InlineLink({
 ```bash
 source <scratch>/toolkit.sh
 cd "$WORKTREE" && node "$SCRATCH/apply-map.mjs" "$SCRATCH/c6g-map.mjs" && pnpm format && just static-checks
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run
 grep -rnE 'InlineLink|target="_blank"|rel="' "$WORKTREE/apps/marketing/src" "$WORKTREE/packages/ui/src" | grep -v 'manifest.ts'
 ```
 
@@ -10543,7 +10537,7 @@ test("a control's own state wins over the Field's", () => {
 });
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/forms/field`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/forms/field`.
 Expected: FAIL - 2 of the 4 tests ("description and error are announced ...", "required marks the control ...").
 
 - [ ] **Step 3: The slots.** Replace `packages/ui/src/forms/field.tsx` with:
@@ -10679,7 +10673,7 @@ export function Textarea({
 }
 ```
 
-Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm format && pnpm --filter @skillsite/ui exec vitest run`.
+Run `source <scratch>/toolkit.sh; cd "$WORKTREE" && pnpm format && pnpm --filter @knotum/ui exec vitest run`.
 Expected: PASS, 19 files / 94 tests.
 
 - [ ] **Step 4: Tick the C6 box.** In `docs/specs/foundation-refactor.md`, tick C6's acceptance criterion ("No
@@ -10761,7 +10755,7 @@ thrown away after the maintainer's choice.
   (`../../primitives/button`), `cn` (`../../utils/cn`), the tokens `z-overlay`, `z-dropdown`, `shadow-card`,
   `shadow-focus`, `bg-coral-gradient`, `text-card-title`, `text-body`, `text-small`, `text-caption`, `ease-flow`,
   `duration-quick`/`duration-base`, `animate-rise`/`animate-fade`, and the Storybook workbench
-  (`pnpm --filter @skillsite/ui build-storybook`).
+  (`pnpm --filter @knotum/ui build-storybook`).
 - Produces: nothing any task imports. The output is the PR body: a comparison table (criteria x library, measured
   values), a recommendation with reasons, and the statement "The maintainer chooses (gate C7); C8 follows the
   choice." The spec's C7 box and the _Decisions_ row are written only after the maintainer has chosen, in the docs
@@ -10851,7 +10845,7 @@ cat >> <scratch>/toolkit.sh <<'EOF'
 # Stops the port first, so a server from an earlier build never answers.
 serve_storybook() {
   kill $(lsof -ti tcp:6106) 2>/dev/null; sleep 1
-  (cd "$WORKTREE" && pnpm --filter @skillsite/ui build-storybook > "$SCRATCH/storybook-build.log" 2>&1) ||
+  (cd "$WORKTREE" && pnpm --filter @knotum/ui build-storybook > "$SCRATCH/storybook-build.log" 2>&1) ||
     { tail -20 "$SCRATCH/storybook-build.log"; return 1; }
   (python3 -m http.server 6106 -d "$WORKTREE/packages/ui/storybook-static" > "$SCRATCH/storybook-6106.log" 2>&1 &)
   until curl -sf localhost:6106/index.json > /dev/null; do sleep 1; done
@@ -10868,12 +10862,12 @@ Expected: `943fb6e refactor(ui): name every design value as a token` (or the C3 
 then), and the story count `6` (on 943fb6e). If `serve_storybook` does not return within a minute, read
 `$SCRATCH/storybook-build.log`.
 
-- [ ] **Step 2: Add the libraries and the measurement tools** - devDependencies of `@skillsite/ui` on this branch
+- [ ] **Step 2: Add the libraries and the measurement tools** - devDependencies of `@knotum/ui` on this branch
       only (nothing here ships):
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm add -D --filter @skillsite/ui \
+cd "$WORKTREE" && pnpm add -D --filter @knotum/ui \
   @radix-ui/react-dialog@1.1.23 @radix-ui/react-dropdown-menu@2.1.24 @radix-ui/react-popover@1.1.23 \
   @radix-ui/react-radio-group@1.4.7 cmdk@1.1.1 react-day-picker@10.0.1 date-fns@4.4.0 \
   react-aria-components@1.21.1 axe-core@4.13.0 esbuild@0.28.2
@@ -11621,7 +11615,7 @@ Run the export-map test to see the spike modules counted as public API:
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/exports.test.ts
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/exports.test.ts
 ```
 
 Expected: FAIL in "every module is exported, and only modules are", listing the 13 modules under `./src/spike/`
@@ -11647,8 +11641,8 @@ const SKIP =
 
 ```bash
 source <scratch>/toolkit.sh
-cd "$WORKTREE" && pnpm --filter @skillsite/ui exec vitest run src/exports.test.ts && just ratchet
-cd "$WORKTREE" && pnpm --filter @skillsite/ui typecheck && pnpm --filter @skillsite/ui lint
+cd "$WORKTREE" && pnpm --filter @knotum/ui exec vitest run src/exports.test.ts && just ratchet
+cd "$WORKTREE" && pnpm --filter @knotum/ui typecheck && pnpm --filter @knotum/ui lint
 serve_storybook && curl -s localhost:6106/index.json | grep -o 'spike-[a-z-]*--[a-z-]*' | sort -u
 ```
 
@@ -12531,7 +12525,7 @@ reaches `main`, close the spike PR without merging; its branch may then be delet
 ## After the gate
 
 **Decision recorded, 2026-10-21:** the maintainer chose **Radix Primitives**, with **React DayPicker** for the
-calendar grid (spec V14), after reviewing [#167](https://github.com/nachhilfe-leon-weimann/skillsite/pull/167).
+calendar grid (spec V14), after reviewing [#167](https://github.com/knotum/site/pull/167).
 The C7 choice box is checked; no C8 implementation or manual acceptance is claimed. The spike's unperformed
 VoiceOver pass remains explicitly unverified. Close #167 without merging after this documentation reaches `main`;
 do not carry experiment code or its exclusions into production.

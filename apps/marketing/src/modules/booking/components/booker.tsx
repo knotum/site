@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { Card } from "@skillsite/ui/primitives/card";
-import { AnimatedHeight } from "@skillsite/ui/motion/animated-height";
+import { Card } from "@knotum/ui/primitives/card";
+import { AnimatedHeight } from "@knotum/ui/motion/animated-height";
 import { BookerAside } from "./booker-aside";
 import { BookingForm } from "./booking-form";
 import { BookingResult } from "./booking-result";

@@ -33,8 +33,8 @@ const token = z.string().check(
 
 /** The variables the portal reads; every other variable is dropped. */
 const serverEnvSchema = z.object({
-  /** SkillForge's origin, without `/api/v1` (admin helper spec, SS3). */
-  SKILLFORGE_API_URL: optional(
+  /** The knotum API's origin, without `/api/v1` (admin helper spec, SS3). */
+  KNOTUM_API_URL: optional(
     z.string().check(
       z.regex(/^https?:\/\/[^\s/?#]+\/?$/, {
         error:
@@ -42,22 +42,22 @@ const serverEnvSchema = z.object({
       }),
     ),
   ),
-  /** The portal's client ID at SkillForge. */
-  SKILLFORGE_CLIENT_ID: optional(token),
-  /** The portal's client secret at SkillForge; never logged, never sent to the browser. */
-  SKILLFORGE_CLIENT_SECRET: optional(token),
+  /** The portal's client ID at the knotum API. */
+  KNOTUM_API_CLIENT_ID: optional(token),
+  /** The portal's client secret at the knotum API; never logged, never sent to the browser. */
+  KNOTUM_API_CLIENT_SECRET: optional(token),
 });
 
-const SKILLFORGE_VARIABLES = [
-  "SKILLFORGE_API_URL",
-  "SKILLFORGE_CLIENT_ID",
-  "SKILLFORGE_CLIENT_SECRET",
+const KNOTUM_API_VARIABLES = [
+  "KNOTUM_API_URL",
+  "KNOTUM_API_CLIENT_ID",
+  "KNOTUM_API_CLIENT_SECRET",
 ] as const;
 
 export type ServerEnv = {
-  SKILLFORGE_API_URL?: string;
-  SKILLFORGE_CLIENT_ID?: string;
-  SKILLFORGE_CLIENT_SECRET?: string;
+  KNOTUM_API_URL?: string;
+  KNOTUM_API_CLIENT_ID?: string;
+  KNOTUM_API_CLIENT_SECRET?: string;
 };
 
 function malformed(issues: readonly z.core.$ZodIssue[]): EnvError {
@@ -73,7 +73,7 @@ function malformed(issues: readonly z.core.$ZodIssue[]): EnvError {
 
 /**
  * Parse the runtime variables. Throws `EnvError` naming the variable and its
- * rule, never the value. The SkillForge connection is all three variables or
+ * rule, never the value. The knotum API connection is all three variables or
  * none: none runs the portal unconfigured, part of them is a mistake.
  */
 export function parseServerEnv(
@@ -81,7 +81,7 @@ export function parseServerEnv(
 ): ServerEnv {
   const result = serverEnvSchema.safeParse(
     Object.fromEntries(
-      SKILLFORGE_VARIABLES.map((name) => [name, source[name]]),
+      KNOTUM_API_VARIABLES.map((name) => [name, source[name]]),
     ),
   );
   if (!result.success) throw malformed(result.error.issues);
@@ -90,11 +90,11 @@ export function parseServerEnv(
   const env: ServerEnv = Object.fromEntries(
     Object.entries(result.data).filter(([, value]) => value !== undefined),
   );
-  const present = SKILLFORGE_VARIABLES.filter((name) => name in env);
-  if (present.length > 0 && present.length < SKILLFORGE_VARIABLES.length) {
-    const missing = SKILLFORGE_VARIABLES.filter((name) => !(name in env));
+  const present = KNOTUM_API_VARIABLES.filter((name) => name in env);
+  if (present.length > 0 && present.length < KNOTUM_API_VARIABLES.length) {
+    const missing = KNOTUM_API_VARIABLES.filter((name) => !(name in env));
     throw new EnvError(
-      `${missing.join(", ")} missing: set SKILLFORGE_API_URL, SKILLFORGE_CLIENT_ID and SKILLFORGE_CLIENT_SECRET together, or none of them to run the portal unconfigured.`,
+      `${missing.join(", ")} missing: set KNOTUM_API_URL, KNOTUM_API_CLIENT_ID and KNOTUM_API_CLIENT_SECRET together, or none of them to run the portal unconfigured.`,
     );
   }
   return env;

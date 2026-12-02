@@ -1,5 +1,5 @@
 {
-  "extends": "@skillsite/config/typescript/base.json",
+  "extends": "@knotum/config/typescript/base.json",
   "compilerOptions": {
     "types": ["node"]
   },

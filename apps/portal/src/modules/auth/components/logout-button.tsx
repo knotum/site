@@ -1,4 +1,4 @@
-import { Button } from "@skillsite/ui/primitives/button";
+import { Button } from "@knotum/ui/primitives/button";
 import { logoutButton } from "@/content/login";
 
 import { logout } from "../server/actions";

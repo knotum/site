@@ -2,9 +2,9 @@
 
 import { useActionState, useState } from "react";
 
-import { Field, Input } from "@skillsite/ui/forms/field";
-import { Button } from "@skillsite/ui/primitives/button";
-import { Text } from "@skillsite/ui/typography/text";
+import { Field, Input } from "@knotum/ui/forms/field";
+import { Button } from "@knotum/ui/primitives/button";
+import { Text } from "@knotum/ui/typography/text";
 import { loginForm } from "@/content/login";
 
 import { login } from "../server/actions";

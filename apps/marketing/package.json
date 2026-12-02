@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/marketing",
+  "name": "@knotum/marketing",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

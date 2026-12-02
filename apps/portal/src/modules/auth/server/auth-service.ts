@@ -14,11 +14,11 @@ import {
   type ServiceTokenCache,
 } from "./service-token";
 import type { SessionStore } from "./session-store";
-import type { CallFailure, SkillforgeAuthApi, TokenSet } from "./skillforge";
+import type { CallFailure, KnotumApiAuthApi, TokenSet } from "./knotum-api";
 import type { LoginThrottle } from "./throttle";
 
 /**
- * The BFF's auth logic, following SkillForge's BFF contract: login, the session on every request (refresh, idle
+ * The BFF's auth logic, following the knotum API's BFF contract: login, the session on every request (refresh, idle
  * and absolute expiry, the admin gate) and logout. Framework-free: the Next glue (`session.ts`, `actions.ts`) reads
  * and writes the cookie, this module only sees session IDs. Every dependency is passed in, so tests drive it with a
  * fetch stub and a clock of their own.
@@ -34,7 +34,7 @@ export type AuthState = {
 };
 
 export type AuthDeps = AuthState & {
-  api: SkillforgeAuthApi;
+  api: KnotumApiAuthApi;
   now?: () => number;
   newSessionId?: () => string;
   log?: AuthLog;
@@ -59,7 +59,7 @@ export type AuthService = {
   logout(sessionId: string): Promise<void>;
 };
 
-/** SkillForge's limits on the password grant's fields. */
+/** The knotum API's limits on the password grant's fields. */
 const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 128;
 
@@ -75,7 +75,7 @@ function cause(failure: CallFailure): Record<string, unknown> {
     : { cause: failure.error };
 }
 
-/** A form value within SkillForge's limits; `trim` for the e-mail, never for a password. */
+/** A form value within the knotum API's limits; `trim` for the e-mail, never for a password. */
 function credential(
   value: unknown,
   maxLength: number,
@@ -88,13 +88,13 @@ function credential(
     : null;
 }
 
-/** SkillForge refused the portal's client, not the person: the codes that say nothing about the credentials. */
+/** knotum API refused the portal's client, not the person: the codes that say nothing about the credentials. */
 const CLIENT_FAULTS = new Set(["invalid_client", "unauthorized_client"]);
 
 /**
- * Whether a failed password grant says nothing about the person's input: SkillForge unreachable, its answer broken,
+ * Whether a failed password grant says nothing about the person's input: the knotum API unreachable, its answer broken,
  * or the portal's client refused. Only these are forgiven by the throttle; every other refusal counts, including
- * `invalid_scope`, which SkillForge answers only after it verified the password.
+ * `invalid_scope`, which the knotum API answers only after it verified the password.
  */
 function notTheUsers(failure: CallFailure): boolean {
   return (
@@ -114,7 +114,7 @@ export function createAuthService({
   newSessionId: nextSessionId = newSessionId,
   log = logAuth,
 }: AuthDeps): AuthService {
-  /** Ends a SkillForge session with the portal's own token; a failure is logged, never thrown. */
+  /** Ends a knotum API session with the portal's own token; a failure is logged, never thrown. */
   async function revoke(
     refreshToken: string,
     userId: string | null,
@@ -127,7 +127,7 @@ export function createAuthService({
       }
       const result = await api.revoke(refreshToken, token);
       if (result.ok) return true;
-      // A cached token SkillForge no longer accepts (a restart with a new key): fetch a new one, once.
+      // A cached token the knotum API no longer accepts (a restart with a new key): fetch a new one, once.
       if (result.error === "rejected" && result.status === 401) {
         invalidateServiceToken(serviceTokenCache);
         if (attempt === 0) continue;
@@ -155,7 +155,7 @@ export function createAuthService({
     let current = session;
     const refreshing = needsRefresh(session, now());
     if (refreshing) {
-      // Before the call: the session's end is computed from a time no later than SkillForge's.
+      // Before the call: the session's end is computed from a time no later than the knotum API's.
       const at = now();
       const result = await api.refreshGrant(session.refreshToken);
       if (!result.ok) {
@@ -164,7 +164,7 @@ export function createAuthService({
           return end(session, "invalid_grant");
         }
         if (result.error === "invalid_response") {
-          // SkillForge may have rotated the token, but the answer cannot be trusted: fail closed.
+          // knotum API may have rotated the token, but the answer cannot be trusted: fail closed.
           return end(session, "invalid_response");
         }
         // A network error keeps the session (admin helper spec, SS3).
@@ -252,7 +252,7 @@ export function createAuthService({
         return { ok: false, failure: "invalid_credentials" };
       }
 
-      // Before the call: the session's end is computed from a time no later than SkillForge's.
+      // Before the call: the session's end is computed from a time no later than the knotum API's.
       const at = now();
       const grant = await api.passwordGrant(username, secret);
       if (!grant.ok) {
@@ -261,7 +261,7 @@ export function createAuthService({
           return { ok: false, failure: "invalid_credentials" };
         }
         if (notTheUsers(grant)) {
-          // The credentials were not tested, or SkillForge refused the portal itself: the attempt does not count.
+          // The credentials were not tested, or the knotum API refused the portal itself: the attempt does not count.
           throttle.forgive(ticket);
           log("login_error", cause(grant));
           return {
@@ -302,7 +302,7 @@ export function createAuthService({
       }
       const { user_id: userId, party_id: partyId, roles } = me.me;
       if (!userId || !isAdmin(roles)) {
-        // AH-9: no portal session, and the SkillForge session it opened ends at once. The attempt still counts:
+        // AH-9: no portal session, and the knotum API session it opened ends at once. The attempt still counts:
         // a non-admin account must not be a way to reset the throttle.
         await revoke(refreshToken, userId);
         log("login_not_admin", { user_id: userId });
@@ -337,7 +337,7 @@ export function createAuthService({
       if (end) {
         store.delete(sessionId);
         log("session_ended", { user_id: session.userId, reason: end });
-        // An idle session's SkillForge session is still alive; one past its expiry is not.
+        // An idle session's knotum API session is still alive; one past its expiry is not.
         if (end === "idle") await revoke(session.refreshToken, session.userId);
         return { status: "ended" };
       }

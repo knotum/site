@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/api-client",
+  "name": "@knotum/api-client",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,7 +16,7 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "@types/node": "^26.6.6",
     "eslint": "^10.13.0",
     "typescript": "^7.0.2",

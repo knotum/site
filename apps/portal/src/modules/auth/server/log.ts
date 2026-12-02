@@ -1,7 +1,7 @@
 import { createLogger } from "@/lib/log";
 
 /**
- * The auth log: one line per outcome, `[auth] <outcome> {...}`. A person is named by SkillForge's `user_id` only;
+ * The auth log: one line per outcome, `[auth] <outcome> {...}`. A person is named by the knotum API's `user_id` only;
  * never a token, a password, an e-mail address or a client IP (admin helper spec, _Rules_).
  */
 export type AuthOutcome =
@@ -9,16 +9,16 @@ export type AuthOutcome =
   /** Wrong credentials, or a form without them; counts against the throttle. */
   | "login_failed"
   | "login_throttled"
-  /** The credentials were right, but the account is no admin (AH-9); its SkillForge session is revoked. */
+  /** The credentials were right, but the account is no admin (AH-9); its knotum API session is revoked. */
   | "login_not_admin"
-  /** SkillForge was unreachable or refused the portal's client; the credentials were not tested. */
+  /** knotum API was unreachable or refused the portal's client; the credentials were not tested. */
   | "login_error"
   | "refreshed"
-  /** A refresh did not go through; the session stays (SkillForge unreachable or refusing the client). */
+  /** A refresh did not go through; the session stays (the knotum API unreachable or refusing the client). */
   | "refresh_error"
   | "session_ended"
   | "logout"
-  /** A SkillForge session could not be revoked; the portal session ends anyway. */
+  /** A knotum API session could not be revoked; the portal session ends anyway. */
   | "revoke_failed";
 
 export const logAuth = createLogger<AuthOutcome>("auth", {

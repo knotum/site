@@ -126,7 +126,7 @@ jobs:
       - name: Resolve the Playwright version
         id: playwright
         if: env.FULL == 'true' || env.WEBSITE == 'true' || env.PORTAL == 'true' || env.UI == 'true'
-        run: echo "version=$(pnpm --filter @skillsite/marketing exec playwright --version | awk '{print $2}')" >> "${GITHUB_OUTPUT}"
+        run: echo "version=$(pnpm --filter @knotum/marketing exec playwright --version | awk '{print $2}')" >> "${GITHUB_OUTPUT}"
 
       - name: Cache the Playwright browser
         if: env.FULL == 'true' || env.WEBSITE == 'true' || env.PORTAL == 'true' || env.UI == 'true'
@@ -138,10 +138,10 @@ jobs:
       - name: Install the Playwright browser
         if: env.FULL == 'true' || env.WEBSITE == 'true' || env.PORTAL == 'true' || env.UI == 'true'
         run: |
-          pnpm --filter @skillsite/marketing exec playwright install --only-shell chromium
-          if ! pnpm --filter @skillsite/marketing exec node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"; then
+          pnpm --filter @knotum/marketing exec playwright install --only-shell chromium
+          if ! pnpm --filter @knotum/marketing exec node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"; then
             echo "::warning::Chromium does not launch; installing its system libraries."
-            pnpm --filter @skillsite/marketing exec playwright install-deps chromium
+            pnpm --filter @knotum/marketing exec playwright install-deps chromium
           fi
 
       # Full run.
@@ -160,19 +160,19 @@ jobs:
 
       - name: Lint and unit-test the website
         if: env.FULL != 'true' && env.WEBSITE == 'true'
-        run: pnpm turbo run lint test --filter=@skillsite/marketing
+        run: pnpm turbo run lint test --filter=@knotum/marketing
 
       - name: Lint and unit-test the portal
         if: env.FULL != 'true' && env.PORTAL == 'true'
-        run: pnpm turbo run lint test --filter=@skillsite/portal
+        run: pnpm turbo run lint test --filter=@knotum/portal
 
       - name: Lint, type-check and unit-test the API client
         if: env.FULL != 'true' && env.PORTAL == 'true'
-        run: pnpm turbo run lint typecheck test --filter=@skillsite/api-client
+        run: pnpm turbo run lint typecheck test --filter=@knotum/api-client
 
       - name: Lint, type-check and unit-test the UI package
         if: env.FULL != 'true' && env.UI == 'true'
-        run: pnpm turbo run lint typecheck test --filter=@skillsite/ui
+        run: pnpm turbo run lint typecheck test --filter=@knotum/ui
 
       - name: Run the design ratchet
         if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.PORTAL == 'true' || env.UI == 'true')
@@ -182,11 +182,11 @@ jobs:
       # `e2e` depends on `build` (turbo.json).
       - name: Build and smoke-test the website
         if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.UI == 'true')
-        run: pnpm turbo run e2e --filter=@skillsite/marketing
+        run: pnpm turbo run e2e --filter=@knotum/marketing
 
       - name: Build and smoke-test the portal
         if: env.FULL != 'true' && (env.PORTAL == 'true' || env.UI == 'true')
-        run: pnpm turbo run e2e --filter=@skillsite/portal
+        run: pnpm turbo run e2e --filter=@knotum/portal
 
       - name: Run the widget checks
         if: env.FULL != 'true' && env.UI == 'true'
