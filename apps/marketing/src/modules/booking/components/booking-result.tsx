@@ -4,11 +4,11 @@ import Link from "next/link";
 import type { Ref } from "react";
 import { CalendarX2, Check, Phone, Video } from "lucide-react";
 
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { InfoRow } from "@skillsite/ui/primitives/info-row";
-import { CenteredState } from "@skillsite/ui/layout/centered-state";
-import { Text } from "@skillsite/ui/typography/text";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { InfoRow } from "@knotum/ui/primitives/info-row";
+import { CenteredState } from "@knotum/ui/layout/centered-state";
+import { Text } from "@knotum/ui/typography/text";
 import { bookerText } from "@/content/booking";
 import { routes } from "@/lib/routes";
 import type { BookingEventKey } from "../model/config";

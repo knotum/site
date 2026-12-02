@@ -9,7 +9,7 @@ test.each(["layout.tsx", "global-error.tsx"])(
   "%s imports the brand fonts before the global stylesheet",
   (file) => {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
-    const fonts = source.indexOf('from "@skillsite/ui/shell/fonts";');
+    const fonts = source.indexOf('from "@knotum/ui/shell/fonts";');
     const globals = source.indexOf('import "./globals.css";');
     expect(fonts, "the fonts import").toBeGreaterThan(-1);
     expect(globals, "the globals.css import").toBeGreaterThan(-1);

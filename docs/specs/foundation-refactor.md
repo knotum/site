@@ -54,7 +54,7 @@ The site works and looks right, but the code underneath is not a system the port
 
 ## Goals
 
-1. **One UI system.** Every recurring pattern is a component in `@skillsite/ui` with a variant API; pages
+1. **One UI system.** Every recurring pattern is a component in `@knotum/ui` with a variant API; pages
    compose components instead of repeating class strings.
 2. **One type scale that works.** `cn` knows every theme utility; one typography API renders the scale as
    declared.
@@ -63,7 +63,7 @@ The site works and looks right, but the code underneath is not a system the port
    pages; shared UI lives in one package with explicit exports. The same convention serves the portal.
 5. **Nothing the visitor sees changes - except fixed bugs.** Pure refactors are pixel-identical; bug fixes land
    as their own `fix:` PRs that name the visible change.
-6. **Ready for the portal.** `@skillsite/ui` carries layout, shell, primitives and accessible widgets; the
+6. **Ready for the portal.** `@knotum/ui` carries layout, shell, primitives and accessible widgets; the
    portal starts from conventions, not from a copy of the marketing app.
 7. **Ready for agents.** A versioned spec, a root `CLAUDE.md`, a test runner that understands the codebase,
    and a ratchet that keeps the design system enforced.
@@ -83,7 +83,7 @@ The site works and looks right, but the code underneath is not a system the port
 - **Visual-regression or screenshot tooling.** The maintainer checks the look by hand (decision E-12); the July
   decision against visual regression, git hooks, coverage gates and Renovate stands.
 - **Tailwind class sorting** in Prettier (decision V2).
-- **A package split** of `@skillsite/ui` and **a domain move** of the marketing site.
+- **A package split** of `@knotum/ui` and **a domain move** of the marketing site.
 
 ## Decisions
 
@@ -97,8 +97,8 @@ Decided by the maintainer; nothing here is reopened by an implementing agent.
 | **E-03** | Marketing structure is a **hybrid**: only real business domains become modules (`modules/booking`, `modules/payment`), with the portal's convention; everything else stays pages + sections.                                 | 2026-09-25                     |
 | **E-04** | Module shape for both apps: `modules/<domain>/{components/, server/, model/, index.ts, server.ts}` (see _Target shape_).                                                                                                     | 2026-09-25                     |
 | **E-05** | One-off page blocks live next to their route in `app/<route>/_components/`; `components/sections` holds blocks with two or more users.                                                                                       | 2026-09-25                     |
-| **E-06** | All domain-free layout and shell parts move to `@skillsite/ui` now: container, section, page header, status page, theme provider, fonts, theme toggle, logo.                                                                 | 2026-09-25                     |
-| **E-07** | `@skillsite/ui` is grouped into folders with an explicit export map (`@skillsite/ui/<group>/<name>`); stories are not exported; one package.                                                                                 | 2026-09-25                     |
+| **E-06** | All domain-free layout and shell parts move to `@knotum/ui` now: container, section, page header, status page, theme provider, fonts, theme toggle, logo.                                                                    | 2026-09-25                     |
+| **E-07** | `@knotum/ui` is grouped into folders with an explicit export map (`@knotum/ui/<group>/<name>`); stories are not exported; one package.                                                                                       | 2026-09-25                     |
 | **E-08** | Variants are named by role, not colour: `variant: primary \| secondary \| inverse \| outline \| ghost`, `tone: default \| muted \| inverse \| accent`. Renamed by codemod together with the CVA switch.                      | 2026-09-25                     |
 | **E-09** | Also treated as bugs: missing `cursor-pointer` on raw buttons, keyboard/screen-reader behaviour (focus trap, Escape and focus return, arrow keys, names, `aria-current`), the anchor scroll offset, the metadata deviations. | 2026-09-25                     |
 | **E-10** | A design pass follows the refactor, before the portal (phase E).                                                                                                                                                             | 2026-09-25                     |
@@ -108,9 +108,9 @@ Decided by the maintainer; nothing here is reopened by an implementing agent.
 | **E-14** | Specs live versioned in `docs/specs/` (this file), task plans in `docs/plans/`, conventions in the root `AGENTS.md` (`CLAUDE.md` = `@AGENTS.md`); `docs/ref/` stays private.                                                 | 2026-09-25, amended 2026-11-03 |
 | **E-15** | Next's generated agent files are switched off (`agentRules: false`); the root `AGENTS.md` is the only anchor.                                                                                                                | 2026-09-25, amended 2026-11-03 |
 | **E-16** | Agents push feature branches and open PRs (dependent ones as a GitHub stack); **the maintainer merges**. Commits carry **no** `Co-Authored-By` trailer.                                                                      | 2026-09-25                     |
-| **E-17** | Execution: an orchestrator session hands independent slices to parallel, worktree-isolated agents; one PR per slice; slices that touch the same `@skillsite/ui` files run in sequence.                                       | 2026-09-25                     |
+| **E-17** | Execution: an orchestrator session hands independent slices to parallel, worktree-isolated agents; one PR per slice; slices that touch the same `@knotum/ui` files run in sequence.                                          | 2026-09-25                     |
 | **E-21** | Accessible widgets: a time-boxed spike (Radix Primitives vs React Aria Components) first; the maintainer picks (gate C7).                                                                                                    | 2026-09-25                     |
-| **E-02** | Portal decisions other than E-21 are taken in the portal spec (phase F), against SkillForge as it is then.                                                                                                                   | 2026-09-25                     |
+| **E-02** | Portal decisions other than E-21 are taken in the portal spec (phase F), against the knotum API as it is then.                                                                                                               | 2026-09-25                     |
 | **S**    | Security follow-ups of the booking action: backlog, no date.                                                                                                                                                                 | 2026-09-25                     |
 | **V1**   | This spec is the decision record; no ADRs for the arc.                                                                                                                                                                       | 2026-09-25                     |
 | **V2**   | Prettier without Tailwind class sorting (sorting can change which conflicting class `twMerge` keeps).                                                                                                                        | 2026-09-25                     |
@@ -132,7 +132,7 @@ Earlier decisions this spec relies on (unchanged):
 - **July 2026, "Quality: standard + workbench":** Prettier, hardened tsconfig (done), Vitest (unit in node +
   components in jsdom), MSW, Playwright smoke, CI expansion, Storybook, CVA + `@radix-ui/react-slot`.
   Explicitly **not**: git hooks, coverage gates, visual regression, Renovate.
-- **July 2026:** delete the consent subsystem (Umami is cookieless). `@skillsite/ui` holds only domain-free
+- **July 2026:** delete the consent subsystem (Umami is cookieless). `@knotum/ui` holds only domain-free
   code. No Tailwind preset: `theme.css` is the preset (PR #92).
 - **June 2026:** build pages through the component API and the type scale, no hand-tuned clamps or magic numbers;
   texts live in `content/*.ts`; code, comments and identifiers in English, visible content in German.
@@ -186,7 +186,7 @@ packages/ui/
     motion/                   reveal, count-up, animated-check-mark, animated-height, collapsible
     hooks/
     utils/                    cn (configured twMerge), stat-number (German stat numbers)
-  package.json                explicit exports: @skillsite/ui/<group>/<name>, @skillsite/ui/styles/*
+  package.json                explicit exports: @knotum/ui/<group>/<name>, @knotum/ui/styles/*
 ```
 
 **Module rules.** Outside a module, import only from `modules/<domain>` (the `index.ts`) or
@@ -199,7 +199,7 @@ Modules do not import each other's internals. Inside a module, the client-safe p
 
 **Where things go.** Domain logic -> its module. A block used by one page -> `app/<route>/_components/`. A block
 used by several pages -> `components/sections`. Anything domain-free that a second app could use ->
-`@skillsite/ui`. Visible text -> `content/*.ts`; legal prose -> JSX in `content/legal/*.tsx` (V7).
+`@knotum/ui`. Visible text -> `content/*.ts`; legal prose -> JSX in `content/legal/*.tsx` (V7).
 
 **Tokens.** Three layers: raw values on `:root` (with dark overrides under `[data-theme="dark"]`) -> semantic
 roles (`accent`, `inverse`, `on-accent`, `on-inverse`, ...) -> Tailwind utilities via `@theme`. Existing
@@ -221,8 +221,8 @@ Each slice is one PR. _Check_ is what the maintainer looks at before merging.
 
 **A1 - Agent anchor.**
 
-- _Technique:_ root `CLAUDE.md` in the SkillForge style (commands, layout, conventions, traps) with the
-  conventions of this spec: module rules, `@skillsite/ui` public API, token layers, variant names, the refactor
+- _Technique:_ root `CLAUDE.md` in the knotum API style (commands, layout, conventions, traps) with the
+  conventions of this spec: module rules, `@knotum/ui` public API, token layers, variant names, the refactor
   rules, commit/PR rules (no trailer, the maintainer merges), language. Traps section: bulk edits over German content only
   with UTF-8-safe tools (`perl -CSD`); delete `.next` before `dev` when CSS looks stale; Tailwind v4
   `translate`/`scale` are separate properties and need `transition-[translate]` etc.; next-themes
@@ -237,7 +237,7 @@ Each slice is one PR. _Check_ is what the maintainer looks at before merging.
 
 - _Technique:_ remove `components/consent/*`, `providers/consent-provider.tsx`, `lib/consent.ts`, the
   `ConsentProvider` wrapper in the root layout and the commented-out references (footer). `Dialog` and `Switch`
-  stay in `@skillsite/ui`.
+  stay in `@knotum/ui`.
 - _Check:_ all pages render as before; the footer looks unchanged.
 - _Acceptance criteria:_
   - [x] `rg -il consent apps/marketing/src` lists only the booking form (its early-performance consent) and the
@@ -338,7 +338,7 @@ Each slice is one PR. _Check_ is what the maintainer looks at before merging.
   its tooltip stay); the navbar platform disclosure drops `aria-haspopup`.
 - _Check:_ keyboard pass through navbar and mobile menu; nothing looks different.
 
-### Phase C - Design system in `@skillsite/ui`
+### Phase C - Design system in `@knotum/ui`
 
 **C1 - Groups and explicit exports.** _(move only)_
 
@@ -350,7 +350,7 @@ Each slice is one PR. _Check_ is what the maintainer looks at before merging.
 
 **C2 - CVA, Slot and role names.** _(E-08)_
 
-- _Technique:_ `class-variance-authority` and `@radix-ui/react-slot` in `@skillsite/ui`. `Button` gets `asChild`
+- _Technique:_ `class-variance-authority` and `@radix-ui/react-slot` in `@knotum/ui`. `Button` gets `asChild`
   and replaces `LinkButton`/`buttonClasses`. Codemod the names: `Button` `primary`->`primary`,
   `navy`->`secondary`, `white`->`inverse`, `outline`->`outline`, `ghost`->`ghost`; `Tag` `coral`->`accent`,
   `navy`->`inverse`, `outline`->`outline`; `Logo onDark` -> `tone="inverse"`; `Text`/`Heading` tones follow the
@@ -411,7 +411,7 @@ Each slice is one PR. _Check_ is what the maintainer looks at before merging.
 - _Acceptance criteria:_
   - [x] The maintainer has chosen; Radix Primitives plus React DayPicker are recorded in V14.
 
-The comparison remains in [#167](https://github.com/nachhilfe-leon-weimann/skillsite/pull/167). Close that
+The comparison remains in [#167](https://github.com/knotum/site/pull/167). Close that
 draft without merging once the decision documentation reaches `main`; its experiment code is discarded.
 The missing VoiceOver comparison is an evidence gap, not a failed or completed test. C8 still requires a
 manual pass on the chosen implementation.
@@ -508,15 +508,15 @@ manual pass on the chosen implementation.
 - Write the portal spec with the open portal decisions (start with real auth, views and route groups, #31,
   session store, data sources, domain, OpenAPI sourcing, status colours, typography density, analytics, 2.0.0).
 - Prerequisites known today (V9):
-  - SkillForge v0.5.0 (2026-09-25) ships the auth core (password login, refresh, revoke, `/auth/me`, invitation
+  - knotum API v0.5.0 (2026-09-25) ships the auth core (password login, refresh, revoke, `/auth/me`, invitation
     redeem) and a BFF contract; the July blocker of P4 is gone.
   - **Family login is the common case** (product requirement, 2026-09-25): usually one account per family, the parent's, which
     reaches the children through `PARENT_OF`/`PAYS_FOR`; features must not assume the logged-in person is the
     student; views revolve around a selected party.
-  - No self-signup (SkillForge ADR 0008) - #31 needs a new meaning or closing.
-  - Tokens stay on the server and skillsite uses no auth library, so the BFF needs a server-side session store
+  - No self-signup (knotum API ADR 0008) - #31 needs a new meaning or closing.
+  - Tokens stay on the server and knotum Site uses no auth library, so the BFF needs a server-side session store
     (tension with the July rule "no DB in Next").
-  - Open on the SkillForge side: #158 (password change, own sessions), #160 (`crm:write:own`), #161 (own
+  - Open on the knotum API side: #158 (password change, own sessions), #160 (`crm:write:own`), #161 (own
     relations and subjects), #163 (`Cache-Control: no-store` for secrets); no lessons/appointments/invoices yet.
 
 ## Timeline / phasing

@@ -10,8 +10,8 @@ import {
   DocSubSection,
 } from "@/components/docs/doc-components";
 import { ContactAddress } from "@/components/sections/contact-address";
-import { ProseP } from "@skillsite/ui/typography/prose";
-import { TextLink } from "@skillsite/ui/primitives/link";
+import { ProseP } from "@knotum/ui/typography/prose";
+import { TextLink } from "@knotum/ui/primitives/link";
 import {
   analyticsDomain,
   dataRecipientCategories,
@@ -25,8 +25,8 @@ import {
   privacySections,
   retentionItems,
   siteDomain,
-  skillBotDataItems,
-  skillForgeDataItems,
+  knotumBotDataItems,
+  knotumApiDataItems,
   supervisoryAuthority,
   umamiCollectedData,
   userRights,
@@ -37,12 +37,12 @@ export const privacyPage = {
   metadata: {
     title: "Datenschutz",
     description:
-      "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.",
+      "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.",
   },
   hero: {
     badge: "Datenschutz nach DSGVO",
     title: <>Datenschutz&shy;erklärung</>,
-    lead: "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.",
+    lead: "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.",
     facts: {
       effectiveDate: "Stand",
       contact: "Kontakt",
@@ -100,7 +100,7 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
         <ProseP>
           Diese Datenschutzerklärung gilt für die Website {siteDomain}, für
           meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten
-          und betriebenen Anwendungen SkillForge und SkillBot.
+          und betriebenen Anwendungen knotum API und knotum Bot.
         </ProseP>
       </PrivacySection>
 
@@ -607,32 +607,32 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
           Anwendungen ein.
         </ProseP>
 
-        <DocSubSection title="SkillForge">
+        <DocSubSection title="knotum API">
           <ProseP>
-            SkillForge unterstützt mich bei der Verwaltung von Lernenden,
+            knotum API unterstützt mich bei der Verwaltung von Lernenden,
             Terminen und Unterricht. Verarbeitet werden insbesondere:
           </ProseP>
-          <DocList items={skillForgeDataItems} />
+          <DocList items={knotumApiDataItems} />
           <ProseP>
-            SkillForge und die zugehörige Datenbank (PostgreSQL) laufen auf
+            knotum API und die zugehörige Datenbank (PostgreSQL) laufen auf
             meinem eigenen virtuellen Server bei Hostinger in Frankfurt am Main;
             die Daten werden damit innerhalb der EU gespeichert. Der Zugriff auf
-            SkillForge läuft über Cloudflare, Sicherungen der Datenbank liegen
+            knotum API läuft über Cloudflare, Sicherungen der Datenbank liegen
             bei Cloudflare R2 in der EU (jeweils siehe{" "}
             <SectionRef id="hosting" />
             ).
           </ProseP>
         </DocSubSection>
 
-        <DocSubSection title="SkillBot (Discord-Bot)">
+        <DocSubSection title="knotum Bot (Discord-Bot)">
           <ProseP>
-            SkillBot ist ein Discord-Bot, der auf meinem Discord-Server
+            knotum Bot ist ein Discord-Bot, der auf meinem Discord-Server
             Funktionen zur Organisation des Unterrichts bereitstellt.
             Verarbeitet werden insbesondere:
           </ProseP>
-          <DocList items={skillBotDataItems} />
+          <DocList items={knotumBotDataItems} />
           <ProseP>
-            SkillBot läuft ebenfalls auf meinem eigenen virtuellen Server bei
+            knotum Bot läuft ebenfalls auf meinem eigenen virtuellen Server bei
             Hostinger in Frankfurt am Main. Seine Daten liegen in der dortigen
             Datenbank und werden wie die übrigen Daten gesichert (siehe{" "}
             <SectionRef id="hosting" />

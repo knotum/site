@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import {
+  AVAILABILITY_RATE_LIMIT,
   AvailabilityRateLimiter,
-  availabilityClientId,
   resolveAvailabilityDuration,
 } from "./availability-guard.ts";
+import { SWEEP_INTERVAL_MS } from "./sweeper.ts";
 
 test("duration accepts only the selected event's configured values", () => {
   const allowed = [45, 60, 90] as const;
@@ -34,28 +35,6 @@ test("fixed events accept only their default duration", () => {
   assert.equal(resolveAvailabilityDuration(null, 15, null), 15);
   assert.equal(resolveAvailabilityDuration("15", 15, null), 15);
   assert.equal(resolveAvailabilityDuration("60", 15, null), null);
-});
-
-test("client identity prefers the proxy chain and bounds the key", () => {
-  assert.equal(
-    availabilityClientId(
-      new Headers({
-        "x-forwarded-for": "203.0.113.4, 10.0.0.2",
-        "x-real-ip": "198.51.100.2",
-      }),
-    ),
-    "203.0.113.4",
-  );
-  assert.equal(
-    availabilityClientId(new Headers({ "x-real-ip": "198.51.100.2" })),
-    "198.51.100.2",
-  );
-  assert.equal(availabilityClientId(new Headers()), "unknown");
-  assert.equal(
-    availabilityClientId(new Headers({ "x-forwarded-for": "a".repeat(256) }))
-      .length,
-    128,
-  );
 });
 
 test("rate limiter blocks the next request and resets after the window", () => {
@@ -89,4 +68,43 @@ test("rate limiter keeps client memory within its configured cap", () => {
   assert.equal(limiter.trackedClients, 2);
   assert.deepEqual(limiter.check("first", 1), { ok: true });
   assert.equal(limiter.trackedClients, 2);
+});
+
+test("rate limiter forgets a client after its window without another request", () => {
+  vi.useFakeTimers();
+  try {
+    const limiter = new AvailabilityRateLimiter(AVAILABILITY_RATE_LIMIT);
+    limiter.check("client");
+    assert.equal(limiter.trackedClients, 1);
+
+    vi.advanceTimersByTime(AVAILABILITY_RATE_LIMIT.windowMs - 1);
+    assert.equal(limiter.trackedClients, 1);
+
+    // No further check(): only the sweep can forget it.
+    vi.advanceTimersByTime(1 + SWEEP_INTERVAL_MS);
+    assert.equal(limiter.trackedClients, 0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the sweep keeps a client that is still inside its window", () => {
+  vi.useFakeTimers();
+  try {
+    const windowMs = 3 * SWEEP_INTERVAL_MS;
+    const limiter = new AvailabilityRateLimiter({
+      ...AVAILABILITY_RATE_LIMIT,
+      windowMs,
+    });
+    limiter.check("client");
+
+    // Two sweeps run, the window is not over yet.
+    vi.advanceTimersByTime(2 * SWEEP_INTERVAL_MS);
+    assert.equal(limiter.trackedClients, 1);
+
+    vi.advanceTimersByTime(windowMs);
+    assert.equal(limiter.trackedClients, 0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

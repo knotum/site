@@ -46,8 +46,8 @@ export const privacySections = numberedSections([
   },
   {
     id: "eigene-software",
-    label: "SkillForge und SkillBot",
-    title: "Eigene Software: SkillForge und SkillBot",
+    label: "knotum API und knotum Bot",
+    title: "Eigene Software: knotum API und knotum Bot",
   },
   {
     id: "minderjaehrige",
@@ -117,7 +117,7 @@ export const hostingProviders = [
     shortName: "Hostinger",
     seat: "61 Lordou Vironos Str., 6023 Larnaca, Zypern",
     services:
-      "Virtueller Server (VPS) für diese Website, SkillForge, SkillBot und die Webanalyse Umami einschließlich der zugehörigen Datenbanken (PostgreSQL); Serverstandort Frankfurt am Main; wöchentliche Sicherung des gesamten Servers",
+      "Virtueller Server (VPS) für diese Website, knotum API, knotum Bot und die Webanalyse Umami einschließlich der zugehörigen Datenbanken (PostgreSQL); Serverstandort Frankfurt am Main; wöchentliche Sicherung des gesamten Servers",
     transferNote: `Die Daten werden innerhalb der EU gespeichert. Für den Fall, dass Hostinger im Einzelfall von außerhalb des EWR auf Daten zugreift (z. B. im Support), enthält der Vertrag die EU-Standardvertragsklauseln. ${dpaSentence(
       "Hostinger International Ltd.",
     )}`,
@@ -128,7 +128,7 @@ export const hostingProviders = [
     shortName: "Cloudflare",
     seat: "101 Townsend St., San Francisco, CA 94107, USA",
     services:
-      "DNS sowie vorgeschaltetes Netzwerk zur Auslieferung und zum Schutz vor Angriffen (Reverse Proxy, CDN) für diese Website, SkillForge und die Webanalyse Umami; außerdem Speicherung von Datensicherungen (Cloudflare R2, Speicherort EU)",
+      "DNS sowie vorgeschaltetes Netzwerk zur Auslieferung und zum Schutz vor Angriffen (Reverse Proxy, CDN) für diese Website, knotum API und die Webanalyse Umami; außerdem Speicherung von Datensicherungen (Cloudflare R2, Speicherort EU)",
     transferNote: `${dpaSentence(
       "Cloudflare, Inc.",
     )} Er ist Bestandteil der Cloudflare-Nutzungsbedingungen. Eine Verarbeitung in den USA und an weiteren Standorten des weltweiten Cloudflare-Netzwerks kann stattfinden. Die Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework (Art. 45 DSGVO), unter dem Cloudflare zertifiziert ist; für davon nicht erfasste Übermittlungen enthält der Vertrag die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Den Vertrag einschließlich der Standardvertragsklauseln veröffentlicht Cloudflare unter www.cloudflare.com/cloudflare-customer-dpa.`,
@@ -166,13 +166,13 @@ export const externalPlatformPrivacyLinks = [
   },
 ];
 
-export const skillForgeDataItems = [
+export const knotumApiDataItems = [
   "Stammdaten (Name, Kontaktdaten von Lernenden und Erziehungsberechtigten)",
   "Unterrichtsfächer, Termine und Unterrichtszeiten",
   "abrechnungsbezogene Daten",
 ];
 
-export const skillBotDataItems = [
+export const knotumBotDataItems = [
   "Discord-Benutzer-IDs und Benutzernamen",
   "Server- und Kanal-IDs",
   "Befehls- und Interaktionsdaten",
@@ -197,7 +197,7 @@ export const retentionItems = [
   "Buchungen kostenpflichtiger Stunden einschließlich der bestätigten AGB- und Widerrufshinweise: wie Vertragsdaten",
   "Nachhilfevereinbarung und Ihre Zustimmungs-E-Mail: bis zum Ende der regelmäßigen Verjährungsfrist (drei Jahre ab Ende des Jahres, in dem die Vereinbarung endet); soweit sie steuerlich relevante Unterlagen sind, im Rahmen der gesetzlichen Aufbewahrungsfristen (§ 147 AO)",
   "Vertrags- und Abrechnungsdaten: für die Dauer der Vertragsdurchführung, anschließend im Rahmen der gesetzlichen Aufbewahrungsfristen (§ 147 AO, § 14b UStG)",
-  "Daten in SkillForge und SkillBot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen",
+  "Daten in knotum API und knotum Bot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen",
   "Datensicherungen (Backups): höchstens 30 Tage, danach automatische Löschung; im laufenden Betrieb bereits gelöschte Daten können bis dahin noch in einer Sicherung enthalten sein",
 ];
 
