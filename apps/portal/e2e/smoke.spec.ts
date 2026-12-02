@@ -63,7 +63,7 @@ test("/ without a session cookie redirects to /login", async ({ request }) => {
   );
 });
 
-test("/login without the SkillForge variables says the portal is not configured", async ({
+test("/login without the knotum API variables says the portal is not configured", async ({
   page,
 }) => {
   const errors = collectErrors(page);

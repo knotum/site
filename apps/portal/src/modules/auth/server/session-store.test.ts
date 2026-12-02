@@ -60,7 +60,7 @@ test("at its bound the store drops ended sessions first, then the one idle the l
 });
 
 test("every server bundle shares one store: the state lives on globalThis under a registered symbol", () => {
-  const key = Symbol.for("skillsite.portal.auth-state");
+  const key = Symbol.for("knotum.portal.auth-state");
   const state = authState();
   expect((globalThis as Record<symbol, unknown>)[key]).toBe(state);
   expect(authState().store).toBe(state.store);

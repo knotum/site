@@ -10,8 +10,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@skillsite/api-client": "workspace:*",
-    "@skillsite/ui": "workspace:*",
+    "@knotum/api-client": "workspace:*",
+    "@knotum/ui": "workspace:*",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",

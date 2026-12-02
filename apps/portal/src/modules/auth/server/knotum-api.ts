@@ -1,22 +1,22 @@
 import * as z from "zod/mini";
 
 import {
-  createSkillforgeClient,
+  createKnotumApiClient,
   type components,
-  type SkillforgeClient,
-} from "@skillsite/api-client";
+  type KnotumApiClient,
+} from "@knotum/api-client";
 
 /**
- * SkillForge's auth endpoints as the BFF uses them: the token endpoint (form-encoded, the client authenticated by
- * HTTP Basic), `/auth/me` and `/auth/revoke`. Every call goes through `@skillsite/api-client` and the `fetch` the
+ * the knotum API's auth endpoints as the BFF uses them: the token endpoint (form-encoded, the client authenticated by
+ * HTTP Basic), `/auth/me` and `/auth/revoke`. Every call goes through `@knotum/api-client` and the `fetch` the
  * caller passes in, so tests run without a network. Results are values, never thrown: a network error, a timeout,
  * a redirect and a 5xx are `unreachable`, a success whose body breaks the contract is `invalid_response` (fail
- * closed: nothing of it is used), every other refusal names SkillForge's error `code`.
+ * closed: nothing of it is used), every other refusal names the knotum API's error `code`.
  */
 
-/** Where SkillForge is and how the portal's client authenticates there. */
-export type SkillforgeConnection = {
-  /** SkillForge's origin, without `/api/v1`. */
+/** Where the knotum API is and how the portal's client authenticates there. */
+export type KnotumApiConnection = {
+  /** The knotum API's origin, without `/api/v1`. */
   baseUrl: string;
   clientId: string;
   clientSecret: string;
@@ -32,7 +32,7 @@ export type TokenSet = {
   refreshExpiresIn?: number;
 };
 
-/** A refusal: `invalid_grant` is the person's credentials or refresh token, `rejected` anything else SkillForge said. */
+/** A refusal: `invalid_grant` is the person's credentials or refresh token, `rejected` anything else the knotum API said. */
 export type CallFailure =
   | { ok: false; error: "unreachable" }
   | { ok: false; error: "invalid_response" }
@@ -46,26 +46,26 @@ export type Me = {
   principal_type: string;
   user_id: string | null;
   party_id: string | null;
-  /** Kept as strings: a role a newer SkillForge adds must not break the admin check. */
+  /** Kept as strings: a role a newer knotum API adds must not break the admin check. */
   roles: string[];
 };
 export type MeResult = { ok: true; me: Me } | CallFailure;
 
 export type RevokeResult = { ok: true } | CallFailure;
 
-export type SkillforgeAuthApi = {
+export type KnotumApiAuthApi = {
   passwordGrant(username: string, password: string): Promise<TokenResult>;
   refreshGrant(refreshToken: string): Promise<TokenResult>;
   clientCredentials(): Promise<TokenResult>;
   me(accessToken: string): Promise<MeResult>;
-  /** Ends the SkillForge session of `refreshToken`, authorized by the portal's own `client_credentials` token. */
+  /** Ends the knotum API session of `refreshToken`, authorized by the portal's own `client_credentials` token. */
   revoke(refreshToken: string, serviceToken: string): Promise<RevokeResult>;
 };
 
-/** How long a call to SkillForge may take before it counts as unreachable. */
-export const SKILLFORGE_TIMEOUT_MS = 10_000;
+/** How long a call to the knotum API may take before it counts as unreachable. */
+export const KNOTUM_API_TIMEOUT_MS = 10_000;
 
-/** A machine code from SkillForge's error body: safe to log, never a sentence. */
+/** A machine code from the knotum API's error body: safe to log, never a sentence. */
 const ERROR_CODE = /^[a-z_]{1,64}$/;
 
 type TokenForm = components["schemas"]["Body_auth_create_token"];
@@ -118,18 +118,18 @@ async function attempt<T>(
 }
 
 /**
- * HTTP Basic client authentication. SkillForge decodes the pair as it is, without the form-decoding RFC 6749,
+ * HTTP Basic client authentication. knotum API decodes the pair as it is, without the form-decoding RFC 6749,
  * section 2.3.1 asks for; its IDs and secrets (`token_urlsafe`) contain nothing that encoding would change.
  */
-function basicAuth({ clientId, clientSecret }: SkillforgeConnection): string {
+function basicAuth({ clientId, clientSecret }: KnotumApiConnection): string {
   return `Basic ${Buffer.from(`${clientId}:${clientSecret}`, "utf8").toString("base64")}`;
 }
 
-export function createSkillforgeAuthApi(
-  connection: SkillforgeConnection,
+export function createKnotumApiAuthApi(
+  connection: KnotumApiConnection,
   fetch: typeof globalThis.fetch = globalThis.fetch,
-): SkillforgeAuthApi {
-  const client: SkillforgeClient = createSkillforgeClient({
+): KnotumApiAuthApi {
+  const client: KnotumApiClient = createKnotumApiClient({
     baseUrl: connection.baseUrl,
     fetch,
   });
@@ -139,7 +139,7 @@ export function createSkillforgeAuthApi(
     ({
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(SKILLFORGE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(KNOTUM_API_TIMEOUT_MS),
     }) as const;
 
   async function token(form: TokenForm): Promise<TokenResult> {

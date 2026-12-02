@@ -6,7 +6,7 @@ import {
   type AuthState,
 } from "./auth-service";
 import { MemorySessionStore } from "./session-store";
-import { createSkillforgeAuthApi } from "./skillforge";
+import { createKnotumApiAuthApi } from "./knotum-api";
 import { createLoginThrottle } from "./throttle";
 
 /**
@@ -14,7 +14,7 @@ import { createLoginThrottle } from "./throttle";
  * pages, the server actions, the proxy), each with its own module scope, and `next dev` re-evaluates modules on a
  * reload. A module-scoped store would split the sessions between them; the global one is the same everywhere.
  */
-const STATE_KEY = Symbol.for("skillsite.portal.auth-state");
+const STATE_KEY = Symbol.for("knotum.portal.auth-state");
 
 type GlobalWithAuthState = typeof globalThis & { [STATE_KEY]?: AuthState };
 
@@ -29,27 +29,27 @@ export function authState(): AuthState {
   return global[STATE_KEY];
 }
 
-/** The auth service on the shared state; `null` while the SkillForge variables are not set. */
+/** The auth service on the shared state; `null` while the knotum API variables are not set. */
 export function authService(): AuthService | null {
   const env = serverEnv();
   if (
-    !env.SKILLFORGE_API_URL ||
-    !env.SKILLFORGE_CLIENT_ID ||
-    !env.SKILLFORGE_CLIENT_SECRET
+    !env.KNOTUM_API_URL ||
+    !env.KNOTUM_API_CLIENT_ID ||
+    !env.KNOTUM_API_CLIENT_SECRET
   ) {
     return null;
   }
   return createAuthService({
     ...authState(),
-    api: createSkillforgeAuthApi({
-      baseUrl: env.SKILLFORGE_API_URL,
-      clientId: env.SKILLFORGE_CLIENT_ID,
-      clientSecret: env.SKILLFORGE_CLIENT_SECRET,
+    api: createKnotumApiAuthApi({
+      baseUrl: env.KNOTUM_API_URL,
+      clientId: env.KNOTUM_API_CLIENT_ID,
+      clientSecret: env.KNOTUM_API_CLIENT_SECRET,
     }),
   });
 }
 
-/** Whether the portal can log anyone in: the SkillForge variables are set. */
+/** Whether the portal can log anyone in: the knotum API variables are set. */
 export function authConfigured(): boolean {
   return authService() !== null;
 }

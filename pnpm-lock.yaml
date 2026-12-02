@@ -281,10 +281,10 @@ importers:
 
   apps/portal:
     dependencies:
-      '@skillsite/api-client':
+      '@knotum/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@skillsite/ui':
+      '@knotum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:

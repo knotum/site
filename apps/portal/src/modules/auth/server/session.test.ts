@@ -6,11 +6,11 @@ import {
   BASE_URL,
   CLIENT,
   FakeCookieJar,
-  FakeSkillforge,
+  FakeKnotumApi,
   RedirectSignal,
-} from "./fake-skillforge";
+} from "./fake-knotum-api";
 import { MemorySessionStore } from "./session-store";
-import { createSkillforgeAuthApi } from "./skillforge";
+import { createKnotumApiAuthApi } from "./knotum-api";
 import { createLoginThrottle } from "./throttle";
 
 const jar = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -24,22 +24,22 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./runtime", () => ({ authService: () => service.current }));
 
-const { requireAdminSession, SkillforgeUnavailableError } =
+const { requireAdminSession, KnotumApiUnavailableError } =
   await import("./session");
 
-let skillforge: FakeSkillforge;
+let knotumApi: FakeKnotumApi;
 let clock: number;
 let store: MemorySessionStore;
 
 beforeEach(() => {
-  skillforge = new FakeSkillforge();
+  knotumApi = new FakeKnotumApi();
   clock = Date.UTC(2026, 10, 10, 9, 0, 0);
   const now = () => clock;
   store = new MemorySessionStore({ now });
   service.current = createAuthService({
-    api: createSkillforgeAuthApi(
+    api: createKnotumApiAuthApi(
       { baseUrl: BASE_URL, clientId: CLIENT.id, clientSecret: CLIENT.secret },
-      skillforge.fetch,
+      knotumApi.fetch,
     ),
     store,
     throttle: createLoginThrottle({ now }),
@@ -80,7 +80,7 @@ test("without a session cookie the request lands on /login", async () => {
 
 test("after invalid_grant on refresh the next request lands on /login", async () => {
   const id = await adminCookie();
-  skillforge.revokeSession(store.get(id)?.refreshToken ?? "");
+  knotumApi.revokeSession(store.get(id)?.refreshToken ?? "");
   clock = (store.get(id)?.accessExpiresAt ?? 0) + 1;
 
   await expect(requireAdminSession()).rejects.toEqual(
@@ -91,13 +91,13 @@ test("after invalid_grant on refresh the next request lands on /login", async ()
   );
 });
 
-test("SkillForge unreachable keeps the session and shows an error instead of /login", async () => {
+test("knotum API unreachable keeps the session and shows an error instead of /login", async () => {
   const id = await adminCookie();
   clock = (store.get(id)?.accessExpiresAt ?? 0) + 1;
-  skillforge.down = true;
+  knotumApi.down = true;
 
   await expect(requireAdminSession()).rejects.toBeInstanceOf(
-    SkillforgeUnavailableError,
+    KnotumApiUnavailableError,
   );
   expect(store.get(id)).toBeDefined();
 });

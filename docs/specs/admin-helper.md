@@ -178,14 +178,14 @@ APP=portal` works; Playwright smoke in `apps/portal/e2e/`. `AGENTS.md`, `README.
   the start page after login and the logout; light, phone and desktop - against a local knotum API with a synthetic
   admin.
 - _Acceptance criteria:_
-  - [x] A synthetic admin logs in against a local SkillForge and reaches the start page; logout returns to `/login`,
+  - [x] A synthetic admin logs in against a local knotum API and reaches the start page; logout returns to `/login`,
         and a refresh with the revoked token answers `invalid_grant`.
   - [x] No token reaches the browser: the only cookie is the session ID, and neither the HTML, the RSC payload nor
         `.next/static` contains a token.
   - [x] Two concurrent requests with an expiring access token cause exactly one refresh (test).
   - [x] `invalid_grant` on refresh ends the portal session; the next request lands on `/login` (test).
-  - [x] A login without `admin` creates no portal session and revokes its SkillForge session (test).
-  - [x] The 11th failed login from one IP within 15 minutes never reaches SkillForge (test).
+  - [x] A login without `admin` creates no portal session and revokes its knotum API session (test).
+  - [x] The 11th failed login from one IP within 15 minutes never reaches the knotum API (test).
   - [x] Each of these tests turns red when the guarded behaviour is broken (mutation probes in the PR).
   - [x] An independent security review's conclusion is in the PR.
 
@@ -240,7 +240,7 @@ and SS9 wait for their knotum API slices to be released, then start with a contr
 
 - Status colours and typography density for the admin screens: the maintainer, with SS4.
 - Persistent session store and family login: with the student portal.
-- SkillForge sessions outlive portal sessions that end silently - an idle session nobody revisits, one evicted at
+- knotum API sessions outlive portal sessions that end silently - an idle session nobody revisits, one evicted at
   the store's bound, every session at a restart - for up to 30 days (the refresh token's life). The persistent store
   revokes them when it prunes or sweeps.
 - The release number when the portal ships (2.0.0): the maintainer.

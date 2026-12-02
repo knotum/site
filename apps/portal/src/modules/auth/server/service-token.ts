@@ -1,4 +1,4 @@
-import type { SkillforgeAuthApi } from "./skillforge";
+import type { KnotumApiAuthApi } from "./knotum-api";
 
 /**
  * The portal's own `client_credentials` token, which `/auth/revoke` needs (BFF contract). It is fetched once and
@@ -14,9 +14,9 @@ export type ServiceTokenCache = {
   pending?: Promise<string | null>;
 };
 
-/** The cached token, or a fresh one; `null` when SkillForge did not issue one. */
+/** The cached token, or a fresh one; `null` when the knotum API did not issue one. */
 export function serviceToken(
-  api: SkillforgeAuthApi,
+  api: KnotumApiAuthApi,
   cache: ServiceTokenCache,
   now: () => number,
 ): Promise<string | null> {
@@ -40,7 +40,7 @@ export function serviceToken(
   return cache.pending;
 }
 
-/** Drops the cached token, e.g. after SkillForge refused it. */
+/** Drops the cached token, e.g. after the knotum API refused it. */
 export function invalidateServiceToken(cache: ServiceTokenCache): void {
   cache.token = undefined;
 }

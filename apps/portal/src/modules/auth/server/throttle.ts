@@ -1,10 +1,10 @@
 /**
  * The login throttle (AH-6): at most `maxFailures` failed logins per client in `windowMs`; one more is refused
- * before it reaches SkillForge, and a successful login clears the client's count. SkillForge locks per account
+ * before it reaches the knotum API, and a successful login clears the client's count. knotum API locks per account
  * only; this limits guessing across accounts.
  *
  * An attempt is counted when it starts, not when it fails: two logins sent at once cannot both slip under the
- * limit. An attempt that did not test the credentials (SkillForge unreachable, the portal misconfigured) is
+ * limit. An attempt that did not test the credentials (the knotum API unreachable, the portal misconfigured) is
  * forgiven afterwards.
  */
 
