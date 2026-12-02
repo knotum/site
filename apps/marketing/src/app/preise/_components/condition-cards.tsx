@@ -1,8 +1,8 @@
-import { Card } from "@skillsite/ui/primitives/card";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
+import { Card } from "@knotum/ui/primitives/card";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
 import { pricingPage } from "@/content/pricing";
 
 /** The two cards under the price panel on /preise: cancellation terms and payment. */

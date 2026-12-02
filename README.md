@@ -1,4 +1,4 @@
-# Skillsite
+# knotum Site
 
 The website of Nachhilfe Leon Weimann - marketing pages, appointment booking through Cal.com and the
 payment links printed on invoices - as a pnpm/Turborepo workspace with the Next.js app in
@@ -7,7 +7,7 @@ payment links printed on invoices - as a pnpm/Turborepo workspace with the Next.
 ## Development
 
 Needs Node 26, `pnpm` and `just`. `just check`'s smoke test needs a one-time browser install:
-`pnpm --filter @skillsite/marketing exec playwright install chromium`.
+`pnpm --filter @knotum/marketing exec playwright install chromium`.
 
 The environment is optional. `apps/marketing/.env` (see `.env.example` next to it) holds `CAL_API_KEY`: without
 it, the booker shows its "unconfigured" state; with it, the key must start with `cal_live_` and contain no
@@ -80,8 +80,8 @@ settings do not belong in `compose.yml`. That only Cloudflare reaches the server
 Traefik configuration (Authenticated Origin Pulls as the default TLS option, for every host; see
 #303), not this repo.
 
-The platform's one flow, documented in skillforge:
-[`release-flow.md`](https://github.com/Nachhilfe-Leon-Weimann/skillforge/blob/main/docs/specs/release-flow.md)
-(the why), [rolling back](https://github.com/Nachhilfe-Leon-Weimann/skillforge#rolling-back), and
-[`skill-platform-workflows`](https://github.com/Nachhilfe-Leon-Weimann/skill-platform-workflows) (the
+The platform's one flow, documented in knotum/api:
+[`release-flow.md`](https://github.com/knotum/api/blob/main/docs/specs/release-flow.md)
+(the why), [rolling back](https://github.com/knotum/api#rolling-back), and
+[`knotum/workflows`](https://github.com/knotum/workflows) (the
 deploy).
