@@ -2,7 +2,7 @@
   "name": "knotum-site",
   "version": "1.2.7",
   "private": true,
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
