@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { CalendarClock, CalendarX2 } from "lucide-react";
 
-import { Button } from "@skillsite/ui/primitives/button";
-import { CenteredState } from "@skillsite/ui/layout/centered-state";
-import { Text } from "@skillsite/ui/typography/text";
+import { Button } from "@knotum/ui/primitives/button";
+import { CenteredState } from "@knotum/ui/layout/centered-state";
+import { Text } from "@knotum/ui/typography/text";
 import { bookerText } from "@/content/booking";
 import { routes } from "@/lib/routes";
 

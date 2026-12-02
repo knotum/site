@@ -34,14 +34,14 @@ test("each export path names its group and file", () => {
 });
 
 test("an exported module resolves", () => {
-  expect(require.resolve("@skillsite/ui/primitives/button")).toMatch(
+  expect(require.resolve("@knotum/ui/primitives/button")).toMatch(
     /src\/primitives\/button\.tsx$/,
   );
 });
 
 test("the choice controls resolve by their group path", () => {
   for (const name of ["radio-group", "choice-chips"]) {
-    expect(require.resolve(`@skillsite/ui/forms/${name}`)).toMatch(
+    expect(require.resolve(`@knotum/ui/forms/${name}`)).toMatch(
       new RegExp(`src/forms/${name}\\.tsx$`),
     );
   }
@@ -49,10 +49,10 @@ test("the choice controls resolve by their group path", () => {
 
 test("stories, tests and ungrouped paths do not resolve", () => {
   for (const specifier of [
-    "@skillsite/ui/primitives/button.stories",
-    "@skillsite/ui/primitives/button.test",
-    "@skillsite/ui/button",
-    "@skillsite/ui/src/primitives/button.tsx",
+    "@knotum/ui/primitives/button.stories",
+    "@knotum/ui/primitives/button.test",
+    "@knotum/ui/button",
+    "@knotum/ui/src/primitives/button.tsx",
   ]) {
     expect(() => require.resolve(specifier), specifier).toThrow(
       /not defined by "exports"/,

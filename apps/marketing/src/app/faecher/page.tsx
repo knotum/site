@@ -1,5 +1,5 @@
-import { Container } from "@skillsite/ui/layout/container";
-import { PageHeader } from "@skillsite/ui/layout/page-header";
+import { Container } from "@knotum/ui/layout/container";
+import { PageHeader } from "@knotum/ui/layout/page-header";
 import { SubjectCards } from "@/components/sections/subject-cards";
 import { FaqSection } from "@/components/sections/faq-section";
 import { CtaSection } from "@/components/sections/cta-section";

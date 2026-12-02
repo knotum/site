@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { NavLink } from "@skillsite/ui/primitives/link";
-import { Card } from "@skillsite/ui/primitives/card";
+import { NavLink } from "@knotum/ui/primitives/link";
+import { Card } from "@knotum/ui/primitives/card";
 
 export type DocNavSection = { id: string; label: string };
 

@@ -8,15 +8,15 @@ import {
   SiYoutube,
 } from "@icons-pack/react-simple-icons";
 
-import { Container } from "@skillsite/ui/layout/container";
-import { TextLink } from "@skillsite/ui/primitives/link";
-import { Logo } from "@skillsite/ui/shell/logo";
-import { ThemeToggle } from "@skillsite/ui/shell/theme-toggle";
-import { cn } from "@skillsite/ui/utils/cn";
+import { Container } from "@knotum/ui/layout/container";
+import { TextLink } from "@knotum/ui/primitives/link";
+import { Logo } from "@knotum/ui/shell/logo";
+import { ThemeToggle } from "@knotum/ui/shell/theme-toggle";
+import { cn } from "@knotum/ui/utils/cn";
 import { brand, primaryNav, platformNav } from "@/content/site";
 import { socials, type SocialKey } from "@/content/socials";
 import { contactDetails } from "@/content/contact";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
 import { routes } from "@/lib/routes";
 
 function FooterColumn({

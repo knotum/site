@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { Container } from "@skillsite/ui/layout/container";
-import { Section } from "@skillsite/ui/layout/section";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { PageHeader } from "@skillsite/ui/layout/page-header";
+import { Container } from "@knotum/ui/layout/container";
+import { Section } from "@knotum/ui/layout/section";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { PageHeader } from "@knotum/ui/layout/page-header";
 import { StatGrid } from "@/components/sections/stat-grid";
 import { StepGrid } from "@/components/sections/step-grid";
 import { SubjectCards } from "@/components/sections/subject-cards";

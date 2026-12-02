@@ -115,21 +115,21 @@ apps/marketing/        the Next.js site (nachhilfe.leonweimann.de)
   src/components/      booking/, layout/, sections/, ...
   src/content/         all visible text (German)
   src/lib/             booking/, payment/, routes, metadata, health
-packages/ui/           @skillsite/ui - tokens (styles/theme.css), primitives, hooks, Storybook
+packages/ui/           @knotum/ui - tokens (styles/theme.css), primitives, hooks, Storybook
 packages/config/       shared tsconfig and ESLint presets
 tests/                 repo-level tests (release config, workflows)
 docs/specs/            specs: plans and decision records (versioned)
 docs/plans/            task-level implementation plans for spec phases
 ```
 
-The target structure (modules, a grouped `@skillsite/ui`) is described in the foundation refactor spec; code moves
+The target structure (modules, a grouped `@knotum/ui`) is described in the foundation refactor spec; code moves
 there slice by slice.
 
 ## Conventions
 
 - English in code, comments, identifiers, specs and commits; German only in visible content.
 - Visible text lives in `apps/marketing/src/content/*.ts`, not in components.
-- Build pages from `@skillsite/ui` components and the type scale (`text-display` ... `text-caption`). No arbitrary
+- Build pages from `@knotum/ui` components and the type scale (`text-display` ... `text-caption`). No arbitrary
   values (`text-[...]`, inline `color-mix(...)`, hand-tuned `clamp()`), no hand-built copies of existing components.
 - Motion speaks the brand tokens: `ease-flow`, `ease-soft`, `duration-quick|base|slow`, the `lift` utility, `Reveal`.
 - A refactor changes nothing a visitor sees. A bug is fixed in its own `fix:` PR that describes the visible
@@ -181,7 +181,7 @@ there slice by slice.
 
 Run: `rg -n "src/lib/" README.md CLAUDE.md` - every hit starts with `apps/marketing/`.
 Run: `just check` - Expected: green.
-Run: `pnpm --filter @skillsite/marketing dev` for ~15 s, stop it, then `ls apps/marketing/AGENTS.md apps/marketing/CLAUDE.md`
+Run: `pnpm --filter @knotum/marketing dev` for ~15 s, stop it, then `ls apps/marketing/AGENTS.md apps/marketing/CLAUDE.md`
 Expected: `No such file or directory` for both.
 
 - [ ] **Step 5: Tick spec A1** (both boxes) in `docs/specs/foundation-refactor.md`.
@@ -244,10 +244,10 @@ export default {
 imported by its file path. Create `prettier.config.mjs` at the root:
 
 ```js
-export { default } from "@skillsite/config/prettier/index.mjs";
+export { default } from "@knotum/config/prettier/index.mjs";
 ```
 
-Add `"@skillsite/config": "workspace:*"` and `"prettier": "^3.9.9"` to the root `devDependencies`.
+Add `"@knotum/config": "workspace:*"` and `"prettier": "^3.9.9"` to the root `devDependencies`.
 
 - [ ] **Step 2: Ignore what Prettier must not touch.** Create `.prettierignore`:
 
@@ -426,8 +426,8 @@ Branch `test/vitest`. PR title `test: run the tests with Vitest`.
 
 ```bash
 pnpm add -D -w vitest@^5.0.2 vite@^8.3.0
-pnpm add -D --filter @skillsite/marketing vitest@^5.0.2 vite@^8.3.0
-pnpm add -D --filter @skillsite/ui vitest@^5.0.2 jsdom@^30.1.1 @testing-library/react@^16.3.3 @testing-library/dom@^10.4.2
+pnpm add -D --filter @knotum/marketing vitest@^5.0.2 vite@^8.3.0
+pnpm add -D --filter @knotum/ui vitest@^5.0.2 jsdom@^30.1.1 @testing-library/react@^16.3.3 @testing-library/dom@^10.4.2
 ```
 
 - [ ] **Step 2: Configs.** `apps/marketing/vitest.config.mts`:
@@ -710,7 +710,7 @@ cat .git-blame-ignore-revs   # expect the comment and one 40-character hash
 
 - [ ] **Step 8: Verify, tick spec A5** (both boxes), commit, push, open the PR.
 
-Run: `just check` - Expected: green. Run: `docker build -t skillsite:local .` - Expected: the pruner stage uses
+Run: `just check` - Expected: green. Run: `docker build -t knotum-site:local .` - Expected: the pruner stage uses
 `turbo@2.11.2` and the image builds.
 
 ```bash
@@ -744,8 +744,8 @@ Branch `test/smoke`. PR title `test: add a Playwright smoke suite`. **After Task
 - [ ] **Step 1: Dependency and browser.**
 
 ```bash
-pnpm add -D --filter @skillsite/marketing @playwright/test@^1.63.0
-pnpm --filter @skillsite/marketing exec playwright install chromium
+pnpm add -D --filter @knotum/marketing @playwright/test@^1.63.0
+pnpm --filter @knotum/marketing exec playwright install chromium
 ```
 
 - [ ] **Step 2: Config** `apps/marketing/playwright.config.ts`:
@@ -889,7 +889,7 @@ check: static-checks test build smoke
 
 ```yaml
 - name: Install the Playwright browser
-  run: pnpm --filter @skillsite/marketing exec playwright install --with-deps chromium
+  run: pnpm --filter @knotum/marketing exec playwright install --with-deps chromium
 ```
 
 - [ ] **Step 5: Run it.**
@@ -903,7 +903,7 @@ report the message in the PR (it is a bug for phase B).
       `apps/marketing/src/app/preise/page.tsx`, run `pnpm build && just smoke` - Expected: `/preise` fails. Revert.
 
 - [ ] **Step 7: CLAUDE.md** _Commands_: ``- `just smoke` - functional smoke test against the production build
-(once: `pnpm --filter @skillsite/marketing exec playwright install chromium`).``
+(once: `pnpm --filter @knotum/marketing exec playwright install chromium`).``
 
 - [ ] **Step 8: Tick spec A6**, commit, push, open the PR.
 
