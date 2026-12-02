@@ -11,6 +11,7 @@ docs/wording/
 **/.turbo/
 **/storybook-static/
 **/next-env.d.ts
+packages/documents/dist/
 # Placeholders an agent sandbox mounts unreadable into the checkout; exact paths only, tracked files stay formatted.
 /.bash_profile
 /.bashrc
