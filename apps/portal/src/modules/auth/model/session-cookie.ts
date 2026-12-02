@@ -1,5 +1,5 @@
 /**
- * The session cookie. It carries only a random session ID (AH-5); the session itself, with SkillForge's tokens,
+ * The session cookie. It carries only a random session ID (AH-5); the session itself, with the knotum API's tokens,
  * stays on the server.
  *
  * Production builds use the `__Host-` prefix: the browser then accepts the cookie only with `Secure`, `Path=/` and

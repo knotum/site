@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { createSkillforgeAuthApi } from "./skillforge";
+import { createKnotumApiAuthApi } from "./knotum-api";
 
 const connection = {
-  baseUrl: "http://skillforge.test",
+  baseUrl: "http://knotum-api.test",
   clientId: "portal-test",
   clientSecret: "sf_live_synthetic",
 };
@@ -14,7 +14,7 @@ function capture(response: () => Response | Promise<Response>) {
     requests.push(new Request(input, init));
     return response();
   };
-  return { requests, api: createSkillforgeAuthApi(connection, fetch) };
+  return { requests, api: createKnotumApiAuthApi(connection, fetch) };
 }
 
 const tokenResponse = () =>
@@ -33,7 +33,7 @@ test("the password grant is form-encoded and authenticates the client with HTTP 
   const result = await api.passwordGrant("admin@example.com", "pä ss&word=");
 
   const request = requests[0]!;
-  expect(request.url).toBe("http://skillforge.test/api/v1/auth/token");
+  expect(request.url).toBe("http://knotum-api.test/api/v1/auth/token");
   expect(request.method).toBe("POST");
   expect(request.headers.get("content-type")).toBe(
     "application/x-www-form-urlencoded",
@@ -115,7 +115,7 @@ test("revoke sends the refresh token with the portal's own bearer token", async 
     ok: true,
   });
   const request = requests[0]!;
-  expect(request.url).toBe("http://skillforge.test/api/v1/auth/revoke");
+  expect(request.url).toBe("http://knotum-api.test/api/v1/auth/revoke");
   expect(request.headers.get("authorization")).toBe("Bearer sf_at_service");
   expect(await request.json()).toEqual({ refresh_token: "sf_rt_synthetic" });
 });

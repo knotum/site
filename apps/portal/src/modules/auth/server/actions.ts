@@ -53,7 +53,7 @@ export async function login(
 }
 
 /**
- * Log out: revoke the SkillForge session, delete the portal session and the cookie, back to `/login`. A failed
+ * Log out: revoke the knotum API session, delete the portal session and the cookie, back to `/login`. A failed
  * revoke still ends the portal session; it is logged.
  */
 export async function logout(): Promise<void> {

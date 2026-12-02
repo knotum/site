@@ -2,11 +2,11 @@ import "server-only";
 
 import {
   createServiceTokenSource,
-  createSkillforgeClient,
+  createKnotumApiClient,
   type components,
   type ServiceTokenSource,
-  type SkillforgeClient,
-} from "@skillsite/api-client";
+  type KnotumApiClient,
+} from "@knotum/api-client";
 import * as z from "zod/mini";
 
 import { serverEnv } from "@/lib/env";
@@ -14,15 +14,15 @@ import { serverEnv } from "@/lib/env";
 import type { PaymentLookup } from "../model/payment-state";
 
 /**
- * Asks SkillForge for the payment state of one invoice. Fails closed: only a
+ * Asks the knotum API for the payment state of one invoice. Fails closed: only a
  * `200` whose body keeps the contract and names the asked number is an answer;
  * a `404` is "not payable"; everything else - no token, a second `401`, `429`,
  * `5xx`, any other status, a thrown fetch, the timeout - is `unavailable`.
  * Nothing is logged here: the page writes the request's one `[payment]` line.
  */
 
-/** SkillForge's answer, aliased: `invoice-link.ts` has a `PaymentRequest` of its own. */
-type SkillforgePaymentRequest = components["schemas"]["PaymentRequest"];
+/** The knotum API's answer, aliased: `invoice-link.ts` has a `PaymentRequest` of its own. */
+type KnotumApiPaymentRequest = components["schemas"]["PaymentRequest"];
 
 /** How long one lookup request, body included, may take. */
 export const LOOKUP_TIMEOUT_MS = 5000;
@@ -31,18 +31,18 @@ export type LookupInvoice = (invoice: string) => Promise<PaymentLookup>;
 
 const UNAVAILABLE: PaymentLookup = { kind: "unavailable" };
 
-/** The four fields skillsite reads; anything else in the body is ignored. */
+/** The four fields knotum Site reads; anything else in the body is ignored. */
 const paymentRequestSchema = z.object({
   invoice_number: z.string(),
   state: z.enum(["open", "paid"]),
   open_amount_cents: z.int().check(z.minimum(0)),
   paypal: z.enum(["allowed", "blocked"]),
-}) satisfies z.ZodMiniType<SkillforgePaymentRequest>;
+}) satisfies z.ZodMiniType<KnotumApiPaymentRequest>;
 
 type Attempt = { status: number; data: unknown } | null;
 
 export function createLookup(deps: {
-  client: SkillforgeClient;
+  client: KnotumApiClient;
   tokens: ServiceTokenSource;
   timeoutMs?: number;
 }): LookupInvoice {
@@ -80,7 +80,7 @@ export function createLookup(deps: {
     const parsed = paymentRequestSchema.safeParse(result.data);
     if (!parsed.success) return UNAVAILABLE;
     const body = parsed.data;
-    // The number is the one SkillForge confirmed, never only the one asked.
+    // The number is the one the knotum API confirmed, never only the one asked.
     if (body.invoice_number !== invoice) return UNAVAILABLE;
     if (body.state === "paid") return { kind: "paid" };
     return {
@@ -97,7 +97,7 @@ export function createLookup(deps: {
       let result = await attempt(invoice, token);
 
       if (result?.status === 401) {
-        // A token SkillForge no longer takes: drop it and try once with a fresh one.
+        // A token the knotum API no longer takes: drop it and try once with a fresh one.
         tokens.invalidate();
         const fresh = await tokens.token();
         if (!fresh) return UNAVAILABLE;
@@ -111,22 +111,22 @@ export function createLookup(deps: {
   };
 }
 
-/** The process's lookup, built on first use; `null` while SkillForge is unconfigured. */
+/** The process's lookup, built on first use; `null` while the knotum API is unconfigured. */
 let runtime: LookupInvoice | null | undefined;
 
 function runtimeLookup(): LookupInvoice | null {
   if (runtime !== undefined) return runtime;
   const {
-    SKILLFORGE_API_URL: baseUrl,
-    SKILLFORGE_CLIENT_ID: clientId,
-    SKILLFORGE_CLIENT_SECRET: clientSecret,
+    KNOTUM_API_URL: baseUrl,
+    KNOTUM_API_CLIENT_ID: clientId,
+    KNOTUM_API_CLIENT_SECRET: clientSecret,
   } = serverEnv();
   if (!baseUrl || !clientId || !clientSecret) {
     runtime = null;
     return runtime;
   }
   // One plain client, without middleware: the token request sends its own Basic header, the lookup its bearer.
-  const client = createSkillforgeClient({ baseUrl });
+  const client = createKnotumApiClient({ baseUrl });
   runtime = createLookup({
     client,
     tokens: createServiceTokenSource({
@@ -137,7 +137,7 @@ function runtimeLookup(): LookupInvoice | null {
   return runtime;
 }
 
-/** Looks an invoice up in SkillForge; unconfigured, it answers `unavailable` without a request. */
+/** Looks an invoice up in the knotum API; unconfigured, it answers `unavailable` without a request. */
 export function lookupInvoice(invoice: string): Promise<PaymentLookup> {
   const lookup = runtimeLookup();
   return lookup ? lookup(invoice) : Promise.resolve(UNAVAILABLE);

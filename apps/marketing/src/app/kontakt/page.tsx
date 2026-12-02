@@ -1,10 +1,10 @@
-import { Container } from "@skillsite/ui/layout/container";
-import { Section } from "@skillsite/ui/layout/section";
-import { PageHeader } from "@skillsite/ui/layout/page-header";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
+import { Container } from "@knotum/ui/layout/container";
+import { Section } from "@knotum/ui/layout/section";
+import { PageHeader } from "@knotum/ui/layout/page-header";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
 import { Booker, bookingToday } from "@/modules/booking";
 import { CtaSection } from "@/components/sections/cta-section";
 import { contactPage } from "@/content/contact";

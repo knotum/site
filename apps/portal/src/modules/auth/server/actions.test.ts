@@ -6,11 +6,11 @@ import {
   BASE_URL,
   CLIENT,
   FakeCookieJar,
-  FakeSkillforge,
+  FakeKnotumApi,
   RedirectSignal,
-} from "./fake-skillforge";
+} from "./fake-knotum-api";
 import { MemorySessionStore } from "./session-store";
-import { createSkillforgeAuthApi } from "./skillforge";
+import { createKnotumApiAuthApi } from "./knotum-api";
 import { createLoginThrottle } from "./throttle";
 
 const jar = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -26,7 +26,7 @@ vi.mock("./runtime", () => ({ authService: () => service.current }));
 
 const { login, logout } = await import("./actions");
 
-let skillforge: FakeSkillforge;
+let knotumApi: FakeKnotumApi;
 let store: MemorySessionStore;
 let cookieJar: FakeCookieJar;
 
@@ -34,14 +34,14 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  skillforge = new FakeSkillforge();
+  knotumApi = new FakeKnotumApi();
   store = new MemorySessionStore();
   cookieJar = new FakeCookieJar();
   jar.current = cookieJar;
   service.current = createAuthService({
-    api: createSkillforgeAuthApi(
+    api: createKnotumApiAuthApi(
       { baseUrl: BASE_URL, clientId: CLIENT.id, clientSecret: CLIENT.secret },
-      skillforge.fetch,
+      knotumApi.fetch,
     ),
     store,
     throttle: createLoginThrottle(),
@@ -76,10 +76,10 @@ test("a successful login sets only the session ID cookie, with its attributes, a
       },
     },
   ]);
-  // Counted from the end of the login: never beyond SkillForge's own expiry.
+  // Counted from the end of the login: never beyond the knotum API's own expiry.
   const { maxAge } = cookieJar.writes[0]!.options as { maxAge: number };
-  expect(maxAge).toBeLessThanOrEqual(skillforge.refreshTtlSeconds);
-  expect(maxAge).toBeGreaterThanOrEqual(skillforge.refreshTtlSeconds - 1);
+  expect(maxAge).toBeLessThanOrEqual(knotumApi.refreshTtlSeconds);
+  expect(maxAge).toBeGreaterThanOrEqual(knotumApi.refreshTtlSeconds - 1);
   expect(store.get(cookieJar.writes[0]!.value)?.userId).toBe(ADMIN.userId);
 });
 
@@ -90,7 +90,7 @@ test("a failed login sets no cookie and hands the reason to the form", async () 
   expect(cookieJar.writes).toEqual([]);
 });
 
-test("a login without the SkillForge variables says the portal is not configured", async () => {
+test("a login without the knotum API variables says the portal is not configured", async () => {
   service.current = null;
   expect(await login(undefined, form(ADMIN.email, ADMIN.password))).toEqual({
     failure: "not_configured",
@@ -112,7 +112,7 @@ test("a new login ends the session the browser still held", async () => {
   ).rejects.toEqual(new RedirectSignal("/"));
 
   expect(store.get(first.sessionId)).toBeUndefined();
-  expect(skillforge.isRevoked(previous.refreshToken)).toBe(true);
+  expect(knotumApi.isRevoked(previous.refreshToken)).toBe(true);
   expect(cookieJar.writes[0]?.value).not.toBe(first.sessionId);
 });
 
@@ -125,7 +125,7 @@ test("logout revokes, deletes the session and clears the cookie", async () => {
 
   await expect(logout()).rejects.toEqual(new RedirectSignal("/login"));
 
-  expect(skillforge.isRevoked(refreshToken)).toBe(true);
+  expect(knotumApi.isRevoked(refreshToken)).toBe(true);
   expect(store.get(id)).toBeUndefined();
   expect(cookieJar.writes.at(-1)).toEqual({
     name: "portal-session",
@@ -145,7 +145,7 @@ test("logout clears the session and the cookie even when the revoke fails", asyn
     login(undefined, form(ADMIN.email, ADMIN.password)),
   ).rejects.toBeInstanceOf(RedirectSignal);
   const id = cookieJar.writes[0]!.value;
-  skillforge.down = true;
+  knotumApi.down = true;
 
   await expect(logout()).rejects.toEqual(new RedirectSignal("/login"));
 

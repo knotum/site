@@ -1,4 +1,4 @@
-# Skillsite
+# knotum Site
 
 The website of Nachhilfe Leon Weimann - marketing pages, appointment booking through Cal.com and the
 payment links printed on invoices - as a pnpm/Turborepo workspace with the Next.js app in
@@ -9,12 +9,12 @@ payment links printed on invoices - as a pnpm/Turborepo workspace with the Next.
 ## Development
 
 Needs Node 26, `pnpm` and `just`. `just check`'s smoke test needs a one-time browser install:
-`pnpm --filter @skillsite/marketing exec playwright install chromium`.
+`pnpm --filter @knotum/marketing exec playwright install chromium`.
 
 The environment is optional. `apps/marketing/.env` (see `.env.example` next to it) holds `CAL_API_KEY`: without
 it, the booker shows its "unconfigured" state; with it, the key must start with `cal_live_` and contain no
-whitespace, or the server stops at start with an `[env]` line naming the rule. `SKILLFORGE_API_URL`,
-`SKILLFORGE_CLIENT_ID` and `SKILLFORGE_CLIENT_SECRET` connect the payment page to SkillForge: all three or none, and
+whitespace, or the server stops at start with an `[env]` line naming the rule. `KNOTUM_API_URL`,
+`KNOTUM_API_CLIENT_ID` and `KNOTUM_API_CLIENT_SECRET` connect the payment page to the knotum API: all three or none, and
 without them every invoice lookup answers "not reachable". `.env.local.example` documents what
 only local development needs.
 
@@ -27,15 +27,15 @@ only local development needs.
 Everything else is in the [`justfile`](justfile). The image builds the marketing app by default;
 another app comes from `--build-arg APP=<name>` (`just docker-build <image> portal`).
 
-The portal calls SkillForge through [`packages/api-client`](packages/api-client), a client typed by SkillForge's
-OpenAPI contract. A new SkillForge release comes in as a PR of its own:
-`pnpm --filter @skillsite/api-client sync [checkout]` copies the contract from a SkillForge checkout (default
-`../skillforge`) and regenerates the types; `just check` then shows what the new contract breaks.
+The portal calls the knotum API through [`packages/api-client`](packages/api-client), a client typed by the knotum API's
+OpenAPI contract. A new knotum API release comes in as a PR of its own:
+`pnpm --filter @knotum/api-client sync [checkout]` copies the contract from a knotum API checkout (default
+`../api`) and regenerates the types; `just check` then shows what the new contract breaks.
 
-The portal's login runs through SkillForge (a backend-for-frontend: the browser only holds a session cookie). It
-needs `SKILLFORGE_API_URL`, `SKILLFORGE_CLIENT_ID` and `SKILLFORGE_CLIENT_SECRET` ([`apps/portal/.env.example`](apps/portal/.env.example));
+The portal's login runs through the knotum API (a backend-for-frontend: the browser only holds a session cookie). It
+needs `KNOTUM_API_URL`, `KNOTUM_API_CLIENT_ID` and `KNOTUM_API_CLIENT_SECRET` ([`apps/portal/.env.example`](apps/portal/.env.example));
 without them `/login` says the portal is not configured. Each login, refresh and logout leaves one
-`[auth] <outcome>` line naming the user by SkillForge's `user_id` only.
+`[auth] <outcome>` line naming the user by the knotum API's `user_id` only.
 
 ## Operating the booking
 
@@ -88,10 +88,14 @@ docker logs <container> 2>&1 | grep -F "[payment] rejected"
 
 Merging the release PR (`chore(main): release X.Y.Z`) is the release: tag, image and deploy follow.
 Never bump the version or tag by hand - the conventional commits on `main` (`feat`, `fix`, `!`) drive
-both, and [`compose.yml`](compose.yml) records the version prod runs.
+both, and [`compose.yml`](compose.yml) records the version prod runs. The host and HTTPS are the
+Dokploy domain entry; Dokploy strips every label aimed at the routers it generates, so router
+settings do not belong in `compose.yml`. That only Cloudflare reaches the server is the server's
+Traefik configuration (Authenticated Origin Pulls as the default TLS option, for every host; see
+#303), not this repo.
 
-The platform's one flow, documented in skillforge:
-[`release-flow.md`](https://github.com/Nachhilfe-Leon-Weimann/skillforge/blob/main/docs/specs/release-flow.md)
-(the why), [rolling back](https://github.com/Nachhilfe-Leon-Weimann/skillforge#rolling-back), and
-[`skill-platform-workflows`](https://github.com/Nachhilfe-Leon-Weimann/skill-platform-workflows) (the
+The platform's one flow, documented in knotum/api:
+[`release-flow.md`](https://github.com/knotum/api/blob/main/docs/specs/release-flow.md)
+(the why), [rolling back](https://github.com/knotum/api#rolling-back), and
+[`knotum/workflows`](https://github.com/knotum/workflows) (the
 deploy).

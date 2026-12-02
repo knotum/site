@@ -18,13 +18,13 @@ import { createLogger } from "@/lib/log";
 export type PaymentOutcome =
   /** The customer was sent to PayPal's checkout. */
   | "redirected"
-  /** SkillForge says the invoice is paid by transfer only. */
+  /** knotum API says the invoice is paid by transfer only. */
   | "blocked"
-  /** SkillForge says nothing is left to pay. */
+  /** knotum API says nothing is left to pay. */
   | "paid"
-  /** SkillForge knows no payable invoice under the number. */
+  /** knotum API knows no payable invoice under the number. */
   | "not_payable"
-  /** SkillForge is unconfigured, unreachable or answered off its contract. */
+  /** knotum API is unconfigured, unreachable or answered off its contract. */
   | "unavailable"
   /** The link was unusable - an error page was shown instead. */
   | "rejected";

@@ -16,17 +16,17 @@ export type AdminSession = {
   roles: readonly string[];
 };
 
-/** SkillForge did not answer; the session is kept and the page shows an error (admin helper spec, SS3). */
-export class SkillforgeUnavailableError extends Error {
+/** knotum API did not answer; the session is kept and the page shows an error (admin helper spec, SS3). */
+export class KnotumApiUnavailableError extends Error {
   constructor() {
-    super("SkillForge is unreachable");
-    this.name = "SkillforgeUnavailableError";
+    super("knotum API is unreachable");
+    this.name = "KnotumApiUnavailableError";
   }
 }
 
 /** The request's session, resolved once per request: the layout and the page share one lookup and one refresh. */
 const currentSession = cache(async (): Promise<SessionResult> => {
-  // The cookie first: reading it makes every page behind this dynamic. A build without the SkillForge variables
+  // The cookie first: reading it makes every page behind this dynamic. A build without the knotum API variables
   // must never prerender the admin area as a redirect to /login.
   const id = (await cookies()).get(sessionCookieName(isProduction()))?.value;
   const service = authService();
@@ -36,14 +36,14 @@ const currentSession = cache(async (): Promise<SessionResult> => {
 
 /**
  * The admin of this request, for the `(admin)` layout, its pages and every server function behind them. Without a
- * live admin session it redirects to `/login`; when SkillForge is unreachable it throws
- * `SkillforgeUnavailableError` and keeps the session. Layouts do not re-render on client navigation, so a page or a
+ * live admin session it redirects to `/login`; when the knotum API is unreachable it throws
+ * `KnotumApiUnavailableError` and keeps the session. Layouts do not re-render on client navigation, so a page or a
  * server function that relies on the session calls this itself, not only its layout.
  */
 export async function requireAdminSession(): Promise<AdminSession> {
   const result = await currentSession();
   if (result.status === "ended") redirect(routes.login);
-  if (result.status === "unreachable") throw new SkillforgeUnavailableError();
+  if (result.status === "unreachable") throw new KnotumApiUnavailableError();
   const { userId, partyId, roles } = result.session;
   return { userId, partyId, roles };
 }

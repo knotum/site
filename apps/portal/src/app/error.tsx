@@ -1,12 +1,12 @@
 "use client";
 
-import { StatusPage } from "@skillsite/ui/layout/status-page";
-import { Button } from "@skillsite/ui/primitives/button";
+import { StatusPage } from "@knotum/ui/layout/status-page";
+import { Button } from "@knotum/ui/primitives/button";
 import { errorPage } from "@/content/status";
 
 /**
- * A page that could not be built: in the admin area most likely because SkillForge did not answer
- * (`SkillforgeUnavailableError`). The session is kept, so trying again is all it takes once SkillForge is back.
+ * A page that could not be built: in the admin area most likely because the knotum API did not answer
+ * (`KnotumApiUnavailableError`). The session is kept, so trying again is all it takes once the knotum API is back.
  */
 export default function ErrorPage({
   retry,

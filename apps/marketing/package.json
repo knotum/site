@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/marketing",
+  "name": "@knotum/marketing",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@icons-pack/react-simple-icons": "^13.15.1",
-    "@skillsite/api-client": "workspace:*",
-    "@skillsite/ui": "workspace:*",
+    "@knotum/api-client": "workspace:*",
+    "@knotum/ui": "workspace:*",
     "lucide-react": "^1.70.0",
     "next": "16.4.5",
     "qrcode.react": "^4.2.0",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

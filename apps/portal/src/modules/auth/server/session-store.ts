@@ -35,7 +35,7 @@ export class MemorySessionStore implements SessionStore {
     const session = this.#sessions.get(id);
     if (session && sessionEnd(session, this.#now()) === "expired") {
       // Past its refresh token's expiry, nothing can be done with it any more. An idle one is still handed out:
-      // the caller ends it and revokes its SkillForge session.
+      // the caller ends it and revokes its knotum API session.
       this.#sessions.delete(id);
       return undefined;
     }

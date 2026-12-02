@@ -2,9 +2,9 @@
  * Type tests, checked by `just typecheck` (tsc) and never run: a call the contract allows compiles, and each
  * `@ts-expect-error` fails the type check as soon as the call it marks compiles.
  */
-import { createSkillforgeClient, type components } from "./index";
+import { createKnotumApiClient, type components } from "./index";
 
-const client = createSkillforgeClient({ baseUrl: "http://localhost:8000" });
+const client = createKnotumApiClient({ baseUrl: "http://localhost:8000" });
 
 export async function currentUser(): Promise<
   components["schemas"]["MeResponse"] | undefined

@@ -22,7 +22,7 @@ const PAYMENT_ITEM_NAME = "Online-Nachhilfe";
 
 /**
  * An invoice number to look up. Upper-case and without `/`: it becomes a path
- * segment of SkillForge's payment route, and sevDesk numbers read `RE-%NUMBER`.
+ * segment of the knotum API's payment route, and sevDesk numbers read `RE-%NUMBER`.
  */
 const LOOKUP_INVOICE_PATTERN = /^[A-Z0-9][A-Z0-9._-]{0,31}$/;
 

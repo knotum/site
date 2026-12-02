@@ -52,7 +52,7 @@ test("reads the invoice number a visitor types, in any case", () => {
 });
 
 test("rejects an invoice number that cannot be a path segment", () => {
-  // The number becomes a path segment of SkillForge's route, so `/` is out.
+  // The number becomes a path segment of the knotum API's route, so `/` is out.
   for (const re of [
     "RE/1001",
     ["RE-1", "RE-2"],

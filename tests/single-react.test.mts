@@ -1,5 +1,5 @@
 /**
- * The workspace resolves one React. `@skillsite/ui` is consumed from source, so a second copy breaks its hooks in
+ * The workspace resolves one React. `@knotum/ui` is consumed from source, so a second copy breaks its hooks in
  * the app's component tests and loads a second icon package. `pnpm-workspace.yaml` overrides `react` and
  * `react-dom` to the apps' version for that reason; these tests read the override, the apps' manifests and the
  * lockfile.

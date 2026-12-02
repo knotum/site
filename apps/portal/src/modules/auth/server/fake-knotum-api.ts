@@ -1,12 +1,12 @@
 /**
- * A test double of SkillForge's auth endpoints, answering through an injected `fetch`: no network, synthetic
- * accounts and tokens only. It follows SkillForge's contract where the BFF relies on it - HTTP Basic client auth,
+ * A test double of the knotum API's auth endpoints, answering through an injected `fetch`: no network, synthetic
+ * accounts and tokens only. It follows the knotum API's contract where the BFF relies on it - HTTP Basic client auth,
  * form-encoded grants, one `invalid_grant` body, refresh rotation, `/auth/revoke` needing the client's own token -
  * and records every call. Used by the auth module's tests only.
  */
 
 export const CLIENT = { id: "portal-test", secret: "sf_live_synthetic" };
-export const BASE_URL = "http://skillforge.test";
+export const BASE_URL = "http://knotum-api.test";
 
 export type FakeAccount = {
   email: string;
@@ -42,7 +42,7 @@ const INVALID_GRANT = {
   detail: "Invalid credentials or refresh token",
 };
 
-export class FakeSkillforge {
+export class FakeKnotumApi {
   readonly calls: Call[] = [];
   accounts: FakeAccount[] = [ADMIN, TUTOR];
   accessTtlSeconds = 900;
@@ -158,12 +158,12 @@ export class FakeSkillforge {
     return this.calls.filter((call) => call.path === path).length;
   }
 
-  /** Whether the SkillForge session of this refresh token was revoked. */
+  /** Whether the knotum API session of this refresh token was revoked. */
   isRevoked(refreshToken: string): boolean {
     return this.#sessions.get(refreshToken)?.revoked ?? false;
   }
 
-  /** Ends the SkillForge session of this refresh token, as an admin would. */
+  /** Ends the knotum API session of this refresh token, as an admin would. */
   revokeSession(refreshToken: string): void {
     const session = this.#sessions.get(refreshToken);
     if (session) session.revoked = true;

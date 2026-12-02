@@ -1,7 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 
-import { packageBoundaries } from "@skillsite/config/eslint/boundaries.mjs";
-import config from "@skillsite/config/eslint/next.mjs";
+import { packageBoundaries } from "@knotum/config/eslint/boundaries.mjs";
+import config from "@knotum/config/eslint/next.mjs";
 
 export default defineConfig([
   ...config,

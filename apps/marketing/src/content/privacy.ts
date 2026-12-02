@@ -46,8 +46,8 @@ export const privacySections = numberedSections([
   },
   {
     id: "eigene-software",
-    label: "SkillForge und SkillBot",
-    title: "Eigene Software: SkillForge und SkillBot",
+    label: "knotum API und knotum Bot",
+    title: "Eigene Software: knotum API und knotum Bot",
   },
   {
     id: "minderjaehrige",
@@ -117,7 +117,7 @@ export const hostingProviders = [
     shortName: "Hostinger",
     seat: "61 Lordou Vironos Str., 6023 Larnaca, Zypern",
     services:
-      "Virtueller Server (VPS) für diese Website, SkillForge und die Webanalyse Umami; Serverstandort Frankfurt am Main",
+      "Virtueller Server (VPS) für diese Website, knotum API und die Webanalyse Umami; Serverstandort Frankfurt am Main",
     transferNote: `Die Verarbeitung findet innerhalb der EU statt. ${dpaSentence(
       "Hostinger International Ltd.",
     )}`,
@@ -127,7 +127,7 @@ export const hostingProviders = [
     name: "Cybrancee (How About Group Ltd)",
     shortName: "Cybrancee",
     seat: "4th Floor, Silverstream House, 45 Fitzroy Street, London W1T 6EB, Vereinigtes Königreich",
-    services: "Hosting des Discord-Bots SkillBot",
+    services: "Hosting des Discord-Bots knotum Bot",
     transferNote: `Die Übermittlung in das Vereinigte Königreich erfolgt auf Grundlage des Angemessenheitsbeschlusses der EU-Kommission (Art. 45 DSGVO). ${dpaSentence(
       "der How About Group Ltd",
     )}`,
@@ -164,13 +164,13 @@ export const externalPlatformPrivacyLinks = [
   },
 ];
 
-export const skillForgeDataItems = [
+export const knotumApiDataItems = [
   "Stammdaten (Name, Kontaktdaten von Lernenden und Erziehungsberechtigten)",
   "Unterrichtsfächer, Termine und Unterrichtszeiten",
   "abrechnungsbezogene Daten",
 ];
 
-export const skillBotDataItems = [
+export const knotumBotDataItems = [
   "Discord-Benutzer-IDs und Benutzernamen",
   "Server- und Kanal-IDs",
   "Befehls- und Interaktionsdaten",
@@ -190,7 +190,7 @@ export const retentionItems = [
   "Umami-Statistikdaten: pseudonymisiert; eine Wiedererkennung einzelner Besucher über den Monatswechsel hinaus ist ausgeschlossen",
   "Kontakt- und Buchungsanfragen: bis zur Erledigung, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen",
   "Vertrags- und Abrechnungsdaten: für die Dauer der Vertragsdurchführung, anschließend im Rahmen der gesetzlichen Aufbewahrungsfristen (§ 147 AO, § 257 HGB)",
-  "Daten in SkillForge und SkillBot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen",
+  "Daten in knotum API und knotum Bot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen",
 ];
 
 export const userRights = [

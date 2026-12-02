@@ -21,9 +21,9 @@ export const loginForm = {
       "Zu viele fehlgeschlagene Versuche. Bitte warte eine Viertelstunde und versuch es dann noch einmal.",
     not_admin: "Dieses Konto hat keinen Zugang zur Verwaltung.",
     not_configured:
-      "Das Portal ist noch nicht mit SkillForge verbunden, darum ist keine Anmeldung möglich.",
+      "Das Portal ist noch nicht mit knotum API verbunden, darum ist keine Anmeldung möglich.",
     unreachable:
-      "SkillForge ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.",
+      "knotum API ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.",
   },
 };
 
