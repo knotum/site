@@ -1,7 +1,7 @@
 import Image from "next/image";
 
-import { cn } from "@skillsite/ui/utils/cn";
-import { Card } from "@skillsite/ui/primitives/card";
+import { cn } from "@knotum/ui/utils/cn";
+import { Card } from "@knotum/ui/primitives/card";
 
 const PROFILE_PHOTO_LIGHT = "/images/leon-ueber-mich-light.webp";
 const PROFILE_PHOTO_DARK = "/images/leon-ueber-mich-dark.webp";

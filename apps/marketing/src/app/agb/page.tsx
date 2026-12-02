@@ -1,7 +1,7 @@
 import { CalendarDays, Mail, ScrollText } from "lucide-react";
 
-import { getDocument, webMeta } from "@skillsite/documents";
-import { TextLink } from "@skillsite/ui/primitives/link";
+import { getDocument, webMeta } from "@knotum/documents";
+import { TextLink } from "@knotum/ui/primitives/link";
 import { DocHero, DocShell } from "@/components/docs/doc-components";
 import { DocumentBody } from "@/components/docs/document";
 import { legalContact } from "@/content/legal-contact";

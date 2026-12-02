@@ -1,15 +1,15 @@
 import { ExternalLink, type LucideIcon, Scale } from "lucide-react";
 
-import { Container } from "@skillsite/ui/layout/container";
-import { Card } from "@skillsite/ui/primitives/card";
-import { InfoRow } from "@skillsite/ui/primitives/info-row";
-import { SmartLink, TextLink } from "@skillsite/ui/primitives/link";
-import { Pill } from "@skillsite/ui/primitives/pill";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { ProseH2, ProseH3 } from "@skillsite/ui/typography/prose";
-import { Lead } from "@skillsite/ui/typography/lead";
-import { cn } from "@skillsite/ui/utils/cn";
+import { Container } from "@knotum/ui/layout/container";
+import { Card } from "@knotum/ui/primitives/card";
+import { InfoRow } from "@knotum/ui/primitives/info-row";
+import { SmartLink, TextLink } from "@knotum/ui/primitives/link";
+import { Pill } from "@knotum/ui/primitives/pill";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Heading } from "@knotum/ui/typography/heading";
+import { ProseH2, ProseH3 } from "@knotum/ui/typography/prose";
+import { Lead } from "@knotum/ui/typography/lead";
+import { cn } from "@knotum/ui/utils/cn";
 
 import { DocSectionNav, type DocNavSection } from "./doc-section-nav";
 

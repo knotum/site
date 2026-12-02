@@ -1,5 +1,5 @@
 /**
- * `@skillsite/config` ships the ESLint presets and declares ESLint as a peer; every workspace package that lints
+ * `@knotum/config` ships the ESLint presets and declares ESLint as a peer; every workspace package that lints
  * brings its own ESLint. A peer range that misses that ESLint makes pnpm resolve the presets and their plugins
  * against a second, older ESLint. These tests read the manifests and the lockfile.
  */
@@ -46,7 +46,7 @@ function lockedVersions(name: string): string[] {
 }
 
 test("the presets' ESLint peer admits the ESLint every package lints with", () => {
-  assert.ok(peerRange, "@skillsite/config declares an eslint peer");
+  assert.ok(peerRange, "@knotum/config declares an eslint peer");
   assert.ok(linting.length > 0, "some workspace package lints");
   for (const pkg of linting) {
     const [major] = majors(pkg.devDependencies!.eslint);

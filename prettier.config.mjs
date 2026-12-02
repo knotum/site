@@ -1,1 +1,1 @@
-export { default } from "@skillsite/config/prettier/index.mjs";
+export { default } from "@knotum/config/prettier/index.mjs";

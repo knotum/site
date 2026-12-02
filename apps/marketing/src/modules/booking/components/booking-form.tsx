@@ -3,12 +3,12 @@
 import { useMemo, useState, type Ref } from "react";
 import { ArrowLeft, ArrowRight, Calendar } from "lucide-react";
 
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { IconButton } from "@skillsite/ui/primitives/icon-button";
-import { TextLink } from "@skillsite/ui/primitives/link";
-import { Text } from "@skillsite/ui/typography/text";
-import { cn } from "@skillsite/ui/utils/cn";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { IconButton } from "@knotum/ui/primitives/icon-button";
+import { TextLink } from "@knotum/ui/primitives/link";
+import { Text } from "@knotum/ui/typography/text";
+import { cn } from "@knotum/ui/utils/cn";
 import { bookerText } from "@/content/booking";
 import { routes } from "@/lib/routes";
 import {
