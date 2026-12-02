@@ -88,7 +88,7 @@ export function moduleBoundaries(appRoot) {
   ]);
 
   return {
-    name: "skillsite/module-boundaries",
+    name: "knotum-site/module-boundaries",
     files: FILES,
     // The rule rejects an empty zone list: an app without modules has no rule.
     rules:
@@ -110,7 +110,7 @@ export function moduleBoundaries(appRoot) {
  */
 export function packageBoundaries(packageRoot) {
   return {
-    name: "skillsite/package-boundaries",
+    name: "knotum-site/package-boundaries",
     files: FILES,
     rules: {
       "import/no-restricted-paths": [

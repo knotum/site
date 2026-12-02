@@ -7,11 +7,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import {
-  documentTextLines,
-  getDocument,
-  type Form,
-} from "@skillsite/documents";
+import { documentTextLines, getDocument, type Form } from "@knotum/documents";
 import { visibleTextLines } from "@/test/visible-text";
 
 import AgbPage from "./page";

@@ -1,6 +1,6 @@
 import { FileText } from "lucide-react";
 
-import { getDocument, webMeta } from "@skillsite/documents";
+import { getDocument, webMeta } from "@knotum/documents";
 import { DocHero, DocShell } from "@/components/docs/doc-components";
 import { DocumentBody } from "@/components/docs/document";
 import { pageMetadata } from "@/lib/metadata";

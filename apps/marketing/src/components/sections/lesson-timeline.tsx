@@ -2,10 +2,10 @@
 
 import type { CSSProperties } from "react";
 
-import { Text } from "@skillsite/ui/typography/text";
-import { IconBadge } from "@skillsite/ui/primitives/icon-badge";
-import { useInView } from "@skillsite/ui/hooks/use-in-view";
-import { cn } from "@skillsite/ui/utils/cn";
+import { Text } from "@knotum/ui/typography/text";
+import { IconBadge } from "@knotum/ui/primitives/icon-badge";
+import { useInView } from "@knotum/ui/hooks/use-in-view";
+import { cn } from "@knotum/ui/utils/cn";
 
 type LessonStep = { n: string; title: string; text: string };
 

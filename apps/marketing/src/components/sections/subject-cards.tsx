@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Tag } from "@skillsite/ui/primitives/tag";
-import { Card } from "@skillsite/ui/primitives/card";
-import { IconBadge } from "@skillsite/ui/primitives/icon-badge";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Tag } from "@knotum/ui/primitives/tag";
+import { Card } from "@knotum/ui/primitives/card";
+import { IconBadge } from "@knotum/ui/primitives/icon-badge";
+import { Heading } from "@knotum/ui/typography/heading";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
 import { subjects } from "@/content/subjects";
 import { ArrowRight } from "lucide-react";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChoiceChips } from "@skillsite/ui/forms/choice-chips";
+import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
 import type { FieldDef, FieldValue } from "../../model/fields";
 
 /**

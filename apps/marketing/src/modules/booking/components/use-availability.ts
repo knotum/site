@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useHydrated } from "@skillsite/ui/hooks/use-hydrated";
+import { useHydrated } from "@knotum/ui/hooks/use-hydrated";
 import {
   BOOKING_TIMEZONE,
   type AvailabilityResponse,

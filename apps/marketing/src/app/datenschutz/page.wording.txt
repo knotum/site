@@ -1,6 +1,6 @@
 Datenschutz nach DSGVO
 Datenschutz­erklärung
-Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.
+Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.
 Stand
 Juli 2026
 Kontakt
@@ -14,7 +14,7 @@ Friedhofstraße 11
 Deutschland
 E-Mail: nachhilfe@leonweimann.de
 Telefonnummer: +49 7824 6190305
-Diese Datenschutzerklärung gilt für die Website nachhilfe.leonweimann.de, für meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten und betriebenen Anwendungen SkillForge und SkillBot.
+Diese Datenschutzerklärung gilt für die Website nachhilfe.leonweimann.de, für meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten und betriebenen Anwendungen knotum API und knotum Bot.
 2. Allgemeine Grundsätze
 Ich verarbeite personenbezogene Daten nur, soweit dies für die Bereitstellung der Website, die Durchführung der Nachhilfe oder die Organisation meines Geschäftsbetriebs erforderlich ist. Eine automatisierte Entscheidungsfindung einschließlich Profiling (Art. 22 DSGVO) findet nicht statt.
 Bei der Terminbuchung sind Name, E-Mail-Adresse, Wunschtermin und Fach beziehungsweise Fächer erforderlich. Beim kostenlosen Erstgespräch benötige ich zusätzlich eine Telefonnummer, bei einer Nachhilfestunde die gewünschte Unterrichtsplattform. Nur ausdrücklich als freiwillig gekennzeichnete Angaben sind optional.
@@ -23,10 +23,10 @@ Die Daten erhalte ich in der Regel direkt von Ihnen. Bei minderjährigen Lernend
 Hosting-Anbieter
 Meine Website und Anwendungen werden bei den folgenden Anbietern betrieben:
 Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Zypern
-Virtueller Server (VPS) für diese Website, SkillForge und die Webanalyse Umami; Serverstandort Frankfurt am Main. Die Verarbeitung findet innerhalb der EU statt. Mit Hostinger International Ltd. besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
+Virtueller Server (VPS) für diese Website, knotum API und die Webanalyse Umami; Serverstandort Frankfurt am Main. Die Verarbeitung findet innerhalb der EU statt. Mit Hostinger International Ltd. besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
 Datenschutzerklärung von Hostinger
 Cybrancee (How About Group Ltd), 4th Floor, Silverstream House, 45 Fitzroy Street, London W1T 6EB, Vereinigtes Königreich
-Hosting des Discord-Bots SkillBot. Die Übermittlung in das Vereinigte Königreich erfolgt auf Grundlage des Angemessenheitsbeschlusses der EU-Kommission (Art. 45 DSGVO). Mit der How About Group Ltd besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
+Hosting des Discord-Bots knotum Bot. Die Übermittlung in das Vereinigte Königreich erfolgt auf Grundlage des Angemessenheitsbeschlusses der EU-Kommission (Art. 45 DSGVO). Mit der How About Group Ltd besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
 Datenschutzerklärung von Cybrancee
 Server-Logfiles
 Beim Aufrufen meiner Website nachhilfe.leonweimann.de werden durch Ihren Browser automatisch Informationen an den Server gesendet und dort kurzzeitig in Logfiles gespeichert:
@@ -116,22 +116,22 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragsanbahnung und -durchführun
 Banküberweisung
 Bei Zahlung per Banküberweisung werden die angegebenen Zahlungsdaten an das kontoführende Kreditinstitut übermittelt.
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragsanbahnung und -durchführung).
-7. Eigene Software: SkillForge und SkillBot
+7. Eigene Software: knotum API und knotum Bot
 Zur Organisation der Nachhilfe setze ich zwei selbst entwickelte Anwendungen ein.
-SkillForge
-SkillForge unterstützt mich bei der Verwaltung von Lernenden, Terminen und Unterricht. Verarbeitet werden insbesondere:
+knotum API
+knotum API unterstützt mich bei der Verwaltung von Lernenden, Terminen und Unterricht. Verarbeitet werden insbesondere:
 Stammdaten (Name, Kontaktdaten von Lernenden und Erziehungsberechtigten)
 Unterrichtsfächer, Termine und Unterrichtszeiten
 abrechnungsbezogene Daten
-SkillForge läuft auf meinem eigenen virtuellen Server bei Hostinger in Frankfurt am Main (siehe Abschnitt 3); die Daten verbleiben innerhalb der EU.
-SkillBot (Discord-Bot)
-SkillBot ist ein Discord-Bot, der auf meinem Discord-Server Funktionen zur Organisation des Unterrichts bereitstellt. Verarbeitet werden insbesondere:
+knotum API läuft auf meinem eigenen virtuellen Server bei Hostinger in Frankfurt am Main (siehe Abschnitt 3); die Daten verbleiben innerhalb der EU.
+knotum Bot (Discord-Bot)
+knotum Bot ist ein Discord-Bot, der auf meinem Discord-Server Funktionen zur Organisation des Unterrichts bereitstellt. Verarbeitet werden insbesondere:
 Discord-Benutzer-IDs und Benutzernamen
 Server- und Kanal-IDs
 Befehls- und Interaktionsdaten
 Nachrichteninhalte, soweit sie für Bot-Funktionen erforderlich sind
 technische Protokolldaten
-SkillBot wird bei Cybrancee (How About Group Ltd, Vereinigtes Königreich) gehostet. Die Übermittlung in das Vereinigte Königreich ist durch den Angemessenheitsbeschluss der EU-Kommission abgesichert (Art. 45 DSGVO); die Regelungen zur Auftragsverarbeitung nach Art. 28 DSGVO finden Sie unter Abschnitt 3.
+knotum Bot wird bei Cybrancee (How About Group Ltd, Vereinigtes Königreich) gehostet. Die Übermittlung in das Vereinigte Königreich ist durch den Angemessenheitsbeschluss der EU-Kommission abgesichert (Art. 45 DSGVO); die Regelungen zur Auftragsverarbeitung nach Art. 28 DSGVO finden Sie unter Abschnitt 3.
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragsanbahnung und -durchführung); ergänzend Art. 6 Abs. 1 lit. f DSGVO (effiziente Organisation und Sicherheit des Unterrichtsbetriebs).
 8. Minderjährige Lernende
 Meine Nachhilfe richtet sich überwiegend an minderjährige Lernende. Vertragspartner sind in diesen Fällen die Erziehungsberechtigten; von ihnen erhalte ich auch die Daten der Lernenden.
@@ -150,7 +150,7 @@ IP-Adressen zur Missbrauchsabwehr bei Formular- und Buchungsanfragen: höchstens
 Umami-Statistikdaten: pseudonymisiert; eine Wiedererkennung einzelner Besucher über den Monatswechsel hinaus ist ausgeschlossen
 Kontakt- und Buchungsanfragen: bis zur Erledigung, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
 Vertrags- und Abrechnungsdaten: für die Dauer der Vertragsdurchführung, anschließend im Rahmen der gesetzlichen Aufbewahrungsfristen (§ 147 AO, § 257 HGB)
-Daten in SkillForge und SkillBot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
+Daten in knotum API und knotum Bot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
 11. Ihre Rechte und Aufsichtsbehörde
 Sie haben jederzeit das Recht,
 Auskunft über Ihre gespeicherten personenbezogenen Daten zu erhalten (Art. 15 DSGVO)
@@ -181,7 +181,7 @@ Hosting und Server-Logfiles
 Besuch der Website
 Webanalyse mit Umami
 Nachhilfebetrieb
-SkillForge und SkillBot
+knotum API und knotum Bot
 Minderjährige
 Weitergabe und Drittland
 Speicherdauer

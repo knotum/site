@@ -7,7 +7,7 @@
 > Each slice below is one branch and one PR; implement only a dispatched slice, with its tests.
 
 **Goal:** give the marketing app the module structure of E-03/E-04 (D1), a decomposed booker (D2), one env module
-and zod validation (D3), error boundaries in the site's look (D4), pages built from `@skillsite/ui` with their text
+and zod validation (D3), error boundaries in the site's look (D4), pages built from `@knotum/ui` with their text
 in `content/` (D5), a final cleanup (D6) - and a story for every exported component (C9), which D5 waits for.
 
 **Architecture:** booking and payment become `modules/<domain>/{components,server,model}` with a client-safe
@@ -160,7 +160,7 @@ Verified by reading the tree; the spec's audit numbers are from `72197da` and so
   (D5.0 the UI scope).
 - The release PR runs the full suite with every browser test three times: a flaky test a slice adds surfaces
   there, after the stack has merged. A slice that adds a browser test therefore runs it locally with
-  `--repeat-each=3` (`pnpm --filter @skillsite/marketing e2e` or `pnpm --filter @skillsite/ui widgets`) and puts
+  `--repeat-each=3` (`pnpm --filter @knotum/marketing e2e` or `pnpm --filter @knotum/ui widgets`) and puts
   the number in its PR.
 
 ## PR sequence: one stack
@@ -271,7 +271,7 @@ look_). Test: `apps/marketing/src/modules/boundaries.test.ts`.
   directories of `<appRoot>/src/modules/`; for each module it forbids imports of anything but `index.ts` and
   `server.ts` from every top-level entry of `src/` and from every other module. `packageBoundaries` forbids any
   import from `../../apps`. Messages name the rule ("Import modules/<name> through its index.ts or server.ts").
-- **Risk to clear first:** the apps lint with ESLint 10.14, while `@skillsite/config` declares a peer of
+- **Risk to clear first:** the apps lint with ESLint 10.14, while `@knotum/config` declares a peer of
   `eslint ^9` and `eslint-plugin-import` 2.32 targets ESLint 9 or lower (the lockfile resolves it against 9.39). A
   rule that silently never reports would pass every other check, which is why step 3 must see the test red for the
   right reason (a reported `import/no-restricted-paths`, not a crash or a missing rule). If the rule cannot run on
@@ -430,14 +430,14 @@ renders Next's bare default page today. `error.tsx` keeps `reset` in D4; the swi
    (`data-scroll-behavior` as in `layout.tsx`; next-themes sets `data-theme` early),
    `<body className="flex min-h-dvh flex-col">`, then `<ThemeProvider>` around
    `<main id="main" className="flex-1"><ErrorState onRetry={reset} /></main>`. It imports `./globals.css` after
-   `@skillsite/ui/shell/fonts` (keep `layout-imports.test.ts`'s order rule satisfied). Its `<title>` is the eyebrow
+   `@knotum/ui/shell/fonts` (keep `layout-imports.test.ts`'s order rule satisfied). Its `<title>` is the eyebrow
    in the title template (decision 2): built from `ErrorState`'s eyebrow and `lib/metadata.ts`'s template, no new
    string. **If adding the `globals.css` import changes any route's stylesheet links or served CSS (HTML
    snapshot), stop and report.**
 3. Component tests (jsdom) target `ErrorState`, not `global-error.tsx`: rendering `<html>` inside a Testing
    Library container only produces nesting warnings. Assert the heading "Da ist etwas schiefgelaufen.", that the
    retry button calls `onRetry` once, and that the contact link points to `/kontakt`. `global-error.test.tsx`
-   checks the document with `renderToStaticMarkup` instead of a container (mock `@skillsite/ui/shell/fonts`, which
+   checks the document with `renderToStaticMarkup` instead of a container (mock `@knotum/ui/shell/fonts`, which
    calls `next/font` at import): `lang="de"`, the font classes, the body classes, the title and the `ErrorState`
    heading.
 4. Manual proof in a scratch copy only (never committed): a client component that throws after a click, once
@@ -628,12 +628,12 @@ How to check: in `pnpm storybook`, every group of the table, light and dark, aga
 
 ## D5 - Page migration
 
-**Rules for every route PR.** Replace hand-built markup by `@skillsite/ui` components and variants where the
+**Rules for every route PR.** Replace hand-built markup by `@knotum/ui` components and variants where the
 computed styles stay identical; move a block with one user into `app/<route>/_components/` (home:
 `app/_components/`) and keep blocks with two or more users in `components/sections`; move inline visible text into
 the route's `content/*.ts` file, byte-identical, keeping existing content shapes (strings, objects with named parts
 for text around a link); `pageMetadata` titles and descriptions move too. Use `SmartLink`/`Button asChild` per
-`AGENTS.md`. No new `@skillsite/ui` component outside D5.0; a pattern without a component is reported, not
+`AGENTS.md`. No new `@knotum/ui` component outside D5.0; a pattern without a component is reported, not
 improvised. Prove HTML text nodes identical and computed styles identical with the toolkit (evidence); class
 attributes may change. A route PR adds no test: it changes no contract, and its "nothing changed" is evidence.
 
@@ -788,8 +788,8 @@ From the worktree root, with the pinned pnpm and a frozen lockfile:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @skillsite/marketing exec playwright install chromium   # once
-just test          # focused: pnpm --filter @skillsite/marketing exec vitest run --project unit|components
+pnpm --filter @knotum/marketing exec playwright install chromium   # once
+just test          # focused: pnpm --filter @knotum/marketing exec vitest run --project unit|components
 just widgets       # C9 and any packages/ui change
 CAL_API_KEY= just smoke    # production build + marketing E2E
 CAL_API_KEY= just check    # required before every push (format, lint, typecheck, ratchet, test, build, smoke, widgets)
