@@ -14,3 +14,24 @@ docs/wording/
 packages/documents/dist/
 # The documents parser owns the format of its sources (docs/specs/documents.md, E-16).
 packages/documents/content/**/*.md
+# Placeholders an agent sandbox mounts unreadable into the checkout; exact paths only, tracked files stay formatted.
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.mcp.json
+/.profile
+/.ripgreprc
+/.zprofile
+/.zshrc
+/.claude/agents
+/.claude/commands
+/.claude/launch.json
+/.claude/loop.md
+/.claude/output-styles
+/.claude/routines
+/.claude/scheduled_tasks.json
+/.claude/settings.local.json
+/.claude/skills
+/.claude/workflows
