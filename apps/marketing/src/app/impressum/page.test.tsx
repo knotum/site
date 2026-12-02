@@ -8,7 +8,7 @@
  * the test compares the normalised text, in which a block boundary is one
  * space. Only a deliberate wording change regenerates the fixture:
  *
- *   UPDATE_WORDING=1 pnpm --filter @skillsite/marketing exec vitest run src/app/impressum
+ *   UPDATE_WORDING=1 pnpm --filter @knotum/marketing exec vitest run src/app/impressum
  *
  * (Turbo passes no undeclared variable to its tasks, so `just test` cannot
  * regenerate it.) Then read the fixture's diff word by word before committing.
