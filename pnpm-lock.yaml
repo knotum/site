@@ -300,7 +300,7 @@ importers:
       '@knotum/config':
         specifier: workspace:*
         version: link:../config
-      '@skillsite/print-kit':
+      '@knotum/print-kit':
         specifier: workspace:*
         version: link:../print-kit
       '@types/mdast':

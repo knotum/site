@@ -8,7 +8,7 @@
 // - `site`: the https origin a `route` link resolves against ("https://example.org").
 // - `level`: the heading level of the next title, 2 at the top of the body; a section or subsection sets its
 //   children one level deeper, so a subsection is an h3 inside a section and an h2 in a body without sections.
-#import "/node_modules/@skillsite/print-kit/lib.typ": eyebrow, field, form, note, panel, signature
+#import "/node_modules/@knotum/print-kit/lib.typ": eyebrow, field, form, note, panel, signature
 
 // Block children in order; `first` styles the first one. The block right before a form, its introduction, stays on
 // the page of the form: the form never breaks (the kit's `form`), and its introduction does not end the page before

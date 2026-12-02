@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "documents:pdf": "pnpm --filter @skillsite/documents pdf",
+    "documents:pdf": "pnpm --filter @knotum/documents pdf",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
