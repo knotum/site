@@ -1,6 +1,6 @@
 # Spec: Documents (legal texts from one Markdown source, for the website and as PDF)
 
-> Status: Accepted, 2026-11-28 - A0 to A3a in review. The maintainer accepted every decision and answered the open
+> Status: Accepted, 2026-11-28 - A0 to A3b in review. The maintainer accepted every decision and answered the open
 > questions on 2026-11-28.
 > Builds on [`foundation-refactor.md`](foundation-refactor.md): its module rules, foundation E-12 (the manual look
 > check) and V7, which this arc supersedes for legal prose. This spec is also the decision record for the arc. Its
@@ -139,7 +139,9 @@ packages/documents/                 @knotum/documents
                                     from A4 also dist/<slug>.pdf
   src/text.ts                       a tree's text, one line per block: what tree-equals-page and
                                     tree-equals-PDF compare with
-  src/pdf.ts                        `pnpm documents:pdf [--out <dir>] [--png]` (A3b)
+  src/pdf.ts                        `pnpm documents:pdf [--out <dir>] [--png]` (A3b); the walker's input goes
+                                    to dist/typst/, inside Typst's root
+  src/pdf-reader.ts                 reads a PDF back for the tests (`unpdf`, a dev dependency)
   src/index.ts                      export ".": getDocument(slug), webMeta(meta), documentTextLines(body),
                                     node types; starts with import "server-only"
   src/meta.ts                       export ./meta: versions and dates from dist/meta.json (E-15)
@@ -250,7 +252,7 @@ This table is the public record of the brand's document design. A3a builds it; t
 | Lists                         | round bullet 1.5 mm in `ink-soft`, indent 5 mm, 1.6 mm between items                                                                                                                                                                                                                                                                                    |
 | Links                         | `ink`, underlined; coral is never a text colour                                                                                                                                                                                                                                                                                                         |
 | Note box                      | `legalBasis`, `detailList`: fill `surface-2`, radius 3.7 mm, padding 3.4 / 5 mm, 10 pt, label bold, unbreakable                                                                                                                                                                                                                                         |
-| Panel                         | border 0.75 pt `line`, radius 3.7 mm, padding 5 mm, unbreakable (open question 3)                                                                                                                                                                                                                                                                       |
+| Panel                         | border 0.75 pt `line`, radius 3.7 mm, padding 5 mm; breaks only between its parts, each part unbreakable (open question 3)                                                                                                                                                                                                                              |
 | Form                          | the form is unbreakable; `field`: label, then a line in `line`, 9 mm line pitch; `signature`: a 70 mm line with the label below; `formNote` 8.5 pt `ink-soft`                                                                                                                                                                                           |
 | Table (kit only, unused here) | header bar `surface-2` with 2.5 mm top radius, 8.2 pt caps 700 +0.1em, a 2 px `navy` rule below; rows with 1 px `line` separators, no vertical rules, padding 3 mm, first column bold                                                                                                                                                                   |
 | Coral                         | only in the page-1 line and the accent stroke                                                                                                                                                                                                                                                                                                           |
@@ -402,26 +404,30 @@ This table is the public record of the brand's document design. A3a builds it; t
   - **Docs:** `AGENTS.md` lists `pnpm documents:pdf` under _Commands_.
 - _Check:_ the three PDFs and the PNG of every page:
   - the breaks, with no widows or orphans
-  - no split box or form, and no heading alone at a page end
+  - no split box, form or panel part, and no heading alone at a page end
   - head and foot on every page
   - clickable links and embedded fonts
 - _Acceptance criteria:_
-  - [ ] A lasting test per PDF compares its extracted text (`unpdf`, page chrome removed) with the tree's text.
+  - [x] A lasting test per PDF compares its extracted text (`unpdf`, page chrome removed) with the tree's text.
         Both sides get the same normalisation: U+00AD is dropped, `-` followed by whitespace becomes `-`, and every
-        other whitespace run becomes one space.
-  - [ ] A two-sentence paragraph comes out as one line in the extracted text (no line end between the
-        sentences).
-  - [ ] Every link annotation is `https:`, `mailto:` or `tel:` (no relative `/URI`), or an internal destination.
-  - [ ] A fixture holds one node of every registered type and one link of every kind, and it compiles. A fixture
+        other whitespace run becomes one space. _(A3b: `/` as well, as Typst also ends a line after a slash, as in
+        "WhatsApp/" / "Meta".)_
+  - [x] A two-sentence paragraph comes out as one line in the extracted text (no line end between the
+        sentences). _(A3b: a `break` and each line of the contact address do end a line.)_
+  - [x] Every link annotation is `https:`, `mailto:` or `tel:` (no relative `/URI`), or an internal destination.
+        _(A3b: an internal one names its section's id and lands on the page of that section's heading.)_
+  - [x] A fixture holds one node of every registered type and one link of every kind, and it compiles. A fixture
         with an unknown type fails.
-  - [ ] Two builds give byte-identical PDFs. The metadata names the business as author and nothing about AI. The
+  - [x] Two builds give byte-identical PDFs. The metadata names the business as author and nothing about AI. The
         PDF text contains "Stand: Juli 2026".
-  - [ ] veraPDF (the pinned `verapdf/cli` image, run locally) passes PDF/A-2a and PDF/UA-1 for all three PDFs. The
+  - [x] veraPDF (the pinned `verapdf/cli` image, run locally) passes PDF/A-2a and PDF/UA-1 for all three PDFs. The
         summary goes into _How it was checked_.
-  - [ ] Mutation probes, each failing tree-equals-PDF and then restored:
+  - [x] Mutation probes, each failing tree-equals-PDF and then restored:
     - a node function that drops its text
     - a real space removed next to a line-end hyphen
-  - [ ] PNG previews of every page per open question 6. The PDFs are not committed.
+  - [x] A panel breaks between its parts, never inside one, and does not move to the next page as a whole.
+        _(A3b: the maintainer's ruling on open question 3; a synthetic panel taller than a page checks it.)_
+  - [x] PNG previews of every page per open question 6. The PDFs are not committed.
 
 **A4 - Build and delivery.** _(after A3b)_
 
@@ -467,7 +473,7 @@ The slices run strictly in sequence; each builds on the previous tree and render
 ### For the maintainer
 
 None open. The maintainer accepted each proposal below on 2026-11-28; question 2 with a change, recorded there.
-The numbers stay, because the slices cite them.
+Questions 10 to 12 came up in A3b and were decided on 2026-11-30. The numbers stay, because the slices cite them.
 
 1. **How long the wording fixtures live.** `docs/testing.md` rule 4 removes "nothing changed" checks when their
    PR merges.
@@ -486,6 +492,8 @@ The numbers stay, because the slices cite them.
      use the `surface-2` fill. The AGB PDF shows the same panel, because the partial is one source.
    - _Reason:_ the border sets the long statutory part apart from the shorter note boxes and uses no toner across
      a full page.
+   - _Decided (A3b):_ the panel may break between its three parts; each part stays whole. As one unbreakable box
+     (about 211 mm) it left page 1 of the withdrawal PDF two-thirds empty.
 4. **The withdrawal PDF has no text for a subtitle or eyebrow.** The brief requires `lead` and `description` for
    every document, and the withdrawal notice has no such text today.
    - _Proposal:_ the withdrawal PDF shows only the title and "Stand". The schema requires `badge`, `shortTitle`,
@@ -516,6 +524,14 @@ The numbers stay, because the slices cite them.
    page 1.
    - _Proposal:_ page 1 only. Following pages get the small lockup and a hairline.
    - _Reason:_ "calm, not colourful" is the document rule, and a long document gets no dark band on every page.
+10. **A line-end `/` in tree-equals-PDF.** Typst ends a line after "WhatsApp/".
+    - _Decided:_ the normalisation treats `/` plus whitespace like `-` plus whitespace.
+11. **The veraPDF image.**
+    - _Decided:_ pinned by digest in [`docs/testing.md`](../testing.md) (veraPDF 1.30.4), so the check repeats.
+12. **Wording points found in A3b** (on `main` as they are, unchanged by this arc).
+    - The withdrawal notice names no phone number, which the model in Annex 1 to Art. 246a EGBGB lists.
+    - A line may break between "Art." and its number.
+    - _Decided:_ both go into the follow-up text PR.
 
 ## Rules for implementing agents
 

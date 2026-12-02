@@ -28,7 +28,12 @@ const linesOf = (file: string) => {
 
 test("the content directory holds the legal documents", () => {
   expect(files).toEqual(
-    expect.arrayContaining(["agb.md", "datenschutz.md", "impressum.md"]),
+    expect.arrayContaining([
+      "agb.md",
+      "datenschutz.md",
+      "impressum.md",
+      "widerruf.md",
+    ]),
   );
 });
 

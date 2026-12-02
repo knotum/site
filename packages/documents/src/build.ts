@@ -42,11 +42,13 @@ function markdownFiles(dir: string, base: string): SourceFile[] {
     });
 }
 
-/** Parses the content directory and writes the build output; returns the trees. */
-export function buildDocuments({
-  contentDir = path.join(packageRoot, "content"),
-  outDir = path.join(packageRoot, "dist"),
-} = {}): Record<string, DocumentTree> {
+/** The content directory every command reads by default. */
+export const defaultContentDir = path.join(packageRoot, "content");
+
+/** Parses the content directory into every document's tree, keyed by slug. */
+export function readDocuments(
+  contentDir: string = defaultContentDir,
+): Record<string, DocumentTree> {
   if (!existsSync(contentDir)) {
     throw new Error(`no content directory at ${contentDir}`);
   }
@@ -58,8 +60,15 @@ export function buildDocuments({
       file,
     ]),
   );
+  return parseDocuments(documents, partials);
+}
 
-  const trees = parseDocuments(documents, partials);
+/** Parses the content directory and writes the build output; returns the trees. */
+export function buildDocuments({
+  contentDir = defaultContentDir,
+  outDir = path.join(packageRoot, "dist"),
+} = {}): Record<string, DocumentTree> {
+  const trees = readDocuments(contentDir);
   const meta = Object.fromEntries(
     Object.entries(trees).map(([slug, tree]) => {
       const { version, effectiveDate, effectiveDateLabel } = tree.meta;

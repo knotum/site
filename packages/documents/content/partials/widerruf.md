@@ -1,5 +1,7 @@
 Verbraucher haben bei Verträgen, die im Fernabsatz (z. B. online) geschlossen werden, ein Widerrufsrecht.
 
+:::::panel
+
 ::::subsection[Widerrufsbelehrung]
 
 Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.
@@ -25,6 +27,8 @@ Haben Sie verlangt, dass die Nachhilfe während der Widerrufsfrist beginnen soll
 Das Widerrufsrecht erlischt, wenn der Anbieter die Dienstleistung vollständig erbracht hat und mit der Ausführung erst begonnen hat, nachdem Sie dazu Ihre ausdrückliche Zustimmung gegeben und gleichzeitig Ihre Kenntnis davon bestätigt haben, dass Sie Ihr Widerrufsrecht bei vollständiger Vertragserfüllung durch den Anbieter verlieren.
 
 ::::
+
+:::::
 
 ::::subsection[Muster-Widerrufsformular]
 

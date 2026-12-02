@@ -12,7 +12,14 @@
       "dependsOn": ["build"]
     },
     "test": {
-      "dependsOn": ["^build", "build"]
+      "dependsOn": ["^build", "build"],
+      // The PDF tests typeset with the print kit, which has no build task whose hash would cover its files.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/print-kit/**",
+        "!$TURBO_ROOT$/packages/print-kit/.cache/**",
+        "!$TURBO_ROOT$/packages/print-kit/.turbo/**"
+      ]
     }
   }
 }

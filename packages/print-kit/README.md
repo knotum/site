@@ -108,7 +108,7 @@ Headings: `==` is a section (h2), `===` a subsection (h3); the title is the only
 | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `title-block(title, eyebrow:, lead:, as-of:)` | the title block; `letterhead` places it                                                     |
 | `eyebrow(body)`                               | a small label in spaced capitals, the title of a group of blocks; stays with the next block |
-| `panel(body)`                                 | a bordered panel; never breaks across pages                                                 |
+| `panel(body)`                                 | a bordered panel; may break across pages, a `block(breakable: false)` in it stays whole     |
 | `note(label: none, body)`                     | a filled note box in 10 pt with a bold label; never breaks across pages                     |
 | `data-table(columns: auto, header, ..rows)`   | a table: `data-table(("A", "B"), ("a1", "b1"))`, with a header bar and a bold first column  |
 | `form(note: none, body)`                      | the parts of a form, kept on one page, with a note in small print                           |

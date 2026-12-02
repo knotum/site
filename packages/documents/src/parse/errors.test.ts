@@ -138,11 +138,14 @@ describe("a missing or malformed frontmatter field stops the build at its line",
     ).toMatch(new RegExp(`^${FILE}:9: frontmatter field "targets\\.1": `));
   });
 
-  test("a web target without its page fields", () => {
-    expect(parseError(inSection("Text"), { fields: { lead: null } })).toBe(
-      `${FILE}:1: frontmatter field "lead": lead is required for a web target`,
-    );
-  });
+  test.each(["shortTitle", "badge", "lead", "description"])(
+    "a web target without its page field %s",
+    (field) => {
+      expect(parseError(inSection("Text"), { fields: { [field]: null } })).toBe(
+        `${FILE}:1: frontmatter field "${field}": ${field} is required for a web target`,
+      );
+    },
+  );
 
   test("a section setting that is no boolean", () => {
     expect(
