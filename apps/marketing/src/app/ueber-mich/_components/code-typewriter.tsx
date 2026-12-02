@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useInView } from "@skillsite/ui/hooks/use-in-view";
-import { Card } from "@skillsite/ui/primitives/card";
+import { useInView } from "@knotum/ui/hooks/use-in-view";
+import { Card } from "@knotum/ui/primitives/card";
 import { aboutPage } from "@/content/about";
 
 const useIsomorphicLayoutEffect =

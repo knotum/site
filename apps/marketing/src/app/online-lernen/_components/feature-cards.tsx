@@ -1,10 +1,10 @@
-import { AnimatedCheckMark } from "@skillsite/ui/motion/animated-check-mark";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Card } from "@skillsite/ui/primitives/card";
-import { IconBadge } from "@skillsite/ui/primitives/icon-badge";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
+import { AnimatedCheckMark } from "@knotum/ui/motion/animated-check-mark";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Card } from "@knotum/ui/primitives/card";
+import { IconBadge } from "@knotum/ui/primitives/icon-badge";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
 import type { Feature } from "@/content/online-learning";
 
 /** The Discord server's features on /online-lernen, each card led by a check mark. */

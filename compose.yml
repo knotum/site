@@ -1,6 +1,6 @@
 # The image tag is the deployed version: release-please rewrites the annotated `image:` line in the
 # release commit, so `main` records what prod runs. Change the tag by hand only to roll back
-# (skillforge's README, "Rolling back").
+# (the knotum/api README, "Rolling back").
 services:
   app:
     image: ghcr.io/knotum/site:v1.2.7 # x-release-please-version
