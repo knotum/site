@@ -1,4 +1,4 @@
-import { domains } from "@skillsite/documents/provider";
+import { domains } from "@knotum/documents/provider";
 
 import { legalContact } from "@/content/legal-contact";
 import { numberedSections } from "@/lib/numbered-sections";
@@ -10,7 +10,7 @@ export const privacyContact = {
   phone: legalContact.phone,
 };
 
-/** Own domains – kept central (`@skillsite/documents/provider`) so they render identically everywhere. */
+/** Own domains – kept central (`@knotum/documents/provider`) so they render identically everywhere. */
 export const siteDomain = domains.site;
 export const analyticsDomain = domains.analytics;
 
