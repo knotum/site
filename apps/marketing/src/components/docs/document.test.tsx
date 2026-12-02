@@ -14,7 +14,7 @@ import {
   type FlowBlock,
   type Inline,
   type NodeType,
-} from "@skillsite/documents";
+} from "@knotum/documents";
 import { visibleTextLines } from "@/test/visible-text";
 
 import { DocumentBody, renderers } from "./document";

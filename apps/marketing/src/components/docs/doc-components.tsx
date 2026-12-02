@@ -282,7 +282,7 @@ export function DocProviderLink({
 
 /**
  * A legal-basis box. `label` is the document tree's (`labels.legalBasis` of
- * `@skillsite/documents`); the privacy policy's JSX relies on the default
+ * `@knotum/documents`); the privacy policy's JSX relies on the default
  * until it moves to Markdown (spec `docs/specs/documents.md`, A2).
  */
 export function DocLegalBasis({
