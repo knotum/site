@@ -278,7 +278,7 @@ importers:
 
   apps/portal:
     dependencies:
-      '@skillsite/ui':
+      '@knotum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:
@@ -297,12 +297,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@knotum/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@playwright/test':
         specifier: ^1.65.0
         version: 1.65.0
-      '@skillsite/config':
-        specifier: workspace:*
-        version: link:../../packages/config
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5

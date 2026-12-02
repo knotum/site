@@ -6,17 +6,17 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 
 ## Where to look
 
-| When you ...                                | Read                                                                                                                                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| implement a slice or write a spec           | its spec in `docs/specs/`, its task plan in `docs/plans/`; the pattern is in [`docs/specs/README.md`](docs/specs/README.md)                                                                                              |
-| change a route, a section or the booking    | `apps/marketing/src/`: `app/` (routes, `<route>/_components/`), `components/` (`layout/`, `sections/`), `lib/` (env, log, routes, metadata, health), `modules/` (`booking/`, `payment/`)                                 |
-| change the portal (admin helper)            | `apps/portal/src/` (`@skillsite/portal`, [`admin-helper.md`](docs/specs/admin-helper.md)): `app/` (`(admin)/`, `login/`, `health/`), `lib/` (env, routes, health), `modules/auth/`, `proxy.ts`                           |
-| change visible text                         | `apps/marketing/src/content/` - all of it, in German; legal prose as JSX in `legal/*.tsx`; the portal's in `apps/portal/src/content/`                                                                                    |
-| build a component, a token or shared config | `packages/ui/` (`@skillsite/ui`, Storybook): `src/<group>/<name>` is `@skillsite/ui/<group>/<name>`, `styles/theme.css` imports tokens, base, components, motion; `packages/config/`: tsconfig, ESLint, Prettier presets |
-| decide which layer a test belongs to        | [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                     |
-| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `apps/portal/e2e/` (smoke), `tests/` (release config, workflows, Dockerfile, turbo), `scripts/` (the design ratchet)                          |
-| brief an agent or write a handoff           | the [agent work guide][agent-work] in skillforge                                                                                                                                                                         |
-| rely on a Next.js API                       | `apps/marketing/node_modules/next/dist/docs/` - Next.js 16 differs from older versions                                                                                                                                   |
+| When you ...                                | Read                                                                                                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| implement a slice or write a spec           | its spec in `docs/specs/`, its task plan in `docs/plans/`; the pattern is in [`docs/specs/README.md`](docs/specs/README.md)                                                                                        |
+| change a route, a section or the booking    | `apps/marketing/src/`: `app/` (routes, `<route>/_components/`), `components/` (`layout/`, `sections/`), `lib/` (env, log, routes, metadata, health), `modules/` (`booking/`, `payment/`)                           |
+| change the portal (admin helper)            | `apps/portal/src/` (`@knotum/portal`, [`admin-helper.md`](docs/specs/admin-helper.md)): `app/` (`(admin)/`, `login/`, `health/`), `lib/` (env, routes, health), `modules/auth/`, `proxy.ts`                        |
+| change visible text                         | `apps/marketing/src/content/` - all of it, in German; legal prose as JSX in `legal/*.tsx`; the portal's in `apps/portal/src/content/`                                                                              |
+| build a component, a token or shared config | `packages/ui/` (`@knotum/ui`, Storybook): `src/<group>/<name>` is `@knotum/ui/<group>/<name>`, `styles/theme.css` imports tokens, base, components, motion; `packages/config/`: tsconfig, ESLint, Prettier presets |
+| decide which layer a test belongs to        | [`docs/testing.md`](docs/testing.md)                                                                                                                                                                               |
+| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `apps/portal/e2e/` (smoke), `tests/` (release config, workflows, Dockerfile, turbo), `scripts/` (the design ratchet)                    |
+| brief an agent or write a handoff           | the [agent work guide][agent-work] in knotum/api                                                                                                                                                                   |
+| rely on a Next.js API                       | `apps/marketing/node_modules/next/dist/docs/` - Next.js 16 differs from older versions                                                                                                                             |
 
 ## Commands
 
@@ -26,7 +26,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - `just build` - production build and type check of both apps; `just typecheck` covers the other packages;
   `just docker-build` / `just docker-run` - the production image (`just docker-build <image> portal` for the portal).
 - `just smoke` - smoke test of both apps on their production builds; `just widgets` - Storybook keyboard checks.
-  Both need, once, `pnpm --filter @skillsite/marketing exec playwright install chromium`.
+  Both need, once, `pnpm --filter @knotum/marketing exec playwright install chromium`.
 
 ## Conventions
 
@@ -166,7 +166,7 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
   shared app config (`packages/config/next/app-config.mjs`) switches that off; the root `AGENTS.md` is the only anchor.
 - A component passed to `Reveal as={…}` from a server page must be a client module (`"use client"`); a lifting card
   stays a child of a `Reveal`, not merged via `as` - on one element the `.reveal` rules beat `lift`'s hover.
-- Import `@skillsite/ui/shell/fonts` before `globals.css` in `app/layout.tsx` (`layout-imports.test.ts` guards it).
+- Import `@knotum/ui/shell/fonts` before `globals.css` in `app/layout.tsx` (`layout-imports.test.ts` guards it).
 - Tailwind's `@source` (each app's `src/app/globals.css`) scans `packages/ui/src`: a name that happens to be a
   utility (`inline-doc`, `resize`) emits a stray rule - rename the identifier, never allow-list the rule.
 

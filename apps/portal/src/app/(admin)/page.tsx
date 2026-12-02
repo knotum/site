@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { PageHeader } from "@skillsite/ui/layout/page-header";
+import { PageHeader } from "@knotum/ui/layout/page-header";
 import { adminHome } from "@/content/admin";
 
 export const metadata: Metadata = adminHome.metadata;

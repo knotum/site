@@ -29,9 +29,9 @@ check: static-checks test build smoke widgets
 
 # `check` with every browser test three times, to surface flaky tests (CI on the release PR).
 check-repeat: static-checks test build
-    pnpm --filter @skillsite/marketing e2e --repeat-each=3
-    pnpm --filter @skillsite/portal e2e --repeat-each=3
-    pnpm --filter @skillsite/ui widgets --repeat-each=3
+    pnpm --filter @knotum/marketing e2e --repeat-each=3
+    pnpm --filter @knotum/portal e2e --repeat-each=3
+    pnpm --filter @knotum/ui widgets --repeat-each=3
 
 # --- Apps ---
 
@@ -58,8 +58,8 @@ widgets:
 
 # --- Docker ---
 
-# Builds the marketing app; the portal via `just docker-build skillsite-portal:local portal`.
-docker-build image="skillsite:local" app="marketing":
+# Builds the marketing app; the portal via `just docker-build knotum-portal:local portal`.
+docker-build image="knotum-site:local" app="marketing":
     docker build --build-arg APP={{ app }} -t {{ image }} .
 
 docker-run image="knotum-site:local":
