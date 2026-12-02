@@ -41,8 +41,8 @@ const serverEnvSchema = z.object({
       }),
     ),
   ),
-  /** SkillForge's origin, without `/api/v1`, as in the portal. */
-  SKILLFORGE_API_URL: optional(
+  /** The knotum API's origin, without `/api/v1`, as in the portal. */
+  KNOTUM_API_URL: optional(
     z.string().check(
       z.regex(/^https?:\/\/[^\s/?#]+\/?$/, {
         error:
@@ -50,32 +50,32 @@ const serverEnvSchema = z.object({
       }),
     ),
   ),
-  /** The site's client ID at SkillForge, for the payment lookup. */
-  SKILLFORGE_CLIENT_ID: optional(token),
-  /** The site's client secret at SkillForge; never logged, never sent to the browser. */
-  SKILLFORGE_CLIENT_SECRET: optional(token),
+  /** The site's client ID at the knotum API, for the payment lookup. */
+  KNOTUM_API_CLIENT_ID: optional(token),
+  /** The site's client secret at the knotum API; never logged, never sent to the browser. */
+  KNOTUM_API_CLIENT_SECRET: optional(token),
 });
 
 /** The variables the app reads; every other variable is dropped. */
 const VARIABLES = [
   "CAL_API_KEY",
-  "SKILLFORGE_API_URL",
-  "SKILLFORGE_CLIENT_ID",
-  "SKILLFORGE_CLIENT_SECRET",
+  "KNOTUM_API_URL",
+  "KNOTUM_API_CLIENT_ID",
+  "KNOTUM_API_CLIENT_SECRET",
 ] as const;
 
-/** The SkillForge connection of the payment lookup: all three or none. */
-const SKILLFORGE_VARIABLES = [
-  "SKILLFORGE_API_URL",
-  "SKILLFORGE_CLIENT_ID",
-  "SKILLFORGE_CLIENT_SECRET",
+/** The knotum API connection of the payment lookup: all three or none. */
+const KNOTUM_API_VARIABLES = [
+  "KNOTUM_API_URL",
+  "KNOTUM_API_CLIENT_ID",
+  "KNOTUM_API_CLIENT_SECRET",
 ] as const;
 
 export type ServerEnv = {
   CAL_API_KEY?: string;
-  SKILLFORGE_API_URL?: string;
-  SKILLFORGE_CLIENT_ID?: string;
-  SKILLFORGE_CLIENT_SECRET?: string;
+  KNOTUM_API_URL?: string;
+  KNOTUM_API_CLIENT_ID?: string;
+  KNOTUM_API_CLIENT_SECRET?: string;
 };
 
 function malformed(issues: readonly z.core.$ZodIssue[]): EnvError {
@@ -91,7 +91,7 @@ function malformed(issues: readonly z.core.$ZodIssue[]): EnvError {
 
 /**
  * Parse the runtime variables. Throws `EnvError` naming the variable and its
- * rule, never the value. The SkillForge connection is all three variables or
+ * rule, never the value. The knotum API connection is all three variables or
  * none: none runs the payment lookup unconfigured, part of them is a mistake.
  */
 export function parseServerEnv(
@@ -106,11 +106,11 @@ export function parseServerEnv(
   const env: ServerEnv = Object.fromEntries(
     Object.entries(result.data).filter(([, value]) => value !== undefined),
   );
-  const present = SKILLFORGE_VARIABLES.filter((name) => name in env);
-  if (present.length > 0 && present.length < SKILLFORGE_VARIABLES.length) {
-    const missing = SKILLFORGE_VARIABLES.filter((name) => !(name in env));
+  const present = KNOTUM_API_VARIABLES.filter((name) => name in env);
+  if (present.length > 0 && present.length < KNOTUM_API_VARIABLES.length) {
+    const missing = KNOTUM_API_VARIABLES.filter((name) => !(name in env));
     throw new EnvError(
-      `${missing.join(", ")} missing: set SKILLFORGE_API_URL, SKILLFORGE_CLIENT_ID and SKILLFORGE_CLIENT_SECRET together, or none of them to run the payment lookup unconfigured.`,
+      `${missing.join(", ")} missing: set KNOTUM_API_URL, KNOTUM_API_CLIENT_ID and KNOTUM_API_CLIENT_SECRET together, or none of them to run the payment lookup unconfigured.`,
     );
   }
   return env;

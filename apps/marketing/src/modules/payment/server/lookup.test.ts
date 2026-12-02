@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {
-  createSkillforgeClient,
+  createKnotumApiClient,
   type ServiceTokenSource,
-} from "@skillsite/api-client";
+} from "@knotum/api-client";
 import { afterEach, type Mock, test, vi } from "vitest";
 
 import type { ServerEnv } from "@/lib/env";
@@ -15,7 +15,7 @@ vi.mock("@/lib/env", () => env);
 import { createLookup } from "./lookup";
 
 // Synthetic data only; no request ever leaves the test.
-const ORIGIN = "http://skillforge.test";
+const ORIGIN = "http://knotum-api.test";
 const INVOICE = "RE-1001";
 
 afterEach(() => {
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A token source that hands out the given tokens in turn; `null` is one SkillForge did not issue. */
+/** A token source that hands out the given tokens in turn; `null` is one the knotum API did not issue. */
 function fakeTokens(
   ...issued: (string | null)[]
 ): ServiceTokenSource & { invalidate: Mock<() => void> } {
@@ -40,7 +40,7 @@ type Respond = (request: Request) => Response | Promise<Response>;
 /** A lookup over a recording fetch stub. */
 function setup(respond: Respond, tokens = fakeTokens(), timeoutMs?: number) {
   const requests: Request[] = [];
-  const client = createSkillforgeClient({
+  const client = createKnotumApiClient({
     baseUrl: ORIGIN,
     fetch: async (request) => {
       requests.push(request);
@@ -54,7 +54,7 @@ function setup(respond: Respond, tokens = fakeTokens(), timeoutMs?: number) {
   };
 }
 
-/** SkillForge's `200` for the asked number, an open invoice PayPal may pay unless overridden. */
+/** The knotum API's `200` for the asked number, an open invoice PayPal may pay unless overridden. */
 const answer = (body: Record<string, unknown> = {}) =>
   Response.json({
     invoice_number: INVOICE,
@@ -67,7 +67,7 @@ const answer = (body: Record<string, unknown> = {}) =>
 const status = (code: number) =>
   Response.json({ code: "synthetic", message: "synthetic" }, { status: code });
 
-/** A SkillForge that never answers: the request only ends when it is aborted. */
+/** A knotum API that never answers: the request only ends when it is aborted. */
 const hangUntilAborted: Respond = (request) =>
   new Promise((_resolve, reject) => {
     request.signal.addEventListener("abort", () =>
@@ -275,7 +275,7 @@ test("an unconfigured runtime answers unavailable without a request", async () =
   assert.equal(fetchStub.mock.calls.length, 0);
 });
 
-test("a configured runtime asks SkillForge with its own client's token, fetched once", async () => {
+test("a configured runtime asks the knotum API with its own client's token, fetched once", async () => {
   vi.resetModules();
   const requests: Request[] = [];
   vi.stubGlobal(
@@ -292,9 +292,9 @@ test("a configured runtime asks SkillForge with its own client's token, fetched 
     }),
   );
   env.serverEnv.mockReturnValue({
-    SKILLFORGE_API_URL: `${ORIGIN}/`,
-    SKILLFORGE_CLIENT_ID: "marketing-e2e",
-    SKILLFORGE_CLIENT_SECRET: "sf_synthetic_secret",
+    KNOTUM_API_URL: `${ORIGIN}/`,
+    KNOTUM_API_CLIENT_ID: "marketing-e2e",
+    KNOTUM_API_CLIENT_SECRET: "sf_synthetic_secret",
   });
   const { lookupInvoice } = await import("./lookup");
 

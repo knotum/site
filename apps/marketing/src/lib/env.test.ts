@@ -44,73 +44,73 @@ test("the environment is parsed once", async () => {
   assert.equal(serverEnv().CAL_API_KEY, "cal_live_test123");
 });
 
-// Synthetic SkillForge client; never a real one.
-const skillforge = {
-  SKILLFORGE_API_URL: "http://skillforge.test",
-  SKILLFORGE_CLIENT_ID: "marketing-e2e",
-  SKILLFORGE_CLIENT_SECRET: "sf_synthetic_secret",
+// Synthetic knotum API client; never a real one.
+const knotumApi = {
+  KNOTUM_API_URL: "http://knotum-api.test",
+  KNOTUM_API_CLIENT_ID: "marketing-e2e",
+  KNOTUM_API_CLIENT_SECRET: "sf_synthetic_secret",
 };
 
-test("without the SkillForge variables the payment lookup stays unconfigured", () => {
+test("without the knotum API variables the payment lookup stays unconfigured", () => {
   assert.deepEqual(
     parseServerEnv({
-      SKILLFORGE_API_URL: "",
-      SKILLFORGE_CLIENT_ID: "",
-      SKILLFORGE_CLIENT_SECRET: "",
+      KNOTUM_API_URL: "",
+      KNOTUM_API_CLIENT_ID: "",
+      KNOTUM_API_CLIENT_SECRET: "",
     }),
     {},
   );
 });
 
-test("all three SkillForge variables are kept, next to the Cal.com key", () => {
-  assert.deepEqual(parseServerEnv(skillforge), skillforge);
+test("all three knotum API variables are kept, next to the Cal.com key", () => {
+  assert.deepEqual(parseServerEnv(knotumApi), knotumApi);
   assert.deepEqual(
-    parseServerEnv({ ...skillforge, CAL_API_KEY: "cal_live_test123" }),
-    { CAL_API_KEY: "cal_live_test123", ...skillforge },
+    parseServerEnv({ ...knotumApi, CAL_API_KEY: "cal_live_test123" }),
+    { CAL_API_KEY: "cal_live_test123", ...knotumApi },
   );
   assert.deepEqual(
     parseServerEnv({
-      ...skillforge,
-      SKILLFORGE_API_URL: "https://skillforge.test/",
+      ...knotumApi,
+      KNOTUM_API_URL: "https://knotum-api.test/",
     }),
-    { ...skillforge, SKILLFORGE_API_URL: "https://skillforge.test/" },
+    { ...knotumApi, KNOTUM_API_URL: "https://knotum-api.test/" },
   );
 });
 
-test("part of the SkillForge variables stops the server, naming the missing ones", () => {
+test("part of the knotum API variables stops the server, naming the missing ones", () => {
   assert.throws(
     () =>
       parseServerEnv({
-        SKILLFORGE_API_URL: skillforge.SKILLFORGE_API_URL,
-        SKILLFORGE_CLIENT_SECRET: skillforge.SKILLFORGE_CLIENT_SECRET,
+        KNOTUM_API_URL: knotumApi.KNOTUM_API_URL,
+        KNOTUM_API_CLIENT_SECRET: knotumApi.KNOTUM_API_CLIENT_SECRET,
       }),
     (error: unknown) => {
       assert.ok(error instanceof EnvError);
-      assert.match(error.message, /^SKILLFORGE_CLIENT_ID missing: /);
+      assert.match(error.message, /^KNOTUM_API_CLIENT_ID missing: /);
       assert.ok(!error.message.includes("sf_synthetic_secret"));
       return true;
     },
   );
   assert.throws(
-    () => parseServerEnv({ SKILLFORGE_CLIENT_ID: "marketing-e2e" }),
-    /^EnvError: SKILLFORGE_API_URL, SKILLFORGE_CLIENT_SECRET missing: /,
+    () => parseServerEnv({ KNOTUM_API_CLIENT_ID: "marketing-e2e" }),
+    /^EnvError: KNOTUM_API_URL, KNOTUM_API_CLIENT_SECRET missing: /,
   );
 });
 
-test("a SkillForge URL with a path stops the server", () => {
+test("a knotum API URL with a path stops the server", () => {
   for (const url of [
-    "http://skillforge.test/api/v1",
-    "http://skillforge.test/?x=1",
-    "skillforge.test",
-    "ftp://skillforge.test",
+    "http://knotum-api.test/api/v1",
+    "http://knotum-api.test/?x=1",
+    "knotum-api.test",
+    "ftp://knotum-api.test",
   ]) {
     assert.throws(
-      () => parseServerEnv({ ...skillforge, SKILLFORGE_API_URL: url }),
+      () => parseServerEnv({ ...knotumApi, KNOTUM_API_URL: url }),
       (error: unknown) => {
         assert.ok(error instanceof EnvError);
         assert.match(
           error.message,
-          /^SKILLFORGE_API_URL is set but malformed: .*without a path/,
+          /^KNOTUM_API_URL is set but malformed: .*without a path/,
         );
         return true;
       },
@@ -118,15 +118,15 @@ test("a SkillForge URL with a path stops the server", () => {
   }
 });
 
-test("a malformed SkillForge secret stops the server with a message that never shows it", () => {
+test("a malformed knotum API secret stops the server with a message that never shows it", () => {
   const secret = "sf_synthetic secret";
   assert.throws(
-    () => parseServerEnv({ ...skillforge, SKILLFORGE_CLIENT_SECRET: secret }),
+    () => parseServerEnv({ ...knotumApi, KNOTUM_API_CLIENT_SECRET: secret }),
     (error: unknown) => {
       assert.ok(error instanceof EnvError);
       assert.match(
         error.message,
-        /^SKILLFORGE_CLIENT_SECRET is set but malformed: /,
+        /^KNOTUM_API_CLIENT_SECRET is set but malformed: /,
       );
       assert.ok(!error.message.includes(secret));
       assert.ok(!error.message.includes("sf_synthetic"));

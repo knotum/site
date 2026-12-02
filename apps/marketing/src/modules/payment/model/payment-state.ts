@@ -1,5 +1,5 @@
 /**
- * Maps SkillForge's answer for one invoice to what `/zahlung` shows. Pure, so
+ * Maps the knotum API's answer for one invoice to what `/zahlung` shows. Pure, so
  * every row of the contract table is unit-testable; the call itself lives in
  * `server/lookup.ts`. It fails closed: only an open, PayPal-allowed invoice
  * with a plausible whole-cent amount ever becomes a redirect.

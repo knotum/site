@@ -1,5 +1,5 @@
 import "server-only";
 
-/** Server entry of the payment module: the SkillForge lookup and the payment-link log. */
+/** Server entry of the payment module: the knotum API lookup and the payment-link log. */
 export { describeLink, logPayment, type PaymentOutcome } from "./server/log";
 export { lookupInvoice, type LookupInvoice } from "./server/lookup";

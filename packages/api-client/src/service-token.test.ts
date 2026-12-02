@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { createSkillforgeClient } from "./index";
+import { createKnotumApiClient } from "./index";
 import { createServiceTokenSource } from "./service-token";
 
 const credentials = {
@@ -16,8 +16,8 @@ function setup(respond: Respond) {
   const requests: Request[] = [];
   const bodies: string[] = [];
   const clock = { now: NOW };
-  const client = createSkillforgeClient({
-    baseUrl: "http://skillforge.test",
+  const client = createKnotumApiClient({
+    baseUrl: "http://knotum-api.test",
     fetch: async (request) => {
       requests.push(request.clone());
       bodies.push(await request.clone().text());
@@ -68,7 +68,7 @@ test("sends HTTP Basic and the client_credentials grant", async () => {
 
   const [request] = requests;
   expect(request?.method).toBe("POST");
-  expect(request?.url).toBe("http://skillforge.test/api/v1/auth/token");
+  expect(request?.url).toBe("http://knotum-api.test/api/v1/auth/token");
   expect(request?.headers.get("authorization")).toBe(
     "Basic bWFya2V0aW5nLWUyZTpzZl9zeW50aGV0aWNfc2VjcmV0",
   );

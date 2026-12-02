@@ -211,10 +211,10 @@ importers:
       '@icons-pack/react-simple-icons':
         specifier: ^13.15.1
         version: 13.15.1(react@19.3.1)
-      '@skillsite/api-client':
+      '@knotum/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@skillsite/ui':
+      '@knotum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       lucide-react:

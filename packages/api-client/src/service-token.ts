@@ -1,7 +1,7 @@
-import type { SkillforgeClient } from "./index";
+import type { KnotumApiClient } from "./index";
 
 /**
- * A server's own `client_credentials` token for SkillForge: fetched once, reused until shortly before it expires,
+ * A server's own `client_credentials` token for the knotum API: fetched once, reused until shortly before it expires,
  * and shared between concurrent callers. Failures are values, never thrown: whatever stops a token from being
  * issued (a refusal, a body that breaks the contract, a network error, a timeout) is `null`, so the caller fails
  * closed.
@@ -16,14 +16,14 @@ export const SERVICE_TOKEN_TIMEOUT_MS = 10_000;
 export type ClientCredentials = { clientId: string; clientSecret: string };
 
 export type ServiceTokenSource = {
-  /** The cached token, or a fresh one; `null` when SkillForge did not issue one. */
+  /** The cached token, or a fresh one; `null` when the knotum API did not issue one. */
   token(): Promise<string | null>;
-  /** Drops the cached token, e.g. after SkillForge refused it. */
+  /** Drops the cached token, e.g. after the knotum API refused it. */
   invalidate(): void;
 };
 
 /**
- * HTTP Basic client authentication. SkillForge decodes the pair as it is, without the form-decoding RFC 6749,
+ * HTTP Basic client authentication. knotum API decodes the pair as it is, without the form-decoding RFC 6749,
  * section 2.3.1 asks for; its IDs and secrets (`token_urlsafe`) contain nothing that encoding would change.
  */
 function basicAuth({ clientId, clientSecret }: ClientCredentials): string {
@@ -34,7 +34,7 @@ type IssuedToken = { value: string; expiresInMs: number };
 
 /** One request to the token endpoint; `null` for anything but a `200` with a usable token. */
 async function requestToken(
-  client: SkillforgeClient,
+  client: KnotumApiClient,
   credentials: ClientCredentials,
 ): Promise<IssuedToken | null> {
   try {
@@ -67,7 +67,7 @@ async function requestToken(
 }
 
 export function createServiceTokenSource(options: {
-  client: SkillforgeClient;
+  client: KnotumApiClient;
   credentials: ClientCredentials;
   /** Milliseconds since the epoch; a seam for tests. */
   now?: () => number;
