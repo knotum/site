@@ -16,8 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workflow = path.join(root, ".github", "workflows", "triage.yml");
-const sharedWorkflow =
-  "Nachhilfe-Leon-Weimann/skill-platform-workflows/.github/workflows/triage.yml@v1";
+const sharedWorkflow = "knotum/workflows/.github/workflows/triage.yml@v1";
 
 function lines(): string[] {
   return readFileSync(workflow, "utf8")
