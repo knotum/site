@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/portal",
+  "name": "@knotum/portal",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

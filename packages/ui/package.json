@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/ui",
+  "name": "@knotum/ui",
   "private": true,
   "type": "module",
   "exports": {
@@ -82,7 +82,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "@storybook/nextjs-vite": "^10.6.6",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

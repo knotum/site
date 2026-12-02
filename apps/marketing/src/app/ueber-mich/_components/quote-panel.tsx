@@ -1,6 +1,6 @@
-import { Card } from "@skillsite/ui/primitives/card";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Text } from "@skillsite/ui/typography/text";
+import { Card } from "@knotum/ui/primitives/card";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Text } from "@knotum/ui/typography/text";
 import { aboutQuote, quoteMarks } from "@/content/about";
 
 /** The navy quote panel on /ueber-mich. */
