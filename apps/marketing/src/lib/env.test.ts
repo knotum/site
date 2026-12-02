@@ -43,3 +43,94 @@ test("the environment is parsed once", async () => {
   assert.equal(serverEnv(), first);
   assert.equal(serverEnv().CAL_API_KEY, "cal_live_test123");
 });
+
+// Synthetic knotum API client; never a real one.
+const knotumApi = {
+  KNOTUM_API_URL: "http://knotum-api.test",
+  KNOTUM_API_CLIENT_ID: "marketing-e2e",
+  KNOTUM_API_CLIENT_SECRET: "sf_synthetic_secret",
+};
+
+test("without the knotum API variables the payment lookup stays unconfigured", () => {
+  assert.deepEqual(
+    parseServerEnv({
+      KNOTUM_API_URL: "",
+      KNOTUM_API_CLIENT_ID: "",
+      KNOTUM_API_CLIENT_SECRET: "",
+    }),
+    {},
+  );
+});
+
+test("all three knotum API variables are kept, next to the Cal.com key", () => {
+  assert.deepEqual(parseServerEnv(knotumApi), knotumApi);
+  assert.deepEqual(
+    parseServerEnv({ ...knotumApi, CAL_API_KEY: "cal_live_test123" }),
+    { CAL_API_KEY: "cal_live_test123", ...knotumApi },
+  );
+  assert.deepEqual(
+    parseServerEnv({
+      ...knotumApi,
+      KNOTUM_API_URL: "https://knotum-api.test/",
+    }),
+    { ...knotumApi, KNOTUM_API_URL: "https://knotum-api.test/" },
+  );
+});
+
+test("part of the knotum API variables stops the server, naming the missing ones", () => {
+  assert.throws(
+    () =>
+      parseServerEnv({
+        KNOTUM_API_URL: knotumApi.KNOTUM_API_URL,
+        KNOTUM_API_CLIENT_SECRET: knotumApi.KNOTUM_API_CLIENT_SECRET,
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof EnvError);
+      assert.match(error.message, /^KNOTUM_API_CLIENT_ID missing: /);
+      assert.ok(!error.message.includes("sf_synthetic_secret"));
+      return true;
+    },
+  );
+  assert.throws(
+    () => parseServerEnv({ KNOTUM_API_CLIENT_ID: "marketing-e2e" }),
+    /^EnvError: KNOTUM_API_URL, KNOTUM_API_CLIENT_SECRET missing: /,
+  );
+});
+
+test("a knotum API URL with a path stops the server", () => {
+  for (const url of [
+    "http://knotum-api.test/api/v1",
+    "http://knotum-api.test/?x=1",
+    "knotum-api.test",
+    "ftp://knotum-api.test",
+  ]) {
+    assert.throws(
+      () => parseServerEnv({ ...knotumApi, KNOTUM_API_URL: url }),
+      (error: unknown) => {
+        assert.ok(error instanceof EnvError);
+        assert.match(
+          error.message,
+          /^KNOTUM_API_URL is set but malformed: .*without a path/,
+        );
+        return true;
+      },
+    );
+  }
+});
+
+test("a malformed knotum API secret stops the server with a message that never shows it", () => {
+  const secret = "sf_synthetic secret";
+  assert.throws(
+    () => parseServerEnv({ ...knotumApi, KNOTUM_API_CLIENT_SECRET: secret }),
+    (error: unknown) => {
+      assert.ok(error instanceof EnvError);
+      assert.match(
+        error.message,
+        /^KNOTUM_API_CLIENT_SECRET is set but malformed: /,
+      );
+      assert.ok(!error.message.includes(secret));
+      assert.ok(!error.message.includes("sf_synthetic"));
+      return true;
+    },
+  );
+});

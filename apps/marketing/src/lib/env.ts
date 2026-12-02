@@ -18,11 +18,18 @@ export class EnvError extends Error {
 }
 
 /** Absent or empty: an unset variable, as `process.env.X || null` read it before. */
-const optional = (schema: z.ZodMiniString) =>
+const optional = <T extends z.ZodMiniType<string>>(schema: T) =>
   z.pipe(
-    z.transform((value) => (value === "" ? undefined : value)),
+    z.transform((value: unknown) => (value === "" ? undefined : value)),
     z.optional(schema),
   );
+
+/** No whitespace: a value pasted with a line break or a space would fail far from its cause. */
+const token = z.string().check(
+  z.regex(/^\S+$/, {
+    error: "it must not contain whitespace.",
+  }),
+);
 
 const serverEnvSchema = z.object({
   /** Cal.com API key; without it the booking runs "unconfigured". */
@@ -34,32 +41,79 @@ const serverEnvSchema = z.object({
       }),
     ),
   ),
+  /** The knotum API's origin, without `/api/v1`, as in the portal. */
+  KNOTUM_API_URL: optional(
+    z.string().check(
+      z.regex(/^https?:\/\/[^\s/?#]+\/?$/, {
+        error:
+          "it must be an http(s) origin without a path, such as http://localhost:8000.",
+      }),
+    ),
+  ),
+  /** The site's client ID at the knotum API, for the payment lookup. */
+  KNOTUM_API_CLIENT_ID: optional(token),
+  /** The site's client secret at the knotum API; never logged, never sent to the browser. */
+  KNOTUM_API_CLIENT_SECRET: optional(token),
 });
 
-export type ServerEnv = { CAL_API_KEY?: string };
+/** The variables the app reads; every other variable is dropped. */
+const VARIABLES = [
+  "CAL_API_KEY",
+  "KNOTUM_API_URL",
+  "KNOTUM_API_CLIENT_ID",
+  "KNOTUM_API_CLIENT_SECRET",
+] as const;
+
+/** The knotum API connection of the payment lookup: all three or none. */
+const KNOTUM_API_VARIABLES = [
+  "KNOTUM_API_URL",
+  "KNOTUM_API_CLIENT_ID",
+  "KNOTUM_API_CLIENT_SECRET",
+] as const;
+
+export type ServerEnv = {
+  CAL_API_KEY?: string;
+  KNOTUM_API_URL?: string;
+  KNOTUM_API_CLIENT_ID?: string;
+  KNOTUM_API_CLIENT_SECRET?: string;
+};
+
+function malformed(issues: readonly z.core.$ZodIssue[]): EnvError {
+  return new EnvError(
+    issues
+      .map(
+        (issue) =>
+          `${String(issue.path[0])} is set but malformed: ${issue.message}`,
+      )
+      .join(" "),
+  );
+}
 
 /**
  * Parse the runtime variables. Throws `EnvError` naming the variable and its
- * rule, never the value.
+ * rule, never the value. The knotum API connection is all three variables or
+ * none: none runs the payment lookup unconfigured, part of them is a mistake.
  */
 export function parseServerEnv(
   source: Record<string, string | undefined> = process.env,
 ): ServerEnv {
-  const result = serverEnvSchema.safeParse({ CAL_API_KEY: source.CAL_API_KEY });
-  if (!result.success) {
-    throw new EnvError(
-      result.error.issues
-        .map(
-          (issue) =>
-            `${String(issue.path[0])} is set but malformed: ${issue.message}`,
-        )
-        .join(" "),
-    );
-  }
+  const result = serverEnvSchema.safeParse(
+    Object.fromEntries(VARIABLES.map((name) => [name, source[name]])),
+  );
+  if (!result.success) throw malformed(result.error.issues);
+
   // An absent variable is a missing key, not one holding `undefined`.
-  return Object.fromEntries(
+  const env: ServerEnv = Object.fromEntries(
     Object.entries(result.data).filter(([, value]) => value !== undefined),
   );
+  const present = KNOTUM_API_VARIABLES.filter((name) => name in env);
+  if (present.length > 0 && present.length < KNOTUM_API_VARIABLES.length) {
+    const missing = KNOTUM_API_VARIABLES.filter((name) => !(name in env));
+    throw new EnvError(
+      `${missing.join(", ")} missing: set KNOTUM_API_URL, KNOTUM_API_CLIENT_ID and KNOTUM_API_CLIENT_SECRET together, or none of them to run the payment lookup unconfigured.`,
+    );
+  }
+  return env;
 }
 
 let parsed: ServerEnv | undefined;
