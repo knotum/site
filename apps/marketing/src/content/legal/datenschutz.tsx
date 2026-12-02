@@ -154,7 +154,7 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
         <DocSubSection title="Auslieferung und Schutz über Cloudflare">
           <ProseP>
             Alle Aufrufe dieser Website, der Webanalyse ({analyticsDomain}) und
-            von SkillForge laufen über das Netzwerk von Cloudflare. Cloudflare
+            von knotum API laufen über das Netzwerk von Cloudflare. Cloudflare
             beantwortet die DNS-Anfragen für meine Domains und ist meinem Server
             als Schutz- und Auslieferungsschicht vorgeschaltet (Reverse Proxy):
             Ihr Browser verbindet sich mit einem Rechenzentrum von Cloudflare,
@@ -225,8 +225,8 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
         <DocSubSection title="Datensicherungen (Backups)">
           <ProseP>
             Um Datenverlust vorzubeugen, erstelle ich regelmäßig
-            Sicherungskopien der Datenbanken auf meinem Server (SkillForge,
-            SkillBot und Webanalyse Umami) und lege sie im Speicherdienst
+            Sicherungskopien der Datenbanken auf meinem Server (knotum API,
+            knotum Bot und Webanalyse Umami) und lege sie im Speicherdienst
             Cloudflare R2 ab, und zwar in einem Speicherbereich, für den
             Cloudflare die Speicherung innerhalb der Europäischen Union
             zusichert. Die Sicherungen werden verschlüsselt übertragen und von
