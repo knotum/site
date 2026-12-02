@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** Fired (on window) with the mobile menu's open state so the tint can react. */
-export const MENU_STATE_EVENT = "skillsite:menu-state";
+export const MENU_STATE_EVENT = "knotum:menu-state";
 export type MenuStateDetail = { open: boolean };
 
 /**

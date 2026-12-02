@@ -1,4 +1,4 @@
-import { Address } from "@skillsite/ui/typography/text";
+import { Address } from "@knotum/ui/typography/text";
 import { legalContact } from "@/content/legal-contact";
 
 export function ContactAddress({ className }: { className?: string }) {

@@ -3,8 +3,8 @@ import {
   DocSection,
   DocSubSection,
 } from "@/components/docs/doc-components";
-import { ProseP } from "@skillsite/ui/typography/prose";
-import { TextLink } from "@skillsite/ui/primitives/link";
+import { ProseP } from "@knotum/ui/typography/prose";
+import { TextLink } from "@knotum/ui/primitives/link";
 import { agbContact, agbSections } from "@/content/agb";
 import { legalContact } from "@/content/legal-contact";
 import { routes } from "@/lib/routes";
