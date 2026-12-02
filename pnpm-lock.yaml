@@ -281,6 +281,9 @@ importers:
 
   apps/portal:
     dependencies:
+      '@knotum/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@knotum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
