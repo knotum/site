@@ -2,6 +2,10 @@
  * Turbo runs tasks in strict env mode and drops every variable turbo.json does not declare. `CAL_API_KEY= just dev`
  * (also `build`, `smoke`) must reach Next as an empty value: Next never overrides a variable that is set, so the
  * booking reports `unconfigured` instead of loading the real key from `apps/marketing/.env`.
+ *
+ * Behind a proxy (an agent sandbox reaches the network only through one), `next/font` and the Storybook build fetch
+ * Google Fonts with Node's `fetch`, which uses the proxy only when NODE_USE_ENV_PROXY and the proxy variables reach
+ * the task. Pass-through variables do not enter the cache hash; where they are unset, nothing changes.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,3 +28,23 @@ test("turbo passes CAL_API_KEY through to every task", () => {
     "turbo.json must list CAL_API_KEY in globalPassThroughEnv",
   );
 });
+
+const proxyVariables = [
+  "NODE_USE_ENV_PROXY",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "NO_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "no_proxy",
+];
+
+test.each(proxyVariables)(
+  "turbo passes %s through, so font fetches at build time can use a proxy",
+  (name) => {
+    assert.ok(
+      turbo.envMode === "loose" || turbo.globalPassThroughEnv?.includes(name),
+      `turbo.json must list ${name} in globalPassThroughEnv`,
+    );
+  },
+);
