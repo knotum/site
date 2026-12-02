@@ -6,6 +6,9 @@
  * Behind a proxy (an agent sandbox reaches the network only through one), `next/font` and the Storybook build fetch
  * Google Fonts with Node's `fetch`, which uses the proxy only when NODE_USE_ENV_PROXY and the proxy variables reach
  * the task. Pass-through variables do not enter the cache hash; where they are unset, nothing changes.
+ *
+ * TMPDIR: without it a task's `os.tmpdir()` falls back to `/tmp`, where a sandbox may not let Playwright write its
+ * transform cache, so `smoke` and `widgets` stop before the browser starts.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -48,3 +51,10 @@ test.each(proxyVariables)(
     );
   },
 );
+
+test("turbo passes TMPDIR through, so tasks write temp files where the environment allows", () => {
+  assert.ok(
+    turbo.envMode === "loose" || turbo.globalPassThroughEnv?.includes("TMPDIR"),
+    "turbo.json must list TMPDIR in globalPassThroughEnv",
+  );
+});
