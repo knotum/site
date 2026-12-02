@@ -1,23 +1,23 @@
 {
-  "name": "skillsite",
+  "name": "knotum-site",
   "version": "1.2.7",
   "private": true,
   "packageManager": "pnpm@12.4.2",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "documents:pdf": "pnpm --filter @skillsite/documents pdf",
+    "documents:pdf": "pnpm --filter @knotum/documents pdf",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "turbo run test && vitest run",
     "smoke": "turbo run e2e",
-    "storybook": "pnpm --filter @skillsite/ui storybook",
-    "widgets": "turbo run widgets --filter=@skillsite/ui"
+    "storybook": "pnpm --filter @knotum/ui storybook",
+    "widgets": "turbo run widgets --filter=@knotum/ui"
   },
   "devDependencies": {
-    "@skillsite/config": "workspace:*",
+    "@knotum/config": "workspace:*",
     "js-yaml": "^5.5.0",
     "picomatch": "^4.0.7",
     "prettier": "^3.9.10",

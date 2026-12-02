@@ -28,7 +28,7 @@ const packageRoot = path.join(import.meta.dirname, "..");
  * The print kit as the package's dependency. Typst's root is this package
  * (`--root`), and its `node_modules` link to the kit lies inside it (E-07).
  */
-const KIT = "node_modules/@skillsite/print-kit";
+const KIT = "node_modules/@knotum/print-kit";
 
 /** The walker, relative to the package. */
 const DOCUMENT = "typst/document.typ";

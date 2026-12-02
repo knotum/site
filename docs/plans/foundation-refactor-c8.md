@@ -8,9 +8,9 @@
 
 The decision record is [foundation-refactor.md](../specs/foundation-refactor.md), decision V14.
 Use **Radix Primitives** for interactive widgets and **React DayPicker** for the calendar grid.
-The existing `@skillsite/ui` components remain the application-facing API and keep the brand tokens.
+The existing `@knotum/ui` components remain the application-facing API and keep the brand tokens.
 
-Evidence: [#167](https://github.com/nachhilfe-leon-weimann/skillsite/pull/167), reviewed at
+Evidence: [#167](https://github.com/knotum/site/pull/167), reviewed at
 `1254a93c0a2ac46e6ba8bd4214f8e62c62b4058d`, compares Radix and React Aria Components. On the spike's C8 scope,
 Radix fit the existing `Button asChild` composition and had the smaller measured bundle. React Aria offered
 broader native coverage and simpler motion integration. Those are measurements of that experiment, not future
@@ -21,7 +21,7 @@ library removes the need to test our labels, focus, rendering and domain adapter
 Record that gap honestly and complete the selected implementation's manual pass in C8.9. The maintainer's
 explicit selection does not depend on pretending the missing comparative pass succeeded.
 
-**Base:** the completed C6 source at `refactor/ui-field` / [#176](https://github.com/nachhilfe-leon-weimann/skillsite/pull/176),
+**Base:** the completed C6 source at `refactor/ui-field` / [#176](https://github.com/knotum/site/pull/176),
 `0878a5dabed67aefabd708ad9a7bc3d2ff52ce74`. At planning time the preceding PR chain is still open. C8.0 stacks on
 #176; start implementation from C8.0, then the previous C8 slice. After predecessors are squash-merged, rebase
 and retarget onto the integrated `main`, verify the equivalent C6 changes exist, and rerun checks. Do not treat
@@ -44,7 +44,7 @@ today's old `main` as the C8 baseline. Do not cherry-pick or merge the spike.
 
 - Shared UI stays domain-free. The app owns availability, booking prices/durations, field declarations,
   selected slots, API calls, retries and result states. C8 does not perform the D1/D2 module/booker refactor.
-- UI wrappers own behavior integration and styling. App consumers import explicit `@skillsite/ui/<group>/<name>`
+- UI wrappers own behavior integration and styling. App consumers import explicit `@knotum/ui/<group>/<name>`
   paths, not Radix or DayPicker directly. Add intentional exports to the existing export guard; tests/stories
   and dependency internals are never public exports. Preserve existing APIs unless a slice names a migration.
 - C8 fixes keyboard, focus and assistive-technology behavior (E-09), so widget migrations use `fix(a11y):`
@@ -524,14 +524,14 @@ marketing calendar browser tests. Keep fetching, auto-advance, slots and result 
       Fix the test helper's hard-coded `+02:00` when adding winter/DST cases; use coherent Berlin instants.
 - [x] No new network client, domain state machine, D2 decomposition or unrelated layout change is included.
 
-C8.8 verification on 2026-11-04: the calendar is `@skillsite/ui/forms/calendar`, a wrapper of `react-day-picker`
+C8.8 verification on 2026-11-04: the calendar is `@knotum/ui/forms/calendar`, a wrapper of `react-day-picker`
 10.0.2 (latest stable; peers `react >=16.8`; dependencies `date-fns` 4.4.0 and `@date-fns/tz` 1.5.0, both new) in
 controlled single-date mode, built from DayPicker's custom parts with the brand classes and no DayPicker
 stylesheet. Its API takes calendar dates, never instants: days "YYYY-MM-DD", months "YYYY-MM", an IANA `timeZone`
 and a supported locale tag ("de-DE"). The wrapper maps them to DayPicker's dates through its documented time-zone
 support (`TZDate` at noon of the day in the zone, the `timeZone` prop) and back through the same zone; no key
 passes through host-local midnight or `toISOString().slice(0, 10)`. It lives in the wrapper, not the app, because
-the app imports only `@skillsite/ui` paths. Booker's adapter (`booker-calendar.ts`) names its month offsets as
+the app imports only `@knotum/ui` paths. Booker's adapter (`booker-calendar.ts`) names its month offsets as
 month keys, derives the navigation bounds from the shown month and its offset (never from the clock, so a Berlin
 month boundary passing with the page open cannot make the grid show a month Booker did not fetch) and turns every
 requested month into the existing manual `changeMonth(delta)`; Booker keeps fetching, auto-advance, slots and
@@ -675,7 +675,7 @@ the canonical commands from the worktree root:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @skillsite/marketing exec playwright install chromium
+pnpm --filter @knotum/marketing exec playwright install chromium
 just check
 ```
 

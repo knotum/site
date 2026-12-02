@@ -19,7 +19,7 @@ FROM base AS pruner
 ARG APP
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm dlx turbo@2.11.10 prune "@skillsite/${APP}" --docker
+    pnpm dlx turbo@2.11.10 prune "@knotum/${APP}" --docker
 
 # --- Build the selected app ---
 FROM base AS build
@@ -41,7 +41,7 @@ COPY --from=pruner /app/out/full/ .
 # The runner keeps the verified Typst download in the kit's .cache/: a cache
 # mount keeps it across builds and out of every layer.
 RUN --mount=type=cache,id=typst,target=/app/packages/print-kit/.cache \
-    pnpm turbo run build --filter="@skillsite/${APP}"
+    pnpm turbo run build --filter="@knotum/${APP}"
 
 # --- Runtime image ---
 FROM node:26-bookworm-slim AS runner

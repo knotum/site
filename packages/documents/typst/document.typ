@@ -1,12 +1,12 @@
 // The PDF of one document tree (spec `docs/specs/documents.md`, A3b), typeset with the print kit. `src/pdf.ts`
 // compiles it from the package directory:
 //
-//   typst compile --root . --font-path node_modules/@skillsite/print-kit/fonts --ignore-system-fonts \
+//   typst compile --root . --font-path node_modules/@knotum/print-kit/fonts --ignore-system-fonts \
 //     --pdf-standard a-2a,ua-1 --input doc=/dist/typst/<slug>.json typst/document.typ <slug>.pdf
 //
 // The input (`src/pdf.ts`, `typstInput`) is `{ document, letterhead }`: the tree as the build writes it, and the
 // brand and provider data the letterhead prints (E-12).
-#import "/node_modules/@skillsite/print-kit/lib.typ": letterhead
+#import "/node_modules/@knotum/print-kit/lib.typ": letterhead
 #import "nodes.typ": render
 
 #assert("doc" in sys.inputs, message: "documents: pass the input JSON as --input doc=/<path inside the root>")

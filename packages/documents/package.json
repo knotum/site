@@ -1,5 +1,5 @@
 {
-  "name": "@skillsite/documents",
+  "name": "@knotum/documents",
   "private": true,
   "type": "module",
   "exports": {
@@ -21,8 +21,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@skillsite/config": "workspace:*",
-    "@skillsite/print-kit": "workspace:*",
+    "@knotum/config": "workspace:*",
+    "@knotum/print-kit": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.6",
     "@types/unist": "^3.0.3",

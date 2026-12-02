@@ -1,9 +1,9 @@
-import { cn } from "@skillsite/ui/utils/cn";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Card } from "@skillsite/ui/primitives/card";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { StepNumber } from "@skillsite/ui/typography/step-number";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
+import { cn } from "@knotum/ui/utils/cn";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Card } from "@knotum/ui/primitives/card";
+import { Heading } from "@knotum/ui/typography/heading";
+import { StepNumber } from "@knotum/ui/typography/step-number";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
 import type { Step } from "@/content/process";
 
 type StepGridProps = {

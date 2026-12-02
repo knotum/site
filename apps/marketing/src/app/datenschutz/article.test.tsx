@@ -8,7 +8,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import { documentTextLines, getDocument } from "@skillsite/documents";
+import { documentTextLines, getDocument } from "@knotum/documents";
 import { visibleTextLines } from "@/test/visible-text";
 
 import DatenschutzPage from "./page";

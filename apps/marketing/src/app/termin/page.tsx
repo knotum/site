@@ -1,8 +1,8 @@
-import { Container } from "@skillsite/ui/layout/container";
-import { PageHeader } from "@skillsite/ui/layout/page-header";
-import { ArrowLink } from "@skillsite/ui/primitives/link";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Text } from "@skillsite/ui/typography/text";
+import { Container } from "@knotum/ui/layout/container";
+import { PageHeader } from "@knotum/ui/layout/page-header";
+import { ArrowLink } from "@knotum/ui/primitives/link";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Text } from "@knotum/ui/typography/text";
 import { Booker, bookingToday } from "@/modules/booking";
 import { CtaSection } from "@/components/sections/cta-section";
 import { bookingPage } from "@/content/booking";
