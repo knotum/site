@@ -5,6 +5,7 @@ import { TextLink } from "@knotum/ui/primitives/link";
 import { DocHero, DocShell } from "@/components/docs/doc-components";
 import { DocumentBody } from "@/components/docs/document";
 import { legalContact } from "@/content/legal-contact";
+import { legalDownloads } from "@/content/legal-downloads";
 import { pageMetadata } from "@/lib/metadata";
 
 /** The privacy policy from `packages/documents/content/datenschutz.md`. */
@@ -43,6 +44,7 @@ export default function DatenschutzPage() {
               ),
             },
           ]}
+          downloads={legalDownloads.datenschutz}
         />
       }
     >

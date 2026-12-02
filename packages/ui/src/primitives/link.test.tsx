@@ -13,7 +13,7 @@ vi.mock("next/link", () => ({
 
 afterEach(cleanup);
 
-test("the link rule: routes, web addresses and plain anchors", () => {
+test("the link rule: routes, web addresses, files and plain anchors", () => {
   render(
     <>
       <SmartLink href="/preise">Preise</SmartLink>
@@ -21,6 +21,9 @@ test("the link rule: routes, web addresses and plain anchors", () => {
       <SmartLink href="mailto:a@b.de">E-Mail</SmartLink>
       <SmartLink href="tel:+49">Telefon</SmartLink>
       <SmartLink href="#kontakt">Abschnitt</SmartLink>
+      <SmartLink href="/agb.pdf">PDF</SmartLink>
+      <SmartLink href="/dokumente/agb.pdf#page=2">Seite</SmartLink>
+      <SmartLink href="/preise?stufe=1.5">Stufe</SmartLink>
     </>,
   );
   const link = (name: string) => screen.getByRole("link", { name });
@@ -35,6 +38,17 @@ test("the link rule: routes, web addresses and plain anchors", () => {
   expect(attributes("E-Mail")).toEqual(["href=mailto:a@b.de"]);
   expect(attributes("Telefon")).toEqual(["href=tel:+49"]);
   expect(attributes("Abschnitt")).toEqual(["href=#kontakt"]);
+  // A file is downloaded, never prefetched or navigated to as a page.
+  expect(attributes("PDF")).toEqual(["download=", "href=/agb.pdf"]);
+  expect(attributes("Seite")).toEqual([
+    "download=",
+    "href=/dokumente/agb.pdf#page=2",
+  ]);
+  // A dot in the query makes no file.
+  expect(attributes("Stufe")).toEqual([
+    "data-next-link=",
+    "href=/preise?stufe=1.5",
+  ]);
 });
 
 test("TextLink variants keep the measured looks", () => {

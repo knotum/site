@@ -1,69 +1,25 @@
 /**
  * The documents build: `content/*.md` (with `content/partials/*.md`) ->
- * `dist/documents.json` (every tree, keyed by slug) and `dist/meta.json`
- * (version and dates per slug, E-15). An error in a document prints its file
- * and line and exits non-zero.
+ * `dist/documents.json` (every tree, keyed by slug), `dist/meta.json`
+ * (version and dates per slug, E-15) and `dist/<slug>.pdf` for every document
+ * with a `pdf` target (A4), so every app build and every image serves the
+ * PDFs of the text it renders. An error in a document prints its file and
+ * line, a failed typesetting Typst's message, and both exit non-zero.
  *
  *   node src/build.ts [--content <dir>] [--out <dir>]
  */
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import {
-  DocumentError,
-  parseDocuments,
-  slugOf,
-  type SourceFile,
-} from "./parse/index.ts";
+import { DocumentError } from "./parse/index.ts";
+import { TypesetError, writePdfs } from "./pdf.ts";
+import { defaultContentDir, readDocuments } from "./read.ts";
 import type { DocumentTree } from "./schema/index.ts";
 
 const packageRoot = path.join(import.meta.dirname, "..");
 
-/** The `.md` files of a directory, named relative to the content directory's parent ("content/agb.md"). */
-function markdownFiles(dir: string, base: string): SourceFile[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => entry.name)
-    .sort()
-    .map((name) => {
-      const absolute = path.join(dir, name);
-      return {
-        file: path.relative(base, absolute).split(path.sep).join("/"),
-        source: readFileSync(absolute, "utf8"),
-      };
-    });
-}
-
-/** The content directory every command reads by default. */
-export const defaultContentDir = path.join(packageRoot, "content");
-
-/** Parses the content directory into every document's tree, keyed by slug. */
-export function readDocuments(
-  contentDir: string = defaultContentDir,
-): Record<string, DocumentTree> {
-  if (!existsSync(contentDir)) {
-    throw new Error(`no content directory at ${contentDir}`);
-  }
-  const base = path.dirname(contentDir);
-  const documents = markdownFiles(contentDir, base);
-  const partials = new Map(
-    markdownFiles(path.join(contentDir, "partials"), base).map((file) => [
-      slugOf(file.file),
-      file,
-    ]),
-  );
-  return parseDocuments(documents, partials);
-}
-
-/** Parses the content directory and writes the build output; returns the trees. */
+/** Parses the content directory and writes the trees and the versions; returns the trees. */
 export function buildDocuments({
   contentDir = defaultContentDir,
   outDir = path.join(packageRoot, "dist"),
@@ -92,17 +48,24 @@ if (import.meta.main) {
   const { values } = parseArgs({
     options: { content: { type: "string" }, out: { type: "string" } },
   });
+  const outDir = values.out
+    ? path.resolve(values.out)
+    : path.join(packageRoot, "dist");
   try {
     const trees = buildDocuments({
       contentDir: values.content && path.resolve(values.content),
-      outDir: values.out && path.resolve(values.out),
+      outDir,
     });
+    const pdfs = writePdfs(trees, { outDir });
     const slugs = Object.keys(trees);
+    const typeset = pdfs.map((file) => path.basename(file, ".pdf"));
     console.log(
-      `documents: ${slugs.length} built${slugs.length ? ` (${slugs.join(", ")})` : ""}`,
+      `documents: ${slugs.length} built${slugs.length ? ` (${slugs.join(", ")})` : ""}, ` +
+        `${typeset.length} PDFs${typeset.length ? ` (${typeset.join(", ")})` : ""}`,
     );
   } catch (error) {
-    if (!(error instanceof DocumentError)) throw error;
+    if (!(error instanceof DocumentError) && !(error instanceof TypesetError))
+      throw error;
     console.error(error.message);
     process.exitCode = 1;
   }

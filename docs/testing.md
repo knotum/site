@@ -35,7 +35,8 @@ and again with `--flavour ua1`.
 
 ## Page layer
 
-- **Smoke:** every route renders without console errors; the 404 too.
+- **Smoke:** every route renders without console errors; the 404 too. Each legal PDF answers with this build's bytes
+  as `application/pdf`, and `/agb` and `/datenschutz` link exactly their PDFs as downloads.
 - **Wiring:** the current page is marked; the 1080px breakpoint hands over between mobile and desktop navigation;
   client navigation leaves no overlay behind; the platform popover and the duration list are never open together.
 - **Booking:** the whole keyboard path to a valid form, never submitting; the availability states (days, empty,

@@ -24,6 +24,11 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 # --- Build the selected app ---
 FROM base AS build
 ARG APP
+# The documents build typesets the legal PDFs with the print kit's Typst runner
+# (packages/print-kit/bin/typst.mjs), which extracts the pinned release, a .tar.xz.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends xz-utils \
+    && rm -rf /var/lib/apt/lists/*
 # out/json holds every relevant package.json plus the pruned lockfile, so the
 # install layer only invalidates when dependencies change. pnpm-workspace.yaml
 # comes verbatim from the context (allowBuilds + hoist patterns must
@@ -33,7 +38,10 @@ COPY pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
-RUN pnpm turbo run build --filter="@knotum/${APP}"
+# The runner keeps the verified Typst download in the kit's .cache/: a cache
+# mount keeps it across builds and out of every layer.
+RUN --mount=type=cache,id=typst,target=/app/packages/print-kit/.cache \
+    pnpm turbo run build --filter="@knotum/${APP}"
 
 # --- Runtime image ---
 FROM node:26-bookworm-slim AS runner

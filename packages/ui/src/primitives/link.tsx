@@ -8,6 +8,8 @@ import { cn } from "../utils/cn";
 const EXTERNAL = /^https?:/;
 /** Not a route: a mail or phone link, or a jump within the page. */
 const PLAIN = /^(mailto:|tel:|#)/;
+/** A file on the site, such as `/agb.pdf`: the last path segment has an extension. */
+const FILE = /^\/(?:[^/?#]+\/)*[^/?#]+\.[a-z0-9]+(?:[?#]|$)/i;
 
 type SmartLinkProps = Omit<
   React.ComponentProps<"a">,
@@ -19,7 +21,9 @@ type SmartLinkProps = Omit<
 /**
  * The one link rule. A route goes through next/link (client-side navigation);
  * an http(s) address opens in a new tab with `rel="noopener noreferrer"`; a
- * mailto:, tel: or #anchor link is a plain anchor. Callers cannot set `target`
+ * mailto:, tel: or #anchor link is a plain anchor; a file on the site
+ * (`/agb.pdf`) is a plain anchor with `download`, as next/link would prefetch
+ * it like a page and navigate to it client-side. Callers cannot set `target`
  * or `rel`.
  */
 export function SmartLink({ href, ...props }: SmartLinkProps) {
@@ -28,6 +32,7 @@ export function SmartLink({ href, ...props }: SmartLinkProps) {
       <a href={href} target="_blank" rel="noopener noreferrer" {...props} />
     );
   if (PLAIN.test(href)) return <a href={href} {...props} />;
+  if (FILE.test(href)) return <a href={href} download {...props} />;
   return <NextLink href={href} {...props} />;
 }
 
