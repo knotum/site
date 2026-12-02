@@ -12,3 +12,24 @@ docs/wording/
 **/storybook-static/
 **/next-env.d.ts
 packages/documents/dist/
+# Placeholders an agent sandbox mounts unreadable into the checkout; exact paths only, tracked files stay formatted.
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.mcp.json
+/.profile
+/.ripgreprc
+/.zprofile
+/.zshrc
+/.claude/agents
+/.claude/commands
+/.claude/launch.json
+/.claude/loop.md
+/.claude/output-styles
+/.claude/routines
+/.claude/scheduled_tasks.json
+/.claude/settings.local.json
+/.claude/skills
+/.claude/workflows
