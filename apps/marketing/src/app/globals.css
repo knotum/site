@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@skillsite/ui/styles/theme.css";
+@import "@knotum/ui/styles/theme.css";
 
 /* Generate utilities for classes used inside the shared UI package. */
 @source "../../../../packages/ui/src";
@@ -30,7 +30,7 @@
 /* ---------------------------------------------------------------------------
    App-specific styles below: everything here belongs to components that live
    in this app (code typewriter, lesson timeline, iOS toolbar tint). Shared
-   tokens, type scale, motion and primitives come from @skillsite/ui.
+   tokens, type scale, motion and primitives come from @knotum/ui.
 --------------------------------------------------------------------------- */
 
 /* Terminal-style caret for the code mock-up. */

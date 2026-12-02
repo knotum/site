@@ -18,7 +18,7 @@
   "packages": {
     ".": {
       "release-type": "node",
-      "package-name": "skillsite",
+      "package-name": "knotum-site",
       "extra-files": [{ "type": "generic", "path": "compose.yml" }]
     }
   }

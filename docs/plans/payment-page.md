@@ -3,40 +3,40 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `/zahlung` looks an invoice up in SkillForge and redirects to PayPal with sevDesk's open amount, shows a
+**Goal:** `/zahlung` looks an invoice up in the knotum API and redirects to PayPal with sevDesk's open amount, shows a
 field for the number, and stops blocked customers, paid and unknown invoices.
 
-**Architecture:** The marketing app gets SkillForge's typed client (`@skillsite/api-client`) and a cached
-`client_credentials` token. The payment module maps SkillForge's answer to a page state in a pure function; the
+**Architecture:** The marketing app gets the knotum API's typed client (`@knotum/api-client`) and a cached
+`client_credentials` token. The payment module maps the knotum API's answer to a page state in a pure function; the
 page renders the form, redirects, or shows one status page per state. Every failure ends in `unavailable`, never in
 a redirect.
 
 **Tech Stack:** Next.js 16 (App Router, server components), TypeScript, `openapi-fetch` through
-`@skillsite/api-client`, `zod/mini`, Vitest, Playwright.
+`@knotum/api-client`, `zod/mini`, Vitest, Playwright.
 
-**Spec:** [`docs/specs/payment-page.md`](../specs/payment-page.md) - slices P1 and P2. It starts once SkillForge's `SF-PAY`
+**Spec:** [`docs/specs/payment-page.md`](../specs/payment-page.md) - slices P1 and P2. It starts once the knotum API's `SF-PAY`
 PR (planned in its `billing.md`) fixes the route; Task 1 syncs from that branch, and again from `main` after the merge.
 
 ## Global Constraints
 
-- Fail closed: no redirect to PayPal without a fresh `200` from SkillForge for that number (spec, _Rules of the
+- Fail closed: no redirect to PayPal without a fresh `200` from the knotum API for that number (spec, _Rules of the
   arc_).
 - Recipient, currency and item name stay the constants of `invoice-link.ts`; only number and amount vary.
-- No personal data in skillsite: the lookup answer holds number, state, open amount, PayPal flag - nothing else is
+- No personal data in knotum Site: the lookup answer holds number, state, open amount, PayPal flag - nothing else is
   read, logged or rendered.
 - One `[payment] <outcome>` log line per request; `export const dynamic = "force-dynamic"` stays.
-- Environment only through `apps/marketing/src/lib/env.ts`; `SKILLFORGE_API_URL`, `SKILLFORGE_CLIENT_ID`,
-  `SKILLFORGE_CLIENT_SECRET` - all three or none, as in the portal (`apps/portal/src/lib/env.ts` on #273).
+- Environment only through `apps/marketing/src/lib/env.ts`; `KNOTUM_API_URL`, `KNOTUM_API_CLIENT_ID`,
+  `KNOTUM_API_CLIENT_SECRET` - all three or none, as in the portal (`apps/portal/src/lib/env.ts` on #273).
 - Module boundaries: `app/` imports `@/modules/payment` (`index.ts`) or `@/modules/payment/server` (`server.ts`) only.
 - German text lives in `apps/marketing/src/content/status.ts`, word for word from the spec's _Family-visible texts_.
 - Synthetic data only: invoice numbers `RE-1001` ... `RE-1006`, client `marketing-e2e` / `sf_synthetic_secret`.
-- Never against production SkillForge or the real sevDesk account; checks run against the stub of Task 6.
+- Never against the production knotum API or the real sevDesk account; checks run against the stub of Task 6.
 - Every PR: `Review: deep`, a mutation probe on the state mapping, `CAL_API_KEY= just check` green.
 
 ## Review Focus
 
 1. A hand-typed number with spaces or in lower case (`re-1001`) is found - Task 3 trims and upper-cases it.
-2. SkillForge hangs: the page answers `unavailable` within the timeout instead of hanging - Task 4 tests a fetch
+2. knotum API hangs: the page answers `unavailable` within the timeout instead of hanging - Task 4 tests a fetch
    that never resolves.
 3. The cached token was revoked: one `401` invalidates it and retries once, a second `401` is `unavailable` -
    Task 4.
@@ -53,19 +53,19 @@ PR (planned in its `billing.md`) fixes the route; Task 1 syncs from that branch,
 **Files:**
 
 - Modify: `packages/api-client/contracts/openapi.json`, `packages/api-client/src/schema.ts` (generated)
-- Modify: `apps/marketing/package.json` (`"@skillsite/api-client": "workspace:*"`), `pnpm-lock.yaml`
-- Modify: `apps/marketing/next.config.ts` - `transpilePackages: ["@skillsite/ui", "@skillsite/api-client"]`
+- Modify: `apps/marketing/package.json` (`"@knotum/api-client": "workspace:*"`), `pnpm-lock.yaml`
+- Modify: `apps/marketing/next.config.ts` - `transpilePackages: ["@knotum/ui", "@knotum/api-client"]`
 
 **Interfaces:**
 
 - Produces: `paths["/api/v1/billing/payment-requests/{invoice_number}"]["get"]` in the typed client.
 
-- [ ] **Step 1:** `pnpm --filter @skillsite/api-client sync ../skillforge` (SkillForge checkout on the `SF-PAY` branch; again on `main` after its merge).
-- [ ] **Step 2:** `pnpm --filter @skillsite/api-client test` - PASS (freshness test sees the new contract).
+- [ ] **Step 1:** `pnpm --filter @knotum/api-client sync ../api` (knotum/api checkout on the `SF-PAY` branch; again on `main` after its merge).
+- [ ] **Step 2:** `pnpm --filter @knotum/api-client test` - PASS (freshness test sees the new contract).
 - [ ] **Step 3:** add the dependency and `transpilePackages`; `pnpm install`; `just build` - PASS.
-- [ ] **Step 4:** commit `build(marketing): sync the SkillForge contract and add the API client`.
+- [ ] **Step 4:** commit `build(marketing): sync the knotum API contract and add the API client`.
 
-### Task 2: A cached service token in `@skillsite/api-client`
+### Task 2: A cached service token in `@knotum/api-client`
 
 **Files:**
 
@@ -83,18 +83,18 @@ PR (planned in its `billing.md`) fixes the route; Task 1 syncs from that branch,
     invalidate(): void;
   };
   export function createServiceTokenSource(options: {
-    client: SkillforgeClient;
+    client: KnotumApiClient;
     credentials: ClientCredentials;
     now?: () => number;
   }): ServiceTokenSource;
   ```
 
   The request is `POST /api/v1/auth/token`, form-encoded `grant_type=client_credentials`, HTTP Basic
-  `base64(utf8(id:secret))`, as `clientCredentials` in the portal's `modules/auth/server/skillforge.ts` (#273). Any
+  `base64(utf8(id:secret))`, as `clientCredentials` in the portal's `modules/auth/server/knotum-api.ts` (#273). Any
   non-`200`, a body without `access_token`/`expires_in`, or a thrown fetch yields `null`. Same margin as the
   portal's `SERVICE_TOKEN_MARGIN_MS` (60 000 ms).
 
-- [ ] **Step 1: Write the failing tests** with a `fetch` stub passed through `createSkillforgeClient({ baseUrl,
+- [ ] **Step 1: Write the failing tests** with a `fetch` stub passed through `createKnotumApiClient({ baseUrl,
 fetch })`:
   - `reuses a token until 60 seconds before it expires` - two calls at `now` and `now + 3539_000` with
     `expires_in: 3600` make one request; at `now + 3541_000` a second.
@@ -103,9 +103,9 @@ fetch })`:
     body `grant_type=client_credentials`.
   - `returns null on a refusal, a broken body and a network error` - `401`, `{}`, a rejecting fetch.
   - `fetches anew after invalidate`.
-- [ ] **Step 2:** `pnpm --filter @skillsite/api-client test` - FAIL (module missing).
+- [ ] **Step 2:** `pnpm --filter @knotum/api-client test` - FAIL (module missing).
 - [ ] **Step 3:** implement `createServiceTokenSource` in `service-token.ts`; re-export from `index.ts`.
-- [ ] **Step 4:** tests PASS; `pnpm --filter @skillsite/api-client typecheck` PASS.
+- [ ] **Step 4:** tests PASS; `pnpm --filter @knotum/api-client typecheck` PASS.
 - [ ] **Step 5:** commit `feat(api-client): cache a client_credentials token`.
 
 > For the maintainer (PR): the portal (#273) keeps its own copy until it adopts this source; named, not changed here.
@@ -149,7 +149,7 @@ fetch })`:
   ```
 
   `parseInvoiceNumber` trims, upper-cases and checks `^[A-Z0-9][A-Z0-9._-]{0,31}$` - no `/`, because the number is a
-  path segment of SkillForge's route (sevDesk's format is `RE-%NUMBER`, Q3 of `billing.md`). A repeated parameter
+  path segment of the knotum API's route (sevDesk's format is `RE-%NUMBER`, Q3 of `billing.md`). A repeated parameter
   is `invoice`, an absent or empty one `missing`.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -161,13 +161,13 @@ fetch })`:
     - `open`, 2250, `blocked` → `blocked`;
     - `open`, 0 → `paid`; `open`, 500 001 (above `AMOUNT_LIMITS.max`) → `unavailable`;
     - `paid`, `not_payable`, `unavailable` → the same kind with the invoice.
-- [ ] **Step 2:** `pnpm --filter @skillsite/marketing exec vitest run src/modules/payment` - FAIL.
+- [ ] **Step 2:** `pnpm --filter @knotum/marketing exec vitest run src/modules/payment` - FAIL.
 - [ ] **Step 3:** implement; `toPageState` reuses `AMOUNT_LIMITS` from `invoice-link.ts` (export it).
 - [ ] **Step 4:** tests PASS. **Mutation probe:** make `blocked` return `redirect` → the blocked test fails;
       restore. Note both runs for the PR.
 - [ ] **Step 5:** commit `feat(payment): map an invoice lookup to the page state`.
 
-### Task 4: The SkillForge lookup on the server
+### Task 4: The knotum API lookup on the server
 
 **Files:**
 
@@ -181,12 +181,12 @@ fetch })`:
 - Produces:
 
   ```ts
-  // env.ts - ServerEnv gains the three SKILLFORGE_* keys, validated like the portal's; all or none.
+  // env.ts - ServerEnv gains the three KNOTUM_API_* keys, validated like the portal's; all or none.
   // lookup.ts
   export type LookupInvoice = (invoice: string) => Promise<PaymentLookup>;
   export const LOOKUP_TIMEOUT_MS = 5000;
   export function createLookup(deps: {
-    client: SkillforgeClient;
+    client: KnotumApiClient;
     tokens: ServiceTokenSource;
     timeoutMs?: number;
   }): LookupInvoice;
@@ -217,7 +217,7 @@ timeout` (fake timers, `timeoutMs: 50`); `a second 401 ends unavailable without 
 - [ ] **Step 3:** implement; `lookupInvoice` builds one client and one token source per process (module-level,
       created on first use, like `serverEnv()`).
 - [ ] **Step 4:** tests PASS; `CAL_API_KEY= just check` PASS.
-- [ ] **Step 5:** commit `feat(payment): look an invoice up in SkillForge`; open P1's PR (stacked on #272), tick
+- [ ] **Step 5:** commit `feat(payment): look an invoice up in the knotum API`; open P1's PR (stacked on #272), tick
       P1's boxes in the spec.
 
 ## Slice P2 - the page (one PR, stacked on P1)
@@ -248,17 +248,17 @@ timeout` (fake timers, `timeoutMs: 50`); `a second 401 ends unavailable without 
     `logPayment("redirected", …)`, or the state's `StatusPage` after its log line. `not_payable` shows the form
     again below the contact ways.
   - `routes.payment` exists in `lib/routes.ts` or is added there.
-- [ ] **Step 2:** `pnpm --filter @skillsite/ui test` and the marketing unit tests PASS; `just ratchet` unchanged.
+- [ ] **Step 2:** `pnpm --filter @knotum/ui test` and the marketing unit tests PASS; `just ratchet` unchanged.
 - [ ] **Step 3:** commit `feat(payment): show a field for the invoice number and a page per state`.
 
-### Task 6: A SkillForge stub for Playwright and the e2e tests
+### Task 6: A knotum API stub for Playwright and the e2e tests
 
 **Files:**
 
-- Create: `apps/marketing/e2e/stubs/skillforge.mjs`
+- Create: `apps/marketing/e2e/stubs/knotum-api.mjs`
 - Modify: `apps/marketing/playwright.config.ts` - `webServer` becomes an array: the stub on port 3199
-  (`url: http://127.0.0.1:3199/health`), then the app with `SKILLFORGE_API_URL=http://127.0.0.1:3199`,
-  `SKILLFORGE_CLIENT_ID=marketing-e2e`, `SKILLFORGE_CLIENT_SECRET=sf_synthetic_secret`
+  (`url: http://127.0.0.1:3199/health`), then the app with `KNOTUM_API_URL=http://127.0.0.1:3199`,
+  `KNOTUM_API_CLIENT_ID=marketing-e2e`, `KNOTUM_API_CLIENT_SECRET=sf_synthetic_secret`
 - Modify: `apps/marketing/e2e/smoke.spec.ts`
 
 **Interfaces:**
@@ -282,7 +282,7 @@ timeout` (fake timers, `timeoutMs: 50`); `a second 401 ends unavailable without 
 - [ ] **Step 2:** `just smoke` - FAIL before the stub and config exist.
 - [ ] **Step 3:** add the stub and the config.
 - [ ] **Step 4:** `CAL_API_KEY= just check` PASS (counts for the PR); `just smoke` PASS three times in a row.
-- [ ] **Step 5:** commit `test(payment): drive the payment page against a SkillForge stub`; open P2's PR (stacked
-      on P1) with _How to check_ from the spec's P2 _Check_ (against `node apps/marketing/e2e/stubs/skillforge.mjs`),
-      tick P2's boxes. _For the maintainer_: SkillForge's `SF-PAY` live, skillsite's client and the three variables
-      (`SKILLFORGE_API_URL=https://api.leonweimann.de`) set in production before the release that carries P2.
+- [ ] **Step 5:** commit `test(payment): drive the payment page against a knotum API stub`; open P2's PR (stacked
+      on P1) with _How to check_ from the spec's P2 _Check_ (against `node apps/marketing/e2e/stubs/knotum-api.mjs`),
+      tick P2's boxes. _For the maintainer_: the knotum API's `SF-PAY` live, knotum Site's client and the three variables
+      (`KNOTUM_API_URL=https://api.leonweimann.de`) set in production before the release that carries P2.

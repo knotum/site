@@ -1,10 +1,10 @@
 import {
   Accordion,
   type AccordionEntry,
-} from "@skillsite/ui/primitives/accordion";
-import { Container } from "@skillsite/ui/layout/container";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Heading } from "@skillsite/ui/typography/heading";
+} from "@knotum/ui/primitives/accordion";
+import { Container } from "@knotum/ui/layout/container";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Heading } from "@knotum/ui/typography/heading";
 
 type FaqSectionProps = {
   title?: string;

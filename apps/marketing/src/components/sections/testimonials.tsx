@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
-import { cn } from "@skillsite/ui/utils/cn";
-import { Container } from "@skillsite/ui/layout/container";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
-import { IconButton } from "@skillsite/ui/primitives/icon-button";
+import { cn } from "@knotum/ui/utils/cn";
+import { Container } from "@knotum/ui/layout/container";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
+import { IconButton } from "@knotum/ui/primitives/icon-button";
 import { testimonials, testimonialsAreExamples } from "@/content/testimonials";
 
 export function Testimonials() {
