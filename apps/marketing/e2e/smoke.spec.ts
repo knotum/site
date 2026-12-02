@@ -56,7 +56,7 @@ for (const path of ["/termin", "/kontakt"]) {
   });
 }
 
-// The payment page runs against the SkillForge stub (`e2e/stubs/skillforge.mjs`), which the Playwright config starts
+// The payment page runs against the knotum API stub (`e2e/stubs/knotum-api.mjs`), which the Playwright config starts
 // with the app: synthetic invoices only, one per answer the lookup can get.
 
 test("an old link pays sevDesk's amount, not the link's", async ({

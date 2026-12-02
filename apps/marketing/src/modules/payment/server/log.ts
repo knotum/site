@@ -8,7 +8,7 @@
  *   [payment] rejected {"reason":"invoice","length":7,"link":true}
  *
  * Privacy: an invoice number and an amount, nothing about the person - no
- * name, no e-mail, no IP address and no SkillForge token. A rejected number is
+ * name, no e-mail, no IP address and no knotum API token. A rejected number is
  * whatever a visitor typed into the field, so it is never logged, only its
  * shape.
  */

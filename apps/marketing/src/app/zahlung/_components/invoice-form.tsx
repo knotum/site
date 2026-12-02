@@ -1,6 +1,6 @@
-import { Field, Input } from "@skillsite/ui/forms/field";
-import { Button } from "@skillsite/ui/primitives/button";
-import { cn } from "@skillsite/ui/utils/cn";
+import { Field, Input } from "@knotum/ui/forms/field";
+import { Button } from "@knotum/ui/primitives/button";
+import { cn } from "@knotum/ui/utils/cn";
 
 import { paymentPage } from "@/content/status";
 import { routes } from "@/lib/routes";

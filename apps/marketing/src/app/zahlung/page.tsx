@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { StatusPage } from "@skillsite/ui/layout/status-page";
+import { StatusPage } from "@knotum/ui/layout/status-page";
 import { paymentPage } from "@/content/status";
 import { pageMetadata } from "@/lib/metadata";
 import {
@@ -37,8 +37,8 @@ type StatusState = Exclude<PaymentPageState, { kind: "redirect" }>;
 
 /**
  * The payment link printed on our invoices: `/zahlung?re=RE-1840` looks the
- * invoice up in SkillForge and sends the customer to PayPal's checkout with the
- * open amount SkillForge confirmed. `betrag` in an older link is ignored.
+ * invoice up in the knotum API and sends the customer to PayPal's checkout with the
+ * open amount the knotum API confirmed. `betrag` in an older link is ignored.
  * Without a number the page asks for one; every other answer ends on a status
  * page with a way to reach us - never at PayPal without a fresh lookup.
  */

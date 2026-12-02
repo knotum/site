@@ -1,13 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
-const skillforgePort = 3199;
+const knotumApiPort = 3199;
 
-/** The app's connection to the SkillForge stub: its synthetic client, which no real SkillForge knows. */
-const skillforge = {
-  SKILLFORGE_API_URL: `http://127.0.0.1:${skillforgePort}`,
-  SKILLFORGE_CLIENT_ID: "marketing-e2e",
-  SKILLFORGE_CLIENT_SECRET: "sf_synthetic_secret",
+/** The app's connection to the knotum API stub: its synthetic client, which no real knotum API knows. */
+const knotumApi = {
+  KNOTUM_API_URL: `http://127.0.0.1:${knotumApiPort}`,
+  KNOTUM_API_CLIENT_ID: "marketing-e2e",
+  KNOTUM_API_CLIENT_SECRET: "sf_synthetic_secret",
 };
 
 export default defineConfig({
@@ -27,10 +27,10 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
-    // A local SkillForge with synthetic invoices (e2e/stubs/skillforge.mjs) for the payment page.
+    // A local knotum API with synthetic invoices (e2e/stubs/knotum-api.mjs) for the payment page.
     {
-      command: `node e2e/stubs/skillforge.mjs ${skillforgePort}`,
-      url: `${skillforge.SKILLFORGE_API_URL}/health`,
+      command: `node e2e/stubs/knotum-api.mjs ${knotumApiPort}`,
+      url: `${knotumApi.KNOTUM_API_URL}/health`,
       reuseExistingServer: false,
     },
     // Runs the production build the way the Docker image does: the standalone server, after the copy step of the
@@ -38,10 +38,10 @@ export default defineConfig({
     {
       command:
         "node ../../scripts/prepare-standalone.mjs && node .next/standalone/apps/marketing/server.js",
-      // Set explicitly: the server binds to HOSTNAME, which a shell may hold as the machine name. The SkillForge
+      // Set explicitly: the server binds to HOSTNAME, which a shell may hold as the machine name. The knotum API
       // connection is the stub's, also explicitly: Next never overrides a variable that is set, so neither the shell
-      // nor an env file under apps/marketing can point a test run at a real SkillForge.
-      env: { PORT: String(port), HOSTNAME: "127.0.0.1", ...skillforge },
+      // nor an env file under apps/marketing can point a test run at a real knotum API.
+      env: { PORT: String(port), HOSTNAME: "127.0.0.1", ...knotumApi },
       url: `http://127.0.0.1:${port}/health`,
       // Never reuse a server already listening on the port: it could belong to another
       // worktree's build and would give a false green against the wrong code.

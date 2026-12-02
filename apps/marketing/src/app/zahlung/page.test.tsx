@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-// No SkillForge here: the lookup is stubbed, the log line is recorded.
+// No knotum API here: the lookup is stubbed, the log line is recorded.
 vi.mock("@/modules/payment/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/payment/server")>()),
   lookupInvoice: vi.fn(),
@@ -140,7 +140,7 @@ test("a repeated number is malformed, not guessed", async () => {
   });
 });
 
-test("an open invoice goes to PayPal with SkillForge's amount", async () => {
+test("an open invoice goes to PayPal with the knotum API's amount", async () => {
   vi.mocked(lookupInvoice).mockResolvedValue(OPEN);
 
   const url = await redirectedTo({ re: " re-1001 " });
@@ -235,7 +235,7 @@ test("an unknown invoice offers the field again, before the contact ways", async
   });
 });
 
-test("an unreachable SkillForge never redirects", async () => {
+test("an unreachable knotum API never redirects", async () => {
   vi.mocked(lookupInvoice).mockResolvedValue({ kind: "unavailable" });
 
   await renderPage({ re: "RE-1005" });

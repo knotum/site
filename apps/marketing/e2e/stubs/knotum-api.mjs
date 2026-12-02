@@ -1,22 +1,22 @@
 /**
- * A local SkillForge for the payment page's browser tests: the two endpoints the lookup calls, with synthetic
+ * A local knotum API for the payment page's browser tests: the two endpoints the lookup calls, with synthetic
  * invoices only, one per answer the page can get. Plain `node:http`, bound to 127.0.0.1.
- * `node apps/marketing/e2e/stubs/skillforge.mjs [port]`  port defaults to 3199
+ * `node apps/marketing/e2e/stubs/knotum-api.mjs [port]`  port defaults to 3199
  *
- * Run the app against it with `SKILLFORGE_API_URL=http://127.0.0.1:3199`, `SKILLFORGE_CLIENT_ID=marketing-e2e` and
- * `SKILLFORGE_CLIENT_SECRET=sf_synthetic_secret` (`playwright.config.ts` does).
+ * Run the app against it with `KNOTUM_API_URL=http://127.0.0.1:3199`, `KNOTUM_API_CLIENT_ID=marketing-e2e` and
+ * `KNOTUM_API_CLIENT_SECRET=sf_synthetic_secret` (`playwright.config.ts` does).
  */
 import { createServer } from "node:http";
 
 const STUB_PORT = 3199;
 
-/** The synthetic client the stub accepts; no real SkillForge knows it. */
+/** The synthetic client the stub accepts; no real knotum API knows it. */
 const CLIENT = { id: "marketing-e2e", secret: "sf_synthetic_secret" };
 
 /** The one token the stub issues; its lifetime stays above the client's refresh margin, so the app caches it. */
 const TOKEN = { access_token: "stub", token_type: "bearer", expires_in: 3600 };
 
-/** A non-2xx answer in SkillForge's `ErrorResponse` shape, with the contract's example codes. */
+/** A non-2xx answer in the knotum API's `ErrorResponse` shape, with the contract's example codes. */
 const error = (status, code, detail) => ({ status, body: { code, detail } });
 
 const NOT_PAYABLE = error(
@@ -25,7 +25,7 @@ const NOT_PAYABLE = error(
   "No payable invoice has this number",
 );
 
-/** The invoices the stub knows, by number: the status and body SkillForge would answer. */
+/** The invoices the stub knows, by number: the status and body the knotum API would answer. */
 const INVOICES = new Map([
   ["RE-1001", paymentRequest("RE-1001", "open", 2250, "allowed")],
   ["RE-1002", paymentRequest("RE-1002", "open", 2250, "blocked")],
@@ -98,7 +98,7 @@ function handle(request, response) {
       send(response, UNAUTHORIZED);
       return;
     }
-    // Every other number is one SkillForge has no payable invoice for.
+    // Every other number is one the knotum API has no payable invoice for.
     send(response, INVOICES.get(match[1]) ?? NOT_PAYABLE);
     return;
   }
@@ -110,14 +110,14 @@ function handle(request, response) {
  *
  * @param {number} [port]
  */
-function startSkillforgeStub(port = STUB_PORT) {
+function startKnotumApiStub(port = STUB_PORT) {
   const server = createServer(handle);
   server.listen(port, "127.0.0.1", () => {
-    console.log(`[skillforge-stub] listening on http://127.0.0.1:${port}`);
+    console.log(`[knotum-api-stub] listening on http://127.0.0.1:${port}`);
   });
   return server;
 }
 
 if (import.meta.main) {
-  startSkillforgeStub(Number(process.argv[2] ?? STUB_PORT));
+  startKnotumApiStub(Number(process.argv[2] ?? STUB_PORT));
 }

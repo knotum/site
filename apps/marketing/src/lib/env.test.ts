@@ -39,9 +39,9 @@ test("the environment is parsed once", async () => {
   vi.stubEnv("CAL_API_KEY", "cal_live_test123");
   // Absent, whatever the shell running the tests holds: a partial set would stop the parse.
   for (const name of [
-    "SKILLFORGE_API_URL",
-    "SKILLFORGE_CLIENT_ID",
-    "SKILLFORGE_CLIENT_SECRET",
+    "KNOTUM_API_URL",
+    "KNOTUM_API_CLIENT_ID",
+    "KNOTUM_API_CLIENT_SECRET",
   ])
     vi.stubEnv(name, undefined);
   const { serverEnv } = await import("@/lib/env");
@@ -51,11 +51,11 @@ test("the environment is parsed once", async () => {
   assert.equal(serverEnv().CAL_API_KEY, "cal_live_test123");
 });
 
-// Synthetic SkillForge client; never a real one.
-const skillforge = {
-  SKILLFORGE_API_URL: "https://skillforge.test",
-  SKILLFORGE_CLIENT_ID: "marketing-e2e",
-  SKILLFORGE_CLIENT_SECRET: "sf_synthetic_secret",
+// Synthetic knotum API client; never a real one.
+const knotumApi = {
+  KNOTUM_API_URL: "https://knotum-api.test",
+  KNOTUM_API_CLIENT_ID: "marketing-e2e",
+  KNOTUM_API_CLIENT_SECRET: "sf_synthetic_secret",
 };
 
 test("without the knotum API variables the payment lookup stays unconfigured", () => {
@@ -106,10 +106,10 @@ test("part of the knotum API variables stops the server, naming the missing ones
 
 test("a knotum API URL with a path stops the server", () => {
   for (const url of [
-    "https://skillforge.test/api/v1",
-    "https://skillforge.test/?x=1",
-    "skillforge.test",
-    "ftp://skillforge.test",
+    "https://knotum-api.test/api/v1",
+    "https://knotum-api.test/?x=1",
+    "knotum-api.test",
+    "ftp://knotum-api.test",
   ]) {
     assert.throws(
       () => parseServerEnv({ ...knotumApi, KNOTUM_API_URL: url }),
@@ -125,35 +125,35 @@ test("a knotum API URL with a path stops the server", () => {
   }
 });
 
-test("SkillForge is reached over https, plain http only on this machine", () => {
+test("knotum API is reached over https, plain http only on this machine", () => {
   // The credentials travel as Basic auth: in clear over http to any other host.
   for (const url of [
-    "https://skillforge.test",
+    "https://knotum-api.test",
     "http://127.0.0.1:3199",
     "http://localhost",
     "http://localhost:8000/",
   ]) {
-    assert.deepEqual(
-      parseServerEnv({ ...skillforge, SKILLFORGE_API_URL: url }),
-      { ...skillforge, SKILLFORGE_API_URL: url },
-    );
+    assert.deepEqual(parseServerEnv({ ...knotumApi, KNOTUM_API_URL: url }), {
+      ...knotumApi,
+      KNOTUM_API_URL: url,
+    });
   }
 });
 
 test("plain http to another host stops the server without showing the URL", () => {
   for (const url of [
     "http://example.invalid",
-    "http://skillforge.test:8000/",
+    "http://knotum-api.test:8000/",
     "http://localhost.example.invalid",
     "http://127.0.0.1.example.invalid",
   ]) {
     assert.throws(
-      () => parseServerEnv({ ...skillforge, SKILLFORGE_API_URL: url }),
+      () => parseServerEnv({ ...knotumApi, KNOTUM_API_URL: url }),
       (error: unknown) => {
         assert.ok(error instanceof EnvError);
         assert.match(
           error.message,
-          /^SKILLFORGE_API_URL is set but malformed: .*https/,
+          /^KNOTUM_API_URL is set but malformed: .*https/,
         );
         assert.ok(!error.message.includes(url));
         assert.ok(!error.message.includes("invalid"));
@@ -163,7 +163,7 @@ test("plain http to another host stops the server without showing the URL", () =
   }
 });
 
-test("a malformed SkillForge secret stops the server with a message that never shows it", () => {
+test("a malformed knotum API secret stops the server with a message that never shows it", () => {
   const secret = "sf_synthetic secret";
   assert.throws(
     () => parseServerEnv({ ...knotumApi, KNOTUM_API_CLIENT_SECRET: secret }),

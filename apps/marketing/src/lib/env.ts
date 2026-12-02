@@ -42,11 +42,11 @@ const serverEnvSchema = z.object({
     ),
   ),
   /**
-   * SkillForge's origin, without `/api/v1`, as in the portal. Over https: the
-   * client credentials travel as Basic auth, so plain http is for a SkillForge
+   * the knotum API's origin, without `/api/v1`, as in the portal. Over https: the
+   * client credentials travel as Basic auth, so plain http is for a knotum API
    * on this machine only (local development, the e2e stub).
    */
-  SKILLFORGE_API_URL: optional(
+  KNOTUM_API_URL: optional(
     z.string().check(
       z.regex(/^https?:\/\/[^\s/?#]+\/?$/, {
         error:

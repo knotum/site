@@ -1,11 +1,11 @@
 /**
  * Reads the invoice number of a payment link and builds the PayPal checkout
- * URL for an invoice SkillForge confirmed.
+ * URL for an invoice the knotum API confirmed.
  *
  * Pure so the rules are unit-testable, and deliberately the
  * only place that knows the payment destination: recipient, currency and item
  * name are constants here, so a link can never send a customer to another
- * account. The number and SkillForge's open amount decide the reference and
+ * account. The number and the knotum API's open amount decide the reference and
  * the sum, nothing else; an amount in the link (`betrag`) is never read.
  */
 
