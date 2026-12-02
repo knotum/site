@@ -1,14 +1,14 @@
 import Link from "next/link";
 
-import { Container } from "@skillsite/ui/layout/container";
-import { Split } from "@skillsite/ui/layout/split";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Lead } from "@skillsite/ui/typography/lead";
-import { Text } from "@skillsite/ui/typography/text";
+import { Container } from "@knotum/ui/layout/container";
+import { Split } from "@knotum/ui/layout/split";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Lead } from "@knotum/ui/typography/lead";
+import { Text } from "@knotum/ui/typography/text";
 import { ProfilePhoto } from "@/components/sections/profile-photo";
 import { homeHero } from "@/content/home";
 import { primaryCta, trustLine } from "@/content/site";

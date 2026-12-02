@@ -34,7 +34,7 @@
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
       "Read(~/.ssh/**)",
-      "Read(~/.config/skillforge/**)",
+      "Read(~/.config/knotum/**)",
       "WebFetch(domain:my.sevdesk.de)",
       "WebFetch(domain:graph.microsoft.com)",
       "WebFetch(domain:login.microsoftonline.com)"

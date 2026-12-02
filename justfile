@@ -62,5 +62,5 @@ widgets:
 docker-build image="skillsite:local" app="marketing":
     docker build --build-arg APP={{ app }} -t {{ image }} .
 
-docker-run image="skillsite:local":
+docker-run image="knotum-site:local":
     docker run --rm --env-file apps/marketing/.env -p 3000:3000 {{ image }}

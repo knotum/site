@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 
 // The module rules of the foundation spec (_Target shape_), as the real lint
 // configs enforce them: `import/no-restricted-paths` zones from
-// `@skillsite/config/eslint/boundaries.mjs`.
+// `@knotum/config/eslint/boundaries.mjs`.
 
 const appRoot = path.resolve(import.meta.dirname, "../..");
 const uiRoot = path.resolve(appRoot, "../../packages/ui");

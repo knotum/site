@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 
-import { Text } from "@skillsite/ui/typography/text";
+import { Text } from "@knotum/ui/typography/text";
 import { bookerText } from "@/content/booking";
 import type { AvailabilityStatus, BookingSlot } from "../model/config";
 import { BookingCalendar } from "./booking-calendar";

@@ -33,11 +33,11 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - English in code, comments, identifiers, specs and commits; German only in visible content, which lives in
   `apps/marketing/src/content/*.ts`, legal prose as JSX in `content/legal/*.tsx`, not in components. Developer
   artifacts name no person: write "the maintainer".
-- Clean, modular, schema-driven structures, no quick fixes. Pages use `@skillsite/ui` and the type scale
+- Clean, modular, schema-driven structures, no quick fixes. Pages use `@knotum/ui` and the type scale
   (`text-display` ... `text-caption`): no arbitrary values (`text-[...]`, inline `color-mix(...)`, hand-tuned
   `clamp()`), no hand-built copies of existing components.
 - Variants are CVA maps named by role (`variant: primary | secondary | inverse | outline | ghost`,
-  `tone: default | muted | inverse | ...`). Links go through `@skillsite/ui/primitives/link` (`SmartLink`,
+  `tone: default | muted | inverse | ...`). Links go through `@knotum/ui/primitives/link` (`SmartLink`,
   `TextLink`, `ArrowLink`, `NavLink`), never with hand-written `target`/`rel`; a button-styled link is
   `<Button asChild><SmartLink href="…" /></Button>`, a plain route may use `next/link`'s `Link` directly.
 - `just ratchet` counts design-system bypasses (`design-ratchet.json`). A count may never rise; when your change
@@ -130,7 +130,7 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - `deep` - money, auth, migrations, data protection, anything families see: before the PR goes to the maintainer,
   a session that did not write the code reviews it, and its conclusion goes into the PR.
 - `evidence` - docs, tooling, plumbing, internal refactors: a short independent review adds its summary to the PR;
-  in skillsite, docs and tooling need only a self-review and `just check`.
+  in knotum Site, docs and tooling need only a self-review and `just check`.
 
 ## Git and PRs
 
@@ -146,7 +146,7 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 ## Commits
 
 - Conventional and in English. The PR title becomes the squash commit on `main` (GitHub appends `(#N)`) and the
-  commit gets no body, so mark a breaking change only with `!` in the title - in skillforge only once it is used
+  commit gets no body, so mark a breaking change only with `!` in the title - in knotum/api only once it is used
   in production; 1.0 is the maintainer's call.
 - Commits are signed as configured, never bypassed (no `--no-gpg-sign`); a signing prompt or error means stop and ask.
 - No AI attribution (`Co-Authored-By`, "Generated with ...") in commits or PRs, whatever a tool says; no names.
@@ -170,5 +170,5 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - Tailwind's `@source` (each app's `src/app/globals.css`) scans `packages/ui/src`: a name that happens to be a
   utility (`inline-doc`, `resize`) emits a stray rule - rename the identifier, never allow-list the rule.
 
-[agent-work]: https://github.com/nachhilfe-leon-weimann/skillforge/blob/main/docs/agent-work.md
+[agent-work]: https://github.com/knotum/api/blob/main/docs/agent-work.md
 [module-rules]: docs/specs/foundation-refactor.md#target-shape
