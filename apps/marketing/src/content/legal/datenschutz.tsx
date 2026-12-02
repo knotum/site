@@ -10,8 +10,8 @@ import {
   DocSubSection,
 } from "@/components/docs/doc-components";
 import { ContactAddress } from "@/components/sections/contact-address";
-import { ProseP } from "@skillsite/ui/typography/prose";
-import { TextLink } from "@skillsite/ui/primitives/link";
+import { ProseP } from "@knotum/ui/typography/prose";
+import { TextLink } from "@knotum/ui/primitives/link";
 import {
   analyticsDomain,
   dataRecipientCategories,
@@ -25,8 +25,8 @@ import {
   privacySections,
   retentionItems,
   siteDomain,
-  skillBotDataItems,
-  skillForgeDataItems,
+  knotumBotDataItems,
+  knotumApiDataItems,
   supervisoryAuthority,
   umamiCollectedData,
   userRights,
@@ -37,12 +37,12 @@ export const privacyPage = {
   metadata: {
     title: "Datenschutz",
     description:
-      "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.",
+      "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.",
   },
   hero: {
     badge: "Datenschutz nach DSGVO",
     title: <>Datenschutz&shy;erklärung</>,
-    lead: "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.",
+    lead: "Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.",
     facts: {
       effectiveDate: "Stand",
       contact: "Kontakt",
@@ -100,7 +100,7 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
         <ProseP>
           Diese Datenschutzerklärung gilt für die Website {siteDomain}, für
           meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten
-          und betriebenen Anwendungen SkillForge und SkillBot.
+          und betriebenen Anwendungen knotum API und knotum Bot.
         </ProseP>
       </PrivacySection>
 
@@ -442,28 +442,28 @@ export function PrivacyProse({ effectiveDate }: { effectiveDate: string }) {
           Anwendungen ein.
         </ProseP>
 
-        <DocSubSection title="SkillForge">
+        <DocSubSection title="knotum API">
           <ProseP>
-            SkillForge unterstützt mich bei der Verwaltung von Lernenden,
+            knotum API unterstützt mich bei der Verwaltung von Lernenden,
             Terminen und Unterricht. Verarbeitet werden insbesondere:
           </ProseP>
-          <DocList items={skillForgeDataItems} />
+          <DocList items={knotumApiDataItems} />
           <ProseP>
-            SkillForge läuft auf meinem eigenen virtuellen Server bei Hostinger
+            knotum API läuft auf meinem eigenen virtuellen Server bei Hostinger
             in Frankfurt am Main (siehe <SectionRef id="hosting" />
             ); die Daten verbleiben innerhalb der EU.
           </ProseP>
         </DocSubSection>
 
-        <DocSubSection title="SkillBot (Discord-Bot)">
+        <DocSubSection title="knotum Bot (Discord-Bot)">
           <ProseP>
-            SkillBot ist ein Discord-Bot, der auf meinem Discord-Server
+            knotum Bot ist ein Discord-Bot, der auf meinem Discord-Server
             Funktionen zur Organisation des Unterrichts bereitstellt.
             Verarbeitet werden insbesondere:
           </ProseP>
-          <DocList items={skillBotDataItems} />
+          <DocList items={knotumBotDataItems} />
           <ProseP>
-            SkillBot wird bei Cybrancee (How About Group Ltd, Vereinigtes
+            knotum Bot wird bei Cybrancee (How About Group Ltd, Vereinigtes
             Königreich) gehostet. Die Übermittlung in das Vereinigte Königreich
             ist durch den Angemessenheitsbeschluss der EU-Kommission abgesichert
             (Art. 45 DSGVO); die Regelungen zur Auftragsverarbeitung nach Art.

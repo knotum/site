@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { CheckList } from "@skillsite/ui/primitives/check-list";
-import { Pill } from "@skillsite/ui/primitives/pill";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { CheckList } from "@knotum/ui/primitives/check-list";
+import { Pill } from "@knotum/ui/primitives/pill";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
 import { discordHighlights, discordPanel } from "@/content/process";
 import { routes } from "@/lib/routes";
 import { ArrowRight } from "lucide-react";

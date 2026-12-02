@@ -2,12 +2,12 @@
 
 import { BadgeEuro, Clock, Phone, Video } from "lucide-react";
 
-import { Card } from "@skillsite/ui/primitives/card";
-import { InfoRow } from "@skillsite/ui/primitives/info-row";
-import { Select } from "@skillsite/ui/forms/select";
-import { Eyebrow } from "@skillsite/ui/typography/eyebrow";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
+import { Card } from "@knotum/ui/primitives/card";
+import { InfoRow } from "@knotum/ui/primitives/info-row";
+import { Select } from "@knotum/ui/forms/select";
+import { Eyebrow } from "@knotum/ui/typography/eyebrow";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
 import { bookerText } from "@/content/booking";
 import { bookingEvents, type BookingEventKey } from "../model/config";
 import { durationLabel, formatSlotPrice } from "../model/pricing";

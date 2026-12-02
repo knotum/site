@@ -2,13 +2,13 @@ import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { brandColors } from "@skillsite/ui/tokens/colors";
+import { brandColors } from "@knotum/ui/tokens/colors";
 
 import { ErrorState } from "./_components/error-state";
 import GlobalError from "./global-error";
 
 // next/font only runs inside the Next build; the classes stand in for its output.
-vi.mock("@skillsite/ui/shell/fonts", () => ({
+vi.mock("@knotum/ui/shell/fonts", () => ({
   fontVariables: "mock-bricolage mock-hanken",
 }));
 
