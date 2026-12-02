@@ -66,8 +66,9 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - **Secrets**: never read or print `.env` files, only the tracked `*.example` files. No environment dumps, no remote
   shells. A prompt for credentials or a login means stop and ask.
 - **The agent guard** (`.claude/hooks/guard.mjs`) blocks secret reads, remote shells and repo administration, and
-  holds merges and edits or deletions of existing GitHub comments for the maintainer's confirmation in the permission
-  dialog; it catches accidents, it is no security boundary. A block means stop and ask, never work around it.
+  holds merges and edits or deletions of existing issue, pull request and review comments for the maintainer's
+  confirmation in the permission dialog; it catches accidents, it is no security boundary. A block means stop and ask,
+  never work around it.
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
 - **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
@@ -138,10 +139,11 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - **The maintainer merges** (E-16); every PR lands by squash (_Rules of the refactor_). An agent merges only when the
   maintainer asks for it in the session and confirms the guard's dialog, never on its own. Dependent PRs form a
   GitHub stack (`gh stack`), never a hand-built chain; `gh stack sync` restacks with `--force-with-lease`.
-- **Existing GitHub comments** (`gh pr comment`/`gh issue comment` with `--edit-last` or `--delete-last`, the comment
-  endpoints of `gh api`) an agent edits or deletes only when the maintainer asks for it in the session and confirms
-  the guard's dialog, never on its own. PR titles and descriptions (`gh pr edit --title`, `--body`, `--body-file`)
-  and new comments need no confirmation.
+- **Existing issue, pull request and review comments** (`gh pr comment`/`gh issue comment` with `--edit-last` or
+  `--delete-last`, their `gh api` endpoints and GraphQL mutations) an agent edits or deletes only when the maintainer
+  asks for it in the session and confirms the guard's dialog, never on its own. PR titles and descriptions
+  (`gh pr edit --title`, `--body`, `--body-file`) and new comments (`gh pr comment`, `gh issue comment`) need no
+  confirmation.
 - Never tag, release, or change repo settings, rulesets, secrets, variables or deploy configuration; name a needed
   setting under _For the maintainer_.
 - _How to check_ (E-12): routes and states, light and dark, phone and desktop; for a `fix:` the visible change with
