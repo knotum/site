@@ -2,7 +2,7 @@
 
 A spec is the work order for one arc: why it exists, what is decided, and slices an agent can implement without
 asking back. It is also the plan - progress shows only in its checkboxes and its status block. The reference spec
-is [`foundation-refactor.md`](foundation-refactor.md); SkillForge's
+is [`foundation-refactor.md`](foundation-refactor.md); the knotum API's
 [spec pattern](https://github.com/knotum/api/blob/main/docs/specs/README.md) is the same.
 
 ## Shape
