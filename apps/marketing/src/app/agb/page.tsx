@@ -1,5 +1,5 @@
 import { DocHero, DocShell } from "@/components/docs/doc-components";
-import { TextLink } from "@skillsite/ui/primitives/link";
+import { TextLink } from "@knotum/ui/primitives/link";
 import { agbContact, agbEffectiveDateLabel, agbSections } from "@/content/agb";
 import { AgbProse, agbPage } from "@/content/legal/agb";
 import { pageMetadata } from "@/lib/metadata";

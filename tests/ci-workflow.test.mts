@@ -200,8 +200,8 @@ test("`just check-repeat` is `just check` with every browser test three times", 
       .split("\n")
       .map((line) => line.trim()),
     [
-      "pnpm --filter @skillsite/marketing e2e --repeat-each=3",
-      "pnpm --filter @skillsite/ui widgets --repeat-each=3",
+      "pnpm --filter @knotum/marketing e2e --repeat-each=3",
+      "pnpm --filter @knotum/ui widgets --repeat-each=3",
     ],
   );
 });

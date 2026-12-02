@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { brandColors } from "@skillsite/ui/tokens/colors";
+import { brandColors } from "@knotum/ui/tokens/colors";
 import { brand } from "@/content/site";
 
 // Web app manifest. Next serves this at /manifest.webmanifest and auto-injects

@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { CheckList } from "@skillsite/ui/primitives/check-list";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Text } from "@skillsite/ui/typography/text";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { CheckList } from "@knotum/ui/primitives/check-list";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Text } from "@knotum/ui/typography/text";
 import { lessonPrice, priceIncludes, pricingPage } from "@/content/pricing";
 import { routes } from "@/lib/routes";
 import { ArrowRight } from "lucide-react";

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { brandColors } from "@skillsite/ui/tokens/colors";
+import { brandColors } from "@knotum/ui/tokens/colors";
 import { brand } from "@/content/site";
 import { SITE_URL } from "@/lib/routes";
 
