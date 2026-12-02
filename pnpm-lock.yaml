@@ -181,7 +181,7 @@ importers:
 
   .:
     devDependencies:
-      '@skillsite/config':
+      '@knotum/config':
         specifier: workspace:*
         version: link:packages/config
       js-yaml:
@@ -208,10 +208,10 @@ importers:
       '@icons-pack/react-simple-icons':
         specifier: ^13.15.1
         version: 13.15.1(react@19.3.1)
-      '@skillsite/documents':
+      '@knotum/documents':
         specifier: workspace:*
         version: link:../../packages/documents
-      '@skillsite/ui':
+      '@knotum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       lucide-react:
@@ -236,12 +236,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@knotum/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@playwright/test':
         specifier: ^1.65.0
         version: 1.65.0
-      '@skillsite/config':
-        specifier: workspace:*
-        version: link:../../packages/config
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
@@ -297,7 +297,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@skillsite/config':
+      '@knotum/config':
         specifier: workspace:*
         version: link:../config
       '@skillsite/print-kit':
@@ -399,12 +399,12 @@ importers:
         specifier: ^3.7.0
         version: 3.7.0
     devDependencies:
+      '@knotum/config':
+        specifier: workspace:*
+        version: link:../config
       '@playwright/test':
         specifier: ^1.65.0
         version: 1.65.0
-      '@skillsite/config':
-        specifier: workspace:*
-        version: link:../config
       '@storybook/nextjs-vite':
         specifier: ^10.6.6
         version: 10.6.6(@babel/core@7.29.7(supports-color@7.2.0))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(next@16.4.5(@babel/core@7.29.7(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.6(@types/react@19.3.0)(prettier@3.9.10)(react@19.3.1))(supports-color@7.2.0)(typescript@7.0.2)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))

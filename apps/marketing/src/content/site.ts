@@ -1,7 +1,4 @@
-import {
-  brand as documentBrand,
-  provider,
-} from "@skillsite/documents/provider";
+import { brand as documentBrand, provider } from "@knotum/documents/provider";
 
 import { routes } from "@/lib/routes";
 

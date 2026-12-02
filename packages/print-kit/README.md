@@ -136,7 +136,7 @@ Open Font License 1.1.
 
 ## Tests
 
-`node --test` (in the repository: `pnpm --filter @skillsite/print-kit test`) compiles the specimen as PDF/A-2a and
+`node --test` (in the repository: `pnpm --filter @knotum/print-kit test`) compiles the specimen as PDF/A-2a and
 PDF/UA-1, checks that it embeds only the kit's fonts and that two builds give the same bytes, and checks the tagged
 PDF: the logo and each checkbox state carry their alternative text, and headings and group titles stay with the next
 block. It checks the runner: a wrong SHA-256 is refused before extraction, for a cached tarball and a download alike,

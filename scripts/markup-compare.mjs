@@ -11,7 +11,7 @@
  * - Exits 1 on any difference or on a page that only one side has.
  *
  * `--no-build` reuses both builds (the worktree needs `--keep` from the previous run); `--keep` leaves the
- * worktree for that. `--out` defaults to `<tmpdir>/skillsite-markup-compare`.
+ * worktree for that. `--out` defaults to `<tmpdir>/knotum-site-markup-compare`.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -166,7 +166,7 @@ function option(name, fallback) {
 function main() {
   const base = option("--base", "origin/main");
   const out = path.resolve(
-    option("--out", path.join(os.tmpdir(), "skillsite-markup-compare")),
+    option("--out", path.join(os.tmpdir(), "knotum-site-markup-compare")),
   );
   const build = !process.argv.includes("--no-build");
   const keep = process.argv.includes("--keep");

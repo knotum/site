@@ -269,7 +269,7 @@ test("package.json depends on no workspace package", () => {
       ? entries.map((name) => [name, ""])
       : Object.entries(entries);
     for (const [name, version] of pairs) {
-      assert.doesNotMatch(name, /^@skillsite\//, `${field}: ${name}`);
+      assert.doesNotMatch(name, /^@knotum\//, `${field}: ${name}`);
       assert.doesNotMatch(
         String(version),
         /^workspace:/,

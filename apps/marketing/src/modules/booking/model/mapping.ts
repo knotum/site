@@ -5,7 +5,7 @@ import {
   type BookingSubmission,
 } from "./config";
 import { isFieldEmpty, isMultiValue, type FieldValue } from "./fields";
-import { documentVersions } from "@skillsite/documents/meta";
+import { documentVersions } from "@knotum/documents/meta";
 import { readAgreements } from "./schema";
 import { toE164 } from "./validation";
 

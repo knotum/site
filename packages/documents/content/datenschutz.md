@@ -2,8 +2,8 @@
 title: "Datenschutz\u00ADerklärung"
 shortTitle: Datenschutz
 badge: Datenschutz nach DSGVO
-lead: Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.
-description: Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen SkillForge und SkillBot.
+lead: Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.
+description: Informationen zur Verarbeitung personenbezogener Daten beim Besuch dieser Website, im Nachhilfebetrieb sowie in den eigenen Anwendungen knotum API und knotum Bot.
 version: 2026-07-14
 effectiveDate: 2026-07-14
 targets: [web, pdf]
@@ -21,7 +21,7 @@ Verantwortlich für die Verarbeitung Ihrer personenbezogenen Daten ist:
 E-Mail: :mailto[provider.email]\
 Telefonnummer: :tel[provider.phone]
 
-Diese Datenschutzerklärung gilt für die Website :value[domains.site], für meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten und betriebenen Anwendungen SkillForge und SkillBot.
+Diese Datenschutzerklärung gilt für die Website :value[domains.site], für meinen gesamten Nachhilfebetrieb sowie für die von mir entwickelten und betriebenen Anwendungen knotum API und knotum Bot.
 
 ## Allgemeine Grundsätze :anchor{#grundsaetze}
 
@@ -45,7 +45,7 @@ Meine Website und Anwendungen werden bei den folgenden Anbietern betrieben:
 
 **Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Zypern**
 
-Virtueller Server (VPS) für diese Website, SkillForge und die Webanalyse Umami; Serverstandort Frankfurt am Main.
+Virtueller Server (VPS) für diese Website, knotum API und die Webanalyse Umami; Serverstandort Frankfurt am Main.
 Die Verarbeitung findet innerhalb der EU statt.
 Mit Hostinger International Ltd. besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
 
@@ -57,7 +57,7 @@ Mit Hostinger International Ltd. besteht ein Auftragsverarbeitungsvertrag nach A
 
 **Cybrancee (How About Group Ltd), 4th Floor, Silverstream House, 45 Fitzroy Street, London W1T 6EB, Vereinigtes Königreich**
 
-Hosting des Discord-Bots SkillBot.
+Hosting des Discord-Bots knotum Bot.
 Die Übermittlung in das Vereinigte Königreich erfolgt auf Grundlage des Angemessenheitsbeschlusses der EU-Kommission (Art. 45 DSGVO).
 Mit der How About Group Ltd besteht ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO.
 
@@ -353,26 +353,26 @@ Art. 6 Abs. 1 lit. b DSGVO (Vertragsanbahnung und -durchführung).
 
 :::::
 
-## Eigene Software: SkillForge und SkillBot :anchor{#eigene-software nav="SkillForge und SkillBot"}
+## Eigene Software: knotum API und knotum Bot :anchor{#eigene-software nav="knotum API und knotum Bot"}
 
 Zur Organisation der Nachhilfe setze ich zwei selbst entwickelte Anwendungen ein.
 
-::::subsection[SkillForge]
+::::subsection[knotum API]
 
-SkillForge unterstützt mich bei der Verwaltung von Lernenden, Terminen und Unterricht.
+knotum API unterstützt mich bei der Verwaltung von Lernenden, Terminen und Unterricht.
 Verarbeitet werden insbesondere:
 
 - Stammdaten (Name, Kontaktdaten von Lernenden und Erziehungsberechtigten)
 - Unterrichtsfächer, Termine und Unterrichtszeiten
 - abrechnungsbezogene Daten
 
-SkillForge läuft auf meinem eigenen virtuellen Server bei Hostinger in Frankfurt am Main (siehe :ref[hosting]); die Daten verbleiben innerhalb der EU.
+knotum API läuft auf meinem eigenen virtuellen Server bei Hostinger in Frankfurt am Main (siehe :ref[hosting]); die Daten verbleiben innerhalb der EU.
 
 ::::
 
-::::subsection[SkillBot (Discord-Bot)]
+::::subsection[knotum Bot (Discord-Bot)]
 
-SkillBot ist ein Discord-Bot, der auf meinem Discord-Server Funktionen zur Organisation des Unterrichts bereitstellt.
+knotum Bot ist ein Discord-Bot, der auf meinem Discord-Server Funktionen zur Organisation des Unterrichts bereitstellt.
 Verarbeitet werden insbesondere:
 
 - Discord-Benutzer-IDs und Benutzernamen
@@ -381,7 +381,7 @@ Verarbeitet werden insbesondere:
 - Nachrichteninhalte, soweit sie für Bot-Funktionen erforderlich sind
 - technische Protokolldaten
 
-SkillBot wird bei Cybrancee (How About Group Ltd, Vereinigtes Königreich) gehostet.
+knotum Bot wird bei Cybrancee (How About Group Ltd, Vereinigtes Königreich) gehostet.
 Die Übermittlung in das Vereinigte Königreich ist durch den Angemessenheitsbeschluss der EU-Kommission abgesichert (Art. 45 DSGVO); die Regelungen zur Auftragsverarbeitung nach Art. 28 DSGVO finden Sie unter :ref[hosting].
 
 ::::
@@ -425,7 +425,7 @@ Ich speichere personenbezogene Daten nur so lange, wie es für die jeweiligen Zw
 - Umami-Statistikdaten: pseudonymisiert; eine Wiedererkennung einzelner Besucher über den Monatswechsel hinaus ist ausgeschlossen
 - Kontakt- und Buchungsanfragen: bis zur Erledigung, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
 - Vertrags- und Abrechnungsdaten: für die Dauer der Vertragsdurchführung, anschließend im Rahmen der gesetzlichen Aufbewahrungsfristen (§ 147 AO, § 257 HGB)
-- Daten in SkillForge und SkillBot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
+- Daten in knotum API und knotum Bot: für die Dauer der Zusammenarbeit, danach Löschung, sofern keine gesetzlichen Aufbewahrungspflichten bestehen
 
 ## Ihre Rechte und Aufsichtsbehörde :anchor{#rechte}
 

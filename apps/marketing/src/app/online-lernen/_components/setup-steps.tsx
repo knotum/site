@@ -1,9 +1,9 @@
-import { Card } from "@skillsite/ui/primitives/card";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { StepNumber } from "@skillsite/ui/typography/step-number";
-import { Text } from "@skillsite/ui/typography/text";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
+import { Card } from "@knotum/ui/primitives/card";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Heading } from "@knotum/ui/typography/heading";
+import { StepNumber } from "@knotum/ui/typography/step-number";
+import { Text } from "@knotum/ui/typography/text";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
 import type { SetupStep } from "@/content/online-learning";
 
 /** The one-time Discord setup on /online-lernen, one numbered card per step. */

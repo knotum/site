@@ -20,7 +20,7 @@ type ExtraFile = { type: string; path: string; jsonpath?: string };
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const pinnedImageLine =
-  /^\s+image: ghcr\.io\/nachhilfe-leon-weimann\/skillsite:v(?<version>\d+\.\d+\.\d+) # x-release-please-version$/;
+  /^\s+image: ghcr\.io\/knotum\/site:v(?<version>\d+\.\d+\.\d+) # x-release-please-version$/;
 
 function imageLines(): string[] {
   return readFileSync(path.join(root, "compose.yml"), "utf8")

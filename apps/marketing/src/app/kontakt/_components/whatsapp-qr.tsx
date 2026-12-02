@@ -2,7 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 
-import { brandColors } from "@skillsite/ui/tokens/colors";
+import { brandColors } from "@knotum/ui/tokens/colors";
 
 /** WhatsApp QR for desktop visitors. High-contrast for reliable scanning. */
 export function WhatsappQr({ value }: { value: string }) {
