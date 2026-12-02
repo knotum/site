@@ -1,16 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
 
-import { Section } from "@skillsite/ui/layout/section";
-import { Split } from "@skillsite/ui/layout/split";
-import { CardGrid } from "@skillsite/ui/layout/card-grid";
-import { Reveal } from "@skillsite/ui/motion/reveal";
-import { Tag } from "@skillsite/ui/primitives/tag";
-import { Button } from "@skillsite/ui/primitives/button";
-import { Card } from "@skillsite/ui/primitives/card";
-import { IconBadge } from "@skillsite/ui/primitives/icon-badge";
-import { Heading } from "@skillsite/ui/typography/heading";
-import { Text } from "@skillsite/ui/typography/text";
+import { Section } from "@knotum/ui/layout/section";
+import { Split } from "@knotum/ui/layout/split";
+import { CardGrid } from "@knotum/ui/layout/card-grid";
+import { Reveal } from "@knotum/ui/motion/reveal";
+import { Tag } from "@knotum/ui/primitives/tag";
+import { Button } from "@knotum/ui/primitives/button";
+import { Card } from "@knotum/ui/primitives/card";
+import { IconBadge } from "@knotum/ui/primitives/icon-badge";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
 import { subjectsPage, type Subject } from "@/content/subjects";
 import { routes } from "@/lib/routes";
 import { ArrowRight } from "lucide-react";

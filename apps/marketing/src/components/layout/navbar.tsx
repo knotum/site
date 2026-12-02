@@ -5,19 +5,19 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
 
-import { cn } from "@skillsite/ui/utils/cn";
-import { Container } from "@skillsite/ui/layout/container";
-import { Collapsible } from "@skillsite/ui/motion/collapsible";
-import { Logo } from "@skillsite/ui/shell/logo";
-import { Button } from "@skillsite/ui/primitives/button";
-import { NavLink } from "@skillsite/ui/primitives/link";
-import { IconButton } from "@skillsite/ui/primitives/icon-button";
-import { Dialog } from "@skillsite/ui/overlays/dialog";
+import { cn } from "@knotum/ui/utils/cn";
+import { Container } from "@knotum/ui/layout/container";
+import { Collapsible } from "@knotum/ui/motion/collapsible";
+import { Logo } from "@knotum/ui/shell/logo";
+import { Button } from "@knotum/ui/primitives/button";
+import { NavLink } from "@knotum/ui/primitives/link";
+import { IconButton } from "@knotum/ui/primitives/icon-button";
+import { Dialog } from "@knotum/ui/overlays/dialog";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@skillsite/ui/overlays/popover";
+} from "@knotum/ui/overlays/popover";
 import { brand, primaryCta, primaryNav, platformNav } from "@/content/site";
 import { DESKTOP_NAV_QUERY } from "@/lib/breakpoints";
 import { routes } from "@/lib/routes";

@@ -1,7 +1,7 @@
 import { defineConfig } from "eslint/config";
 
-import { moduleBoundaries } from "@skillsite/config/eslint/boundaries.mjs";
-import config from "@skillsite/config/eslint/next.mjs";
+import { moduleBoundaries } from "@knotum/config/eslint/boundaries.mjs";
+import config from "@knotum/config/eslint/next.mjs";
 
 export default defineConfig([
   ...config,
@@ -12,7 +12,7 @@ export default defineConfig([
     // Playwright configs sit outside `src/` on purpose: they run in plain Node,
     // where `lib/env.ts`'s `server-only` import throws, and read tooling
     // variables, not the app's runtime environment.
-    name: "skillsite/env-access",
+    name: "knotum-site/env-access",
     files: ["src/**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
     ignores: [
       "src/lib/env.ts",

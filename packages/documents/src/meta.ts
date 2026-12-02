@@ -1,5 +1,5 @@
 /**
- * `@skillsite/documents/meta`: the version and the dates of every document
+ * `@knotum/documents/meta`: the version and the dates of every document
  * (E-15), from the build output. Client-safe: plain JSON, no zod, no tree.
  */
 import meta from "../dist/meta.json" with { type: "json" };

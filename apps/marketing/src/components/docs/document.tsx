@@ -1,17 +1,17 @@
 /**
  * The web renderer of the document trees (spec `docs/specs/documents.md`,
- * E-04): one renderer per node type of the registry in `@skillsite/documents`,
+ * E-04): one renderer per node type of the registry in `@knotum/documents`,
  * each through today's `Doc*` components with today's classes. The map's type
  * makes a missing renderer a type error, and `document.test.tsx` checks its
  * keys against the registry.
  */
 import { Fragment } from "react";
 
-import type { BodyBlock, Inline, NodeOf, NodeType } from "@skillsite/documents";
-import { TextLink } from "@skillsite/ui/primitives/link";
-import { Address } from "@skillsite/ui/typography/text";
-import { ProseP } from "@skillsite/ui/typography/prose";
-import { cn } from "@skillsite/ui/utils/cn";
+import type { BodyBlock, Inline, NodeOf, NodeType } from "@knotum/documents";
+import { TextLink } from "@knotum/ui/primitives/link";
+import { Address } from "@knotum/ui/typography/text";
+import { ProseP } from "@knotum/ui/typography/prose";
+import { cn } from "@knotum/ui/utils/cn";
 
 import {
   DocDetailGrid,

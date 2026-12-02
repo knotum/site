@@ -8,7 +8,7 @@
 **Goal:** Fix the four groups of bugs of phase B - `cn` dropping theme tokens (B1), layout and motion bugs (B2),
 metadata deviations (B3) and accessibility gaps (B4) - each in its own `fix:` PR that names every visible change.
 
-**Architecture:** B1 configures tailwind-merge once in `@skillsite/ui` (`cn`) and guards the configuration with a
+**Architecture:** B1 configures tailwind-merge once in `@knotum/ui` (`cn`) and guards the configuration with a
 test that reads `theme.css`, so a new token cannot be forgotten. B2 fixes CSS where it is declared (transition
 property lists, a missing utility, one breakpoint token, two base rules) and proves the motion in a real browser.
 B3 makes `pageMetadata` the only way a route declares metadata and removes the canonical from the root layout.
@@ -29,7 +29,7 @@ refactor_, _Rules for implementing agents_ and decisions **R2**, **E-09**, **V10
 - **No `Co-Authored-By` trailer.** Do not name the maintainer in any file, commit, PR or issue.
 - Push the branch and open the PR; **never merge**, never change repo settings, rulesets, the App or Dokploy.
 - `just check` green before every push (it includes `just smoke`; install Chromium once with
-  `pnpm --filter @skillsite/marketing exec playwright install chromium`).
+  `pnpm --filter @knotum/marketing exec playwright install chromium`).
 - Tick the matching acceptance boxes in `docs/specs/foundation-refactor.md` in the PR that fulfils them.
 - Every new theme utility is registered in the `cn` configuration with a test; never raise a ratchet count.
 - Bulk edits over German files only with UTF-8-safe tools (`perl -CSD -pi -e ...`).
@@ -294,7 +294,7 @@ test("every @utility of theme.css is registered in cn", () => {
 
 - [ ] **Step 2: Run the tests to see them fail.**
 
-Run: `pnpm --filter @skillsite/ui exec vitest run --project unit`
+Run: `pnpm --filter @knotum/ui exec vitest run --project unit`
 Expected: FAIL - among others `a type-scale size and a text colour both survive` (received `text-coral`) and the
 drift tests for `text`, `transition-duration`, `ease`, `animate`, `container` and `@utility`.
 
@@ -349,7 +349,7 @@ export function cn(...inputs: ClassValue[]) {
 
 - [ ] **Step 4: Run the tests to see them pass.**
 
-Run: `pnpm --filter @skillsite/ui exec vitest run --project unit`
+Run: `pnpm --filter @knotum/ui exec vitest run --project unit`
 Expected: PASS, all tests of `utils.test.ts`. If a drift test fails for a token not listed above, register it in
 the matching group - do not loosen the test.
 
@@ -392,7 +392,7 @@ test("Eyebrow keeps its size next to its coral colour", () => {
 });
 ```
 
-Run: `pnpm --filter @skillsite/ui exec vitest run`
+Run: `pnpm --filter @knotum/ui exec vitest run`
 Expected: PASS (both projects). `tone="muted"` maps to `text-ink-soft` (`typography.tsx:58-64`), so each test pairs a size token with a colour.
 
 - [ ] **Step 6: Record the before/after HTML.** On `docs/phase-b-plan` (before) and on this branch (after), run
@@ -406,7 +406,7 @@ done
 
 Expected: before, every page 0; after: `_not-found` 1, `ablauf` 2, `agb` 1, `datenschutz` 1, `faecher` 5,
 `impressum` 1, `index` 2, `online-lernen` 3, `preise` 1, `termin` 2, `ueber-mich` 3. The dynamic routes have no
-`.html`: start the build (`pnpm --filter @skillsite/marketing start -p 3100`) and count with
+`.html`: start the build (`pnpm --filter @knotum/marketing start -p 3100`) and count with
 `curl -s localhost:3100/kontakt | grep -o 'class="[^"]*\btext-lead\b' | wc -l` (expected 3) and the same for
 `/zahlung?re=x&betrag=abc` (expected 1). Put both tables in the PR body.
 
@@ -597,7 +597,7 @@ test.describe("with reduced motion", () => {
 
 - [ ] **Step 3: Run it to see it fail.**
 
-Run: `just build && pnpm --filter @skillsite/marketing exec playwright test e2e/motion.spec.ts`
+Run: `just build && pnpm --filter @knotum/marketing exec playwright test e2e/motion.spec.ts`
 Expected: the three motion tests FAIL with "translate transition ... Received: null" (and "scale transition" for
 the select); the reduced-motion test PASSES.
 
@@ -642,7 +642,7 @@ test("the JS navbar query and the header height use the CSS nav breakpoint", () 
 });
 ```
 
-Run: `pnpm --filter @skillsite/marketing exec vitest run src/lib/breakpoints.test.ts`
+Run: `pnpm --filter @knotum/marketing exec vitest run src/lib/breakpoints.test.ts`
 Expected: FAIL - cannot resolve `./breakpoints`.
 
 - [ ] **Step 8: One breakpoint token.**
@@ -788,7 +788,7 @@ test("the quote on /ueber-mich has its bottom spacing", async ({ page }) => {
 });
 ```
 
-Run: `just build && pnpm --filter @skillsite/marketing exec playwright test e2e/layout.spec.ts`
+Run: `just build && pnpm --filter @knotum/marketing exec playwright test e2e/layout.spec.ts`
 Expected: PASS. Then prove each test can fail - one at a time, revert after each:
 remove the `scroll-padding-top` line (anchor tests red), change `max-nav:fixed` back to `max-[1079px]:fixed`
 (1079px test red), delete the cursor rule (pointer test red), delete `@utility pb-section-sm` (spacing test red).
@@ -862,7 +862,7 @@ replaces the layout's object entirely, so home restates the site card plus `url`
 `opengraph-image.tsx` keeps priority over config images, so home's image stays the file-convention one.
 
 - [ ] **Step 1: Capture the heads before the change.** On this branch before editing, `just build`, start
-      `pnpm --filter @skillsite/marketing start -p 3100`, and dump the `<head>` of `/`, the nine subpages,
+      `pnpm --filter @knotum/marketing start -p 3100`, and dump the `<head>` of `/`, the nine subpages,
       `/kontakt`, `/zahlung?re=x&betrag=abc` and `/gibt-es-nicht` (title, meta description/robots,
       `link[rel=canonical]`, every `og:*` and `twitter:*`) into `<scratchpad>/head-before.txt`, one block per
       route. Use a small Node script with `fetch`; strip `<svg>...</svg>` first (icon `<title>`s).
@@ -912,7 +912,7 @@ test("an unlisted page has no canonical, is noindex and keeps the site card", ()
 });
 ```
 
-Run: `pnpm --filter @skillsite/marketing exec vitest run src/lib/metadata.test.ts`
+Run: `pnpm --filter @knotum/marketing exec vitest run src/lib/metadata.test.ts`
 Expected: FAIL - `siteMetadata` is not exported.
 
 - [ ] **Step 3: The helper.** In `apps/marketing/src/lib/metadata.ts`:
@@ -1165,7 +1165,7 @@ test("the Discord buttons are named by their text only", async ({ page }) => {
 });
 ```
 
-Run: `just build && pnpm --filter @skillsite/marketing exec playwright test e2e/a11y.spec.ts`
+Run: `just build && pnpm --filter @knotum/marketing exec playwright test e2e/a11y.spec.ts`
 Expected: every test FAILS. If one passes already, check its selector against the page before going on (a green
 test here proves nothing).
 
@@ -1211,7 +1211,7 @@ test("a visible label is shown above the value", () => {
 });
 ```
 
-Run `pnpm --filter @skillsite/ui exec vitest run src/select.test.tsx` - FAIL (`hideLabel` unknown, "Dauer"
+Run `pnpm --filter @knotum/ui exec vitest run src/select.test.tsx` - FAIL (`hideLabel` unknown, "Dauer"
 rendered). Then in `select.tsx`: add to `SelectProps`
 
 ```ts
@@ -1309,7 +1309,7 @@ width, where `open` is always false - no double handling.)
 - Rewrite them: `perl -CSD -pi -e 's/aria-hidden="true"/aria-hidden/g' <the three files>`.
 - Run `pnpm lint` - expected: clean. `grep -rn 'aria-hidden="true"\|aria-hidden={true}' apps/*/src packages/ui/src` prints nothing.
 
-- [ ] **Step 9: Run everything.** `just build && pnpm --filter @skillsite/marketing exec playwright test e2e/a11y.spec.ts` - expected: all pass. Then a keyboard pass by hand at 390px and 1280px: Tab through the header, open the
+- [ ] **Step 9: Run everything.** `just build && pnpm --filter @knotum/marketing exec playwright test e2e/a11y.spec.ts` - expected: all pass. Then a keyboard pass by hand at 390px and 1280px: Tab through the header, open the
       menu, Tab, Escape (focus ring on the menu button is the only visible effect); open the "Online lernen"
       dropdown with Enter and close it with Escape. With VoiceOver (Cmd+F5) on `/termin` the duration select
       reads "Dauer: 60 Minuten". Nothing looks different.

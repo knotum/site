@@ -3,7 +3,7 @@ import { appVersion } from "@/lib/env";
 /**
  * The health report the deploy checks: it polls the endpoint until `status` is
  * `"ok"` and `version` is the version it just released, so a container still
- * running the old image turns the deploy red (skill-platform release flow,
+ * running the old image turns the deploy red (knotum platform release flow,
  * decision J).
  *
  * `APP_VERSION` is inlined at build time by `next.config.ts`, which reads the

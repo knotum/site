@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { StatusPage } from "@skillsite/ui/layout/status-page";
-import { Button } from "@skillsite/ui/primitives/button";
-import { SmartLink, TextLink } from "@skillsite/ui/primitives/link";
-import { Text } from "@skillsite/ui/typography/text";
+import { StatusPage } from "@knotum/ui/layout/status-page";
+import { Button } from "@knotum/ui/primitives/button";
+import { SmartLink, TextLink } from "@knotum/ui/primitives/link";
+import { Text } from "@knotum/ui/typography/text";
 import { contactDetails } from "@/content/contact";
 import { paymentPage } from "@/content/status";
 import { routes } from "@/lib/routes";
