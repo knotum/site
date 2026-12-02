@@ -1,4 +1,4 @@
-import pdf from "@skillsite/documents/widerruf.pdf";
+import pdf from "@knotum/documents/widerruf.pdf";
 
 import { pdfResponse } from "@/lib/pdf-response";
 

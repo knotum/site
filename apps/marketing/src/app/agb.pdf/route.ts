@@ -1,4 +1,4 @@
-import pdf from "@skillsite/documents/agb.pdf";
+import pdf from "@knotum/documents/agb.pdf";
 
 import { pdfResponse } from "@/lib/pdf-response";
 

@@ -1,4 +1,4 @@
-import pdf from "@skillsite/documents/datenschutz.pdf";
+import pdf from "@knotum/documents/datenschutz.pdf";
 
 import { pdfResponse } from "@/lib/pdf-response";
 
