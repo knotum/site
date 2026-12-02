@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { StatusPage } from "@skillsite/ui/layout/status-page";
-import { Button } from "@skillsite/ui/primitives/button";
+import { StatusPage } from "@knotum/ui/layout/status-page";
+import { Button } from "@knotum/ui/primitives/button";
 import { errorPage } from "@/content/status";
 import { routes } from "@/lib/routes";
 

@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 
 // The fonts come first: their @font-face rules stay ahead of globals.css in the built CSS.
-import { fontVariables } from "@skillsite/ui/shell/fonts";
+import { fontVariables } from "@knotum/ui/shell/fonts";
 
 import "./globals.css";
 import { siteMetadata, siteViewport } from "@/lib/metadata";
-import { ThemeProvider } from "@skillsite/ui/shell/theme-provider";
+import { ThemeProvider } from "@knotum/ui/shell/theme-provider";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { IosToolbarTint } from "@/components/layout/ios-toolbar-tint";

@@ -221,9 +221,9 @@ test("`just check-repeat` is `just check` with every browser test three times", 
       .split("\n")
       .map((line) => line.trim()),
     [
-      "pnpm --filter @skillsite/marketing e2e --repeat-each=3",
-      "pnpm --filter @skillsite/portal e2e --repeat-each=3",
-      "pnpm --filter @skillsite/ui widgets --repeat-each=3",
+      "pnpm --filter @knotum/marketing e2e --repeat-each=3",
+      "pnpm --filter @knotum/portal e2e --repeat-each=3",
+      "pnpm --filter @knotum/ui widgets --repeat-each=3",
     ],
   );
 });
@@ -245,13 +245,11 @@ test.each([
     );
     assert.equal(suite.env![env], `\${{ needs.changes.outputs.${area} }}`);
     assert.ok(
-      runs(env).includes(`pnpm turbo run lint test --filter=@skillsite/${app}`),
+      runs(env).includes(`pnpm turbo run lint test --filter=@knotum/${app}`),
     );
+    assert.ok(runs(env).includes(`pnpm turbo run e2e --filter=@knotum/${app}`));
     assert.ok(
-      runs(env).includes(`pnpm turbo run e2e --filter=@skillsite/${app}`),
-    );
-    assert.ok(
-      runs("UI").includes(`pnpm turbo run e2e --filter=@skillsite/${app}`),
+      runs("UI").includes(`pnpm turbo run e2e --filter=@knotum/${app}`),
     );
   },
 );

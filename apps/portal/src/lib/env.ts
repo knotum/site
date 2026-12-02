@@ -6,7 +6,7 @@ import * as z from "zod/mini";
  * The app's runtime environment, read in one place. `instrumentation.ts`
  * parses it once at server start, so a malformed variable stops the server
  * there; nothing is parsed at import time, so `next build` and the tests run
- * without any variable set. The portal reads no variable yet; the SkillForge
+ * without any variable set. The portal reads no variable yet; the knotum API
  * connection adds its rules here (admin helper spec, SS3).
  */
 

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 // The fonts come first: their @font-face rules stay ahead of globals.css in the built CSS.
-import { fontVariables } from "@skillsite/ui/shell/fonts";
+import { fontVariables } from "@knotum/ui/shell/fonts";
 
 import "./globals.css";
-import { Container } from "@skillsite/ui/layout/container";
-import { Logo } from "@skillsite/ui/shell/logo";
-import { ThemeProvider } from "@skillsite/ui/shell/theme-provider";
+import { Container } from "@knotum/ui/layout/container";
+import { Logo } from "@knotum/ui/shell/logo";
+import { ThemeProvider } from "@knotum/ui/shell/theme-provider";
 import { brand, siteMetadata } from "@/content/site";
 import { routes } from "@/lib/routes";
 

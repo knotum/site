@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar } from "@skillsite/ui/forms/calendar";
+import { Calendar } from "@knotum/ui/forms/calendar";
 import { bookerText } from "@/content/booking";
 import { BOOKING_TIMEZONE } from "../model/config";
 import {

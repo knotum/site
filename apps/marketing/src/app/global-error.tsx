@@ -1,12 +1,12 @@
 "use client";
 
 // The fonts come first, as in layout.tsx: their @font-face rules stay ahead of globals.css.
-import { fontVariables } from "@skillsite/ui/shell/fonts";
+import { fontVariables } from "@knotum/ui/shell/fonts";
 
 import "./globals.css";
 import { useEffect } from "react";
 
-import { ThemeProvider } from "@skillsite/ui/shell/theme-provider";
+import { ThemeProvider } from "@knotum/ui/shell/theme-provider";
 import { errorPage } from "@/content/status";
 import {
   siteViewport,
