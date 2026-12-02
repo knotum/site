@@ -1,4 +1,4 @@
-/** `pnpm --filter @skillsite/api-client generate`: regenerates `src/schema.ts` from the vendored contract. */
+/** `pnpm --filter @knotum/api-client generate`: regenerates `src/schema.ts` from the vendored contract. */
 import { writeSchema } from "./codegen.ts";
 
 await writeSchema();

@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 
-import { createSkillforgeClient } from "./index";
+import { createKnotumApiClient } from "./index";
 
-test("a call goes to SkillForge's origin through the fetch the caller passes in", async () => {
+test("a call goes to the knotum API's origin through the fetch the caller passes in", async () => {
   const requests: Request[] = [];
-  const client = createSkillforgeClient({
-    baseUrl: "http://skillforge.test",
+  const client = createKnotumApiClient({
+    baseUrl: "http://knotum-api.test",
     fetch: async (request) => {
       requests.push(request);
       return Response.json({
@@ -22,7 +22,7 @@ test("a call goes to SkillForge's origin through the fetch the caller passes in"
   const { data } = await client.GET("/api/v1/auth/me");
 
   expect(requests.map((request) => request.url)).toEqual([
-    "http://skillforge.test/api/v1/auth/me",
+    "http://knotum-api.test/api/v1/auth/me",
   ]);
   expect(data?.roles).toEqual(["admin"]);
 });

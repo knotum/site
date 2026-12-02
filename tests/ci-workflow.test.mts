@@ -258,7 +258,7 @@ test("a change to the portal or the API client lints, type-checks and unit-tests
   const step = suite.steps.find(
     (s) =>
       s.run ===
-      "pnpm turbo run lint typecheck test --filter=@skillsite/api-client",
+      "pnpm turbo run lint typecheck test --filter=@knotum/api-client",
   );
 
   assert.equal(step?.if, "env.FULL != 'true' && env.PORTAL == 'true'");

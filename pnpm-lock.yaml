@@ -340,7 +340,7 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
     devDependencies:
-      '@skillsite/config':
+      '@knotum/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':

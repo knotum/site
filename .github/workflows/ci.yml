@@ -168,7 +168,7 @@ jobs:
 
       - name: Lint, type-check and unit-test the API client
         if: env.FULL != 'true' && env.PORTAL == 'true'
-        run: pnpm turbo run lint typecheck test --filter=@skillsite/api-client
+        run: pnpm turbo run lint typecheck test --filter=@knotum/api-client
 
       - name: Lint, type-check and unit-test the UI package
         if: env.FULL != 'true' && env.UI == 'true'

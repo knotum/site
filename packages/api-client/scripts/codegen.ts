@@ -20,7 +20,7 @@ export const SCHEMA_PATH = fileURLToPath(
 
 const HEADER = `/**
  * Generated from contracts/openapi.json by openapi-typescript - never edit by hand.
- * Regenerate with \`pnpm --filter @skillsite/api-client generate\`; take a new contract with \`sync\`.
+ * Regenerate with \`pnpm --filter @knotum/api-client generate\`; take a new contract with \`sync\`.
  */
 
 `;
