@@ -77,8 +77,9 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
   (`gh pr review --approve`), workflow runs (`gh workflow run`, `enable`, `disable`, `gh run rerun`: `deploy.yml`
   deploys to production), edits or deletions of existing issue, pull request and review comments, and `just dev`,
   `build`, `smoke`, `check` and `check-repeat` without `CAL_API_KEY=` in front, and the `pnpm`, `turbo` and
-  `next` commands behind them. It catches accidents, it is no security boundary. A block means stop and ask, never
-  work around it; a dialog an agent opens only for what the maintainer asked for in the session.
+  `next` commands behind them. It reads the justfile to tell a recipe from its arguments, and checks what
+  `just --command` runs. It catches accidents, it is no security boundary. A block means stop and ask, never work
+  around it; a dialog an agent opens only for what the maintainer asked for in the session.
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
 - **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
