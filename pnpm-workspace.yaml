@@ -8,6 +8,11 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
+# Supply chain: pnpm resolves no npm release younger than 3 days (in minutes), for every install and update, Renovate's
+# lock-file maintenance included, which Renovate's own minimumReleaseAge does not cover. A fix that cannot wait goes
+# into minimumReleaseAgeExclude as name@version, with its reason in a comment, and leaves again once it is 3 days old.
+minimumReleaseAge: 4320
+
 overrides:
   # Keep one shared, patched layer/focus context across Dialog and later Popover/Select.
   # Remove the layer patch/pins after an upstream release passes both #4143 regressions.
