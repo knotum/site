@@ -4,9 +4,8 @@
     "CAL_API_KEY": ""
   },
   "permissions": {
+    "ask": ["Bash(gh pr merge *)", "Bash(gh stack merge *)"],
     "deny": [
-      "Bash(gh pr merge *)",
-      "Bash(gh stack merge *)",
       "Bash(gh repo delete *)",
       "Bash(gh repo archive *)",
       "Bash(gh secret *)",
