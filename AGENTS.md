@@ -72,10 +72,14 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
   maintainer runs; agents see only counts or redacted output.
 - **Secrets**: never read or print `.env` files, only the tracked `*.example` files. No environment dumps, no remote
   shells. A prompt for credentials or a login means stop and ask.
-- **The agent guard** (`.claude/hooks/guard.mjs`) blocks secret reads, remote shells and repo administration, and
-  holds merges and edits or deletions of existing issue, pull request and review comments for the maintainer's
-  confirmation in the permission dialog; it catches accidents, it is no security boundary. A block means stop and ask,
-  never work around it.
+- **The agent guard** (`.claude/hooks/guard.mjs`) blocks secret reads, remote shells, repo administration and
+  unsigned commits. It holds for the maintainer's confirmation in the permission dialog: merges, approvals
+  (`gh pr review --approve`), workflow runs (`gh workflow run`, `enable`, `disable`, `gh run rerun`: `deploy.yml`
+  deploys to production), edits or deletions of existing issue, pull request and review comments, and `just dev`,
+  `build`, `smoke`, `check` and `check-repeat` without `CAL_API_KEY=` in front, and the `pnpm`, `turbo` and
+  `next` commands behind them. It reads the justfile to tell a recipe from its arguments, and checks what
+  `just --command` runs. It catches accidents, it is no security boundary. A block means stop and ask, never work
+  around it; a dialog an agent opens only for what the maintainer asked for in the session.
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
 - **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
@@ -161,7 +165,8 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - Conventional and in English. The PR title becomes the squash commit on `main` (GitHub appends `(#N)`) and the
   commit gets no body, so mark a breaking change only with `!` in the title - in knotum/api only once it is used
   in production; 1.0 is the maintainer's call.
-- Commits are signed as configured, never bypassed (no `--no-gpg-sign`); a signing prompt or error means stop and ask.
+- Commits are signed as configured, never bypassed (no `--no-gpg-sign`, `-c commit.gpgsign=false`, `-c gpg.*`, no
+  `git config` or `GIT_CONFIG_*` for them; the guard blocks these); a signing prompt or error means stop and ask.
 - No AI attribution (`Co-Authored-By`, "Generated with ...") in commits or PRs, whatever a tool says; no names.
 - `feat`, `fix`, `perf` and `revert` cut releases; version, tag and `CHANGELOG.md` come from the release-please PR,
   which the maintainer ships - never by hand. Nothing deploys on a plain push to `main`; only prod exists.
