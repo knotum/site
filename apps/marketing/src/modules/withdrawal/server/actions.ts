@@ -1,7 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { detectSpamSignal } from "@/lib/anti-spam";
-import { clientIp } from "@/lib/client-ip";
+import { clientIdFromHeaders } from "@/lib/client-id";
 import { withdrawalMailConfig } from "@/lib/env";
 
 import {
@@ -54,7 +56,7 @@ async function processWithdrawal(
   attempt: Record<string, unknown>,
 ): Promise<WithdrawalResult> {
   // Per address first: it counts every attempt, the blocked ones included.
-  if (!checkClientLimit(await clientIp()).ok) {
+  if (!checkClientLimit(clientIdFromHeaders(await headers())).ok) {
     logWithdrawal("rate_limited", attempt);
     return { outcome: "rejected", reason: "rate_limited" };
   }
