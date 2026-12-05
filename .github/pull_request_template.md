@@ -12,19 +12,27 @@
 **Depends on:** <!-- PRs or steps this needs, merge or release order; drop the line if none -->
 
 ## How to check
+
 <!-- For the maintainer's hand check (E-12): the routes and states to open, light and dark, phone and desktop. For a fix: the exact visible change, with before and after screenshots. "Nothing visible" for plumbing. -->
 
 ## Open questions
+
 <!-- Only questions that block the merge, numbered, each with a proposal. Drop the section if none. -->
 
 <details><summary>Details</summary>
 
 ### Decisions
+
 <!-- Rulings and trade-offs, with the alternatives considered. -->
+
 ### Why
+
 ### What changed
+
 <!-- Only what the diff and the spec do not show. -->
+
 ### How it was checked
+
 ### Deleted tests
 
 </details>
