@@ -16,6 +16,8 @@ function rawToken(selector: string, name: string) {
   return new RegExp(`--${name}:\\s*([^;]+);`).exec(block)?.[1];
 }
 
+// brandColors copies tokens.css for what CSS cannot reach: the theme-color meta tags, the web manifest and the
+// WhatsApp QR code. A drift shows only on a device (the browser toolbar, an installed app), never in the build.
 test("brandColors mirror the raw tokens of tokens.css", () => {
   expect(brandColors.bg).toBe(rawToken(":root", "bg"));
   expect(brandColors.bgDark).toBe(rawToken('[data-theme="dark"]', "bg"));
