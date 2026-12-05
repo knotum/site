@@ -57,6 +57,12 @@ smoke:
 widgets:
     pnpm widgets
 
+# Mutation scores of booking, payment and the documents parser (docs/specs/test-budget.md, E-07); local only, not
+# part of `check`. Each package writes its HTML report to reports/mutation/.
+mutate:
+    cd apps/marketing && pnpm exec stryker run
+    cd packages/documents && pnpm exec stryker run
+
 # PR evidence for docs/specs/documents.md: diffs every prerendered page against a base ref (default origin/main).
 markup-compare *args:
     node scripts/markup-compare.mjs {{ args }}
