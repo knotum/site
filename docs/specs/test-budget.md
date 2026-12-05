@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05 - A1, A2, B1 done.
+> Status: Accepted, 2026-12-05 - A1, A2, B1, B2 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -160,7 +160,7 @@ the [counting rule](#rules-of-the-arc).
 - _Tests:_ the guard's rules (agent tooling, which E-01 otherwise leaves untested: a wrong guard lets an agent book,
   merge or read a secret, which nothing else shows).
 - _Acceptance criteria:_
-  - [ ] Every rule name of `guard.mjs` appears in at least one row; `node --test .claude/hooks/` is green.
+  - [x] Every rule name of `guard.mjs` appears in at least one row; `node --test .claude/hooks/` is green.
 
 **B3 - The page layer.** _(after B2)_
 
