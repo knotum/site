@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05.
+> Status: Accepted, 2026-12-05 - A1 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -118,12 +118,13 @@ just mutate   Stryker over booking, payment and the documents parser; local only
 **A1 - Rules.** _(after this spec)_
 
 - _Technique:_ E-01 to E-06: `AGENTS.md` (_Test budget_, _Decide yourself_, _Definition of done_, _Commands_),
-  `docs/testing.md` (_Out of scope_, _Contracts per area_), `docs/specs/README.md`, the PR template, the `verify`
-  recipe.
+  `docs/testing.md` (_Out of scope_, _Contracts per area_), `docs/specs/README.md`, the `verify` recipe. E-05 needs
+  no change here: since #333 the organisation's pull request template carries `Tests: +N / −M`, the new test titles
+  and a _Deleted tests_ block.
 - _Check:_ none visible.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] The texts of E-01, E-02 and E-04 appear verbatim; `just verify` runs `static-checks` and `test`.
+  - [x] The texts of E-01, E-02 and E-04 appear verbatim; `just verify` runs `static-checks` and `test`.
 
 **A2 - Baseline.** _(after A1)_
 

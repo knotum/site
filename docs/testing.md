@@ -49,6 +49,16 @@ and again with `--flavour ua1`.
 - **Layout:** only regressions of named bugs: the anchor below the sticky header, the 1080px gap, the pointer
   cursor on enabled buttons, the quote's bottom spacing on `/ueber-mich`.
 
+## Contracts per area
+
+A new app, module or domain adds its row here in its first slice, from its spec: what a user relies on, and what
+costs money, rights or data when wrong (auth and roles, money, personal data, writes). No contract row, no test.
+
+| Area                                                                                         | Contract                                                      |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Marketing site (`apps/marketing`, `packages/ui`, `packages/documents`, `packages/print-kit`) | the [layers](#layers) above and the [page layer](#page-layer) |
+| Portal (`apps/portal`)                                                                       | no contract yet; its first slice adds one                     |
+
 ## Out of scope
 
 - Frame or pixel comparisons: opacity mid-animation, reversed sweeps, sub-pixel offsets.
@@ -56,6 +66,9 @@ and again with `--flavour ua1`.
 - Library internals (for example Radix focus guards), unless they caused a bug that was fixed.
 - The same behaviour asserted on both the widget and the page layer.
 - Fixed waits (`waitForTimeout`): wait for a state instead.
+- Configuration for its own sake (workflows, Dockerfile, release config, lockfile, token values, export lists,
+  constants, copy, agent tooling): a broken config fails the build or CI by itself. A config test stays only when it
+  catches a failure nothing else shows before production, and its docstring names it.
 
 For example, "Escape closes the popover and focuses its trigger" belongs on the widget layer; "a popover that faded
 out takes no hit at exactly 120 ms" is a timing probe and belongs nowhere.
