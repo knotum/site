@@ -1,6 +1,8 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05 - A1, A2, B1, B2, B3, B4, B5 done.
+> Status: Implemented (2026-12-05) - A1 to C1. Test files 112 -> 100, test lines 17,938 -> 15,396, cases
+> 1,961 -> 1,402; `just check` 142 s -> 135 s; mutation scores unchanged (booking 60.35 %, payment 89.80 %, parser
+> 79.30 %). Full table in [Measurements](#measurements).
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -51,10 +53,10 @@ code (tracked `.ts`, `.tsx`, `.mts`, `.mjs`, `.js`, `.typ` and `.css` files outs
 ## Rules of the arc
 
 - **A pruning slice changes tests only**, never production code. A test that looks like it found a real bug stops
-  its deletion; the PR names it under _For the maintainer_.
+  its deletion; the chat handoff names it (#333 moved maintainer notes out of the PR).
 - **No loss in what the tests catch.** Every B slice states the mutation scores and the `just check` time before and
   after; a deletion that would lower a score, or that touches E-08, is asked about first (one numbered message, each
-  with a proposal). Everything else the implementing agent decides, with the reason under _For the maintainer_.
+  with a proposal). Everything else the implementing agent decides, with the reason in the PR's decisions.
 - **A deletion names its cover**: the layer and test that guard the same behaviour, or "no contract".
 - Pruning PRs are `test:` or `chore:` and cut no release. `Review: evidence`, except B4 and anything touching the
   booking flow: `deep`.
@@ -201,7 +203,7 @@ the [counting rule](#rules-of-the-arc).
 - _Check:_ none visible.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] The table holds test files, test lines, cases, each step's time and the mutation scores, before and after.
+  - [x] The table holds test files, test lines, cases, each step's time and the mutation scores, before and after.
 
 ## Test contract
 
@@ -211,30 +213,31 @@ documents parser.
 
 ## Measurements
 
-Filled by A2 (baseline) and C1 (after). Counted by the [counting rule](#rules-of-the-arc); each `just check` step timed
-once on the maintainer's machine (Apple silicon, warm, turbo cache bypassed with `TURBO_FORCE=1`), so the times
-compare with each other, not with CI.
+Filled by A2 (baseline) and C1 (after, on B5). Counted by the [counting rule](#rules-of-the-arc); each
+`just check` step timed once on the maintainer's machine (Apple silicon, warm, turbo cache bypassed with
+`TURBO_FORCE=1`), so the times compare with each other, not with CI.
 
-| Measure                                        | Baseline (A2, 2026-12-05) |
-| ---------------------------------------------- | ------------------------- |
-| Test files                                     | 112                       |
-| Test lines                                     | 17,938                    |
-| Cases: Vitest (documents, marketing, ui, root) | 155, 252, 222, 74         |
-| Cases: `node --test` (print kit, guard)        | 16, 973                   |
-| Cases: Playwright (page, widgets)              | 102, 167                  |
-| Cases, all                                     | 1,961                     |
-| `format-check`                                 | 7 s                       |
-| `lint`                                         | 6 s                       |
-| `typecheck`                                    | 2 s                       |
-| `ratchet`                                      | 0 s                       |
-| `test`                                         | 15 s                      |
-| `build`                                        | 6 s                       |
-| `smoke`                                        | 33 s                      |
-| `widgets`                                      | 73 s                      |
-| `just check`, all steps                        | 142 s                     |
-| Mutation score: booking                        | 60.35 %                   |
-| Mutation score: payment                        | 89.80 %                   |
-| Mutation score: documents parser               | 79.30 %                   |
+| Measure                                        | Baseline (A2, 2026-12-05) | After (C1)        |
+| ---------------------------------------------- | ------------------------- | ----------------- |
+| Test files                                     | 112                       | 100               |
+| Test lines                                     | 17,938                    | 15,396            |
+| Cases: Vitest (documents, marketing, ui, root) | 155, 252, 222, 74         | 155, 210, 185, 29 |
+| Cases: `node --test` (print kit, guard)        | 16, 973                   | 16, 558           |
+| Cases: Playwright (page, widgets)              | 102, 167                  | 82, 167           |
+| Cases, all                                     | 1,961                     | 1,402             |
+| `format-check`                                 | 7 s                       | 4 s               |
+| `lint`                                         | 6 s                       | 5 s               |
+| `typecheck`                                    | 2 s                       | 1 s               |
+| `ratchet`                                      | 0 s                       | 0 s               |
+| `test`                                         | 15 s                      | 13 s              |
+| `build`                                        | 6 s                       | 5 s               |
+| `smoke`                                        | 33 s                      | 32 s              |
+| `widgets`                                      | 73 s                      | 75 s              |
+| `just verify` (static checks and `test`)       | 30 s                      | 23 s              |
+| `just check`, all steps                        | 142 s                     | 135 s             |
+| Mutation score: booking                        | 60.35 %                   | 60.35 %           |
+| Mutation score: payment                        | 89.80 %                   | 89.80 %           |
+| Mutation score: documents parser               | 79.30 %                   | 79.30 %           |
 
 - The problem statement's "about six minutes" was an estimate; here the steps sum to 142 s, three quarters of it the
   browser layers (`smoke`, `widgets`).
