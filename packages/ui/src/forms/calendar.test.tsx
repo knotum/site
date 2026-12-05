@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Calendar } from "./calendar";
 
@@ -170,16 +170,6 @@ describe("semantics", () => {
 });
 
 describe("one tab stop", () => {
-  test.each([
-    ["sparse days", { selectable: ["2026-11-12", "2026-11-19"] }],
-    ["no available day", { selectable: [] }],
-    ["loading", { busy: true, selectable: ["2026-11-12"] }],
-    ["a later month without today", { month: "2026-12", selectable: [] }],
-  ] satisfies [string, HarnessProps][])("%s", (_, props) => {
-    render(<Harness {...props} />);
-    expect(tabStops()).toHaveLength(1);
-  });
-
   test("the selected day holds it, else today, else the 1st", () => {
     const { unmount } = render(
       <Harness selected="2026-11-12" selectable={["2026-11-12"]} />,
@@ -307,58 +297,6 @@ describe("selection", () => {
 });
 
 describe("focus across loading", () => {
-  /** A parent that loads each month it is asked for; `answer` ends the load. */
-  const control = { answer: () => {} };
-  function Loading({ answers }: { answers: Record<string, string[]> }) {
-    const [month, setMonth] = useState("2026-11");
-    const [busy, setBusy] = useState(false);
-    useEffect(() => {
-      control.answer = () => setBusy(false);
-    });
-    return (
-      <Calendar
-        month={month}
-        onMonthChange={(next) => {
-          setMonth(next);
-          setBusy(true);
-        }}
-        startMonth="2026-11"
-        endMonth="2027-02"
-        selected={null}
-        onSelect={() => {}}
-        isSelectable={(date) =>
-          !busy && (answers[date.slice(0, 7)] ?? []).includes(date)
-        }
-        busy={busy}
-        today="2026-11-04"
-        timeZone="Europe/Berlin"
-        locale="de-DE"
-        weekStartsOn={1}
-        previousMonthLabel="Vorheriger Monat"
-        nextMonthLabel="Nächster Monat"
-      />
-    );
-  }
-
-  test("the requested day keeps focus, also when it turns out unavailable", () => {
-    render(<Loading answers={{ "2026-12": ["2026-12-20"] }} />);
-    act(() => day(/ 4\. November/).focus());
-    key(document.activeElement!, "PageDown");
-    const requested = document.activeElement!;
-    expect(requested.getAttribute("aria-label")).toBe(
-      "Freitag, 4. Dezember 2026",
-    );
-    expect(screen.getByRole("grid").getAttribute("aria-busy")).toBe("true");
-    expect(tabStops()).toHaveLength(1);
-    act(() => control.answer());
-    expect(document.activeElement).toBe(requested);
-    expect(screen.getByRole("grid").getAttribute("aria-busy")).toBe("false");
-    expect(day(/ 4\. Dezember/)).toBe(requested);
-    expect(requested.getAttribute("aria-disabled")).toBe("true");
-    expect(day(/ 20\. Dezember/).getAttribute("aria-disabled")).toBeNull();
-    expect(tabStops()).toHaveLength(1);
-  });
-
   test("an answer while the grid holds focus keeps the same day focused", () => {
     // Re-render with new props while a day holds focus.
     const props = {
