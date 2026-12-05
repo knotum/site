@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/knotum/site/compare/v1.2.7...v2.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the workspace to @knotum ([#318](https://github.com/knotum/site/issues/318))
+
+### Features
+
+* offer the AGB, the withdrawal notice and the privacy policy as PDF downloads ([#314](https://github.com/knotum/site/issues/314)) ([df76e08](https://github.com/knotum/site/commit/df76e08fb8c230f7dbbfe27078753591d2d2db04))
+
+
+### Code Refactoring
+
+* rename the workspace to [@knotum](https://github.com/knotum) ([#318](https://github.com/knotum/site/issues/318)) ([47f50af](https://github.com/knotum/site/commit/47f50af4cfb7bf8dae105b6a5432609bf0083e65))
+
 ## [1.2.7](https://github.com/nachhilfe-leon-weimann/skillsite/compare/v1.2.6...v1.2.7) (2026-11-28)
 
 
