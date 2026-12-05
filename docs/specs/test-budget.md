@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05 - A1, A2, B1, B2 done.
+> Status: Accepted, 2026-12-05 - A1, A2, B1, B2, B3 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -169,8 +169,8 @@ the [counting rule](#rules-of-the-arc).
 - _Check:_ none visible.
 - _Tests:_ the page layer's wiring, booking and motion rows.
 - _Acceptance criteria:_
-  - [ ] Every deleted title names the widget or page test that covers it, or "no contract".
-  - [ ] `CAL_API_KEY= just smoke` is green.
+  - [x] Every deleted title names the widget or page test that covers it, or "no contract".
+  - [x] `CAL_API_KEY= just smoke` is green.
 
 **B4 - The component layer.** _(after B3)_
 

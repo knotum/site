@@ -124,29 +124,6 @@ const platformTrigger = (page: Page) =>
 const platformPopover = (page: Page) =>
   page.getByRole("dialog", { name: "Online lernen" });
 
-/**
- * Hold the open navbar panel's exit where it begins: once it turns closed, its
- * transitions and presence animation pause, so the closing panel stays in the
- * page to be probed. The returned function lets the exit run to its end.
- */
-async function holdExit(page: Page) {
-  await page.locator(PANEL).evaluate((panel) => {
-    const observer = new MutationObserver(() => {
-      if (panel.getAttribute("data-state") !== "closed") return;
-      observer.disconnect();
-      for (const animation of panel.getAnimations()) animation.pause();
-    });
-    observer.observe(panel, {
-      attributes: true,
-      attributeFilter: ["data-state"],
-    });
-  });
-  return () =>
-    page.locator(PANEL).evaluate((panel) => {
-      for (const animation of panel.getAnimations()) animation.play();
-    });
-}
-
 test.describe("the navbar popover", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -172,68 +149,6 @@ test.describe("the navbar popover", () => {
         expect.arrayContaining([{ property: "translate", state: "closed" }]),
       );
     await expect(page.locator("[role='dialog']")).toHaveCount(0);
-  });
-
-  test("is inert at once while it falls out, and a click on it reaches the page", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await platformTrigger(page).click();
-    await expect(platformPopover(page)).toHaveCSS("opacity", "1");
-    const panel = page.locator("[role='dialog']");
-    const box = (await panel.boundingBox())!;
-    await page.evaluate(() =>
-      document.addEventListener(
-        "click",
-        (event) => {
-          event.preventDefault();
-          Object.assign(window, {
-            clickedPanel: !!(event.target as Element).closest(
-              "[data-radix-popper-content-wrapper]",
-            ),
-          });
-        },
-        { capture: true, once: true },
-      ),
-    );
-    const release = await holdExit(page);
-    // The pointer still rests on the trigger: this close lets clicks through.
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveAttribute("data-state", "closed");
-    await expect(panel.locator("> div")).toHaveAttribute("inert", "");
-    await expect(panel).toHaveAttribute("aria-hidden", "true");
-    await expect(panel).toHaveCSS("pointer-events", "none");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    // Still falling out, not revived by the pointer passing over it.
-    await expect(panel).toHaveCount(1);
-    await expect(panel).toHaveAttribute("data-state", "closed");
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { clickedPanel?: boolean }).clickedPanel,
-      ),
-      "the click landed on the panel",
-    ).toBe(false);
-    await release();
-    await expect(panel).toHaveCount(0);
-  });
-
-  test("reopening during the exit leaves one live panel", async ({ page }) => {
-    await page.goto("/");
-    const trigger = platformTrigger(page);
-    await trigger.focus();
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Enter");
-    }
-    await page.keyboard.press("Enter");
-    const panel = page.locator("[role='dialog']");
-    await expect(panel).toHaveCount(1);
-    await expect(panel).toHaveAttribute("data-state", "open");
-    await expect(panel.locator("> div")).not.toHaveAttribute("inert");
-    // Once the entrance has ended, no earlier exit can still move focus.
-    await settledAnimations(panel);
-    await expect(trigger).toBeFocused();
-    await expect(panel).toHaveCSS("opacity", "1");
   });
 });
 
