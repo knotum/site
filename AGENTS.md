@@ -130,7 +130,8 @@ the same PR, and _How it was checked_ holds the evidence.
 - `just check` is green before every push and stays the full suite. CI scopes a pull request to the areas it
   changes; shared changes and `main` run the full suite, the release PR repeats every browser test three times,
   and image inputs add a Docker build.
-- CI sees no look and no content: the maintainer checks both by hand (E-12) from _How to check_.
+- CI sees no look and no content: the maintainer checks both by hand (E-12);
+  the spec slice's `_Check:_` line says what to open.
 
 _How it was checked_ lists the commands actually run with their numbers (passed, failed, skipped) and names every
 gap. Logic that costs money, rights or data when it is wrong gets a mutation probe: break it, show the failing
