@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { updateTag } from "next/cache";
 
 import { bookerText } from "@/content/booking";
+import { detectSpamSignal } from "@/lib/anti-spam";
+import { clientIdFromHeaders } from "@/lib/client-id";
 
 import {
   ANTI_SPAM,
@@ -11,9 +13,7 @@ import {
   type BookingSubmission,
   type SubmitResult,
 } from "../model/config";
-import { detectSpamSignal } from "../model/anti-spam";
 import { checkRateLimit } from "./rate-limit";
-import { clientIdFromHeaders } from "./client-id";
 import { checkBookingSubmission, type BookingIssue } from "../model/schema";
 import { buildCalBookingBody } from "../model/mapping";
 import { createCalBooking } from "./cal-client";
