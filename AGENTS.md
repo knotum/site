@@ -138,7 +138,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - Prefer a row in an existing table (`test.each`) over a new test; a new test file needs its reason in the PR.
   No expected value computed by the code under test; no mock of the unit under test.
 - A PR adds fewer test lines than code lines; more needs one sentence of reason in the PR.
-- A failing test that guards no contract is deleted, not repaired; name it under _For the maintainer_.
+- A failing test that guards no contract is deleted, not repaired; name it in the chat handoff.
 - The PR body states `Tests: +N / −M cases` and lists the title of every added test; deleted titles go into a
   collapsed `<details>` block.
 
