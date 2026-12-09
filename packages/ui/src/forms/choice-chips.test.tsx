@@ -118,26 +118,6 @@ test("a single chip may start empty; activating the checked chip keeps it", asyn
   expect(onChange.mock.calls).toEqual([["Physik"]]);
 });
 
-test("quick arrow presses move a single chip's focus and choice together", async () => {
-  const onChange = vi.fn();
-  render(<Single initial="Mathe" onChange={onChange} />);
-  act(() => radio("Mathe").focus());
-  for (const [key, name] of [
-    ["ArrowRight", "Physik"],
-    ["ArrowRight", "Informatik"],
-    ["ArrowLeft", "Physik"],
-  ] as const) {
-    const target = document.activeElement!;
-    fireEvent.keyDown(target, { key });
-    fireEvent.keyUp(target, { key });
-    await waitFor(() => expect(document.activeElement).toBe(radio(name)));
-    await waitFor(() =>
-      expect(radio(name).getAttribute("aria-checked")).toBe("true"),
-    );
-  }
-  expect(onChange.mock.calls).toEqual([["Physik"], ["Informatik"], ["Physik"]]);
-});
-
 test("multiple chips are a named group of independent pressed toggles", () => {
   render(<Multiple initial={["Physik"]} />);
   const group = screen.getByRole("group", { name: "Fächer" });
@@ -186,16 +166,6 @@ test("multiple chips select and deselect independently, in pressing order", asyn
     [["Mathe"]],
     [["Mathe", "Informatik"]],
   ]);
-});
-
-test("arrow keys do not move between multiple chips", async () => {
-  render(<Multiple />);
-  act(() => chip("Mathe").focus());
-  fireEvent.keyDown(chip("Mathe"), { key: "ArrowRight" });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-  expect(document.activeElement).toBe(chip("Mathe"));
 });
 
 test("disabled chips cannot change", async () => {

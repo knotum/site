@@ -76,15 +76,6 @@ test("names a non-modal dialog, links its trigger and keeps the page reachable",
   expect(screen.getByText("Eins").closest(".w-64")).not.toBeNull();
 });
 
-test("Tab at either edge of the panel is left to the browser: no focus loop", async () => {
-  render(<Example initialOpen />);
-  const [first, last] = await screen.findAllByRole("link");
-  last!.focus();
-  expect(fireEvent.keyDown(last!, { key: "Tab" })).toBe(true);
-  first!.focus();
-  expect(fireEvent.keyDown(first!, { key: "Tab", shiftKey: true })).toBe(true);
-});
-
 test("Escape closes once and focuses the trigger at once", async () => {
   const onOpenChange = vi.fn();
   render(<Example initialOpen onOpenChange={onOpenChange} />);

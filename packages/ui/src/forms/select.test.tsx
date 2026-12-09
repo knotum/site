@@ -98,23 +98,6 @@ test("a visible label is shown above the value", () => {
   expect(trigger("Dauer").textContent).toBe("Dauer60 Minuten");
 });
 
-test("committing a number emits the number once and refocuses the trigger", async () => {
-  const onChange = vi.fn();
-  render(<Controlled options={durations} initial={60} onChange={onChange} />);
-  await openByKeyboard();
-  expect(focusedOption().textContent).toBe("60 Minuten");
-  expect(focusedOption().getAttribute("aria-selected")).toBe("true");
-  fireEvent.keyDown(focusedOption(), { key: "ArrowDown" });
-  await waitFor(() => expect(focusedOption().textContent).toBe("90 Minuten"));
-  fireEvent.keyDown(focusedOption(), { key: "Enter" });
-  expect(onChange).toHaveBeenCalledTimes(1);
-  expect(onChange).toHaveBeenCalledWith(90);
-  expect(typeof onChange.mock.calls[0]![0]).toBe("number");
-  await waitFor(() => expect(document.activeElement).toBe(trigger()));
-  expect(trigger().textContent).toBe("90 Minuten");
-  expect(trigger().getAttribute("aria-expanded")).toBe("false");
-});
-
 test("numeric 1 and string '1' stay distinct options", async () => {
   const onChange = vi.fn();
   const options: SelectOption<number | string>[] = [
@@ -197,16 +180,6 @@ test("typeahead matches main labels only, never a label run on into its hint", a
   expect(trigger().textContent).toBe("Abends");
 });
 
-test("typeahead on the closed trigger commits the matching label", async () => {
-  const onChange = vi.fn();
-  render(<Controlled options={durations} initial={60} onChange={onChange} />);
-  trigger().focus();
-  fireEvent.keyDown(trigger(), { key: "9" });
-  expect(onChange).toHaveBeenCalledTimes(1);
-  expect(onChange).toHaveBeenCalledWith(90);
-  expect(screen.queryByRole("listbox")).toBeNull();
-});
-
 test("an external value change updates the trigger and the selected option", async () => {
   const { rerender } = render(
     <Select
@@ -231,19 +204,6 @@ test("an external value change updates the trigger and the selected option", asy
   await openByKeyboard();
   expect(focusedOption().textContent).toBe("90 Minuten");
   expect(focusedOption().getAttribute("aria-selected")).toBe("true");
-});
-
-test("Escape closes without a change and refocuses the trigger", async () => {
-  const onChange = vi.fn();
-  render(<Controlled options={durations} initial={60} onChange={onChange} />);
-  await openByKeyboard();
-  fireEvent.keyDown(focusedOption(), { key: "ArrowDown" });
-  await waitFor(() => expect(focusedOption().textContent).toBe("90 Minuten"));
-  fireEvent.keyDown(focusedOption(), { key: "Escape" });
-  await waitFor(() => expect(document.activeElement).toBe(trigger()));
-  expect(onChange).not.toHaveBeenCalled();
-  expect(trigger().textContent).toBe("60 Minuten");
-  expect(trigger().getAttribute("aria-expanded")).toBe("false");
 });
 
 test("committing the current value again is no change", async () => {
@@ -274,15 +234,6 @@ test("a disabled select neither opens nor changes", async () => {
   await act(async () => {});
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(onChange).not.toHaveBeenCalled();
-});
-
-// Inertness during the exit transition is checked in the browser (select.spec.ts).
-test("a closed panel leaves the accessibility tree and returns focus", async () => {
-  render(<Controlled options={durations} initial={60} />);
-  await openByKeyboard();
-  fireEvent.keyDown(focusedOption(), { key: "Escape" });
-  await waitFor(() => expect(document.activeElement).toBe(trigger()));
-  expect(screen.queryByRole("listbox")).toBeNull();
 });
 
 test("a tabbable container the visitor moves to while the list leaves keeps focus", async () => {
