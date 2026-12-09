@@ -74,7 +74,8 @@ A slice:
 - Progress shows only in the checkboxes and the status block: a slice PR ticks its own boxes, and a change of
   course gets an **Amended** line or an amended date in the decision table. Moved code gets a status line saying
   what moved where.
-- No tracking issues.
+- No tracking issues on GitHub. A slice's ticket lives in Linear (team `KNO`) and links the spec; it never replaces
+  the checkboxes and the status block.
 - A task plan for a phase lives versioned in `docs/plans/`, linked from the slice as `_Plan:_` (C8 in
   `foundation-refactor.md`); it replaces tool defaults such as `docs/superpowers/`. Briefs and handoffs never become
   files.
