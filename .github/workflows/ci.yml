@@ -161,8 +161,8 @@ jobs:
         if: env.FULL != 'true' && env.UI == 'true'
         run: pnpm turbo run lint typecheck test --filter=@knotum/ui
 
-      # The root tests compare the website's files with copies elsewhere (the print kit's colours and logo, the
-      # single React): a change on the website's side runs them too.
+      # The root tests compare the website's files with copies elsewhere (the print kit's colours and logo): a change
+      # on the website's side runs them too.
       - name: Run the root tests
         if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.UI == 'true')
         run: pnpm vitest run

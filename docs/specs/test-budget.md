@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05 - A1, A2 done.
+> Status: Accepted, 2026-12-05 - A1, A2, B1 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -149,7 +149,7 @@ the [counting rule](#rules-of-the-arc).
 - _Check:_ none visible.
 - _Tests:_ none added.
 - _Acceptance criteria:_
-  - [ ] `tests/` holds `turbo-env` and `print-kit` only; `just verify` is green.
+  - [x] `tests/` holds `turbo-env` and `print-kit` only; `just verify` is green.
 
 **B2 - The guard's table.** _(after B1)_
 

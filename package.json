@@ -20,8 +20,6 @@
     "@knotum/config": "workspace:*",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
-    "js-yaml": "^5.5.0",
-    "picomatch": "^4.0.7",
     "prettier": "^3.9.10",
     "turbo": "^2.11.9",
     "vite": "^8.3.6",
