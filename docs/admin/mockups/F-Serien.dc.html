@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kalender – Serien</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#faf6f0}
+a{color:#16293d}a:hover{color:#13283f}
+.num{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font-family:inherit;color:#16293d}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#16293d;margin:0}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #faf6f0; color: #16293d; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <nav aria-label="Hauptnavigation" style="flex: 1 1 232px; max-width: 100%; background: #13283f; color: #eaf1fa; padding: 22px 14px; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <img src="/_blob/7033833c342f19c1322fd8ab0578169a" alt="Nachhilfe Leon Weimann" style="width: 38px; height: 37px; border-radius: 10px">
+      <div style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 16px; color: #ffffff">Knotum Admin</span><span style="font-size: 11.5px; color: #b9c8db; letter-spacing: 0.03em">Nachhilfe Leon Weimann</span></div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a href="Gesamt-Heute.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span style="flex: 1">Heute</span><span class="num" style="background: linear-gradient(135deg,#ff6a45,#ff9248); color: #13283f; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 1px 8px">2</span></a>
+      <a href="F-Kalender-Woche.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #ffffff; background: rgba(255,255,255,0.09); font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span style="flex: 1">Kalender</span></a>
+      <a href="F-Schueler.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M21.5 20c-.5-2.4-1.8-4-3.5-4.8"/></svg><span style="flex: 1">Schüler</span></a>
+      <a href="F-Anmeldungen.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span style="flex: 1">Anmeldungen</span><span class="num" style="background: linear-gradient(135deg,#ff6a45,#ff9248); color: #13283f; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 1px 8px">1</span></a>
+      <a href="Gesamt-Abrechnen.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span style="flex: 1">Abrechnen</span></a>
+      <a href="Gesamt-Rechnungen.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 11h6M9 15h6"/></svg><span style="flex: 1">Rechnungen</span></a>
+      <a href="F-Uebersicht.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex: 1">Übersicht</span></a>
+    </div>
+    <span style="margin-top: auto; padding: 0 10px; font-size: 12.5px; color: #8298ae">Abgeglichen 15:04</span>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Kalender</span>
+        <h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.02em">Serien</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <nav aria-label="Ansicht" style="display: inline-flex; flex-wrap: wrap; gap: 4px; background: #f4ece1; padding: 4px; border-radius: 999px; align-self: flex-start"><a href="F-Kalender-Woche.dc.html" style="display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14px; text-decoration: none; background: transparent; color: #55677a">Woche</a><a href="F-Serien.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14px; text-decoration: none; background: #ffffff; color: #16293d; box-shadow: 0 1px 3px rgba(16,29,45,0.12)">Serien</a><a href="F-Kalender-Ereignisse.dc.html" style="display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14px; text-decoration: none; background: transparent; color: #55677a">Ereignisse</a></nav>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid rgba(22,41,61,0.16); background: #ffffff; font-weight: 600; font-size: 14.5px">Alle pausieren …</button>
+        <button type="button" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #13283f; color: #ffffff; font-weight: 600; font-size: 14.5px">Serie anlegen</button>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-label="Serien" style="flex: 999 1 520px; min-width: 0; background: #ffffff; border: 1px solid rgba(22,41,61,0.12); border-radius: 16px; overflow: hidden">
+        <div style="display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1.2fr) 100px 156px; gap: 10px; padding: 10px 18px; background: #f4ece1; border-bottom: 2px solid #13283f; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a; color: #16293d"><span>Schüler</span><span>Rhythmus</span><span>Nächster</span><span>Status</span></div>
+        <sc-for list="{{ series }}" as="s" hint-placeholder-count="7">
+          <button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.sel }}" style="{{s.rowStyle}}">
+            <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.name}}</span><span style="font-size: 13px; color: #55677a">{{s.subject}}</span></span>
+            <span class="num" style="display: flex; flex-direction: column"><span style="font-weight: 600">{{s.when}}</span><span style="font-size: 13px; color: #55677a">{{s.rhythm}}</span></span>
+            <span class="num" style="font-size: 14px">{{s.next}}</span>
+            <span><span style="{{s.chipStyle}}">{{s.status}}</span></span>
+          </button>
+        </sc-for>
+      </section>
+
+      <aside aria-label="Serie bearbeiten" style="flex: 1 1 380px; min-width: 0; background: #ffffff; border: 1px solid rgba(22,41,61,0.12); border-radius: 16px; box-shadow: 0 2px 4px rgba(16,29,45,0.04), 0 18px 40px -22px rgba(16,29,45,0.28); padding: 20px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.02em">{{d.name}}</h2><span class="num" style="font-size: 13.5px; color: #55677a">{{d.subject}} · seit {{d.since}}</span></div>
+          <span style="{{d.chipStyle}}">{{d.status}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Zeiten</span>
+          <sc-for list="{{ d.slots }}" as="z" hint-placeholder-count="2">
+            <div style="display: grid; grid-template-columns: 74px 84px 90px minmax(0, 1fr) 34px; gap: 8px; align-items: center">
+              <select aria-label="Wochentag" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"><option>{{z.day}}</option></select>
+              <input type="text" aria-label="Beginn" value="{{z.start}}" class="num" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0">
+              <select aria-label="Dauer" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"><option>{{z.dur}}</option></select>
+              <select aria-label="Rhythmus" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"><option>{{z.rhythm}}</option></select>
+              <button type="button" aria-label="Zeit entfernen" style="width: 34px; height: 34px; border-radius: 10px; border: 0; background: transparent; color: #55677a; display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+          </sc-for>
+          <button type="button" style="align-self: flex-start; min-height: 32px; padding: 0 4px; border: 0; background: transparent; color: #16293d; font-weight: 600; font-size: 13.5px">+ Zeit hinzufügen</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Pausieren</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end">
+            <label style="flex: 1 1 110px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">Von<input type="text" value="21.12.2026" class="num" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"></label>
+            <label style="flex: 1 1 110px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">Bis<input type="text" value="06.01.2027" class="num" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"></label>
+            <button type="button" onClick="{{ d.togglePause }}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(22,41,61,0.16); background: #ffffff; font-weight: 600; font-size: 14px">{{d.pauseLabel}}</button>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <span style="font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a; padding-bottom: 6px">Nächste Termine</span>
+          <sc-for list="{{ d.upcoming }}" as="u" hint-placeholder-count="5">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.1); font-size: 14px">
+              <span class="num" style="{{u.dateStyle}}">{{u.date}}</span>
+              <span style="flex: 1">{{u.hint}}</span>
+              <sc-if value="{{ u.action }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ u.toggle }}" style="min-height: 30px; padding: 0 10px; border-radius: 999px; border: 0; background: transparent; color: #55677a; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px">{{u.action}}</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap">
+          <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #55677a; font-weight: 600; font-size: 14px; color: #a3361a">Serie beenden</button>
+          <button type="button" style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #13283f; color: #ffffff; font-weight: 600; font-size: 14.5px">Speichern</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'mia', paused: {}, skip: {} }; }
+  renderVals() {
+    const st = this.state;
+    const S = [
+      { id: 'mia', name: 'Mia Schneider', subject: 'Mathe · Kl. 9', day: ['Di', 'Fr'], when: 'Di + Fr 17:00–18:00', start: '17:00', dur: '60 Min.', rhythm: '2× pro Woche', repeat: 'wöchentlich', since: '08.12.2026 · vorher Mo + Fr', next: 'Di, 08.12.', dates: ['Fr, 11.12.', 'Di, 15.12.', 'Fr, 18.12.', 'Di, 22.12.', 'Fr, 25.12.', 'Fr, 08.01.'], hints: ['', '', '', '', 'Feiertag', ''] },
+      { id: 'jonas', name: 'Jonas Becker', subject: 'Mathe · Kl. 7', day: ['Di'], when: 'Di 14:00–15:00', start: '14:00', dur: '60 Min.', rhythm: 'wöchentlich', repeat: 'wöchentlich', since: '01.09.2026', next: 'Di, 15.12.', dates: ['Di, 15.12.', 'Di, 22.12.', 'Di, 29.12.', 'Di, 05.01.', 'Di, 12.01.'], hints: ['', '', '', '', ''], deleted: [1] },
+      { id: 'lea', name: 'Lea Becker', subject: 'Physik · Kl. 10', day: ['Mi'], when: 'Mi 15:00–16:30', start: '15:00', dur: '90 Min.', rhythm: 'wöchentlich', repeat: 'wöchentlich', since: '02.09.2026', next: 'Mi, 09.12.', dates: ['Mi, 09.12.', 'Mi, 16.12.', 'Mi, 23.12.', 'Mi, 30.12.', 'Mi, 06.01.'], hints: ['', '', '', '', 'Feiertag'] },
+      { id: 'elif', name: 'Elif Yılmaz', subject: 'Python · Studium', day: ['Mo', 'Di', 'Fr'], when: 'Mo, Di, Fr 10:00–10:45', start: '10:00', dur: '45 Min.', rhythm: '3× pro Woche', repeat: 'wöchentlich', since: '05.10.2026', next: 'Fr, 11.12.', dates: ['Fr, 11.12.', 'Mo, 14.12.', 'Di, 15.12.', 'Fr, 18.12.', 'Mo, 21.12.'], hints: ['', '', '', '', ''] },
+      { id: 'nora', name: 'Nora Klein', subject: 'Mathe · Studium', day: ['Mo', 'Do'], when: 'Mo 18:00 / Do 16:00', start: '18:00', dur: '60 Min.', rhythm: '14-täglich im Wechsel', repeat: '14-täglich', since: '09.11.2026', next: 'Mo, 21.12.', slots: [['Mo', '18:00', '60 Min.', 'Woche A · 14-täglich'], ['Do', '16:00', '60 Min.', 'Woche B · 14-täglich']], dates: ['Mo, 21.12.', 'Do, 31.12.', 'Mo, 04.01.', 'Do, 14.01.', 'Mo, 18.01.'], hints: ['', 'Silvester', '', '', ''] },
+      { id: 'tim', name: 'Tim Hoffmann', subject: 'Physik · Kl. 8 · BuT', day: ['Do'], when: 'Do 14:00–15:00', start: '14:00', dur: '60 Min.', rhythm: 'wöchentlich', repeat: 'wöchentlich', since: '15.10.2026', next: 'Do, 10.12.', dates: ['Do, 10.12.', 'Do, 17.12.', 'Do, 24.12.', 'Do, 31.12.', 'Do, 07.01.'], hints: ['', '', 'Heiligabend', 'Silvester', ''], pausedBy: true },
+      { id: 'hannah', name: 'Hannah Schulz', subject: 'Mathe · Kl. 6 · Vorkasse', day: ['Fr'], when: 'Fr 13:00–14:00', start: '13:00', dur: '60 Min.', rhythm: 'wöchentlich', repeat: 'wöchentlich', since: '20.11.2026', next: 'Fr, 11.12.', dates: ['Fr, 11.12.', 'Fr, 18.12.', 'Fr, 25.12.', 'Fr, 01.01.', 'Fr, 08.01.'], hints: ['', '', 'Feiertag', 'Feiertag', ''] }
+    ];
+    const chipBase = 'display: inline-flex; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; ';
+    const isPaused = (s) => s.pausedBy ? !st.paused[s.id + '-off'] : !!st.paused[s.id];
+    const inPauseRange = (date) => { const m = date.match(/(\d+)\.(\d+)\./); const d = +m[1], mo = +m[2]; return (mo === 12 && d >= 21) || (mo === 1 && d <= 6); };
+    const series = S.map((s) => {
+      const on = st.sel === s.id, p = isPaused(s);
+      return { ...s, sel: on ? 'true' : 'false', pick: () => this.setState({ sel: s.id }),
+        status: p ? 'Pause 21.12.–06.01.' : 'aktiv', chipStyle: chipBase + (p ? 'background: #fff0e6; color: #8a4210' : 'background: #e5f3ea; color: #2e7350'),
+        rowStyle: 'display: grid; width: 100%; text-align: left; font: inherit; color: inherit; grid-template-columns: minmax(0,1.3fr) minmax(0,1.2fr) 100px 156px; gap: 10px; align-items: center; padding: 10px 18px; min-height: 58px; border: 0; border-top: 1px solid rgba(22,41,61,0.1); background: ' + (on ? '#faf6f0; box-shadow: inset 3px 0 0 #13283f' : 'transparent') };
+    });
+    const s = S.find((x) => x.id === st.sel);
+    const p = isPaused(s);
+    const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((w) => { const on = s.day.includes(w); return { label: w, on: on ? 'true' : 'false',
+      style: 'width: 44px; min-height: 38px; border-radius: 10px; font-weight: 600; font-size: 14px; ' + (on ? 'border: 0; background: #13283f; color: #ffffff' : 'border: 1px solid rgba(22,41,61,0.16); background: #ffffff') }; });
+    const upcoming = s.dates.map((date, i) => {
+      const key = s.id + i, inPause = p && inPauseRange(date), del = (s.deleted || []).includes(i) && !st.skip[key + 'r'], skipped = !!st.skip[key] || del;
+      const off = inPause || skipped;
+      return { date, hint: inPause ? 'pausiert' : del ? 'im Kalender gelöscht' : skipped ? 'ausgesetzt' : s.hints[i], action: inPause ? '' : skipped ? 'wieder aufnehmen' : 'aussetzen',
+        toggle: () => this.setState({ skip: del ? { ...st.skip, [key + 'r']: true } : { ...st.skip, [key]: !skipped } }),
+        dateStyle: 'width: 92px; font-weight: 600' + (off ? '; color: #55677a; text-decoration: line-through' : '') };
+    });
+    const slots = (s.slots || s.day.map((w) => [w, s.start, s.dur, s.repeat === '14-täglich' ? '14-täglich' : 'jede Woche'])).map(([day, start, dur, rhythm]) => ({ day, start, dur, rhythm }));
+    const d = { ...s, days, slots, upcoming, status: p ? 'Pause 21.12.–06.01.' : 'aktiv', chipStyle: chipBase + (p ? 'background: #fff0e6; color: #8a4210' : 'background: #e5f3ea; color: #2e7350'),
+      pauseLabel: p ? 'Pause aufheben' : 'Pause eintragen',
+      togglePause: () => this.setState({ paused: { ...st.paused, [s.pausedBy ? s.id + '-off' : s.id]: s.pausedBy ? !st.paused[s.id + '-off'] : !st.paused[s.id] } }) };
+    return { series, d };
+  }
+}
+</script>
+</body>
+</html>

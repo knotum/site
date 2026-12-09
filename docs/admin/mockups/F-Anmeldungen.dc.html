@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Anmeldungen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&amp;family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#faf6f0}
+a{color:#16293d}a:hover{color:#13283f}
+.num{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font-family:inherit;color:#16293d}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#16293d;margin:0}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #faf6f0; color: #16293d; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <nav aria-label="Hauptnavigation" style="flex: 1 1 232px; max-width: 100%; background: #13283f; color: #eaf1fa; padding: 22px 14px; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 8px">
+      <img src="/_blob/7033833c342f19c1322fd8ab0578169a" alt="Nachhilfe Leon Weimann" style="width: 38px; height: 37px; border-radius: 10px">
+      <div style="display: flex; flex-direction: column; line-height: 1.1"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 16px; color: #ffffff">Knotum Admin</span><span style="font-size: 11.5px; color: #b9c8db; letter-spacing: 0.03em">Nachhilfe Leon Weimann</span></div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a href="Gesamt-Heute.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span style="flex: 1">Heute</span><span class="num" style="background: linear-gradient(135deg,#ff6a45,#ff9248); color: #13283f; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 1px 8px">2</span></a>
+      <a href="F-Kalender-Woche.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span style="flex: 1">Kalender</span></a>
+      <a href="F-Schueler.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M21.5 20c-.5-2.4-1.8-4-3.5-4.8"/></svg><span style="flex: 1">Schüler</span></a>
+      <a href="F-Anmeldungen.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #ffffff; background: rgba(255,255,255,0.09); font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span style="flex: 1">Anmeldungen</span><span class="num" style="background: linear-gradient(135deg,#ff6a45,#ff9248); color: #13283f; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 1px 8px">1</span></a>
+      <a href="Gesamt-Abrechnen.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span style="flex: 1">Abrechnen</span></a>
+      <a href="Gesamt-Rechnungen.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 11h6M9 15h6"/></svg><span style="flex: 1">Rechnungen</span></a>
+      <a href="F-Uebersicht.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: #b9c8db"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span style="flex: 1">Übersicht</span></a>
+    </div>
+    <span style="margin-top: auto; padding: 0 10px; font-size: 12.5px; color: #8298ae">Abgeglichen 15:04</span>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.02em">Anmeldungen</h1>
+        <span class="num" style="font-size: 14.5px; color: #55677a"><strong style="color: #16293d">1 neu</strong> · 1 wartet auf Antwort</span>
+      </div>
+    </header>
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-label="Eingang" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Ausgefüllt</h2>
+        <button type="button" aria-pressed="true" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; width: 100%; text-align: left; font: inherit; color: inherit; padding: 14px 18px; border-radius: 16px; background: #ffffff; border: 1.5px solid #13283f">
+          <span style="flex: 1 1 180px; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">Leonie Hartmann</span><span style="font-size: 13.5px; color: #55677a">Mathe · Kl. 7 · Rechnung an Eltern</span></span>
+          <span style="{{statusStyle}}">{{status}}</span>
+        </button>
+        <h2 style="margin: 10px 0 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Gesendet, noch nicht ausgefüllt</h2>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 18px; border-radius: 16px; background: #ffffff; border: 1px solid rgba(22,41,61,0.12)">
+          <span style="flex: 1 1 180px; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 16px">Sophie Brandt</span><span class="num" style="font-size: 13.5px; color: #55677a">Physik · Kl. 11 · gesendet Fr, 04.12. per WhatsApp</span></span>
+          <span style="display: inline-flex; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: #fff0e6; color: #8a4210">seit 4 Tagen</span>
+          <div style="flex-basis: 100%; display: flex; gap: 6px"><button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid rgba(22,41,61,0.16); background: #ffffff; font-weight: 600; font-size: 13px">Erinnerung gesendet</button><button type="button" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: #55677a; font-weight: 600; font-size: 13px">Verwerfen</button></div>
+        </div>
+        <h2 style="margin: 10px 0 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Übernommen</h2>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 18px; border-radius: 16px; background: #fbf8f3; border: 1px solid rgba(22,41,61,0.1)">
+          <span style="flex: 1 1 180px; display: flex; flex-direction: column"><span style="font-weight: 700">Hannah Schulz</span><span class="num" style="font-size: 13.5px; color: #55677a">Mathe · Kl. 6 · am 20.11.</span></span>
+          <span style="display: inline-flex; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: #e5f3ea; color: #2e7350">Schüler angelegt</span>
+        </div>
+      </section>
+      <aside aria-label="Anmeldung" style="flex: 999 1 560px; min-width: 0; background: #ffffff; border: 1px solid rgba(22,41,61,0.12); border-radius: 16px; box-shadow: 0 2px 4px rgba(16,29,45,0.04), 0 18px 40px -22px rgba(16,29,45,0.28); padding: 22px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.02em">Leonie Hartmann</h2><span class="num" style="font-size: 13.5px; color: #55677a">Ausgefüllt am Mo, 07.12., 21:14 · Kennenlernen am Fr, 04.12.</span></div>
+          <span style="{{statusStyle}}">{{status}}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px">
+          <section style="display: flex; flex-direction: column"><h3 style="margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Schüler</h3><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Name</span><span style="font-weight: 600; min-width: 0">Leonie Hartmann</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Klasse</span><span style="font-weight: 600; min-width: 0">7 · Gymnasium</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Fach</span><span style="font-weight: 600; min-width: 0">Mathe</span></div></section>
+          <section style="display: flex; flex-direction: column"><h3 style="margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Kontakt</h3><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Elternteil</span><span style="font-weight: 600; min-width: 0">Andrea Hartmann</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Telefon</span><span style="font-weight: 600; min-width: 0">0170 2345678 · WhatsApp</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">E-Mail</span><span style="font-weight: 600; min-width: 0">a.hartmann@beispiel.de</span></div></section>
+          <section style="display: flex; flex-direction: column"><h3 style="margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Rechnung</h3><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Rechnung an</span><span style="font-weight: 600; min-width: 0">Andrea Hartmann (Eltern)</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Adresse</span><span style="font-weight: 600; min-width: 0">Lindenweg 4, 77963 Schwanau</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">E-Mail für Rechnungen</span><span style="font-weight: 600; min-width: 0">a.hartmann@beispiel.de</span></div></section>
+          <section style="display: flex; flex-direction: column"><h3 style="margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Unterricht</h3><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Online über</span><span style="font-weight: 600; min-width: 0">Discord · leonie_h</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Wunsch</span><span style="font-weight: 600; min-width: 0">wöchentlich, Di oder Do ab 15 Uhr</span></div><div style="display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><span style="width: 150px; flex: none; color: #55677a">Dauer</span><span style="font-weight: 600; min-width: 0">60 Min.</span></div></section>
+        </div>
+        <section style="display: flex; flex-direction: column"><h3 style="margin: 0 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Zustimmungen</h3><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2e7350" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span style="flex: 1; font-weight: 600">AGB</span><span class="num" style="font-size: 12.5px; color: #55677a">07.12., 21:14</span></div><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2e7350" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span style="flex: 1; font-weight: 600">Datenschutz</span><span class="num" style="font-size: 12.5px; color: #55677a">07.12., 21:14</span></div><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(22,41,61,0.08); font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2e7350" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span style="flex: 1; font-weight: 600">Beginn vor Ende der Widerrufsfrist</span><span class="num" style="font-size: 12.5px; color: #55677a">07.12., 21:14</span></div></section>
+        <section style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: #faf6f0">
+          <h3 style="margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #55677a">Beim Anlegen festlegen</h3>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">Stundensatz<input type="text" value="30,00 € · 60 Min." class="num" style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"></label>
+            <label style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">Abrechnung<select style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"><option>Rechnung nach Termin</option><option>Vorkasse</option><option>BuT</option></select></label>
+            <label style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">sevdesk-Kontakt<select style="min-height: 40px; border-radius: 10px; border: 1px solid rgba(22,41,61,0.18); background: #ffffff; padding: 0 12px; font-size: 14px; min-width: 0"><option>Neu anlegen</option></select></label>
+          </div>
+        </section>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 4px">
+          <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #55677a; font-weight: 600; font-size: 14px">Ablehnen</button>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><a href="F-Serien.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid rgba(22,41,61,0.16); background: #ffffff; font-weight: 600; font-size: 14.5px; text-decoration: none">Serie planen</a></sc-if>
+            <button type="button" onClick="{{ take }}" style="{{takeStyle}}">{{takeLabel}}</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { done: false }; }
+  renderVals() {
+    const done = this.state.done;
+    const chip = 'display: inline-flex; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; ';
+    return { done, status: done ? 'Schüler angelegt' : 'Neu', statusStyle: chip + (done ? 'background: #e5f3ea; color: #2e7350' : 'background: #ff6a45; color: #13283f; font-weight: 700'),
+      takeLabel: done ? 'Schüler öffnen' : 'Als Schüler anlegen', take: () => this.setState({ done: true }),
+      takeStyle: 'min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #13283f; color: #ffffff; font-weight: 600; font-size: 14.5px' };
+  }
+}
+</script>
+</body>
+</html>

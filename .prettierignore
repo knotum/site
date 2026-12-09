@@ -6,6 +6,9 @@ pnpm-lock.yaml
 docs/ref/
 docs/security-audit-*/
 docs/wording/
+# Design mockups exported from the canvas: reference files, not code (docs/admin/mockups/README.md).
+docs/admin/mockups/*.dc.html
+docs/admin/mockups/ds/
 # Build output.
 **/.next/
 **/.turbo/
