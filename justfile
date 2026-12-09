@@ -24,7 +24,10 @@ ratchet-update:
 # `next build` type-checks the apps; `typecheck` covers the packages it does not (incl. stories).
 static-checks: format-check lint typecheck ratchet
 
-# The full suite, green before every push; CI scopes pull requests to the areas they change (ci.yml).
+# Agent loop: static checks plus logic and component tests; browser layers run in CI.
+verify: static-checks test
+
+# The full suite, before a push that touches routes, the booking UI or packages/ui widgets; CI scopes pull requests to the areas they change (ci.yml).
 check: static-checks test build smoke widgets
 
 # `check` with every browser test three times, to surface flaky tests (CI on the release PR).

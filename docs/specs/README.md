@@ -22,6 +22,8 @@ is [`foundation-refactor.md`](foundation-refactor.md); the knotum API's
 ## Target shape              the structure the arc ends in
 ## Requirements
 ### Phase A - <Name>         slices A0, A1, ...
+## Test contract             what the arc's tests guard, per layer: what a user relies on, and what costs money,
+                             rights or data when wrong; the first slice adds it to docs/testing.md
 ## Timeline / phasing        the order, the parallel slices, the files two slices share
 ## Open questions
 ## Rules for implementing agents
@@ -37,6 +39,7 @@ A slice:
 - _Check:_ what the maintainer opens by hand - `/termin` and `/kontakt`: both flows, the empty month, the
   `unconfigured` and `error` states; "none visible" for plumbing.
 - _Plan:_ [task plan](../plans/<spec>-<phase>.md), only when a phase needs one.
+- _Tests:_ the contract rows this slice guards, or "none".
 - _Acceptance criteria:_
   - [ ] a statement a reviewer can check, with the command or the test that shows it.
 ```
@@ -49,9 +52,14 @@ A slice:
   anything not verified says so.
 - **Every slice names its symbols and files** and has criteria a reviewer can check, ticked in the PR that
   fulfils them.
-- **A slice fits one review.** It lands as one PR with its tests and adds at most about 400 lines of code; tests,
-  docs and generated files (`pnpm-lock.yaml`, recorded fixtures) do not count. The maintainer then reads it in one
-  sitting. A larger requirement is split into several, one slice each.
+- **Tests follow the contract.** A spec names what its tests guard before any slice writes one; a spec without a
+  test contract is not ready, and a test outside it needs a reason in the PR.
+- **A slice fits one review.** It lands as one PR with its tests and adds at most about 400 lines the maintainer has
+  to read, tests included; deletions, pure moves and renames, generated files and `pnpm-lock.yaml` do not count.
+  Many files count against it too. A larger requirement is split.
+- **An unattended arc lands as a stack**, one PR per slice; only the slice that makes the change visible is `feat:`
+  or `fix:`, the others `refactor:`, `test:` or `chore:`. A mechanical change (moves, renames, generated code) may
+  land as one large PR with `Review: evidence`; money, auth and data protection never do.
 - **Every slice says what to look at.** CI sees no look and no content: _Check_ names the routes and states the
   maintainer checks by hand, and the PR's _How to check_ repeats them.
 - **The order is explicit.** The timeline names what runs in parallel, what waits and which files two slices

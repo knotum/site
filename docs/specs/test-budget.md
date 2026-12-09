@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05.
+> Status: Accepted, 2026-12-05 - A1 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -36,17 +36,17 @@ code (tracked `.ts`, `.tsx`, `.mts`, `.mjs`, `.js`, `.typ` and `.css` files outs
 
 ## Decisions
 
-| #    | Decision                                                                                                                                                                                                                                                                                                                                                  | Date                   |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| E-01 | `AGENTS.md`: "tests" leaves _Decide yourself_; a _Test budget_ section follows _How we work_, verbatim as in [Target shape](#agentsmd-test-budget).                                                                                                                                                                                                       | 2026-12-05, maintainer |
-| E-02 | `AGENTS.md`, _Definition of done_: "A review asks for a new test only where a contract row is unguarded, and lists tests in the diff that guard no contract as deletion candidates."                                                                                                                                                                      | 2026-12-05, maintainer |
-| E-03 | `docs/testing.md`: the configuration rule of E-01 under _Out of scope_, and a section _Contracts per area_ (marketing: the existing layers; portal: "no contract yet; its first slice adds one").                                                                                                                                                         | 2026-12-05, maintainer |
-| E-04 | `docs/specs/README.md`: a `## Test contract` section in the shape between Requirements and Timeline; a `_Tests:_` line in the slice template; "Tests follow the contract"; the slice-size bullet counts tests and many files (about 400 lines the maintainer reads); "An unattended arc lands as a stack". Wording in [Target shape](#docsspecsreadmemd). | 2026-12-05, maintainer |
-| E-05 | `.github/pull_request_template.md`: a `Tests: +N / −M cases` line with the added titles and a collapsed block for the deleted ones.                                                                                                                                                                                                                       | 2026-12-05, maintainer |
-| E-06 | `justfile`: `verify: static-checks test`, the agent loop. `AGENTS.md`: agents run `just verify` while working and before a push; `just check` before a push only when the change touches routes, the booking UI or `packages/ui` widgets. CI is unchanged.                                                                                                | 2026-12-05, maintainer |
-| E-07 | Stryker (vitest runner) as a dev dependency, `just mutate`, scoped to `apps/marketing/src/modules/booking`, `apps/marketing/src/modules/payment` and `packages/documents/src/parse`; not part of `just check`. A pruning slice may not lower these scores, except for mutants it shows to be equivalent.                                                  | 2026-12-05, maintainer |
-| E-08 | Kept regardless: `tests/turbo-env` (the empty `CAL_API_KEY` passthrough that prevents real bookings), the print-kit drift test, the `cn` drift test, the legal wording fixtures (`docs/testing.md` rule 4), the documents parser's error tests, all booking and payment logic tests unless they duplicate one another.                                    | 2026-12-05, maintainer |
-| E-09 | `.claude/hooks/guard.test.mjs` is byte-identical with knotum/api's copy. This arc rewrites it; knotum/api copies the result after the merge. `guard.mjs` stays untouched.                                                                                                                                                                                 | 2026-12-05, maintainer |
+| #    | Decision                                                                                                                                                                                                                                                                                                                                                  | Date                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| E-01 | `AGENTS.md`: "tests" leaves _Decide yourself_; a _Test budget_ section follows _How we work_, verbatim as in [Target shape](#agentsmd-test-budget). Amended: a deleted failing test is named in the chat handoff, since #333 removed _For the maintainer_ from the PR.                                                                                    | 2026-12-05, maintainer; amended 2026-12-07 |
+| E-02 | `AGENTS.md`, _Definition of done_: "A review asks for a new test only where a contract row is unguarded, and lists tests in the diff that guard no contract as deletion candidates."                                                                                                                                                                      | 2026-12-05, maintainer                     |
+| E-03 | `docs/testing.md`: the configuration rule of E-01 under _Out of scope_, and a section _Contracts per area_ (marketing: the existing layers; portal: "no contract yet; its first slice adds one").                                                                                                                                                         | 2026-12-05, maintainer                     |
+| E-04 | `docs/specs/README.md`: a `## Test contract` section in the shape between Requirements and Timeline; a `_Tests:_` line in the slice template; "Tests follow the contract"; the slice-size bullet counts tests and many files (about 400 lines the maintainer reads); "An unattended arc lands as a stack". Wording in [Target shape](#docsspecsreadmemd). | 2026-12-05, maintainer                     |
+| E-05 | `.github/pull_request_template.md`: a `Tests: +N / −M cases` line with the added titles and a collapsed block for the deleted ones.                                                                                                                                                                                                                       | 2026-12-05, maintainer                     |
+| E-06 | `justfile`: `verify: static-checks test`, the agent loop. `AGENTS.md`: agents run `just verify` while working and before a push; `just check` before a push only when the change touches routes, the booking UI or `packages/ui` widgets. CI is unchanged.                                                                                                | 2026-12-05, maintainer                     |
+| E-07 | Stryker (vitest runner) as a dev dependency, `just mutate`, scoped to `apps/marketing/src/modules/booking`, `apps/marketing/src/modules/payment` and `packages/documents/src/parse`; not part of `just check`. A pruning slice may not lower these scores, except for mutants it shows to be equivalent.                                                  | 2026-12-05, maintainer                     |
+| E-08 | Kept regardless: `tests/turbo-env` (the empty `CAL_API_KEY` passthrough that prevents real bookings), the print-kit drift test, the `cn` drift test, the legal wording fixtures (`docs/testing.md` rule 4), the documents parser's error tests, all booking and payment logic tests unless they duplicate one another.                                    | 2026-12-05, maintainer                     |
+| E-09 | `.claude/hooks/guard.test.mjs` is byte-identical with knotum/api's copy. This arc rewrites it; knotum/api copies the result after the merge. `guard.mjs` stays untouched.                                                                                                                                                                                 | 2026-12-05, maintainer                     |
 
 ## Rules of the arc
 
@@ -84,7 +84,7 @@ After _How we work_, verbatim:
 - Prefer a row in an existing table (`test.each`) over a new test; a new test file needs its reason in the PR.
   No expected value computed by the code under test; no mock of the unit under test.
 - A PR adds fewer test lines than code lines; more needs one sentence of reason in the PR.
-- A failing test that guards no contract is deleted, not repaired; name it under _For the maintainer_.
+- A failing test that guards no contract is deleted, not repaired; name it in the chat handoff.
 - The PR body states `Tests: +N / −M cases` and lists the title of every added test; deleted titles go into a
   collapsed `<details>` block.
 ```
@@ -118,12 +118,13 @@ just mutate   Stryker over booking, payment and the documents parser; local only
 **A1 - Rules.** _(after this spec)_
 
 - _Technique:_ E-01 to E-06: `AGENTS.md` (_Test budget_, _Decide yourself_, _Definition of done_, _Commands_),
-  `docs/testing.md` (_Out of scope_, _Contracts per area_), `docs/specs/README.md`, the PR template, the `verify`
-  recipe.
+  `docs/testing.md` (_Out of scope_, _Contracts per area_), `docs/specs/README.md`, the `verify` recipe. E-05 needs
+  no change here: since #333 the organisation's pull request template carries `Tests: +N / −M`, the new test titles
+  and a _Deleted tests_ block.
 - _Check:_ none visible.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] The texts of E-01, E-02 and E-04 appear verbatim; `just verify` runs `static-checks` and `test`.
+  - [x] The texts of E-01, E-02 and E-04 appear verbatim; `just verify` runs `static-checks` and `test`.
 
 **A2 - Baseline.** _(after A1)_
 
