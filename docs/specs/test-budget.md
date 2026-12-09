@@ -1,6 +1,6 @@
 # Spec: Test budget (fewer, readable tests that guard the contract)
 
-> Status: Accepted, 2026-12-05 - A1 done.
+> Status: Accepted, 2026-12-05 - A1, A2 done.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -134,8 +134,8 @@ just mutate   Stryker over booking, payment and the documents parser; local only
 - _Check:_ none visible.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] `just mutate` reports a score per scope; `just check` does not run it.
-  - [ ] [Measurements](#measurements) holds each `just check` step's time and the three mutation scores.
+  - [x] `just mutate` reports a score per scope; `just check` does not run it.
+  - [x] [Measurements](#measurements) holds each `just check` step's time and the three mutation scores.
 
 ### Phase B - Pruning
 
@@ -211,7 +211,40 @@ documents parser.
 
 ## Measurements
 
-Filled by A2 (baseline) and C1 (after).
+Filled by A2 (baseline) and C1 (after). Counted by the [counting rule](#rules-of-the-arc); each `just check` step timed
+once on the maintainer's machine (Apple silicon, warm, turbo cache bypassed with `TURBO_FORCE=1`), so the times
+compare with each other, not with CI.
+
+| Measure                                        | Baseline (A2, 2026-12-05) |
+| ---------------------------------------------- | ------------------------- |
+| Test files                                     | 112                       |
+| Test lines                                     | 17,938                    |
+| Cases: Vitest (documents, marketing, ui, root) | 155, 252, 222, 74         |
+| Cases: `node --test` (print kit, guard)        | 16, 973                   |
+| Cases: Playwright (page, widgets)              | 102, 167                  |
+| Cases, all                                     | 1,961                     |
+| `format-check`                                 | 7 s                       |
+| `lint`                                         | 6 s                       |
+| `typecheck`                                    | 2 s                       |
+| `ratchet`                                      | 0 s                       |
+| `test`                                         | 15 s                      |
+| `build`                                        | 6 s                       |
+| `smoke`                                        | 33 s                      |
+| `widgets`                                      | 73 s                      |
+| `just check`, all steps                        | 142 s                     |
+| Mutation score: booking                        | 60.35 %                   |
+| Mutation score: payment                        | 89.80 %                   |
+| Mutation score: documents parser               | 79.30 %                   |
+
+- The problem statement's "about six minutes" was an estimate; here the steps sum to 142 s, three quarters of it the
+  browser layers (`smoke`, `widgets`).
+- A mutation score counts killed and timed-out mutants over all valid ones, `no coverage` included. `timeoutMS` is a
+  minute: with Stryker's default, tests that spawn the documents build or Typst let surviving mutants time out under
+  load, and the parser's score moved between 80.7 % and 90.8 % across runs of the same tests. With the long timeout
+  two runs gave the same counts. `just mutate` writes the surviving mutants to each package's
+  `reports/mutation/index.html`.
+- Low files at the baseline, for a later arc and not this one: `booking/server/availability*.ts` (no unit test reaches
+  them), `model/validation.ts`, `model/mapping.ts`, `components/select-step.tsx`.
 
 ## Timeline / phasing
 
