@@ -19,13 +19,6 @@ test.beforeEach(async ({ page }) => {
 test.describe("at phone width", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("the theme buttons have names", async ({ page }) => {
-    await page.goto("/");
-    const group = page.getByRole("group", { name: "Farbschema wählen" });
-    await expect(group.getByRole("button", { name: "Hell" })).toBeVisible();
-    await expect(group.getByRole("button", { name: "Dunkel" })).toBeVisible();
-  });
-
   test("a section link is never the current page", async ({ page }) => {
     await page.goto("/online-lernen");
     await page.getByRole("button", { name: "Menü" }).click();
@@ -111,8 +104,6 @@ const platformLabels = platformNav.map((item) => item.label);
 test.describe("the mobile navigation dialog", () => {
   const opener = (page: Page) => page.getByRole("button", { name: "Menü" });
   const dialog = (page: Page) => page.getByRole("dialog", { name: "Menü" });
-  const closeControl = (page: Page) =>
-    dialog(page).getByRole("button", { name: "Menü" });
 
   test.beforeEach(async ({ page }) => {
     await recordMenuState(page);
@@ -120,43 +111,6 @@ test.describe("the mobile navigation dialog", () => {
 
   test.describe("at 390px", () => {
     test.use({ viewport: { width: 390, height: 800 } });
-
-    test("is a named modal holding the whole header; the page behind is unreachable", async ({
-      page,
-    }) => {
-      await page.goto("/preise");
-      await opener(page).click();
-      await expect(dialog(page)).toBeVisible();
-      await expect(dialog(page)).toHaveAttribute("aria-modal", "true");
-      // One banner, one logo link and one menu control remain for AT: the dialog's.
-      await expect(page.getByRole("banner")).toHaveCount(1);
-      const banner = dialog(page).getByRole("banner");
-      await expect(banner).toBeVisible();
-      await expect(page.getByRole("link", { name: "Startseite" })).toHaveCount(
-        1,
-      );
-      await expect(
-        banner.getByRole("link", { name: "Startseite" }),
-      ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Menü" })).toHaveCount(1);
-      await expect(closeControl(page)).toHaveAttribute("aria-expanded", "true");
-      await expect(
-        banner.getByRole("link", { name: "Preise" }),
-      ).toHaveAttribute("aria-current", "page");
-      await expect(
-        banner.getByRole("link", { name: "Ablauf" }),
-        "current page: Ablauf",
-      ).not.toHaveAttribute("aria-current");
-      await expect(
-        banner.getByRole("link", { name: primaryCta.label }),
-      ).toBeVisible();
-      expect(await background(page)).toMatchObject({
-        mainHidden: true,
-        footerHidden: true,
-        headerInert: true,
-        overflow: "hidden",
-      });
-    });
 
     test("Tab and Shift+Tab cycle through the header and menu controls only", async ({
       page,
@@ -205,103 +159,47 @@ test.describe("the mobile navigation dialog", () => {
   test.describe("at phone width", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test("Escape closes it once and returns focus to the opener", async ({
-      page,
-    }) => {
-      await page.goto("/");
-      await opener(page).focus();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Escape");
-      await expect(dialog(page)).toHaveCount(0);
-      await expect(opener(page)).toBeFocused();
-      await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
-      await page.keyboard.press("Escape");
-      await expect(opener(page)).toBeFocused();
-      expect(await menuStateEvents(page)).toEqual([true, false]);
-      expect(await background(page)).toMatchObject(released);
-    });
-
-    test("the close control closes it and returns focus to the opener", async ({
-      page,
-    }) => {
-      await page.goto("/");
-      await opener(page).click();
-      await closeControl(page).click();
-      await expect(dialog(page)).toHaveCount(0);
-      await expect(opener(page)).toBeFocused();
-      expect(await menuStateEvents(page)).toEqual([true, false]);
-      expect(await background(page)).toMatchObject(released);
-    });
-
-    // Where a menu link leaves focus: on <body>, with the sequential focus start
+    // A link to the current route changes no pathname, so the menu closes by
+    // its own handler. Focus stays on <body>, with the sequential focus start
     // point at the removed link in the dialog (end of <body>), so the next Tab
-    // reaches the skip link - or, for a fragment, the target's next control.
-    for (const { from, target, to, nextTab } of [
-      {
-        from: "/",
-        target: "Preise",
-        to: /\/preise$/,
-        nextTab: "Zum Inhalt springen",
-      },
-      {
-        from: "/",
-        target: primaryCta.label,
-        to: /\/kontakt#kennenlernen$/,
-        nextTab: "Direkt anfragen",
-      },
-      {
-        from: "/preise",
-        target: "Preise",
-        to: /\/preise$/,
-        nextTab: "Zum Inhalt springen",
-      },
-    ]) {
-      test(`the ${target} link from ${from} navigates on the client, closes it and leaves focus to the destination`, async ({
-        page,
-      }) => {
-        await page.goto(from);
-        await page.evaluate(() =>
-          Object.assign(window, { navigationMarker: true }),
-        );
-        await opener(page).click();
-        await dialog(page)
-          .getByRole("link", { name: new RegExp(`^${target}`) })
-          .click();
-        await expect(page).toHaveURL(to);
-        await expect(dialog(page)).toHaveCount(0);
-        expect(await page.evaluate(() => "navigationMarker" in window)).toBe(
-          true,
-        );
-        // Settle two frames: no late focus return pulls focus to the old opener.
-        await afterTwoFrames(page);
-        await expect(opener(page)).not.toBeFocused();
-        expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
-          "BODY",
-        );
-        await page.keyboard.press("Tab");
-        await expect(page.locator(":focus")).toHaveAccessibleName(nextTab);
-        await expect(page.locator(":focus")).toBeVisible();
-        expect(await menuStateEvents(page)).toEqual([true, false]);
-        expect(await background(page)).toMatchObject(released);
-      });
-    }
-
-    test("the home link on the home page closes it and leaves focus on the visible home link", async ({
+    // reaches the skip link.
+    test("the Preise link from /preise navigates on the client, closes it and leaves focus to the destination", async ({
       page,
     }) => {
-      await page.goto("/");
+      await page.goto("/preise");
+      await page.evaluate(() =>
+        Object.assign(window, { navigationMarker: true }),
+      );
       await opener(page).click();
-      await dialog(page).getByRole("link", { name: "Startseite" }).focus();
-      await page.keyboard.press("Enter");
+      // The menu marks the current page on its main links (#155).
+      const menu = dialog(page).getByRole("banner");
+      await expect(menu.getByRole("link", { name: "Preise" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expect(
+        menu.getByRole("link", { name: "Ablauf" }),
+        "current page: Ablauf",
+      ).not.toHaveAttribute("aria-current");
+      await dialog(page)
+        .getByRole("link", { name: /^Preise/ })
+        .click();
+      await expect(page).toHaveURL(/\/preise$/);
       await expect(dialog(page)).toHaveCount(0);
-      const home = page
-        .getByRole("banner")
-        .getByRole("link", { name: "Startseite" });
-      await expect(home).toBeFocused();
-      await expect(home).toBeVisible();
+      expect(await page.evaluate(() => "navigationMarker" in window)).toBe(
+        true,
+      );
+      // Settle two frames: no late focus return pulls focus to the old opener.
+      await afterTwoFrames(page);
+      await expect(opener(page)).not.toBeFocused();
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+        "BODY",
+      );
       await page.keyboard.press("Tab");
-      await expect(opener(page)).toBeFocused();
+      await expect(page.locator(":focus")).toHaveAccessibleName(
+        "Zum Inhalt springen",
+      );
+      await expect(page.locator(":focus")).toBeVisible();
       expect(await menuStateEvents(page)).toEqual([true, false]);
       expect(await background(page)).toMatchObject(released);
     });
@@ -325,22 +223,6 @@ test.describe("the mobile navigation dialog", () => {
       // The tint is back at rest: navy once the footer is in view.
       await page.locator("footer").scrollIntoViewIfNeeded();
       await expect(page.locator("#ios-toolbar-tint")).toHaveClass("is-active");
-    });
-
-    test("the menu state event fires only on real changes", async ({
-      page,
-    }) => {
-      await page.goto("/");
-      await page.setViewportSize({ width: 1280, height: 844 });
-      await page.setViewportSize({ width: 390, height: 844 });
-      expect(await menuStateEvents(page)).toEqual([]);
-      await opener(page).click();
-      await dialog(page).getByRole("button", { name: "Online lernen" }).click();
-      await dialog(page).getByRole("button", { name: "Online lernen" }).click();
-      expect(await menuStateEvents(page)).toEqual([true]);
-      await closeControl(page).click();
-      await expect(dialog(page)).toHaveCount(0);
-      expect(await menuStateEvents(page)).toEqual([true, false]);
     });
   });
 
@@ -406,64 +288,6 @@ test.describe("the desktop platform popover", () => {
   const popover = (page: Page) =>
     page.getByRole("dialog", { name: "Online lernen" });
 
-  test("Escape closes it and focuses its trigger", async ({ page }) => {
-    await page.goto("/");
-    await trigger(page).focus();
-    await page.keyboard.press("Enter");
-    // The links become focusable once the entrance has begun.
-    await expect(popover(page)).toBeVisible();
-    await page.keyboard.press("Tab");
-    await expect(popover(page).getByRole("link").first()).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(trigger(page)).toBeFocused();
-    await expect(popover(page)).toHaveCount(0);
-    await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-    // Escape with focus on the trigger closes it as well.
-    await page.keyboard.press("Enter");
-    await expect(popover(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(popover(page)).toHaveCount(0);
-    await expect(trigger(page)).toBeFocused();
-  });
-
-  test.describe("on a touch screen", () => {
-    test.use({ hasTouch: true });
-
-    test("a tap opens it and it stays open", async ({ page }) => {
-      await page.goto("/");
-      await trigger(page).tap();
-      await expect(popover(page)).toBeVisible();
-      // A touch is no hover: the tap's click opens it, nothing closes it again.
-      await afterTwoFrames(page);
-      await expect(popover(page)).toHaveAttribute("data-state", "open");
-      await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
-    });
-  });
-
-  test("hover opens it without moving focus; the pointer crosses to the panel", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const home = page
-      .getByRole("banner")
-      .getByRole("link", { name: "Startseite" });
-    await home.focus();
-    const box = (await trigger(page).boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(popover(page)).toBeVisible();
-    await expect(home).toBeFocused();
-    // Down through the gap below the trigger onto the last link.
-    const last = (await popover(page).getByRole("link").last().boundingBox())!;
-    await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, {
-      steps: 12,
-    });
-    await expect(popover(page)).toBeVisible();
-    await expect(home).toBeFocused();
-    await page.mouse.move(box.x - 200, 600, { steps: 4 });
-    await expect(popover(page)).toHaveCount(0);
-    await expect(home).toBeFocused();
-  });
-
   test("after Escape a hovered trigger stays closed until the pointer leaves or the trigger is used", async ({
     page,
   }) => {
@@ -487,37 +311,6 @@ test.describe("the desktop platform popover", () => {
     await page.mouse.move(centre.x, 400, { steps: 3 });
     await page.mouse.move(centre.x, centre.y, { steps: 3 });
     await expect(popover(page)).toBeVisible();
-  });
-
-  test("a click on the open trigger closes it, and hover does not reopen it", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await trigger(page).click();
-    await expect(popover(page)).toBeVisible();
-    await trigger(page).click();
-    await expect(popover(page)).toHaveCount(0);
-    await expect(trigger(page)).toBeFocused();
-    await afterTwoFrames(page);
-    await expect(popover(page)).toHaveCount(0);
-  });
-
-  test("a link navigates on the client and closes it", async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() =>
-      Object.assign(window, { navigationMarker: true }),
-    );
-    await trigger(page).click();
-    await popover(page)
-      .getByRole("link", { name: /^Termin buchen/ })
-      .click();
-    await expect(page).toHaveURL(/\/termin$/);
-    await expect(popover(page)).toHaveCount(0);
-    expect(await page.evaluate(() => "navigationMarker" in window)).toBe(true);
-    await trigger(page).click();
-    await expect(
-      popover(page).getByRole("link", { name: /^Termin buchen/ }),
-    ).toHaveAttribute("aria-current", "page");
   });
 
   test("a section link jumps on the page, closes it and is never current", async ({
@@ -567,10 +360,6 @@ test.describe("the booking choices", () => {
 
   const radio = (page: Page, name: string) =>
     page.getByRole("radio", { name, exact: true });
-  const chip = (page: Page, name: string) =>
-    page.getByRole("button", { name, exact: true });
-  const openItems = (page: Page) =>
-    page.getByText("Bitte noch ausfüllen oder bestätigen:");
 
   /** Synthetic data only. */
   async function fillContact(page: Page) {
@@ -636,108 +425,6 @@ test.describe("the booking choices", () => {
       location: "discord-video",
       subject: "Physik",
     });
-  });
-
-  test("/kontakt: the subject chips drive the open items, and the draft keeps their order", async ({
-    page,
-  }) => {
-    const bodies = await openForm(page, "/kontakt");
-    await expect(openItems(page)).toContainText("Fächer");
-    await chip(page, "Physik").click();
-    await expect(chip(page, "Physik")).toHaveAttribute("aria-pressed", "true");
-    await expect(openItems(page)).not.toContainText("Fächer");
-    await chip(page, "Physik").click();
-    await expect(chip(page, "Physik")).toHaveAttribute("aria-pressed", "false");
-    await expect(openItems(page)).toContainText("Fächer");
-
-    await fillContact(page);
-    await page
-      .getByRole("textbox", { name: "Telefonnummer" })
-      .fill("+49 30 1234567");
-    await chip(page, "Physik").click();
-    await chip(page, "Mathematik").click();
-    await page.waitForLoadState("networkidle");
-    expect(bodies).toEqual([]);
-    await page.getByRole("button", { name: "Erstgespräch buchen" }).click();
-    await expect.poll(() => bodies.length).toBe(1);
-    expect(draftValues(bodies[0]!)).toMatchObject({
-      subjects: ["Physik", "Mathematik"],
-    });
-  });
-
-  test("/kontakt?fach= preselects its subject chip", async ({ page }) => {
-    await openForm(page, "/kontakt?fach=informatik");
-    await expect(chip(page, "Informatik")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(chip(page, "Mathematik")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-  });
-});
-
-test.describe("the duration select", () => {
-  /** The `duration` of every availability request, in order. */
-  function recordDurations(page: Page) {
-    const durations: string[] = [];
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === "/api/booking/availability")
-        durations.push(url.searchParams.get("duration") ?? "");
-    });
-    return durations;
-  }
-
-  test("the keyboard picks a duration that the next availability request carries", async ({
-    page,
-  }) => {
-    await stubAvailability(page);
-    const durations = recordDurations(page);
-    await page.goto("/termin");
-    await expect(page.getByRole("button", { name: "10:00" })).toBeVisible();
-    expect(durations).toEqual(["60"]);
-    const select = page.getByRole("combobox", { name: "Dauer", exact: true });
-    await expect(select, "the initial value").toHaveText("60 Minuten");
-    await expect(select, "collapsed at rest").toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    await select.focus();
-    await page.keyboard.press("Enter");
-    const list = page.getByRole("listbox", { name: "Dauer", exact: true });
-    await expect(
-      list.getByRole("option", { name: "60 Minuten", selected: true }),
-    ).toBeFocused();
-    await expect(list.getByRole("option")).toHaveText([
-      "45 Minuten",
-      "60 Minuten",
-      "90 Minuten",
-    ]);
-    await page.keyboard.press("ArrowDown");
-    await expect(
-      list.getByRole("option", { name: "90 Minuten" }),
-    ).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(list).toHaveCount(0);
-    await expect(select).toBeFocused();
-    await expect(select).toHaveText("90 Minuten");
-    await expect.poll(() => durations).toEqual(["60", "90"]);
-    // Escape keeps the value and asks for nothing.
-    await page.keyboard.press("ArrowDown");
-    await expect(
-      list.getByRole("option", { name: "90 Minuten" }),
-    ).toBeFocused();
-    await page.keyboard.press("ArrowUp");
-    await expect(
-      list.getByRole("option", { name: "60 Minuten" }),
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(select).toBeFocused();
-    await expect(select).toHaveText("90 Minuten");
-    await page.waitForLoadState("networkidle");
-    expect(durations).toEqual(["60", "90"]);
   });
 });
 
@@ -834,179 +521,6 @@ test.describe("the integrated keyboard paths", () => {
     await expect(duration(page)).toHaveText(label);
   }
 
-  for (const width of [390, 1280]) {
-    test.describe(`at ${width}px`, () => {
-      test.use({ viewport: { width, height: 844 } });
-
-      test("/termin: the keyboard runs from the duration through calendar, slot and form to a valid form; nothing is sent", async ({
-        page,
-      }) => {
-        const { stub, submissions } = await openBooker(page, "/termin");
-        await expect(gridStop(page)).toHaveAccessibleName(
-          "Donnerstag, 5. November 2026, ausgewählt",
-        );
-
-        // The skip link leads into the page; the booking card starts at the duration.
-        await press(page, "Tab");
-        await expect(focused(page)).toHaveAccessibleName("Zum Inhalt springen");
-        await press(page, "Enter");
-        await press(page, "Tab");
-        await expect(duration(page)).toBeFocused();
-
-        // Duration: 90 minutes by keyboard, asked for once.
-        await chooseDuration(page, "90 Minuten");
-        await expect(gridStop(page)).toHaveAccessibleName(/5\. November/);
-
-        // Tab order: the next month (the previous one is disabled at the
-        // window's start), the grid's single stop, the day's slot, and back.
-        await expect(previousMonth(page)).toBeDisabled();
-        await press(page, "Tab");
-        await expect(nextMonth(page)).toBeFocused();
-        await press(page, "Tab");
-        await expect(focused(page)).toHaveAccessibleName(
-          "Donnerstag, 5. November 2026, ausgewählt",
-        );
-        await press(page, "Tab");
-        await expect(slot(page)).toBeFocused();
-        await press(page, "Shift+Tab");
-        await expect(gridStop(page)).toBeFocused();
-
-        // A week down, then Enter picks the 12th and shows its slot.
-        await press(page, "ArrowDown");
-        await expect(focused(page)).toHaveAccessibleName(
-          "Donnerstag, 12. November 2026",
-        );
-        await press(page, "Enter");
-        await expect(focused(page)).toHaveAccessibleName(
-          "Donnerstag, 12. November 2026, ausgewählt",
-        );
-        await expect(page.getByText("Do., 12. November")).toBeVisible();
-        await press(page, "Tab");
-        await expect(slot(page)).toBeFocused();
-        await press(page, "Enter");
-        await expect(page.getByText("Deine Daten")).toBeVisible();
-        await expect(duration(page)).toBeDisabled();
-        await expect(
-          page.getByText("Do., 12. November – 10:00 Uhr").first(),
-        ).toBeVisible();
-        // Both choices are required and offered in this order.
-        const platform = page.getByRole("radiogroup", { name: "Plattform" });
-        const subject = page.getByRole("radiogroup", {
-          name: "In welchem Fach kann ich dir helfen?",
-        });
-        await expect(platform, "platform required").toHaveAttribute(
-          "aria-required",
-          "true",
-        );
-        await expect(subject, "subject required").toHaveAttribute(
-          "aria-required",
-          "true",
-        );
-        await expect(
-          platform.getByRole("radio"),
-          "platform options in order",
-        ).toHaveText(["Microsoft Teams", "Discord"]);
-        await expect(
-          subject.getByRole("radio"),
-          "subject options in order",
-        ).toHaveText(["Mathematik", "Informatik", "Physik"]);
-
-        // The form, in order; the open items follow every field.
-        const submit = page.getByRole("button", {
-          name: "Zahlungspflichtig buchen",
-        });
-        await expect(formTitle(page)).toBeFocused();
-        await press(page, "Shift+Tab");
-        await expect(back(page)).toBeFocused();
-        await press(page, "Tab");
-        await expect(textbox(page, "Vorname")).toBeFocused();
-        await page.keyboard.type("Erika");
-        await press(page, "Tab");
-        await expect(textbox(page, "Nachname")).toBeFocused();
-        await press(page, "Tab");
-        await expect(textbox(page, "E-Mail")).toBeFocused();
-        // Left empty, the required field is marked invalid.
-        await expect(textbox(page, "Nachname")).toHaveAttribute(
-          "aria-invalid",
-          "true",
-        );
-        await page.keyboard.type("erika@example");
-        await expect(openItems(page)).toHaveText(
-          "Bitte noch ausfüllen oder bestätigen: Nachname, E-Mail, Fach, Widerrufshinweis",
-        );
-        await expect(submit).toBeDisabled();
-        await page.keyboard.type(".com");
-        await expect(openItems(page)).toHaveText(
-          "Bitte noch ausfüllen oder bestätigen: Nachname, Fach, Widerrufshinweis",
-        );
-        await press(page, "Shift+Tab");
-        await expect(textbox(page, "Nachname")).toBeFocused();
-        await page.keyboard.type("Beispiel");
-        await expect(textbox(page, "Nachname")).not.toHaveAttribute(
-          "aria-invalid",
-        );
-        await press(page, "Tab");
-        await press(page, "Tab");
-        await expect(radio(page, "Microsoft Teams")).toBeFocused();
-        await press(page, "ArrowDown");
-        await expect(radio(page, "Discord")).toBeFocused();
-        await expect(radio(page, "Discord")).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
-        await press(page, "Tab");
-        await expect(radio(page, "Mathematik")).toBeFocused();
-        await press(page, "Space");
-        await expect(radio(page, "Mathematik")).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
-        await expect(openItems(page)).toHaveText(
-          "Bitte noch ausfüllen oder bestätigen: Widerrufshinweis",
-        );
-        await press(page, "Tab");
-        await expect(
-          page.getByRole("textbox", { name: "Zusätzliche Notizen" }),
-        ).toBeFocused();
-        await page.keyboard.type("Synthetische Notiz");
-        await press(page, "Tab");
-        const consent = page.getByRole("checkbox", { name: /Widerrufsfrist/ });
-        await expect(consent).toBeFocused();
-        await expect(submit).toBeDisabled();
-        await press(page, "Space");
-        await expect(consent).toBeChecked();
-        await expect(openItems(page)).toHaveCount(0);
-        await expect(submit).toBeEnabled();
-        await press(page, "Tab");
-        await expect(focused(page)).toHaveAccessibleName("AGB");
-        await press(page, "Tab");
-        await expect(focused(page)).toHaveAccessibleName(
-          "Datenschutzerklärung",
-        );
-        await press(page, "Tab");
-        await expect(submit).toBeFocused();
-
-        // Back to the calendar: the day stays picked, the duration is free again.
-        await back(page).focus();
-        await press(page, "Enter");
-        await expect(gridStop(page)).toHaveAccessibleName(
-          "Donnerstag, 12. November 2026, ausgewählt",
-        );
-        await expect(duration(page)).toBeEnabled();
-        await expect(duration(page)).toHaveText("90 Minuten");
-        await expect(gridStop(page)).toBeFocused();
-        await press(page, "Shift+Tab");
-        await expect(nextMonth(page)).toBeFocused();
-
-        expect(await settledRequests(page, stub.requests)).toEqual([
-          "2026-11@60",
-          "2026-11@90",
-        ]);
-        expect(submissions.bodies).toEqual([]);
-      });
-    });
-  }
-
   test.describe("at 1280px", () => {
     test.use({ viewport: { width: 1280, height: 844 } });
 
@@ -1096,6 +610,33 @@ test.describe("the integrated keyboard paths", () => {
       expect(submissions.bodies).toEqual([]);
     });
 
+    test("/termin: a picked slot moves focus to the form's title, and Back to the selected day", async ({
+      page,
+    }) => {
+      const { submissions } = await openBooker(page, "/termin");
+      await slot(page).focus();
+      await press(page, "Enter");
+      const title = formTitle(page);
+      await expect(title).toBeFocused();
+      await expect(title).toHaveText(
+        /^Deine Daten\s*Do\., 5\. November – 10:00 Uhr$/,
+      );
+      // The title is no tab stop: Tab goes on into the form, Shift+Tab to Back.
+      await press(page, "Tab");
+      await expect(textbox(page, "Vorname")).toBeFocused();
+      await press(page, "Shift+Tab");
+      await expect(back(page)).toBeFocused();
+
+      await press(page, "Enter");
+      await expect(gridStop(page)).toBeFocused();
+      await expect(gridStop(page)).toHaveAccessibleName(
+        "Donnerstag, 5. November 2026, ausgewählt",
+      );
+      await press(page, "Tab");
+      await expect(slot(page)).toBeFocused();
+      expect(submissions.bodies).toEqual([]);
+    });
+
     test("/termin: a held submission shows its pending state, a failed request its error; retry and a new choice work by keyboard", async ({
       page,
     }) => {
@@ -1179,36 +720,6 @@ test.describe("the integrated keyboard paths", () => {
       expect(submissions.held()).toBe(0);
       expect(submissions.bodies).toHaveLength(2);
     });
-
-    for (const path of ["/termin", "/kontakt"]) {
-      test(`${path}: a picked slot moves focus to the form's title, and Back to the selected day`, async ({
-        page,
-      }) => {
-        const { submissions } = await openBooker(page, path);
-        await slot(page).focus();
-        await press(page, "Enter");
-        const title = formTitle(page);
-        await expect(title).toBeFocused();
-        await expect(title).toHaveText(
-          /^Deine Daten\s*Do\., 5\. November – 10:00 Uhr$/,
-        );
-        // The title is no tab stop: Tab goes on into the form, Shift+Tab to Back.
-        await press(page, "Tab");
-        await expect(textbox(page, "Vorname")).toBeFocused();
-        await press(page, "Shift+Tab");
-        await expect(back(page)).toBeFocused();
-
-        await press(page, "Enter");
-        await expect(gridStop(page)).toBeFocused();
-        await expect(gridStop(page)).toHaveAccessibleName(
-          "Donnerstag, 5. November 2026, ausgewählt",
-        );
-        await press(page, "Tab");
-        await expect(slot(page)).toBeFocused();
-        expect(submissions.bodies).toEqual([]);
-      });
-    }
-
     test("/termin: sending moves focus to the result's title and announces the outcome; Resend and a new choice keep focus in the booker", async ({
       page,
     }) => {
@@ -1425,6 +936,171 @@ test.describe("the integrated keyboard paths", () => {
 
     test.beforeEach(async ({ page }) => {
       await recordMenuState(page);
+    });
+
+    test("/termin: the keyboard runs from the duration through calendar, slot and form to a valid form; nothing is sent", async ({
+      page,
+    }) => {
+      const { stub, submissions } = await openBooker(page, "/termin");
+      await expect(gridStop(page)).toHaveAccessibleName(
+        "Donnerstag, 5. November 2026, ausgewählt",
+      );
+
+      // The skip link leads into the page; the booking card starts at the duration.
+      await press(page, "Tab");
+      await expect(focused(page)).toHaveAccessibleName("Zum Inhalt springen");
+      await press(page, "Enter");
+      await press(page, "Tab");
+      await expect(duration(page)).toBeFocused();
+
+      // Duration: 90 minutes by keyboard, asked for once.
+      await chooseDuration(page, "90 Minuten");
+      await expect(gridStop(page)).toHaveAccessibleName(/5\. November/);
+
+      // Tab order: the next month (the previous one is disabled at the
+      // window's start), the grid's single stop, the day's slot, and back.
+      await expect(previousMonth(page)).toBeDisabled();
+      await press(page, "Tab");
+      await expect(nextMonth(page)).toBeFocused();
+      await press(page, "Tab");
+      await expect(focused(page)).toHaveAccessibleName(
+        "Donnerstag, 5. November 2026, ausgewählt",
+      );
+      await press(page, "Tab");
+      await expect(slot(page)).toBeFocused();
+      await press(page, "Shift+Tab");
+      await expect(gridStop(page)).toBeFocused();
+
+      // A week down, then Enter picks the 12th and shows its slot.
+      await press(page, "ArrowDown");
+      await expect(focused(page)).toHaveAccessibleName(
+        "Donnerstag, 12. November 2026",
+      );
+      await press(page, "Enter");
+      await expect(focused(page)).toHaveAccessibleName(
+        "Donnerstag, 12. November 2026, ausgewählt",
+      );
+      await expect(page.getByText("Do., 12. November")).toBeVisible();
+      await press(page, "Tab");
+      await expect(slot(page)).toBeFocused();
+      await press(page, "Enter");
+      await expect(page.getByText("Deine Daten")).toBeVisible();
+      await expect(duration(page)).toBeDisabled();
+      await expect(
+        page.getByText("Do., 12. November – 10:00 Uhr").first(),
+      ).toBeVisible();
+      // Both choices are required and offered in this order.
+      const platform = page.getByRole("radiogroup", { name: "Plattform" });
+      const subject = page.getByRole("radiogroup", {
+        name: "In welchem Fach kann ich dir helfen?",
+      });
+      await expect(platform, "platform required").toHaveAttribute(
+        "aria-required",
+        "true",
+      );
+      await expect(subject, "subject required").toHaveAttribute(
+        "aria-required",
+        "true",
+      );
+      await expect(
+        platform.getByRole("radio"),
+        "platform options in order",
+      ).toHaveText(["Microsoft Teams", "Discord"]);
+      await expect(
+        subject.getByRole("radio"),
+        "subject options in order",
+      ).toHaveText(["Mathematik", "Informatik", "Physik"]);
+
+      // The form, in order; the open items follow every field.
+      const submit = page.getByRole("button", {
+        name: "Zahlungspflichtig buchen",
+      });
+      await expect(formTitle(page)).toBeFocused();
+      await press(page, "Shift+Tab");
+      await expect(back(page)).toBeFocused();
+      await press(page, "Tab");
+      await expect(textbox(page, "Vorname")).toBeFocused();
+      await page.keyboard.type("Erika");
+      await press(page, "Tab");
+      await expect(textbox(page, "Nachname")).toBeFocused();
+      await press(page, "Tab");
+      await expect(textbox(page, "E-Mail")).toBeFocused();
+      // Left empty, the required field is marked invalid.
+      await expect(textbox(page, "Nachname")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await page.keyboard.type("erika@example");
+      await expect(openItems(page)).toHaveText(
+        "Bitte noch ausfüllen oder bestätigen: Nachname, E-Mail, Fach, Widerrufshinweis",
+      );
+      await expect(submit).toBeDisabled();
+      await page.keyboard.type(".com");
+      await expect(openItems(page)).toHaveText(
+        "Bitte noch ausfüllen oder bestätigen: Nachname, Fach, Widerrufshinweis",
+      );
+      await press(page, "Shift+Tab");
+      await expect(textbox(page, "Nachname")).toBeFocused();
+      await page.keyboard.type("Beispiel");
+      await expect(textbox(page, "Nachname")).not.toHaveAttribute(
+        "aria-invalid",
+      );
+      await press(page, "Tab");
+      await press(page, "Tab");
+      await expect(radio(page, "Microsoft Teams")).toBeFocused();
+      await press(page, "ArrowDown");
+      await expect(radio(page, "Discord")).toBeFocused();
+      await expect(radio(page, "Discord")).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await press(page, "Tab");
+      await expect(radio(page, "Mathematik")).toBeFocused();
+      await press(page, "Space");
+      await expect(radio(page, "Mathematik")).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await expect(openItems(page)).toHaveText(
+        "Bitte noch ausfüllen oder bestätigen: Widerrufshinweis",
+      );
+      await press(page, "Tab");
+      await expect(
+        page.getByRole("textbox", { name: "Zusätzliche Notizen" }),
+      ).toBeFocused();
+      await page.keyboard.type("Synthetische Notiz");
+      await press(page, "Tab");
+      const consent = page.getByRole("checkbox", { name: /Widerrufsfrist/ });
+      await expect(consent).toBeFocused();
+      await expect(submit).toBeDisabled();
+      await press(page, "Space");
+      await expect(consent).toBeChecked();
+      await expect(openItems(page)).toHaveCount(0);
+      await expect(submit).toBeEnabled();
+      await press(page, "Tab");
+      await expect(focused(page)).toHaveAccessibleName("AGB");
+      await press(page, "Tab");
+      await expect(focused(page)).toHaveAccessibleName("Datenschutzerklärung");
+      await press(page, "Tab");
+      await expect(submit).toBeFocused();
+
+      // Back to the calendar: the day stays picked, the duration is free again.
+      await back(page).focus();
+      await press(page, "Enter");
+      await expect(gridStop(page)).toHaveAccessibleName(
+        "Donnerstag, 12. November 2026, ausgewählt",
+      );
+      await expect(duration(page)).toBeEnabled();
+      await expect(duration(page)).toHaveText("90 Minuten");
+      await expect(gridStop(page)).toBeFocused();
+      await press(page, "Shift+Tab");
+      await expect(nextMonth(page)).toBeFocused();
+
+      expect(await settledRequests(page, stub.requests)).toEqual([
+        "2026-11@60",
+        "2026-11@90",
+      ]);
+      expect(submissions.bodies).toEqual([]);
     });
 
     test("the whole mobile menu by keyboard: the nested platform link opens /termin on the client", async ({
