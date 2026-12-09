@@ -213,7 +213,8 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
   `agentRules: false` in `apps/marketing/next.config.ts` switches that off; the root `AGENTS.md` is the only anchor.
 - A component passed to `Reveal as={…}` from a server page must be a client module (`"use client"`); a lifting card
   stays a child of a `Reveal`, not merged via `as` - on one element the `.reveal` rules beat `lift`'s hover.
-- Import `@knotum/ui/shell/fonts` before `globals.css` in `app/layout.tsx` (`layout-imports.test.ts` guards it).
+- Import `@knotum/ui/shell/fonts` before `globals.css` in `app/layout.tsx` and `global-error.tsx`: imported after
+  it, next/font moves its `@font-face` rules to the end of the built CSS.
 - Tailwind's `@source` (`apps/marketing/src/app/globals.css`) scans `packages/ui/src`: a name that happens to be a
   utility (`inline-doc`, `resize`) emits a stray rule - rename the identifier, never allow-list the rule.
 
