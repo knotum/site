@@ -595,15 +595,16 @@ answered; the suggestion after the API's SF2-6, its M12)_
 - _Acceptance criteria:_
   - [ ] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named.
 
-**L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; a first top-up after A-B27; hours after its
-SFP-2c, M20; the top-up's upper bound after its M28)_
+**L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; hours after its SFP-2c, M20; the top-up's
+upper bound after its M28)_
 
 - _Technique:_ the "Vorkasse bald aufgebraucht" card from `GET /billing/prepaid-accounts?low_credit=true` (A-B21); the
   top-up through the same check as L5: `POST /billing/prepaid-accounts/{id}/topups/preview` without positions proposes
   the last top-up's positions (per child and subject, whole hours as `minutes`; A-B22); the check shows them with the
   total, the maintainer may change the hours per position (the preview runs again), and the create sends them. When the
-  preview answers no positions (an account's first top-up), the check offers the children and subjects of A-B27 with no
-  hours set (Q16).
+  preview answers no positions (an account's first top-up), the check offers the account read's `students` (A-B27) with
+  the subjects of `GET /billing/subjects` and no hours set (Q16); a child outside that list is `mixed_payers`, so the
+  list and the create cannot disagree.
 - _Check:_ against the stub: one family under the hint, one whose top-up is pending (it leaves the card), a top-up
   draft, a first top-up.
 - _Tests:_ money display, create invoice.
@@ -737,7 +738,7 @@ S2b + S4 + Q2 + Q7 -> S5;  S5 + U3 -> S6
 API slices ship in releases (Q1):
 S6 + U2 + API SF2-4, SF2-5 (+ SF4-5) -> L1;  S6 + U2 + API SF2-4, SF5-5 -> L3;  S6 + API SF4-3 + Q14 -> L10
 S6 + U1 + API SF5-5, SF5-6 -> L4 -> L2;  L4 + U2 + API SF5-4, SF6-1 + Q8 -> L5 -> L8
-L5 + API SFP-1a..SFP-2b (+ A-B27; SFP-2c, M20; M28) -> L9
+L5 + API SFP-1a..SFP-2b (+ SFP-2c, M20; M28) -> L9
 L1 + L2 + API SF2-5 (+ SF2-6, M12) + Q9-Q11 -> L6;  L4 + API SF5-6 -> L7
 L4 + Q12 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11
 S6 + U1 + U3 + U4 + API SF6-3, SF6-4 -> I1 -> I2 (SFP-1c, SF6-6, SF6-7) -> I3 (API SF6-2; SFP-2b)
@@ -844,9 +845,8 @@ API release that ships its operation.
     hand-written invoice (kind `manual`, L11); "Neu ermitteln" in the popover of a lesson without a stored payer
     (`resolve-payer`), the action goal 1 has for such a block (A-B20; changing the lesson's day or student also resolves
     afresh); the hours of a top-up changed in its check, and before an account's first top-up chosen per child and
-    subject (L9, A-B27); a `drift` mark that stays on an issued top-up after "Betrag übernehmen" until the API answers
-    A-B28. Proposal: accept all of it for goal 1. Reason: AD-06 makes the mockups binding, so each gap and addition is
-    the maintainer's to accept.
+    subject (L9, A-B27). Proposal: accept all of it for goal 1. Reason: AD-06 makes the mockups binding, so each gap and
+    addition is the maintainer's to accept.
 17. **The API's contract once the admin is live (G1).** The admin vendors `openapi.json` from release tags, and a
     renamed or removed operation or field breaks it at the next sync. The API's session leaves A-U6 to this question.
     Proposal: from the admin's first production release, such a change in the knotum API needs `!` in its PR title and a
@@ -862,7 +862,7 @@ round (A-B26, the rest of A-B9 and the registration form's A-R12) were answered 
 `user-authentication.md` is unchanged: A-U4 is answered through `billing.md`'s M25; A-U3 and A-U5 are the API session's
 maintainer points before goal 1's release; A-U2, A-U6 and A-U7 it leaves to this spec. The body of this spec follows the
 answers, with an **Amended** line where one differs from the ask. A-B27 and A-B28, from the review of the last round,
-are **open**.
+were answered the same day (#326 at 71a7e0f).
 
 `billing.md` (knotum/api #326):
 
@@ -934,15 +934,16 @@ are **open**.
   a `created` or `issued` invoice; a draft whose `send_state` is `pending`, `unknown` or `failed`; from SFP-2b an issued
   top-up with `sevdesk_amount_differs`; a final `failed` only under `all`. **Amended:** A3.
 - **A-B25 Wording.** Adopted: `PROJECT.md`'s "Draft" now says that the maintainer sends it in sevDesk while sending is
-  off and the knotum API sends it on request once the maintainer turns sending on; M6 and M11 say the admin app. Not
-  taken up: roadmap item 5 still says "admin helper" (sent again).
-- **A-B27 The children of a first top-up (L9).** **Open.** Before an account's first top-up the preview proposes no
-  positions, and no read names the children the payer pays for. Proposal: the account read carries `students` (id, name)
-  of the children it pays for, or the empty preview lists them with no minutes. Reason: the admin must not resolve
-  payers from CRM relations itself.
-- **A-B28 Drift on an issued top-up (A3).** **Open.** An issued top-up keeps differing positions after
-  `accept-sevdesk-amount`, so its `drift` mark stays although nothing waits for a person. Proposal: as A-B26, its
-  `drift` follows the sum, or the accept clears it. Reason: A3 shows the mark on every item that has it.
+  off and the knotum API sends it on request once the maintainer turns sending on; M6 and M11 say the admin app. Its
+  roadmap's Portal arc (item 5 on the stack's base, 6 on `main`) now says "the admin app" too.
+- **A-B27 The children of a first top-up (L9).** Adopted: the credit account read (SFP-1a) carries `students` (`id`,
+  `name`): every student for whom the CRM resolves the account's payer now (`students_paid_by`), by name; a top-up child
+  outside them is `mixed_payers`. The empty preview listing children with 0 minutes is declined, as the create would
+  refuse it. **Amended:** L9.
+- **A-B28 Drift on an issued top-up (A3).** Adopted: from SFP-2b the refresh of an issued top-up sets `drift` to false;
+  `sevdesk_amount_differs` takes its place and `accept-sevdesk-amount` clears it; a top-up draft keeps `drift` as any
+  draft. After "Betrag übernehmen" the list item carries neither mark. SFP-2a is released only together with SFP-2b.
+  **Amended:** Q16.
 - **A-B26 A hand-written BuT invoice in the refresh (A3, L11).** Adopted inside SF6-9, so pending M19: the refresh of a
   `manual` invoice compares only sevDesk's net sum with `total_cents`.
 
