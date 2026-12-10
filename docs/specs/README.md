@@ -1,7 +1,8 @@
 # Specs
 
 A spec is the work order for one arc: why it exists, what is decided, and slices an agent can implement without
-asking back. It is also the plan - progress shows only in its checkboxes and its status block. The reference spec
+asking back. It is also the plan - progress shows in its checkboxes and its status block; the work on it runs
+through issues ([workflow](https://github.com/knotum/api/blob/main/docs/process/workflow.md)). The reference spec
 is [`foundation-refactor.md`](foundation-refactor.md); the knotum API's
 [spec pattern](https://github.com/knotum/api/blob/main/docs/specs/README.md) is the same.
 
@@ -71,10 +72,12 @@ A slice:
 
 - A spec's _Rules for implementing agents_ apply in addition to [`AGENTS.md`](../../AGENTS.md); if they contradict
   it, ask.
-- Progress shows only in the checkboxes and the status block: a slice PR ticks its own boxes, and a change of
+- Progress shows in the checkboxes and the status block: a slice PR ticks its own boxes, and a change of
   course gets an **Amended** line or an amended date in the decision table. Moved code gets a status line saying
   what moved where.
-- No tracking issues.
+- A spec's arc belongs to a Feature issue, and its PR says `Part of #<feature>`; once it is merged, each slice
+  gets a Task issue that links the slice and copies nothing
+  ([workflow](https://github.com/knotum/api/blob/main/docs/process/workflow.md)).
 - A task plan for a phase lives versioned in `docs/plans/`, linked from the slice as `_Plan:_` (C8 in
   `foundation-refactor.md`); it replaces tool defaults such as `docs/superpowers/`. Briefs and handoffs never become
   files.
