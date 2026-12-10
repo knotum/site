@@ -1,11 +1,11 @@
 # Spec: Admin app (goal 1: billing and invoices, hosted, login through the site's server)
 
-> Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers (its draft stack, knotum/api #326 to
-> #329). No slice started. Can start now: S1, S2a, S2b, S3, U1 to U4 and S4's generator.
-> Waits for answers: S4's runtime client for Q6, S5 for Q2 and Q7, every billing slice for Q1 (a knotum API release
-> carrying its slices; the latest, 0.6.0, has no `/billing`), L5 for Q8, L6 for Q9 to Q11, L11 for Q12, I4 for Q13,
-> L10 for Q14, the screens' gaps for Q16, G1 for Q2 to Q5. Every screen slice also waits for the `billing.md` slices it
-> names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the API's own maintainer questions (M12 to M25).
+> Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
+> knotum/api #326 to #329). No slice started. Can start now: S1, S2a, S2b, S3, U1 to U4 and S4's generator. Waits for
+> answers: S4's runtime client for Q6, S5 for Q2 and Q7, every billing slice for Q1 (a knotum API release carrying its
+> slices; the latest, 0.6.0, has no `/billing`), L5 for Q8, L6 for Q9 to Q11, L11 for Q12, I4 for Q13, L10 for Q14, the
+> screens' gaps for Q16, G1 for Q2 to Q5 and Q17. Every screen slice also waits for the `billing.md` slices it names
+> (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the API's own maintainer questions (M12 to M28).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 1, decisions of 2026-12-09) and the
 > [mockups](../admin/mockups/README.md) A2, A3, A4 and B4; on the knotum API's [`billing.md`][billing], the BFF
 > contract in [`user-authentication.md`][auth] and [ADR 0001][adr-0001]; on
@@ -208,8 +208,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
   create, send, the PDF, the manual invoice, top-up preview and create, reconcile, refresh, discard, mark-cancelled,
-  `accept-sevdesk-amount` (unless A-B23 says it reads no sevDesk), which call sevDesk
-  (the API's transport waits up to 30 s per call). A timeout on create or send shows "being checked" and re-reads.
+  `accept-sevdesk-amount` (up to three sevDesk reads, then one short write; a failure changes nothing), which call
+  sevDesk (the API's transport waits up to 30 s per call). A timeout on create or send shows "being checked" and
+  re-reads.
 - **Sync:** `pnpm --filter @knotum/api-client sync <tag>` fetches `openapi.json` at that release tag of the public
   API repository, writes `source.json` (`tag`, `sha256`) and regenerates. A branch or SHA is refused.
 - **Drift fails a check:** a freshness test regenerates in memory and compares with `src/schema.ts`;
@@ -219,39 +220,42 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 
 ### A2 Abrechnen
 
-| Region                                | Data (from the API)                                                                                                                                                                                                                                                                               | Actions                                                                                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                           | "Termin eintragen" (A4)                                                                                                                    |
-| Noch nicht bestätigt                  | count (the read's `total`); ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16) | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16)                       |
-| Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                     | row opens the popover; row checkbox (AD-15); "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block |
-| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                         | "Jetzt abrechnen" ends the deferral                                                                                                        |
-| Vorkasse bald aufgebraucht            | family, balance and top-up size (`default_topup_cents`) of each flagged credit account (A-B21); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16)                                                                                              | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                                       |
-| Aside                                 | ready sum and count (the summary); open invoices: count and outstanding sum (`GET /billing/invoices/summary`), the first items of the view `overdue`, a dunning level as their chip (I1, as the mockup)                                                                                           | "Alle erstellen" (one check for every ready block, L8); "Alle Rechnungen" (A3)                                                             |
+| Region                                | Data (from the API)                                                                                                                                                                                                                                                                                       | Actions                                                                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                                   | "Termin eintragen" (A4)                                                                                                                    |
+| Noch nicht bestätigt                  | count (the read's `total`); ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)         | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16)                       |
+| Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                             | row opens the popover; row checkbox (AD-15); "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block |
+| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                                 | "Jetzt abrechnen" ends the deferral                                                                                                        |
+| Vorkasse bald aufgebraucht            | family (`payer_name`), balance (`balance_cents`) and top-up size (`default_topup_cents`) of each account from `GET /billing/prepaid-accounts?low_credit=true`, a mark while `topup_pending` (A-B21); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16) | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                                       |
+| Aside                                 | ready sum and count (the summary); open invoices: count and outstanding sum (`GET /billing/invoices/summary`), the first items of the view `overdue`, a dunning level as their chip (I1, as the mockup)                                                                                                   | "Alle erstellen" (one check for every ready block, L8); "Alle Rechnungen" (A3)                                                             |
 
 - **Marks and states are the API's**, never site rules (`billing.md` "Open lessons per payer", decision AN): BuT is
   route `manual` (blocker `manual_payer`), prepaid is route `prepaid` (`prepaid_payer`), no sevDesk contact is the
-  blocker `no_sevdesk_contact`; each other blocker shows its message. A `blocked` block offers no "Rechnung
-  erstellen"; a BuT or prepaid block gets the actions of Q12 (L11). One payer can have two blocks, one per route; a
-  lesson without a stored payer forms its own block under its student (`payer_missing`). The header's and the
-  aside's numbers are the summary's and leave blocked blocks out.
+  blocker `no_sevdesk_contact`; each other blocker shows its message. A `blocked` block offers no "Rechnung erstellen";
+  a BuT or prepaid block gets the actions of Q12 (L11). One payer can have two blocks, one per route; a lesson without a
+  stored payer forms its own block under its student (`payer_missing`), which cannot be deferred and stays blocked until
+  `resolve-payer` stores the lesson's payer (A-B20); the row's popover offers "Neu ermitteln" for it (Q16). The header's
+  and the aside's numbers are the summary's and leave blocked blocks out.
 - **The cancellation chip** comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
   reads "Absage < 24 h", `no_show` reads "Nicht erschienen".
 - **The check:** the API's preview (`POST /billing/invoices/preview`, SF5-4): positions with their texts and amounts,
-  the total, every blocker (create disabled) and the warning `payer_changed`, which blocks nothing: confirming keeps
-  the stored payer, "Neu ermitteln" calls `POST /billing/lessons/{id}/resolve-payer` and reloads the check.
-  Confirming creates a draft (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
-  (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes:
-  the invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
-  `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus",
-  never shown as created); the refusals `preview_outdated` (the check reloads), `lesson_charged`, `invoice_blocked`
-  and `mixed_payers`; `sevdesk_unavailable` and `sevdesk_refused` from the API's sevDesk reads. After a create, the
-  send's outcomes: sent; created but not sent (`failed`: "Senden" again in A3; `unknown`: "Abgleichen" in A3; a
-  refusal, `invoice_sending_off` or, per the API's M22, `invoice_state` for a draft with drift). Each in its own
-  words.
-- **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own
-  rate (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one
-  `PATCH` with the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens
-  read-only, while a prepaid charge stays editable and follows the change; "Absage eintragen" opens B4.
+  the total, every blocker (create disabled) and the warnings, which block nothing: `payer_changed` (confirming keeps
+  the stored payer, "Neu ermitteln" calls `POST /billing/lessons/{id}/resolve-payer` and reloads the check) and, while
+  sending is on, `no_invoice_recipient` (the draft can be created, but not sent; pending the API's M13). Confirming
+  creates a draft (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
+  (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes: the
+  invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
+  `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus", never
+  shown as created); the refusals `preview_outdated` (the check reloads), `lesson_charged`, `invoice_blocked` and
+  `mixed_payers`; `sevdesk_unavailable` and `sevdesk_refused` from the API's sevDesk reads. After a create, the send's
+  outcomes: sent; created but not sent (`failed`: "Senden" again in A3; `unknown`: "Abgleichen" in A3; a refusal,
+  `invoice_sending_off`, `no_invoice_recipient` per the API's M13 or, per its M22, `invoice_state` for a draft with
+  drift). Each in its own words.
+- **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own rate
+  (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one `PATCH` with
+  the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens read-only,
+  while a prepaid charge stays editable and follows the change; "Absage eintragen" opens B4; a lesson without a stored
+  payer also offers "Neu ermitteln" (`POST /billing/lessons/{id}/resolve-payer`, Q16).
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
@@ -290,17 +294,17 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Filters:** tabs as `NavLink` tabs (`?status=`), each with the API's count, mapped to the API's `view`: "Alle"
   (`all`), "Entwürfe" (`draft`, while any exist), "Offen" (`open`: open, partly paid, overdue), "Überfällig"
   (`overdue`), "Bezahlt" (`paid`), "Storniert" (`cancelled`: cancelled and discarded, the latter with the chip
-  "Verworfen"). No tab for `attention`, which the mockup does not draw: its items appear under "Alle" with their
-  state chip (A-B24). Search `?q=` (number, recipient; the API matches no student). A new filter or search goes to
-  page 1.
+  "Verworfen"). No tab for `attention`, which the mockup does not draw: its items appear under "Alle" with their state
+  chip (A-B24: pending, unknown, needs check, a mark, a draft whose send is open or failed). Search `?q=` (number,
+  recipient; the API matches no student). A new filter or search goes to page 1.
 - **Table:** fixed column widths, ellipsis on the recipient: Status (`display_state`, a dunning level replacing its text
-  from SF6-6, with marks for `drift` and, from SF6-5, `sevdesk_missing`), Nummer (`sevdesk_number`), Datum
-  (`invoice_date`), Empfänger (`payer_name`; "Vorkasse" for `kind` `topup`, "BuT" for `kind` `manual` from SF6-9),
-  Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig (`due_on`), Betrag (`total_cents`); newest first; 50
-  per page with the pager at the bottom (`?seite=n` is `offset=(n-1)*50`, `limit=50`; the pager reads `total`). The
-  number is a link to `?rechnung=<id>`, which opens the detail in the aside (below 1024 px it follows the list); the
-  selected row carries `aria-current="true"`. The list holds the invoices the knotum API created; older ones stay in
-  sevDesk (`billing.md` M18; Q16).
+  from SF6-6, with marks for `drift`, from SF6-5 `sevdesk_missing` and, on an issued top-up from SFP-2b,
+  `sevdesk_amount_differs`), Nummer (`sevdesk_number`), Datum (`invoice_date`), Empfänger (`payer_name`; "Vorkasse" for
+  `kind` `topup`, "BuT" for `kind` `manual` from SF6-9), Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig
+  (`due_on`), Betrag (`total_cents`); newest first; 50 per page with the pager at the bottom (`?seite=n` is
+  `offset=(n-1)*50`, `limit=50`; the pager reads `total`). The number is a link to `?rechnung=<id>`, which opens the
+  detail in the aside (below 1024 px it follows the list); the selected row carries `aria-current="true"`. The list
+  holds the invoices the knotum API created; older ones stay in sevDesk (`billing.md` M18; Q16).
 - **Detail** (`GET /billing/invoices/{id}`): number (none for a draft), date, recipient, state chip (a dunning level
   replaces its text, from SF6-6), amount and due label, part payment (`paid_cents`, `open_cents`), a drift mark,
   positions, the history the API stores (created, sent, paid, overdue since, the dunning level, cancelled or
@@ -314,7 +318,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 | draft                      | "Aktualisieren" (`refresh`); "In sevDesk öffnen"; "Entwurf verworfen" records `discard` once the draft is deleted in sevDesk (from SF6-5 the API reports `sevdesk_missing`); "Senden" while `sending_enabled` and `send_state` is none or `failed` (I4); "Abgleichen" while `send_state` is `pending` or `unknown` |
 | open, overdue, partly paid | "Aktualisieren" (`refresh`); "PDF" (SF6-7); "In sevDesk öffnen"; "Storno eintragen" records `mark-cancelled` once the cancellation exists in sevDesk (Q13)                                                                                                                                                         |
 | needs check                | "Storno eintragen"; "Aktualisieren"; "In sevDesk öffnen"                                                                                                                                                                                                                                                           |
-| top-up, amount changed     | "Betrag übernehmen" (`accept-sevdesk-amount`; the field that marks it is A-B23)                                                                                                                                                                                                                                    |
+| top-up, amount changed     | "Betrag übernehmen" (`accept-sevdesk-amount`, while `sevdesk_amount_differs`, SFP-2b)                                                                                                                                                                                                                              |
 | paid, cancelled            | "PDF" (SF6-7); "In sevDesk öffnen"                                                                                                                                                                                                                                                                                 |
 | pending, unknown           | "Abgleichen" (`reconcile`)                                                                                                                                                                                                                                                                                         |
 | failed, discarded          | none (final; a failed invoice's lessons are open again in A2)                                                                                                                                                                                                                                                      |
@@ -334,14 +338,15 @@ unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or chang
 `content/` holds a message for each code a screen meets: the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
-`party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`); L10
-(`calendar_event_not_assignable`, `calendar_event_already_assigned`, `calendar_alias_already_exists`); the check, A3 and
-the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`, `mixed_payers`, `invoice_state`,
-`invoice_sending_off`, `sevdesk_unavailable`, `sevdesk_refused`); the login (`invalid_grant` and `invalid_scope` share
-the neutral message; `invalid_request` and `validation_error` show it too). The preview's blockers (`lesson_not_open`,
-`lesson_not_ended`, `payer_ambiguous`, `payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer`,
-`subject_without_part`) and its warning `payer_changed` get a message each; the same codes mark the blocks in A2. A code
-without a message shows the generic error and is logged.
+`party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
+`sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
+`calendar_alias_already_exists`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
+`mixed_payers`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
+`sevdesk_refused`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
+`validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
+`payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer`, `subject_without_part`) and its warnings
+`payer_changed` and `no_invoice_recipient` get a message each; the same codes mark the blocks in A2. A code without a
+message shows the generic error and is logged.
 
 ## Requirements
 
@@ -527,12 +532,13 @@ others come with its amendment (knotum/api #326).
 - _Acceptance criteria:_
   - [ ] One create per click; a refusal is shown and nothing claims success.
 
-**L4 - Payer blocks.** _(after S6, U1 and the API's SF5-5 and SF5-6; A-B19 for blocks without a payer)_
+**L4 - Payer blocks.** _(after S6, U1 and the API's SF5-5 and SF5-6)_
 
 - _Technique:_ `modules/billing`: blocks from `GET /billing/billable-payers` (a `Page`, 50 a page; filter `state`),
-  their rows from `GET /billing/billable-lessons` (`payer_id`), each row in the block whose `lesson_ids` hold it (a
-  payer can have one block per route), marks, sums, the header and the aside's ready part
-  from the summary; read-only apart from the popover (L2).
+  their rows from `GET /billing/billable-lessons` with the block's `lesson_ids` as the repeatable `lesson_id` (at most
+  100 a call, `limit` set to their number; A-B19), so a block without a payer and a payer's two blocks read exactly
+  their own rows, marks, sums, the header and the aside's ready part from the summary; read-only apart from the popover
+  (L2).
 - _Check:_ `/abrechnen` against the stub: a family with two children, a self-paying student, a BuT payer, a prepaid
   payer, a payer without a sevDesk contact, a blocked block, a lesson without a payer.
 - _Tests:_ money display.
@@ -563,12 +569,13 @@ answered; the suggestion after the API's SF2-6, its M12)_
   - [ ] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`.
   - [ ] Kind, status, time, channel and billing decision sent are the ones on screen (mutation probe).
 
-**L7 - Defer a block.** _(after L4 and the API's SF5-6; A-B20)_
+**L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 
 - _Technique:_ `PUT`/`DELETE /billing/parties/{party_id}/deferral`: the "Zurückstellen" popover (next lesson, end of
   week, end of month, a date), "Jetzt abrechnen". A choice is offered only when its day is after today, as the API
-  refuses any other (`deferral_not_after_today`); "Nächster Termin" sends the block's `next_lesson_on`. A block
-  without a payer offers no deferral until A-B20 answers.
+  refuses any other (`deferral_not_after_today`); "Nächster Termin" sends the block's `until_next_lesson`, which the API
+  never refuses on the day it was read, and is hidden while it is `null` (A-B20). A block without a payer offers no
+  deferral.
 - _Check:_ defer each way, then "Jetzt abrechnen"; a reload on another device keeps the deferral.
 - _Tests:_ lesson writes (the deferral row).
 - _Acceptance criteria:_
@@ -584,11 +591,14 @@ answered; the suggestion after the API's SF2-6, its M12)_
 - _Acceptance criteria:_
   - [ ] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named.
 
-**L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b, A-B21 and A-B22; hours after its SFP-2c,
-M20)_
+**L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; hours after its SFP-2c, M20; the top-up's
+upper bound after its M28)_
 
-- _Technique:_ the "Vorkasse bald aufgebraucht" card from the flagged credit accounts (A-B21); the top-up through the
-  same check as L5 (`POST /billing/prepaid-accounts/{id}/topups/preview`, then the create).
+- _Technique:_ the "Vorkasse bald aufgebraucht" card from `GET /billing/prepaid-accounts?low_credit=true` (A-B21); the
+  top-up through the same check as L5: `POST /billing/prepaid-accounts/{id}/topups/preview` without positions proposes
+  the last top-up's positions (per child and subject, whole hours as `minutes`; A-B22), the check shows them with the
+  total, and the create sends them. Before a family's first top-up there is nothing to propose: the check then asks for
+  hours per child and subject (Q16).
 - _Check:_ against the stub: one family under the hint, one with a top-up pending, a top-up draft.
 - _Tests:_ money display, create invoice.
 - _Acceptance criteria:_
@@ -605,15 +615,15 @@ M20)_
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer.
 
-**L11 - Manual and prepaid blocks.** _(after L4; Q12 answered; the API's SFP-1b and A-B21 for prepaid, its SF6-9
-(M19) for BuT)_
+**L11 - Manual and prepaid blocks.** _(after L4; Q12 answered; the API's SFP-1b and the block's `prepaid_account_id`
+(SF5-6 or SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 
 - _Technique:_ per Q12: "Manuell abgerechnet" on a BuT block records the hand-written invoice by its sevDesk number
   (`POST /billing/invoices/manual` with the block's lesson ids); "Mit Vorkasse verrechnen" on a prepaid block calls
-  `POST /billing/prepaid-accounts/{id}/settle` (the account from A-B21), which charges every open lesson in the
-  account's window and may leave a negative balance.
-- _Check:_ against the stub: a BuT block, a wrong sevDesk number, a prepaid block with enough and with too little
-  credit.
+  `POST /billing/prepaid-accounts/{id}/settle` (the block's `prepaid_account_id`), which charges every open lesson in
+  the account's window and may leave a negative balance.
+- _Check:_ against the stub: a BuT block, a sevDesk number the API refuses (`sevdesk_invoice_not_recordable`), a prepaid
+  block with enough and with too little credit.
 - _Tests:_ recordings (the manual invoice sends exactly the shown lessons; settle sends the account only).
 - _Acceptance criteria:_
   - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site.
@@ -642,7 +652,7 @@ SF6-7)_
 - _Acceptance criteria:_
   - [ ] A draft shows no number; the PDF route checks the session itself.
 
-**I3 - Recordings.** _(after I2 and the API's SF6-2; "Betrag übernehmen" after SFP-2b and A-B23)_
+**I3 - Recordings.** _(after I2 and the API's SF6-2; "Betrag übernehmen" after SFP-2b)_
 
 - _Technique:_ "Aktualisieren", "Entwurf verworfen", "Storno eintragen", "Abgleichen" (an invoice in `pending` or
   `unknown`; its answer shows the candidates the API reports) and
@@ -652,12 +662,12 @@ SF6-7)_
 - _Acceptance criteria:_
   - [ ] A refused recording changes nothing on screen.
 
-**I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M22; Q13 answered)_
+**I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22; Q13 answered)_
 
 - _Technique:_ "Senden" on a draft in A3 and the send after a create in the check (L5, L8), both only while the API
   reports `sending_enabled`; "Abgleichen" on a draft whose send is `pending` or `unknown` (reconcile, from SF6-8);
-  `invoice_sending_off` and, per the API's M22, a refusal for drift (`invoice_state`) are shown. Resend and reminder
-  stay in sevDesk (Q13).
+  `invoice_sending_off`, `no_invoice_recipient` (per the API's M13) and, per its M22, a refusal for drift
+  (`invoice_state`) are shown. Resend and reminder stay in sevDesk (Q13).
 - _Check:_ against the stub, with sending on and off: a draft sent, a failed send sent again, a pending send
   reconciled.
 - _Tests:_ create invoice (the send), recordings.
@@ -666,7 +676,7 @@ SF6-7)_
 
 ### Phase G - Go-live
 
-**G1 - Hosting.** _(after S3, S5 and S6; Q1 to Q5 answered; the API's A-U3 and A-U5 released)_
+**G1 - Hosting.** _(after S3, S5 and S6; Q1 to Q5 and Q17 answered; the API's A-U3 and A-U5 released)_
 
 - _Technique:_ `release.yml` gains an `image-admin` job calling `build.yml` with `app: admin` (image per Q5), and the
   deploy waits for both; the admin's service in `compose.yml` carries `# x-release-please-version` (the file is in
@@ -720,13 +730,13 @@ S1;  S2a -> S2b -> S3;  S4 (generator now, runtime after Q6);  U1 -> U2 -> U3 ->
 S2b + S4 + Q2 + Q7 -> S5;  S5 + U3 -> S6
 API slices ship in releases (Q1):
 S6 + U2 + API SF2-4, SF2-5 (+ SF4-5) -> L1;  S6 + U2 + API SF2-4, SF5-5 -> L3;  S6 + API SF4-3 + Q14 -> L10
-S6 + U1 + API SF5-5, SF5-6 (+ A-B19) -> L4 -> L2;  L4 + U2 + API SF5-4, SF6-1 + Q8 -> L5 -> L8
-L5 + API SFP-1a..SFP-2b, A-B21, A-B22 (+ SFP-2c, M20) -> L9
-L1 + L2 + API SF2-5 (+ SF2-6, M12) + Q9-Q11 -> L6;  L4 + API SF5-6 (+ A-B20) -> L7
-L4 + Q12 + API SFP-1b, A-B21 (+ SF6-9, M19) -> L11
-S6 + U1 + U3 + U4 + API SF6-3, SF6-4 -> I1 -> I2 (SFP-1c, SF6-6, SF6-7) -> I3 (API SF6-2; SFP-2b, A-B23)
-  -> I4 (+ L5; API SF6-8, M22; Q13)
-S3 + S5 + S6 + Q1-Q5 + API A-U3, A-U5 -> G1;  G1 + all flows + API SF2-4, SF4-4, SF4-5, CW-1 -> G2
+S6 + U1 + API SF5-5, SF5-6 -> L4 -> L2;  L4 + U2 + API SF5-4, SF6-1 + Q8 -> L5 -> L8
+L5 + API SFP-1a..SFP-2b (+ SFP-2c, M20; M28) -> L9
+L1 + L2 + API SF2-5 (+ SF2-6, M12) + Q9-Q11 -> L6;  L4 + API SF5-6 -> L7
+L4 + Q12 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11
+S6 + U1 + U3 + U4 + API SF6-3, SF6-4 -> I1 -> I2 (SFP-1c, SF6-6, SF6-7) -> I3 (API SF6-2; SFP-2b)
+  -> I4 (+ L5; API SF6-8, M13, M22; Q13)
+S3 + S5 + S6 + Q1-Q5, Q17 + API A-U3, A-U5 -> G1;  G1 + all flows + API SF2-4, SF4-4, SF4-5, CW-1 -> G2
 ```
 
 Shared files: `AGENTS.md` (S1, S2a, S2b, S4), the Vitest projects and `turbo.json` (S1, S4, S5), `ci.yml` and
@@ -755,13 +765,13 @@ API release that ships its operation.
    from the environment, so a deploy keeps the session. Reason: no new service, no database in Next, tokens stay on
    the server; a login a day costs less than a store to run. Lifetime: 24 hours idle, at most the API's refresh
    lifetime.
-3. **Second factor and lockout (G1).** The API locks a password login per account after 5 failures for up to 15
-   minutes and accepts that anyone who knows the address can keep an account locked; the Impressum publishes the
-   provider's e-mail. Proposal: the admin account logs in with an address published nowhere; goal 1 goes live with
-   password, per-IP throttle and the API's lockout; the API adds TOTP for the admin role (its P2) before sending goes
-   live (AD-04). The API's M25 proposes the same gate: sending is turned on only after the second factor is answered;
-   MFA itself is still P2 in `user-authentication.md`. Reason: the admin is public and shows every family's data and
-   money.
+3. **Second factor and lockout (G1).** The API locks a password login per account after 5 failures for up to 15 minutes
+   and accepts that anyone who knows the address can keep an account locked; the Impressum publishes the provider's
+   e-mail. Proposal: the admin account logs in with an address published nowhere; goal 1 goes live with password, per-IP
+   throttle and the API's lockout; the API adds TOTP for the admin role (its P2) before sending goes live (AD-04). The
+   API's M25 proposes the same gate: sending is turned on only after the second factor is answered; MFA itself is still
+   P2 in `user-authentication.md`. The API's session leaves A-U7 (the lockout of accounts with a stored role) to this
+   question. Reason: the admin is public and shows every family's data and money.
 4. **Host (G1).** Proposal: a subdomain next to the website's and the API's, behind Cloudflare with authenticated
    origin pulls like the others; the maintainer names it and sets up the Dokploy application. Reason: AD-07.
 5. **Image and release (S3, G1).** Proposal: one release for both apps (one version, one tag, one changelog); a
@@ -819,22 +829,30 @@ API release that ships its operation.
 16. **What goal 1 leaves out of the mockups, and adds (A2, A3).** The API's answers leave out: the date a credit lasts
     until (its P2) and hours of credit until its M20; invoices from before the cut-over in A3 (its M18: they stay in
     sevDesk); a contact line in A3's detail; history entries beyond what it stores (no reminders before SF6-6, no
-    "replaced by" number, no payment channel such as "PayPal" and no day of a part payment); the hours of any top-up
-    but the current one in A3's detail, and the top-up size in hours on A2's "Neue Vorkasse-Rechnung" button (the API
-    holds it in cents). This spec adds what the mockups do not draw: "Abgesagt" on a not-confirmed row the import
-    made from the calendar, with the same actions as any other (the one click, "Ausgefallen", "Gehalten"); a mark for
-    a vanished or changed appointment there; discarded drafts under "Storniert", as the API's view holds them; "BuT" for
-    a hand-written invoice (kind `manual`, L11). Proposal: accept all of it for goal 1. Reason: AD-06 makes the mockups
-    binding, so each gap and addition is the maintainer's to accept.
+    "replaced by" number, no payment channel such as "PayPal" and no day of a part payment); the hours of any top-up but
+    the current one in A3's detail, and the top-up size in hours on A2's "Neue Vorkasse-Rechnung" button (the API holds
+    it in cents). This spec adds what the mockups do not draw: "Abgesagt" on a not-confirmed row the import made from
+    the calendar, with the same actions as any other (the one click, "Ausgefallen", "Gehalten"); a mark for a vanished
+    or changed appointment there; discarded drafts under "Storniert", as the API's view holds them; "BuT" for a
+    hand-written invoice (kind `manual`, L11); hours per child and subject in the check of a family's first top-up,
+    which has no earlier top-up to propose (L9); "Neu ermitteln" in the popover of a lesson without a stored payer
+    (`resolve-payer`), the only way such a block leaves "blocked" (A-B20). Proposal: accept all of it for goal 1.
+    Reason: AD-06 makes the mockups binding, so each gap and addition is the maintainer's to accept.
+17. **The API's contract once the admin is live (G1).** The admin vendors `openapi.json` from release tags, and a
+    renamed or removed operation or field breaks it at the next sync. The API's session leaves A-U6 to this question.
+    Proposal: from the admin's first production release, such a change in the knotum API needs `!` in its PR title and a
+    knotum Site PR in the same release window; `openapi.json` may become a release asset. Reason: the rule lives in the
+    API's `AGENTS.md` and `release-flow.md`, which only the maintainer changes for both repositories.
 
 ### For the knotum API
 
 Asked of the knotum API's session on 2026-12-09; its answers arrived on 2026-12-10 in its draft stack: the `billing.md`
-amendment (knotum/api #326, table "knotum Site's asks"), `calendar-week.md` (#327) and `calendar-series.md` (#328)
-for goals 2 and 3, and `registration.md` (#329) for the registration form. `user-authentication.md` is unchanged:
-A-U4 is answered through `billing.md`'s M25, the other A-U asks got no answer. The body of this spec follows the
-answers, with an **Amended** line where one differs from the ask. Asks marked **open** are still to answer; A-B19 to
-A-B26 are new.
+amendment (knotum/api #326, table "knotum Site's asks"), `calendar-week.md` (#327) and `calendar-series.md` (#328) for
+goals 2 and 3, and `registration.md` (#329) for the registration form. The follow-up asks A-B19 to A-B25 and a third
+round (A-B26, the rest of A-B9 and the registration form's A-R12) were answered the same day (#326 at 821a3aa).
+`user-authentication.md` is unchanged: A-U4 is answered through `billing.md`'s M25; A-U3 and A-U5 are the API session's
+maintainer points before goal 1's release; A-U2, A-U6 and A-U7 it leaves to this spec. The body of this spec follows the
+answers, with an **Amended** line where one differs from the ask.
 
 `billing.md` (knotum/api #326):
 
@@ -857,11 +875,16 @@ A-B26 are new.
 - **A-B7 Billable subjects (L3).** Adopted: `GET /subjects` (SF5-5).
 - **A-B8 Deferral (L7).** Adopted with changes: `PUT`/`DELETE /parties/{party_id}/deferral` (SF5-6); `until` must be
   after today. **Amended:** L7.
-- **A-B9 BuT lessons (L11).** Pending the API's M19: `POST /invoices/manual` by sevDesk number (SF6-9, P1).
-  **Amended:** L11, Q12. **Open:** the code of its refusal (a number that is not one invoice of the payer's contact).
+- **A-B9 BuT lessons (L11).** Pending the API's M19: `POST /invoices/manual` by sevDesk number (SF6-9, P1). **Amended:**
+  L11, Q12. Its refusal (pending M19): `422 sevdesk_invoice_not_recordable` for a number that is not one issued invoice
+  of the payer's linked contact, is already recorded, or whose net sum differs from the lessons' charges. **Amended:**
+  L11, _Error codes_.
 - **A-B10 Sending (AD-04, I4).** Adopted with changes: `POST /invoices/{id}/send` behind `BILLING__SEND_INVOICES`,
   readable as `sending_enabled` on the invoice summary (SF6-8, pending SP-SD2, M13 and M22; turning it on waits for
-  M25); resend and reminder stay in sevDesk (M15, M16), Storno is M14. **Amended:** AD-04, I4, Q13.
+  M25); resend and reminder stay in sevDesk (M15, M16), Storno is M14. **Amended:** AD-04, I4, Q13. From the
+  registration form's A-R12, M13 (pending) names the recipient: the payer's one e-mail labelled `invoices`, else its
+  only e-mail; without one a send is `409 no_invoice_recipient`, and while sending is on the preview warns with that
+  code. **Amended:** the check, I4, _Error codes_.
 - **A-B11 Invoice list (I1).** Adopted with changes: the fields asked plus `needs_check` and `sevdesk_missing`; a
   `view` filter, `q` without students; newest first, no urgency sort (the views `overdue` and `attention` hold the
   urgent ones); a summary (SF6-3, SF6-4). **Amended:** A3's tabs and search, the A2 box.
@@ -878,33 +901,32 @@ A-B26 are new.
 - **A-B17 Pointers.** Adopted: `billing.md` names this spec and rewrites the hosting non-goal (knotum Site hosts the
   admin). See A-B25.
 - **A-B18 Names (L1, L4).** Adopted: `payer_name` and `student_name` in the billing reads (decision AI).
-- **A-B19 Rows of a block without a payer (L4).** **Open.** A `payer_missing` block has `lesson_ids` but no payer,
-  and `GET /billable-lessons` filters by `payer_id` only. Proposal: a repeatable `lesson_id` filter (up to 100).
-  Reason: one read per block, not one per lesson.
-- **A-B20 Deferral edge cases (L7).** **Open.** A `payer_missing` block has no party to defer, and a `next_lesson_on`
-  of today cannot be sent as `until`. Proposal: say that such a block cannot be deferred, and what "until the next
-  appointment" sends when the next lesson is today. Reason: the admin must not invent a rule.
-- **A-B21 Credit accounts for the admin (L9, L11).** **Open.** The route map gives `GET /prepaid-accounts` and its
-  detail as "balance and flags". Proposal: name the fields (balance, the low-credit flag, top-up pending, `payer_id`,
-  `payer_name`, `default_topup_cents`) and the filters (`payer_id`, the low-credit flag), and add `prepaid_account_id`
-  to a block on route `prepaid`. Reason: L9 lists flagged accounts only, and settle takes an account id.
-- **A-B22 Top-up preview in hours (L9).** **Open.** Proposal: confirm that
-  `POST /prepaid-accounts/{id}/topups/preview` takes positions as a quantity per child and subject (one unit is 60
-  minutes). Reason: the admin must not convert money into hours.
-- **A-B23 A top-up whose sevDesk amount changed (I3).** **Open.** Proposal: name the invoice item's field that marks it
-  (`drift` on kind `topup`, or a flag of its own), and say whether `accept-sevdesk-amount` reads sevDesk again.
-  Reason: A3 offers "Betrag übernehmen" only then, and the timeout follows from the read.
-- **A-B24 The `attention` view (A2, A3).** **Open.** It holds final `failed` invoices, which stay there with nothing
-  to do, but not a draft whose send is `pending`, `unknown` or `failed`. Proposal: `pending`, `unknown`,
-  `needs_check`, `drift`, `sevdesk_missing`, or a `send_state` of `pending`, `unknown` or `failed`. Reason: a later
-  "Prüfen" tab or box must hold exactly what needs a person, with the API's count.
-- **A-B25 Wording.** **Open.** `PROJECT.md`'s word list still defines "Draft" as "Sending stays a human step in
-  sevDesk", against decision B as amended, and the rows M6 and M11 and roadmap item 5 ("its first area is the admin
-  helper for billing") still say "helper". Proposal: amend the "Draft" line in the same stack.
-- **A-B26 A hand-written BuT invoice in the refresh (A3, L11).** **Open.** An invoice of kind `manual` stores one
-  charge per lesson, while sevDesk holds the aggregated position, and the refresh sets `drift` when positions or the
-  sum differ. Proposal: the refresh compares only the sum of a `manual` invoice. Reason: otherwise every BuT invoice
-  shows a drift mark in A3.
+- **A-B19 Rows of a block without a payer (L4).** Adopted: `GET /billable-lessons` takes a repeatable `lesson_id` (at
+  most 100; more is a `422` of the request model), with `limit` set to the number of ids (SF5-5). **Amended:** L4.
+- **A-B20 Deferral edge cases (L7).** Adapted: a block without a payer cannot be deferred; it stays `blocked` until
+  `resolve-payer` stores its payer. A block carries `until_next_lesson` (the next lesson's Berlin day, at the earliest
+  tomorrow; `null` without a next lesson or a payer), which a `PUT` on the day it was read never refuses (SF5-6).
+  **Amended:** A2, L7.
+- **A-B21 Credit accounts for the admin (L9, L11).** Adopted: `GET /prepaid-accounts` (a `Page`, newest `opened_on`
+  first) and its detail with `id`, `payer_id`, `payer_name`, `opened_on`, `closed_on`, `default_topup_cents`, `note`,
+  `balance_cents` (SFP-1a), `topup_pending` and `low_credit` (SFP-2b); filters `payer_id` and `low_credit`;
+  `prepaid_account_id` on a `prepaid` block (SF5-6 or SFP-1a, whichever lands second). **Amended:** A2, L9, L11.
+- **A-B22 Top-up preview in hours (L9).** Adapted: `positions` per child and subject with `minutes` in whole hours
+  (`subject` a label of `GET /subjects`; the same pair twice is a `422`); without positions the preview proposes the
+  last top-up's at today's rates, and none with a total of 0 before the first; the create always needs positions;
+  `topup_amount_out_of_range` below 1 cent or off the hour, an upper bound pending its M28 (SFP-2a). **Amended:** L9,
+  Q16.
+- **A-B23 A top-up whose sevDesk amount changed (I3).** Adopted: `sevdesk_amount_differs` on the invoice item and detail
+  (SFP-2b); `accept-sevdesk-amount` reads sevDesk first (up to three requests, 30 s each), then writes in one short
+  transaction; a failure is `502 sevdesk_unavailable` or `sevdesk_refused` with nothing changed, never unknown.
+  **Amended:** the timeouts, A3, I3.
+- **A-B24 The `attention` view (A2, A3).** Adopted: `pending`, `unknown`, `needs_check`; `drift` or `sevdesk_missing` on
+  a `created` or `issued` invoice; a draft whose `send_state` is `pending`, `unknown` or `failed`; from SFP-2b an issued
+  top-up with `sevdesk_amount_differs`; a final `failed` only under `all`. **Amended:** A3.
+- **A-B25 Wording.** Adopted: `PROJECT.md`'s "Draft" now says that the maintainer sends it in sevDesk while sending is
+  off and the knotum API sends it on request once the maintainer turns sending on; M6 and M11 say the admin app.
+- **A-B26 A hand-written BuT invoice in the refresh (A3, L11).** Adopted inside SF6-9, so pending M19: the refresh of a
+  `manual` invoice compares only sevDesk's net sum with `total_cents`.
 
 `calendar-week.md` (#327) and `calendar-series.md` (#328): goal 1 uses none of their routes; CW-1 adds the reason
 `tentative` to billing's calendar events (L10, G2).
@@ -913,18 +935,19 @@ A-B26 are new.
 
 - **A-U1** needs no change: confidential clients with these grants and secrets with `expires_at` exist on `main`; G1
   sets them up.
-- **A-U2 Session lifetime per client.** Not answered; the 30-day refresh token stays, which goal 1 accepts (the admin
-  ends idle sessions itself).
-- **A-U3 Own sessions and password (P1-2, api#158).** **Open**, in no slice of the stack. Proposal: a slice before
-  goal 1's release, so the admin never needs `auth:users:manage`. Reason: G1 waits for it.
+- **A-U2 Session lifetime per client.** Left to this spec: the 30-day refresh token stays, which goal 1 accepts (the
+  admin ends idle sessions itself).
+- **A-U3 Own sessions and password (P1-2, api#158).** **Open**, in no slice of the stack; a maintainer point of the
+  API's session before goal 1's release. Proposal: a slice before goal 1's release, so the admin never needs
+  `auth:users:manage`. Reason: G1 waits for it.
 - **A-U4 Second factor.** The API's M25 gates turning sending on until this is answered (Q3); MFA stays its P2.
-- **A-U5 `Cache-Control: no-store` on token responses (api#163).** **Open**, in no slice of the stack. Proposal: a
-  slice before goal 1's release.
-- **A-U6 The contract once the admin is live** (the API's `AGENTS.md` and `release-flow.md`). **Open.** Proposal: from
-  the admin's first production release, a renamed or removed operation or field needs `!` and a site PR in the same
-  release window; optionally `openapi.json` as a release asset.
-- **A-U7 Lockout of role accounts.** **Open.** Proposal: revisit the accepted trade-off (anyone who knows the address
-  can keep an account locked) for accounts with a stored role, now that the admin is public.
+- **A-U5 `Cache-Control: no-store` on token responses (api#163).** **Open**, in no slice of the stack; a maintainer
+  point of the API's session before goal 1's release. Proposal: a slice before goal 1's release.
+- **A-U6 The contract once the admin is live** (the API's `AGENTS.md` and `release-flow.md`). Left to this spec, now
+  Q17. Proposal: from the admin's first production release, a renamed or removed operation or field needs `!` and a site
+  PR in the same release window; optionally `openapi.json` as a release asset.
+- **A-U7 Lockout of role accounts.** Left to this spec, now part of Q3. Proposal: revisit the accepted trade-off (anyone
+  who knows the address can keep an account locked) for accounts with a stored role, now that the admin is public.
 
 ## Rules for implementing agents
 
