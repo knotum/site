@@ -5,10 +5,10 @@
 > start now: F1. Waits for answers: K1 for Q1, Q7 and Q10; F2 for the admin app's U2; R1 for Q1 to Q3 and Q8; R2 for Q5,
 > Q6 and Q11; R3 for Q9; R4 for Q3, Q4, Q7 and Q12. Phase R also waits for the knotum API: R2 and R3 for its RG-4
 > (lookup and submit), R3 also for its RG-13 (the required consents; RG-4b and RG-4c add the answers back and the answer
-> to a lost first submit), R4 for its RG-6 (the takeover) and its own questions Q4, Q13 and Q14, before which no client
-> gets `registration:submit`; RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R also
-> waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates
-> registrations and sends their links (next step after this spec).
+> to a lost first submit), R4 for its RG-6 (the takeover) and its own questions Q4, Q13 and Q14 (and Q3 if its
+> alternative is chosen), before which no client gets `registration:submit`; RG-1 to RG-4 start before the roadmap's
+> goal 3 only with a yes to its Q12. Phase R also waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the
+> admin's goal-4 amendment, which creates registrations and sends their links (next step after this spec).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 4, "knotum Site - forms" and "Modular"), the D1
 > mockup `F-Anmeldungen.dc.html` (the answers the maintainer reads) and A1's first-meeting card, the booking's field
 > definition (`apps/marketing/src/modules/booking/model/`), [`documents.md`](documents.md) E-15 for legal-text
@@ -176,14 +176,14 @@ leaves the field empty.
 | Section    | Key                                            | Kind                                                                        | Required | Shown when                      | Target                                                              |
 | ---------- | ---------------------------------------------- | --------------------------------------------------------------------------- | -------- | ------------------------------- | ------------------------------------------------------------------- |
 | Anmeldung  | `registrant`                                   | radio: "für mein Kind", "für mich" (Q2), no default                         | yes      | always                          | `registration.registrant` (`guardian`, `student`)                   |
-| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                              | yes      | `registrant` is "für mich"      | `null`                                                              |
+| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                              | yes      | `registrant` is "für mich"      | `null` unless Q2 is answered yes                                    |
 | Schüler:in | `studentFirstName`, `studentLastName`          | text                                                                        | yes      | always; prefilled               | `student.firstname`, `student.lastname`                             |
 | Schüler:in | `grade`                                        | select: 1 to 13, "Ausbildung", "Studium", "Sonstiges"                       | yes      | always; prefilled               | `student.grade` (answers only until goal 5)                         |
 | Schüler:in | `schoolType`                                   | select: the school types of Q8                                              | yes      | `grade` is 1 to 13              | `student.school_type` (answers only until goal 5)                   |
 | Schüler:in | `subjects`                                     | chips, several, at most 10; labels the site's titles, values the CRM's (Q1) | yes      | always; prefilled               | `student.subjects` (titles, A-R8)                                   |
 | Kontakt    | `contactFirstName`, `contactLastName`          | text                                                                        | yes      | `registrant` is "für mein Kind" | `contact.firstname`, `contact.lastname`                             |
 | Kontakt    | `contactRelation`                              | radio: "Mutter", "Vater", "anderer Erziehungsberechtigter"                  | yes      | `registrant` is "für mein Kind" | `contact.relation` (`mother`, `father`, `other`)                    |
-| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                    | yes      | `registrant` is "für mein Kind" | `null`                                                              |
+| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                    | yes      | `registrant` is "für mein Kind" | `null` unless Q2 is answered yes                                    |
 | Kontakt    | `phone`                                        | tel                                                                         | yes      | always; prefilled               | `contact.phone`                                                     |
 | Kontakt    | `whatsapp`                                     | checkbox: "per WhatsApp erreichbar"                                         | no       | always                          | `contact.whatsapp` (sets the phone's label)                         |
 | Kontakt    | `email`                                        | email                                                                       | yes      | always; prefilled               | `contact.email`                                                     |
@@ -207,18 +207,18 @@ blockers `registrant_missing` and `meeting_tool_missing` clear only by a resubmi
 
 ### The link and its states
 
-| Request                                       | The site does                                                                                                                                                                                                                                                                                                                                                                                | The family sees                                                                                                                                |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /anmeldung/<token>`                      | RF-10: shape check, lookup limiter, lookup, cookie for `200` or `409 registration_closed` (none for `409 registration_submitted`), `303`                                                                                                                                                                                                                                                     | -                                                                                                                                              |
-| `GET /anmeldung/<a>/<b>`, malformed token     | `303` to `/anmeldung?link=ungueltig`, no lookup, no cookie                                                                                                                                                                                                                                                                                                                                   | -                                                                                                                                              |
-| `GET /anmeldung`, no cookie                   | nothing; with `?link=ungueltig`, `?link=eingegangen` or `?link=fehler` the matching text; with `?link=ok` but no cookie: "your browser blocks cookies"                                                                                                                                                                                                                                       | "open the link from your newest message again"; for `eingegangen` "received; for changes, write to me"; for `fehler` "not available right now" |
-| `GET /anmeldung`, cookie                      | looks the token up (lookup limiter first)                                                                                                                                                                                                                                                                                                                                                    | per the API's answer:                                                                                                                          |
-| - `200`, `open`                               | renders the form with the prefill                                                                                                                                                                                                                                                                                                                                                            | the form                                                                                                                                       |
-| - `200`, `submitted`                          | the submitting browser's rotated token: renders the form, with the answers only from the API's RG-4b (its Q7), until then with the prefill, so a change is typed in full; a new link issued after the submit (_Hand-off_): the form with the prefill, or, while the current consents are older than `documentVersions`, only the consent section, sent as a consents-only submit (A-R11, Q3) | "received" and the form, or "please confirm the changed terms" with the consents                                                               |
-| - a link token another browser submitted with | nothing more: a `404` until the API's RG-4c (its Q8), then `409 registration_submitted`                                                                                                                                                                                                                                                                                                      | until RG-4c as an unknown link; then "received; for changes, write to me"                                                                      |
-| - `409 registration_closed`                   | nothing more                                                                                                                                                                                                                                                                                                                                                                                 | "already taken over or closed", the contact route                                                                                              |
-| - `404`: unknown, replaced or expired         | nothing more; the dead cookie stays harmless (a page cannot delete it; the next exchange overwrites it)                                                                                                                                                                                                                                                                                      | "this link no longer works (expired or replaced): open the newest message, or write to me for a new link"                                      |
-| - API down, not configured, limit reached     | nothing                                                                                                                                                                                                                                                                                                                                                                                      | "not available right now", try later                                                                                                           |
+| Request                                       | The site does                                                                                                                                                                                                                                                                                                                                                                                                | The family sees                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /anmeldung/<token>`                      | RF-10: shape check, lookup limiter, lookup, cookie for `200` or `409 registration_closed` (none for `409 registration_submitted`), `303`                                                                                                                                                                                                                                                                     | -                                                                                                                                              |
+| `GET /anmeldung/<a>/<b>`, malformed token     | `303` to `/anmeldung?link=ungueltig`, no lookup, no cookie                                                                                                                                                                                                                                                                                                                                                   | -                                                                                                                                              |
+| `GET /anmeldung`, no cookie                   | nothing; with `?link=ungueltig`, `?link=eingegangen` or `?link=fehler` the matching text; with `?link=ok` but no cookie: "your browser blocks cookies"                                                                                                                                                                                                                                                       | "open the link from your newest message again"; for `eingegangen` "received; for changes, write to me"; for `fehler` "not available right now" |
+| `GET /anmeldung`, cookie                      | looks the token up (lookup limiter first)                                                                                                                                                                                                                                                                                                                                                                    | per the API's answer:                                                                                                                          |
+| - `200`, `open`                               | renders the form with the prefill                                                                                                                                                                                                                                                                                                                                                                            | the form                                                                                                                                       |
+| - `200`, `submitted`                          | while the version of the current `accepted agb` or `acknowledged widerruf` differs from `documentVersions`, whatever the token (the lookup does not tell a rotated token from a new link): only the consent section, sent as a consents-only submit (A-R11, Q3); otherwise the form, with the answers for a rotated token from the API's RG-4b (its Q7), else with the prefill, so a change is typed in full | "received" and the form, or "please confirm the changed terms" with the consents                                                               |
+| - a link token another browser submitted with | nothing more: a `404` until the API's RG-4c (its Q8), then `409 registration_submitted`                                                                                                                                                                                                                                                                                                                      | until RG-4c as an unknown link; then "received; for changes, write to me"                                                                      |
+| - `409 registration_closed`                   | nothing more                                                                                                                                                                                                                                                                                                                                                                                                 | "already taken over or closed", the contact route                                                                                              |
+| - `404`: unknown, replaced or expired         | nothing more; the dead cookie stays harmless (a page cannot delete it; the next exchange overwrites it)                                                                                                                                                                                                                                                                                                      | "this link no longer works (expired or replaced): open the newest message, or write to me for a new link"                                      |
+| - API down, not configured, limit reached     | nothing                                                                                                                                                                                                                                                                                                                                                                                                      | "not available right now", try later                                                                                                           |
 
 Answers the API returns (`{key, value}`, from RG-4b) are mapped onto the current definition by key; a key it no longer
 has is dropped, and, as with the prefill, a value outside the field's current options leaves the field empty.
@@ -228,8 +228,9 @@ has is dropped, and, as with the prefill, a value outside the field's current op
 `submitRegistration` runs, in this order: the submit limiter per client key; `readRegistrationToken()` (none:
 `no_session`, with the no-cookie text and the values kept); validation against the definition (the same schema as the
 client); the consent versions (RF-09, mismatch: `stale_documents`); building the snapshot; one
-`POST /api/v1/registrations/submit`. With only the consent section shown, validation and the snapshot are skipped and
-the request carries `consents` alone (a consents-only submit, A-R11); the stored answers stay. Outcomes:
+`POST /api/v1/registrations/submit`. With only the consent section shown, the definition's check runs on that section
+alone, the snapshot is skipped, and the request carries `consents` alone, at least one, with no `answers`, `form_id` or
+`form_version` (a consents-only submit, A-R11); the stored answers stay. Outcomes:
 
 - `submitted`; the action replaces the cookie when the answer carries `rotated` (a link token's first submit, Q5).
 - `validation`: the definition's check, a request-model `422` whose `errors[].loc` is
@@ -252,16 +253,18 @@ What the admin's goal-4 amendment builds on: the snapshot (RF-06), the consent r
 it:
 
 - D1 shows the current consent per pair of kind and document (the read's `current`) and keeps the history.
-- Before takeover the admin compares the current `agb` and `widerruf` consents with `documentVersions`. On a mismatch it
-  does not take over but issues a new link (`POST /api/v1/registrations/{id}/link`, which ends the old one and the
-  submitting browser's rotated token), and the family confirms again with a consents-only submit (the knotum API's
-  decision M); the registration stays `submitted`. After takeover nothing reopens (Q3).
+- Before takeover the admin compares the current `accepted agb` and `acknowledged widerruf` with `documentVersions`, as
+  the form does. On a mismatch it does not take over but issues a new link (`POST /api/v1/registrations/{id}/link`,
+  which ends the old one and the submitting browser's rotated token), and the family confirms again with a consents-only
+  submit (the knotum API's decision M); the registration stays `submitted`. After takeover nothing reopens (Q3).
 - After the takeover the admin records that the contract confirmation of Q4 was sent:
   `POST /api/v1/registrations/{registration_id}/confirmation` with the channel and an optional `sent_at` (the knotum
   API's decision DD; whether the record is evidence enough is its Q15).
 - A takeover onto a reused payer that holds the invoice e-mail under another label, or another e-mail labelled
-  `invoices`, is refused with `invoice_email_conflict` (the API's decision EE); the maintainer settles the label in the
-  CRM.
+  `invoices`, is refused with `422 registration_not_takeable` naming the request code `invoice_email_conflict` (the
+  API's decision EE); the maintainer settles the label in the CRM. A reused payer that gains a second, unlabelled e-mail
+  from `contact.email` has no invoice recipient under billing's proposed M13 until the maintainer labels one `invoices`;
+  while sending is on, billing's preview warns `no_invoice_recipient`.
 - D1 or A1 creates the registration (`POST /api/v1/registrations` with its `channel`, `whatsapp`, `email` or
   `other`, the optional `first_meeting_on`, which D1 shows as "Kennenlernen am", and the student's first and last name
   in the prefill); the admin builds `/anmeldung/<token>` from the token the create answers once. A lost link is a new
@@ -379,8 +382,8 @@ and Q11 answered)_
         rotation each fails a test.
   - [ ] Success shows only after the API's answer; every other outcome is a visible message.
 
-**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6 and its answers to its Q4, Q13 and Q14;
-Q3, Q4, Q7 and Q12 answered)_
+**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6 and its answers to its Q4, Q13 and Q14 (and
+Q3 if its alternative is chosen); Q3, Q4, Q7 and Q12 answered)_
 
 - _Technique:_ none in code beyond the env example: the maintainer grants `registration:submit` in `application` mode
   to the website's client (A-R1) and sets its env variables, and publishes the privacy policy's new wording (Q7) in
@@ -399,7 +402,7 @@ first slice, the others.
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Registration form    | The server rejects what the definition rejects; a hidden field is neither validated nor sent; a required consent left unticked is a validation outcome                                                                                                                                                                                                                                        | logic                                      |
 | Registration answers | The snapshot holds every visible field with label, display text and target, and the form version                                                                                                                                                                                                                                                                                              | logic                                      |
-| Consents             | Each consent carries its kind and the slug, version and date the server holds; a stale version never submits; a consents-only submit carries no answers                                                                                                                                                                                                                                       | logic (mutation probe)                     |
+| Consents             | Each consent carries its kind and the slug, version and date the server holds; a stale version never submits; a consents-only submit carries neither answers nor form id and version                                                                                                                                                                                                          | logic (mutation probe)                     |
 | Registration link    | The exchange answers `303` with the cookie only for a token the API answers `200` or `409 registration_closed`, never replaces a cookie on `409 registration_submitted`, and an API error never reads as an invalid link; a malformed cookie never reaches the API; lookups are limited per client; after the redirect the token is in no URL, page or payload, and no analytics script loads | logic (route handler, cookie); page (stub) |
 | Link exposure        | After a submit the messaged link no longer shows the answers                                                                                                                                                                                                                                                                                                                                  | logic (mutation probe)                     |
 | Submit               | Success only after the API confirmed; a 422's index maps to its answer's key; limits per client key; a rejected action call asks for a reload; one log line without personal data                                                                                                                                                                                                             | logic; component (the reload outcome)      |
@@ -408,7 +411,8 @@ first slice, the others.
 
 ```text
 F1 (now) -> F2 (+ admin U2) -> F3 -> R1 (Q1, Q2, Q3, Q8) -> R2 (+ admin S1, S4, API RG-4; Q5, Q6, Q11)
-  -> R3 (+ API RG-13; Q9) -> R4 (+ admin goal-4 amendment, API RG-6 and its Q4, Q13, Q14; Q3, Q4, Q7, Q12)
+  -> R3 (+ API RG-13; Q9)
+  -> R4 (+ admin goal-4 amendment, API RG-6 and its Q4, Q13, Q14, its Q3 if its alternative is chosen; Q3, Q4, Q7, Q12)
 K1 (Q1, Q7, Q10; chips before F3, a select after)
 ```
 
@@ -434,14 +438,16 @@ RG-4.
    maintainer renames the CRM's subjects to the site's titles (a data step, and invoices may print them), or the API
    adds an alias table. Reason: families see every word; D1 shows these answers; a title the CRM does not know blocks
    every takeover with `subject_unknown`.
-2. **Who may fill in, who contracts (R1).** The AGB make the contract with the guardians for a minor; the privacy
-   policy bases no processing on a minor's consent. Proposal: "für mich" only with "Ich bin volljährig"; otherwise the
-   guardian section is required, the person filling in declares to be a guardian (Mutter, Vater or another guardian;
-   no "Andere"), and the guardian is contact, payer and contracting party. The API sets `parent_of` only for "Mutter"
-   and "Vater"; another guardian stays in the answers and pays (`pays_for`, its decisions O and W). Also: are the
+2. **Who may fill in, who contracts (R1).** The AGB make the contract with the guardians for a minor; the privacy policy
+   bases no processing on a minor's consent. Proposal: "für mich" only with "Ich bin volljährig"; otherwise the guardian
+   section is required, the person filling in declares to be a guardian (Mutter, Vater or another guardian; no
+   "Andere"), and the guardian is contact, payer and contracting party. The API sets `parent_of` only for "Mutter" and
+   "Vater"; another guardian stays in the answers and pays (`pays_for`, its decisions O and W). Also: are the
    declarations ("Ich bin volljährig", the guardian's role) kept as statements like the consents, beyond Q12's clearing
-   of the answers? Proposal: yes, as the API offers in its P2 (A-R13). Reason: a minor must not become the contracting
-   party through the form, and the declarations show who contracted, as the consents show on which terms.
+   of the answers? Proposal: yes, as the API offers in its P2 (A-R13); a yes needs targets of their own for `adult` and
+   `guardian`, a change of the API's spec, before the first family submits (R4), as its clearing keeps only answers with
+   a target. Reason: a minor must not become the contracting party through the form, and the declarations show who
+   contracted, as the consents show on which terms.
 3. **Consents (R1, R3).** Proposal: "Ich akzeptiere die AGB." (accepted); "Ich habe die Datenschutzerklärung zur
    Kenntnis genommen." and "Ich habe die Widerrufsbelehrung zur Kenntnis genommen." (acknowledged; the privacy policy
    rests on the contract, Art. 6 (1) b GDPR, not on consent); the early-start request as an optional checkbox whose
@@ -454,8 +460,11 @@ RG-4.
    is always one the family ticked. Taking it back before the contract: the family writes to the maintainer, who
    declines the registration and creates a new one, as the API records no withdrawal. The API's Q3 names an alternative:
    a consent kind `revoked_early_start` that an untick sends, the newer row deciding; RG-4 would then go live only after
-   it. Before takeover a changed AGB or withdrawal notice leads to a new link that shows only the consents (a
-   consents-only submit, A-R11); after takeover nothing reopens (_Hand-off_). Whether the withdrawal notice keeps its
+   it. Before takeover a changed AGB or withdrawal notice (a version of `accepted agb` or `acknowledged widerruf` that
+   differs from `documentVersions`; a changed privacy policy reopens nothing, as it is information, not a term of the
+   contract) leads to a new link that shows only the consents, whatever token the browser holds (a consents-only submit,
+   A-R11); a current early-start request on an older withdrawal notice then does not count: D1 shows it as such, and the
+   box in the form is active again; after takeover nothing reopens (_Hand-off_). Whether the withdrawal notice keeps its
    own row (D1 shows three). Reason: legal wording is the maintainer's; the contract forms at takeover, and the AGB in
    force then governs.
 4. **Contract confirmation (R4, the admin).** The AGB let the contract form when the maintainer confirms the
@@ -508,11 +517,11 @@ RG-4.
 12. **Retention (R4, with the API).** Proposal, as the API's Q4: a declined or discarded registration is erased 90 days
     after it closed, and a sent one never filled in 90 days after its link expired; a taken-over one keeps its dates,
     party ids, form id and version and the consents as proof, and its answers and prefill are cleared 90 days after the
-    takeover, when the student lives in the CRM. Two additions, now also in the API's Q4 (A-R13): a submitted one nobody
-    takes over or declines is erased 90 days after its last submit, and D1 marks it after 30; the clearing keeps school
-    year and school type until goal 5 gives them a home on the student (the API's Q2, RG-P1-2), and the declarations of
-    Q2 outlive it only as statements. Reason: data protection; nothing is erased before the API's RG-14, and no family
-    submits before this is answered.
+    takeover, when the student lives in the CRM. Two additions (A-R13): a submitted one nobody takes over or declines is
+    erased 90 days after its last submit (also in the API's Q4), and D1 marks it after 30 (this spec's proposal); the
+    clearing keeps school year and school type until goal 5 gives them a home on the student (the API's Q2, RG-P1-2),
+    and the declarations of Q2 outlive it only as statements. Reason: data protection; nothing is erased before the
+    API's RG-14, and no family submits before this is answered.
 
 ### For the knotum API
 
@@ -523,9 +532,9 @@ where the API also aligned its citations with this spec's question numbers.
 
 - **A-R1 Lookup and submit.** Adopted (decisions G, Y, M): `POST /api/v1/registrations/lookup {token}` and
   `POST /api/v1/registrations/submit {token, form_id, form_version, answers, consents}`; `registration:submit` in
-  `CLIENT_ONLY_SCOPES`, in no role, granted to the website's client only once the API's Q4, Q13 and Q14 are answered;
-  at most `MAX_SUBMITS` changed submits per registration (`409 registration_submit_limit`; 20 proposed, its Q14). The
-  API sets no limit per address. **Amended:** R4, _Submit_.
+  `CLIENT_ONLY_SCOPES`, in no role, granted to the website's client only once the API's Q4, Q13 and Q14 are answered
+  (and its Q3, if its alternative is chosen); at most `MAX_SUBMITS` changed submits per registration
+  (`409 registration_submit_limit`; 20 proposed, its Q14). The API sets no limit per address. **Amended:** R4, _Submit_.
 - **A-R2 The answers.** Adopted with one change: the envelope and its bounds as asked, published in `openapi.json`;
   a refusal's `loc` names the answer's index, not its key (the API's shared `RequestValidationError` handler), and
   never the value. **Amended:** RF-06, _Submit_.
@@ -573,7 +582,8 @@ where the API also aligned its citations with this spec's question numbers.
 - **A-R13 Retention gaps (Q2, Q12).** Taken into the API's Q4 proposal, still pending (data protection): a `submitted`
   registration nobody acts on is deleted 90 days after its last submit; grade and school type stay until RG-P1-2 copies
   them onto the student, then the next pass clears them; the declarations become its P2 statement if the maintainer says
-  yes to Q2, else they are cleared with the answers. **Amended:** Q12.
+  yes to Q2 and they carry targets of their own (its decisions J, K) before the first family submits, else they are
+  cleared with the answers. **Amended:** Q2, Q12, _Proposed fields_.
 - **Taking back an early start (Q3).** The API took Q3's proposal into its own Q3, with a consent kind
   `revoked_early_start` as the alternative; its RG-13 waits for the answer.
 
