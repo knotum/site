@@ -1,14 +1,16 @@
-# Spec: Registration form (goal 4: "Klasse" in the first meeting, the registration behind a personal link)
+# Spec: Registration form (goal 4: the registration behind a personal link)
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its `registration.md`,
-> draft, knotum/api #329). No slice started. This spec is the decision record for the website's forms of goal 4. Can
-> start now: F1. Waits for answers: K1 for Q1, Q7 and Q10; F2 for the admin app's U2; R1 for Q1 to Q3 and Q8; R2 for Q5,
-> Q6 and Q11; R3 for Q9; R4 for Q3, Q4, Q7 and Q12. Phase R also waits for the knotum API: R2 and R3 for its RG-4
-> (lookup and submit), R3 also for its RG-13 (the required consents; RG-4b and RG-4c add the answers back and the answer
-> to a lost first submit), R4 for its RG-6 (the takeover) and its own questions Q4, Q13 and Q14 (and Q3 if its
-> alternative is chosen), before which no client gets `registration:submit`; RG-1 to RG-4 start before the roadmap's
-> goal 3 only with a yes to its Q12. Phase R also waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the
-> admin's goal-4 amendment, which creates registrations and sends their links (next step after this spec).
+> draft, knotum/api #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
+> maintainer_](#decided-by-the-maintainer)). No slice started. This spec is the decision record for the website's forms
+> of goal 4. Can start now: F1; F2 waits for the admin app's U2. Phase R waits for the knotum API: R1 for its answer to
+> A-R14 (the subject aliases), R2 and R3 for its RG-4 (lookup and submit), R3 also for its RG-13 (the required
+> consents; RG-4b and RG-4c add the answers back and the answer to a lost first submit), R4 for its RG-6 (the
+> takeover), its answer to A-R15 (the declarations' targets) and its own questions Q4, Q13 and Q14, before which no
+> client gets `registration:submit`; RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R
+> also waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates
+> registrations and sends their links (next step after this spec), for the privacy policy's draft PR (Q7), and for the
+> maintainer's check of Traefik's access logs and Cloudflare's retention of request URLs (Q6).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 4, "knotum Site - forms" and "Modular"), the D1
 > mockup `F-Anmeldungen.dc.html` (the answers the maintainer reads) and A1's first-meeting card, the booking's field
 > definition (`apps/marketing/src/modules/booking/model/`), [`documents.md`](documents.md) E-15 for legal-text
@@ -21,8 +23,8 @@ named in the privacy policy) and the maintainer retyping its answers. The roadma
 fills in one form on the website, the knotum API stores the answers in full, and the maintainer takes them over into
 a student without retyping.
 
-- **The first meeting does not ask the school year.** The maintainer asks it in the call or reads it from the note,
-  whose placeholder ("Klassenstufe, Thema, Ziel ...") hints at it.
+- **No form asks the school year or the school type.** The maintainer asks them in the first meeting's call or reads
+  them from its note; the first-meeting form stays as it is (Q10), so the registration is where the site asks them.
 - **The field definition is bound to the booking.** `FieldDef.target` is a required `CalTarget`, the value schemas
   are a hard-coded map of the two booking events, a value is a string or a list of strings, and the renderers,
   `FieldControl` and the form hook live in the booking module, whose internals no other module may import.
@@ -36,14 +38,14 @@ a student without retyping.
 
 ## Goals
 
-1. The first-meeting form asks the school year ("Klasse").
-2. The registration form behind a personal link: student, contact, billing address, Discord or Teams, and the
-   consents to the AGB, the privacy policy and the withdrawal notice, each stored with the version of its legal text.
-3. Modular: every field is one entry in one definition, read by rendering, validation and the stored answers. A new
+1. The registration form behind a personal link: student (school year and school type included), contact, billing
+   address, Discord or Teams, and the consents to the AGB, the privacy policy and the withdrawal notice, each stored
+   with the version of its legal text.
+2. Modular: every field is one entry in one definition, read by rendering, validation and the stored answers. A new
    field with an existing target, or with none, reaches the knotum API without a change there; a new target is a new
    value of the API's enum.
-4. "du" in the form, "Sie" in the legal texts.
-5. After the link's first request the token is in no URL, no log line of the site or the API, no analytics event and
+3. "du" in the form, "Sie" in the legal texts.
+4. After the link's first request the token is in no URL, no log line of the site or the API, no analytics event and
    no referrer.
 
 **Done when** (roadmap, goal 4, with D1 in the admin): a new family goes from the first meeting to its first invoice
@@ -61,30 +63,32 @@ school type stay in the answers, until goal 5 if the API's Q2 is answered as pro
 - Creating a registration and sending its link (the maintainer, in A1 or D1); e-mail sending (the roadmap's optional
   Microsoft 365 mail, the API's RG-P1-1, pending its Q5).
 - A family login or account.
-- Changing the legal texts: this spec lists what they need (Q7); the maintainer decides and writes.
+- Changing the legal texts in a slice: the privacy policy's changes (Q7) are a draft PR of their own in
+  `packages/documents`, whose wording the maintainer approves.
 - Prices, rates and billing modes: the maintainer sets them at takeover; the family is never asked.
-- A booking change beyond the school year: the paid-lesson form (`nachhilfe`) stays as it is.
+- A booking change: the first-meeting form (`kennenlernen`) and the paid-lesson form (`nachhilfe`) stay as they are,
+  and no Cal.com setting changes (Q10); only their form core moves (RF-03).
 
 ## Decisions
 
-| #     | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Date                                      |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| RF-01 | One definition per form, read by rendering, validation and the stored answers; a new field is one entry plus its label and target (roadmap, "Modular").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 2026-12-09, maintainer (roadmap)          |
-| RF-02 | "du" in every text of the form; the legal texts keep "Sie" and are linked, never quoted or paraphrased. Consent labels speak in the first person, so neither form of address meets the other. The one exception to "never paraphrased" is a statutory declaration the form must state itself (the early-start request, Q3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-09, roadmap; labels Q3            |
-| RF-03 | The form core moves out of the booking: the field model and the generic schema into `apps/marketing/src/lib/forms/`, the renderers, `FieldControl`, `groupFields` and the event-agnostic part of the form hook into `components/forms/`; `FieldDef` becomes generic over its target. The booking keeps `CalTarget`, its configuration, its checks, its mapping, its anti-spam and its submission hook. A refactor: nothing a visitor sees changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 2026-12-09, this spec                     |
-| RF-04 | New in the core: the kinds `select`, `checkbox` and `consent`; `FieldValue = string \| string[] \| boolean`, `emptyValueFor(checkbox) = false`, `required` on a checkbox or consent means `=== true`; `when: { key, is }` with `is` a string, a list of strings or a boolean; a field whose controller is hidden is hidden too, and a hidden field is neither validated nor sent; sections with a heading; per-field messages through a form-level `showErrors`, off by default, so the booking passes nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-09, this spec                     |
-| RF-05 | A module `apps/marketing/src/modules/registration/` after the module rules; its definition in `model/form.ts`, its texts in `content/registration.ts`, the route `registration: "/anmeldung"` in `routes` and `unlistedRoutes`; the form's id is `anmeldung` (the API's pattern `^[a-z0-9][a-z0-9-]{0,63}$`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; amended 2026-12-10 |
-| RF-06 | The stored answers are a snapshot: per visible field its key, section, label, value, the value's display text and its target, plus the form's id and version. The admin reads labels and targets from the snapshot, never from the site's code, so an old registration still reads right after the form changed; no package shares the definition. Every field of the registration has a section, as the API requires one (1 to 100 characters; `section` stays optional for the booking); an empty value (an empty string or list) goes with `target: null`, so the API's check of a target's kind never sees one; the site's `maxLength` and `maxItems` stay within the API's bounds in `openapi.json` (a value of 2000 characters, a list of 20 times 200, label 300, display 2000, 100 answers, 64 KiB), and each field's within its target's kind: a name 200 characters, `student.grade` and `payer.address.postal_code` 20, `student.school_type`, `student.discord_name` and `payer.address.city` 100, `payer.address.street` 200, `student.subjects` 10 titles. **Amended 2026-12-10** (A-R2).                                                                                                   | 2026-12-10, this spec; A-R2               |
-| RF-07 | The target vocabulary ("where it goes when the student is created") is part of the API's contract, an enum in `openapi.json` named by the API (`RegistrationTarget`, its decision K); a field without a target is kept in the answers only. `model/form.ts` is client-safe and takes the type with `import type` only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-10, the API's draft; A-R3         |
-| RF-08 | The form version is computed: the first 12 hex digits of SHA-256 over the definition's canonical JSON (keys, kinds, labels, options, conditions, targets), on the server; no version to bump by hand. It pins the wording of every label, the consent labels included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, this spec                     |
-| RF-09 | A consent is `{kind: accepted \| acknowledged \| requested_early_start, document, version, effective_date}`, `document` a slug of `@knotum/documents/meta` except `impressum`, read on the server at submit; the early-start request records the `widerruf` version. The form sends the versions it showed, the early-start request only when the family ticked it in this submit (Q3); a mismatch sends nothing. The API appends a consent per pair of kind and document when its version or date changed, and never replaces or withdraws one: a pair a submit leaves out stays current, so an early-start request ticked once stays (Q3). No IP address, no user agent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | proposed, Q3; amended 2026-12-10          |
-| RF-10 | The personal link `/anmeldung/<token>` is a catch-all route handler (`app/anmeldung/[...token]/route.ts`): with exactly one segment of the token's shape (`^rg_[A-Za-z0-9_-]{43}$`, A-R7) it looks the token up at the API and sets the cookie (`__Secure-knotum-anmeldung` in production, `knotum-anmeldung` in development; `HttpOnly`, `Secure` in production, `SameSite=Lax`, `Path=/anmeldung`, no `Max-Age`) when the API answers `200` or `409 registration_closed`, never on `409 registration_submitted` (from the API's RG-4c), which would replace the submitting browser's rotated token; then it answers an explicit `303` with the relative `Location: /anmeldung?link=ok` when it set the cookie, `/anmeldung?link=eingegangen` for `409 registration_submitted` (an existing cookie stays), `/anmeldung?link=ungueltig` for a malformed token, a `404` or a `422`, and `/anmeldung?link=fehler` for a `401`, a `403`, a `429`, a `5xx`, a timeout or the site's own lookup limit, with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. No HTML renders under `/anmeldung/`. Without the API's environment the handler sets no cookie, so the cookie goes live only with R4. | proposed, Q6; amended 2026-12-10          |
-| RF-11 | `/anmeldung` is unlisted (`unlistedRoutes`, `pageMetadata({ unlisted: true })`: `noindex`, robots `Disallow`, outside the sitemap), its title and Open Graph data are generic, `Referrer-Policy: no-referrer` comes from a `headers()` entry for `/anmeldung/:path*` after the shared headers, and Next's dynamic default sets `Cache-Control: no-store`. `UmamiAnalytics` becomes a client component that skips its script when `usePathname()` starts with `/anmeldung`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-09, this spec                     |
-| RF-12 | The site calls the knotum API on the server only, through `@knotum/api-client` with a client of its own that holds only `registration:submit`; the token travels only in request bodies, never in a URL the site requests; the browser never talks to the API.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec; A-R1               |
-| RF-13 | No honeypot and no time trap on the registration: the token and the rate limits are the gates, and a hidden field on a long address form invites autofill that would block a real family. Two limiters from `@knotum/server` per client key, one for submits and one for lookups; no window longer than 24 hours, keys in memory only (the privacy policy's promise).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-09, this spec                     |
-| RF-14 | Success only once the API confirmed the submit. One `[registration] <outcome>` log line per attempt with the `x-request-id` sent to the API, the `registration_id` when the API returned one, the HTTP status and the API's error `code` - never `detail`, a name, an answer or the token; the catch path logs only the error's class name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-09, this spec; amended 2026-12-10 |
-| RF-15 | One page with sections, not a multi-step wizard; prefilled first-meeting data is editable; errors name the open fields as the booking does, and each field shows its message after the first submit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | proposed, Q1                              |
-| RF-16 | A rejected server-action call (a deploy changed the action's id while the family was filling in) is its own outcome: "the site was updated, reload the page", never a retry. Whether the answers survive the reload is Q9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-09, this spec; Q9                 |
+| #     | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Date                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| RF-01 | One definition per form, read by rendering, validation and the stored answers; a new field is one entry plus its label and target (roadmap, "Modular").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 2026-12-09, maintainer (roadmap)                       |
+| RF-02 | "du" in every text of the form; the legal texts keep "Sie" and are linked, never quoted or paraphrased. Consent labels speak in the first person, so neither form of address meets the other. The one exception to "never paraphrased" is a statutory declaration the form must state itself (the early-start request, Q3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-09, roadmap; labels maintainer 2026-12-12 (Q3) |
+| RF-03 | The form core moves out of the booking: the field model and the generic schema into `apps/marketing/src/lib/forms/`, the renderers, `FieldControl`, `groupFields` and the event-agnostic part of the form hook into `components/forms/`; `FieldDef` becomes generic over its target. The booking keeps `CalTarget`, its configuration, its checks, its mapping, its anti-spam and its submission hook. A refactor: nothing a visitor sees changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 2026-12-09, this spec                                  |
+| RF-04 | New in the core: the kinds `select`, `checkbox` and `consent`; `FieldValue = string \| string[] \| boolean`, `emptyValueFor(checkbox) = false`, `required` on a checkbox or consent means `=== true`; `when: { key, is }` with `is` a string, a list of strings or a boolean; a field whose controller is hidden is hidden too, and a hidden field is neither validated nor sent; sections with a heading; per-field messages through a form-level `showErrors`, off by default, so the booking passes nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-09, this spec                                  |
+| RF-05 | A module `apps/marketing/src/modules/registration/` after the module rules; its definition in `model/form.ts`, its texts in `content/registration.ts`, the route `registration: "/anmeldung"` in `routes` and `unlistedRoutes`; the form's id is `anmeldung` (the API's pattern `^[a-z0-9][a-z0-9-]{0,63}$`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; amended 2026-12-10              |
+| RF-06 | The stored answers are a snapshot: per visible field its key, section, label, value, the value's display text and its target, plus the form's id and version. The admin reads labels and targets from the snapshot, never from the site's code, so an old registration still reads right after the form changed; no package shares the definition. Every field of the registration has a section, as the API requires one (1 to 100 characters; `section` stays optional for the booking); an empty value (an empty string or list) goes with `target: null`, so the API's check of a target's kind never sees one; the site's `maxLength` and `maxItems` stay within the API's bounds in `openapi.json` (a value of 2000 characters, a list of 20 times 200, label 300, display 2000, 100 answers, 64 KiB), and each field's within its target's kind: a name 200 characters, `student.grade` and `payer.address.postal_code` 20, `student.school_type`, `student.discord_name` and `payer.address.city` 100, `payer.address.street` 200, `student.subjects` 10 titles. **Amended 2026-12-10** (A-R2).                                                                                                   | 2026-12-10, this spec; A-R2                            |
+| RF-07 | The target vocabulary ("where it goes when the student is created") is part of the API's contract, an enum in `openapi.json` named by the API (`RegistrationTarget`, its decision K); a field without a target is kept in the answers only. `model/form.ts` is client-safe and takes the type with `import type` only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-10, the API's draft; A-R3                      |
+| RF-08 | The form version is computed: the first 12 hex digits of SHA-256 over the definition's canonical JSON (keys, kinds, labels, options, conditions, targets), on the server; no version to bump by hand. It pins the wording of every label, the consent labels included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, this spec                                  |
+| RF-09 | A consent is `{kind: accepted \| acknowledged \| requested_early_start, document, version, effective_date}`, `document` a slug of `@knotum/documents/meta` except `impressum`, read on the server at submit; the early-start request records the `widerruf` version. The form sends the versions it showed, the early-start request only when the family ticked it in this submit (Q3); a mismatch sends nothing. The API appends a consent per pair of kind and document when its version or date changed, and never replaces or withdraws one: a pair a submit leaves out stays current, so an early-start request ticked once stays; taking it back before takeover is a message to the maintainer, who declines the registration and creates a new one, as no consent kind withdraws it (Q3). No IP address, no user agent.                                                                                                                                                                                                                                                                                                                                                                           | amended 2026-12-10; maintainer 2026-12-12 (Q3)         |
+| RF-10 | The personal link `/anmeldung/<token>` is a catch-all route handler (`app/anmeldung/[...token]/route.ts`): with exactly one segment of the token's shape (`^rg_[A-Za-z0-9_-]{43}$`, A-R7) it looks the token up at the API and sets the cookie (`__Secure-knotum-anmeldung` in production, `knotum-anmeldung` in development; `HttpOnly`, `Secure` in production, `SameSite=Lax`, `Path=/anmeldung`, no `Max-Age`) when the API answers `200` or `409 registration_closed`, never on `409 registration_submitted` (from the API's RG-4c), which would replace the submitting browser's rotated token; then it answers an explicit `303` with the relative `Location: /anmeldung?link=ok` when it set the cookie, `/anmeldung?link=eingegangen` for `409 registration_submitted` (an existing cookie stays), `/anmeldung?link=ungueltig` for a malformed token, a `404` or a `422`, and `/anmeldung?link=fehler` for a `401`, a `403`, a `429`, a `5xx`, a timeout or the site's own lookup limit, with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. No HTML renders under `/anmeldung/`. Without the API's environment the handler sets no cookie, so the cookie goes live only with R4. | amended 2026-12-10; maintainer 2026-12-12 (Q6)         |
+| RF-11 | `/anmeldung` is unlisted (`unlistedRoutes`, `pageMetadata({ unlisted: true })`: `noindex`, robots `Disallow`, outside the sitemap), its title and Open Graph data are generic, `Referrer-Policy: no-referrer` comes from a `headers()` entry for `/anmeldung/:path*` after the shared headers, and Next's dynamic default sets `Cache-Control: no-store`. `UmamiAnalytics` becomes a client component that skips its script when `usePathname()` starts with `/anmeldung`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-09, this spec                                  |
+| RF-12 | The site calls the knotum API on the server only, through `@knotum/api-client` with a client of its own that holds only `registration:submit`; the token travels only in request bodies, never in a URL the site requests; the browser never talks to the API.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec; A-R1                            |
+| RF-13 | No honeypot and no time trap on the registration: the token and the rate limits are the gates, and a hidden field on a long address form invites autofill that would block a real family. Two limiters from `@knotum/server` per client key, one for submits and one for lookups; no window longer than 24 hours, keys in memory only (the privacy policy's promise).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-09, this spec                                  |
+| RF-14 | Success only once the API confirmed the submit. One `[registration] <outcome>` log line per attempt with the `x-request-id` sent to the API, the `registration_id` when the API returned one, the HTTP status and the API's error `code` - never `detail`, a name, an answer or the token; the catch path logs only the error's class name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-09, this spec; amended 2026-12-10              |
+| RF-15 | One page with sections, not a multi-step wizard; prefilled first-meeting data is editable; errors name the open fields as the booking does, and each field shows its message after the first submit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-12, maintainer (Q1)                            |
+| RF-16 | A rejected server-action call (a deploy changed the action's id while the family was filling in) is its own outcome: "the site was updated, reload the page", never a retry. The answers do not survive the reload: no answer is stored in the browser (Q9).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec; maintainer 2026-12-12 (Q9)      |
 
 ## Rules of the arc
 
@@ -95,8 +99,9 @@ school type stay in the answers, until goal 5 if the API's Q2 is answered as pro
   token goes to the API in a body, nothing else.
 - **The definition is the only place a field is declared.** No field-specific branch in validation, rendering or
   the answers builder; a condition or a consent is a property of the definition.
-- **Legal texts are linked, never changed by this arc.** Consents link the PDFs (`TextLink` to `pdfPaths.<slug>`),
-  which download and never unmount the form; a wording that touches a legal text goes into Q3 or Q7.
+- **Legal texts are linked, never changed by a slice.** Consents link the PDFs (`TextLink` to `pdfPaths.<slug>`),
+  which download and never unmount the form; the privacy policy changes only through Q7's own draft PR, and any other
+  wording that touches a legal text goes to the maintainer first.
 - **Visible text lives in `content/`** (`registration.ts` for the form; `booking.ts` stays the booking's).
 - **The booking does not change** while the core moves (RF-03): its tests pass with import paths changed only, and
   `just ratchet` stays unchanged (the staggered `style` moves once into the shared field list).
@@ -166,38 +171,38 @@ type FieldDef<Target> = {
 
 ### Proposed fields (Q1, Q2)
 
-All of it is what families see, so the list, the labels and the options need the maintainer's yes. Targets are the
-API's `RegistrationTarget` (A-R3, **amended 2026-12-10**); `null` keeps a value in the answers only, for the
-maintainer to read in D1. A target's value must have its kind (text of 1 to n characters, one of a choice's values, an
-e-mail or phone the CRM accepts, 1 to 10 titles), so an empty value goes with `null` (RF-06). "Prefilled" is the first
-meeting's data, typed by the maintainer into the registration (A-R5); a prefill value outside a field's options
-leaves the field empty.
+All of it is what families see; the maintainer said yes to the list, the labels and the options on 2026-12-12 (Q1, Q2,
+Q8), with the subjects changed (Q1, A-R14). Targets are the API's `RegistrationTarget` (A-R3, **amended 2026-12-10**);
+`null` keeps a value in the answers only, for the maintainer to read in D1. A target's value must have its kind (text of
+1 to n characters, one of a choice's values, an e-mail or phone the CRM accepts, 1 to 10 titles), so an empty value goes
+with `null` (RF-06). "Prefilled" is the first meeting's data, typed by the maintainer into the registration (A-R5), the
+subjects by the site's titles; a prefill value outside a field's options leaves the field empty.
 
-| Section    | Key                                            | Kind                                                                        | Required | Shown when                      | Target                                                              |
-| ---------- | ---------------------------------------------- | --------------------------------------------------------------------------- | -------- | ------------------------------- | ------------------------------------------------------------------- |
-| Anmeldung  | `registrant`                                   | radio: "für mein Kind", "für mich" (Q2), no default                         | yes      | always                          | `registration.registrant` (`guardian`, `student`)                   |
-| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                              | yes      | `registrant` is "für mich"      | `null` unless Q2 is answered yes                                    |
-| Schüler:in | `studentFirstName`, `studentLastName`          | text                                                                        | yes      | always; prefilled               | `student.firstname`, `student.lastname`                             |
-| Schüler:in | `grade`                                        | select: 1 to 13, "Ausbildung", "Studium", "Sonstiges"                       | yes      | always; prefilled               | `student.grade` (answers only until goal 5)                         |
-| Schüler:in | `schoolType`                                   | select: the school types of Q8                                              | yes      | `grade` is 1 to 13              | `student.school_type` (answers only until goal 5)                   |
-| Schüler:in | `subjects`                                     | chips, several, at most 10; labels the site's titles, values the CRM's (Q1) | yes      | always; prefilled               | `student.subjects` (titles, A-R8)                                   |
-| Kontakt    | `contactFirstName`, `contactLastName`          | text                                                                        | yes      | `registrant` is "für mein Kind" | `contact.firstname`, `contact.lastname`                             |
-| Kontakt    | `contactRelation`                              | radio: "Mutter", "Vater", "anderer Erziehungsberechtigter"                  | yes      | `registrant` is "für mein Kind" | `contact.relation` (`mother`, `father`, `other`)                    |
-| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                    | yes      | `registrant` is "für mein Kind" | `null` unless Q2 is answered yes                                    |
-| Kontakt    | `phone`                                        | tel                                                                         | yes      | always; prefilled               | `contact.phone`                                                     |
-| Kontakt    | `whatsapp`                                     | checkbox: "per WhatsApp erreichbar"                                         | no       | always                          | `contact.whatsapp` (sets the phone's label)                         |
-| Kontakt    | `email`                                        | email                                                                       | yes      | always; prefilled               | `contact.email`                                                     |
-| Rechnung   | `salutation`                                   | radio: "Frau", "Herr", "keine Angabe" (Q1)                                  | no       | always                          | `payer.salutation` (`female`, `male`, `none`; pending the API's Q6) |
-| Rechnung   | `street`, `postalCode`, `city`                 | text; the postal code without a German format check                         | yes      | always                          | `payer.address.street`, `.postal_code`, `.city`                     |
-| Rechnung   | `country`                                      | select: "Deutschland", "Österreich", "Schweiz", "anderes Land" (Q1)         | no       | always                          | `null` until the API's Q9 adds a target                             |
-| Rechnung   | `invoiceEmailOther`                            | checkbox                                                                    | no       | always                          | `null`                                                              |
-| Rechnung   | `invoiceEmail`                                 | email                                                                       | yes      | `invoiceEmailOther` is on       | `payer.invoice_email` (label `invoices`, A-R12)                     |
-| Rechnung   | `but`                                          | checkbox: "Ich habe einen BuT-Bescheid"                                     | no       | always                          | `null`                                                              |
-| Unterricht | `meetingTool`                                  | radio: "Discord", "Microsoft Teams", no default                             | yes      | always                          | `student.preferred_meeting_tool` (`discord`, `microsoft_teams`)     |
-| Unterricht | `discordName`                                  | text                                                                        | yes      | `meetingTool` is "Discord"      | `student.discord_name` (answers only)                               |
-| Unterricht | `wish`                                         | textarea: times and frequency only (Q8)                                     | no       | always                          | `null`                                                              |
-| Unterricht | `minutes`                                      | radio: 45, 60, 90                                                           | no       | always                          | `lesson.minutes`                                                    |
-| Zustimmung | `agb`, `datenschutz`, `widerruf`, `earlyStart` | consent (Q3)                                                                | Q3       | always                          | the consent list (RF-09), not a target                              |
+| Section    | Key                                            | Kind                                                                    | Required             | Shown when                      | Target                                                              |
+| ---------- | ---------------------------------------------- | ----------------------------------------------------------------------- | -------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| Anmeldung  | `registrant`                                   | radio: "für mein Kind", "für mich" (Q2), no default                     | yes                  | always                          | `registration.registrant` (`guardian`, `student`)                   |
+| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                          | yes                  | `registrant` is "für mich"      | pending A-R15                                                       |
+| Schüler:in | `studentFirstName`, `studentLastName`          | text                                                                    | yes                  | always; prefilled               | `student.firstname`, `student.lastname`                             |
+| Schüler:in | `grade`                                        | select: 1 to 13, "Ausbildung", "Studium", "Sonstiges"                   | yes                  | always; prefilled               | `student.grade` (answers only until goal 5)                         |
+| Schüler:in | `schoolType`                                   | select: the school types of Q8                                          | yes                  | `grade` is 1 to 13              | `student.school_type` (answers only until goal 5)                   |
+| Schüler:in | `subjects`                                     | chips, several, at most 10; the site's titles as labels and values (Q1) | yes                  | always; prefilled               | `student.subjects` (titles, A-R8; aliases, A-R14)                   |
+| Kontakt    | `contactFirstName`, `contactLastName`          | text                                                                    | yes                  | `registrant` is "für mein Kind" | `contact.firstname`, `contact.lastname`                             |
+| Kontakt    | `contactRelation`                              | radio: "Mutter", "Vater", "anderer Erziehungsberechtigter"              | yes                  | `registrant` is "für mein Kind" | `contact.relation` (`mother`, `father`, `other`)                    |
+| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                | yes                  | `registrant` is "für mein Kind" | pending A-R15                                                       |
+| Kontakt    | `phone`                                        | tel                                                                     | yes                  | always; prefilled               | `contact.phone`                                                     |
+| Kontakt    | `whatsapp`                                     | checkbox: "per WhatsApp erreichbar"                                     | no                   | always                          | `contact.whatsapp` (sets the phone's label)                         |
+| Kontakt    | `email`                                        | email                                                                   | yes                  | always; prefilled               | `contact.email`                                                     |
+| Rechnung   | `salutation`                                   | radio: "Frau", "Herr", "keine Angabe" (Q1)                              | no                   | always                          | `payer.salutation` (`female`, `male`, `none`; pending the API's Q6) |
+| Rechnung   | `street`, `postalCode`, `city`                 | text; the postal code without a German format check                     | yes                  | always                          | `payer.address.street`, `.postal_code`, `.city`                     |
+| Rechnung   | `country`                                      | select: "Deutschland", "Österreich", "Schweiz", "anderes Land" (Q1)     | no                   | always                          | `null` until the API's Q9 adds a target                             |
+| Rechnung   | `invoiceEmailOther`                            | checkbox                                                                | no                   | always                          | `null`                                                              |
+| Rechnung   | `invoiceEmail`                                 | email                                                                   | yes                  | `invoiceEmailOther` is on       | `payer.invoice_email` (label `invoices`, A-R12)                     |
+| Rechnung   | `but`                                          | checkbox: "Ich habe einen BuT-Bescheid"                                 | no                   | always                          | `null`                                                              |
+| Unterricht | `meetingTool`                                  | radio: "Discord", "Microsoft Teams", no default                         | yes                  | always                          | `student.preferred_meeting_tool` (`discord`, `microsoft_teams`)     |
+| Unterricht | `discordName`                                  | text                                                                    | yes                  | `meetingTool` is "Discord"      | `student.discord_name` (answers only)                               |
+| Unterricht | `wish`                                         | textarea: times and frequency only (Q8)                                 | no                   | always                          | `null`                                                              |
+| Unterricht | `minutes`                                      | radio: 45, 60, 90                                                       | no                   | always                          | `lesson.minutes`                                                    |
+| Zustimmung | `agb`, `datenschutz`, `widerruf`, `earlyStart` | consent (Q3)                                                            | yes; `earlyStart` no | always                          | the consent list (RF-09), not a target                              |
 
 With "für mich" the `contact.*` targets map onto the student, who is the payer; with "für mein Kind" the guardian is
 contact, payer and contracting party (AGB, "Vertragspartner und Vertragsschluss"). A payer of another kind (an
@@ -252,7 +257,10 @@ alone, the snapshot is skipped, and the request carries `consents` alone, at lea
 What the admin's goal-4 amendment builds on: the snapshot (RF-06), the consent rows (RF-09), and these proposals for
 it:
 
-- D1 shows the current consent per pair of kind and document (the read's `current`) and keeps the history.
+- D1 shows the current consent per pair of kind and document (the read's `current`) and keeps the history; the
+  withdrawal notice keeps a row of its own beside the AGB and the privacy policy (D1 shows three, Q3). A family that
+  takes an early-start request back before takeover writes to the maintainer, who declines the registration in D1 and
+  creates a new one (Q3).
 - Before takeover the admin compares the current `accepted agb` and `acknowledged widerruf` with `documentVersions`, as
   the form does. On a mismatch it does not take over but issues a new link (`POST /api/v1/registrations/{id}/link`,
   which ends the old one and the submitting browser's rotated token), and the family confirms again with a consents-only
@@ -267,33 +275,15 @@ it:
   while sending is on, billing's preview warns `no_invoice_recipient`.
 - D1 or A1 creates the registration (`POST /api/v1/registrations` with its `channel`, `whatsapp`, `email` or
   `other`, the optional `first_meeting_on`, which D1 shows as "Kennenlernen am", and the student's first and last name
-  in the prefill); the admin builds `/anmeldung/<token>` from the token the create answers once. A lost link is a new
-  link.
+  in the prefill, subjects by the site's titles, Q1); the admin builds `/anmeldung/<token>` from the token the create
+  answers once. A lost link is a new link.
 - Until the API's Q9 the admin offers sevDesk's `create` only when the country answer is Germany: the API cannot tell
   a foreign address with a five-digit postal code from a German one.
 - The form asks what D1's mockup does not show: the salutation, the country, the BuT answer and the declarations
-  "Ich bin volljährig" and the guardian's role. The goal-4 amendment puts them to the maintainer as mockup gaps, as the
-  admin's Q16 does for goal 1.
+  "Ich bin volljährig" and the guardian's role, which outlive the clearing as statements once A-R15 gives them targets
+  (Q2). The goal-4 amendment puts them to the maintainer as mockup gaps, as the admin's Q16 does for goal 1.
 
 ## Requirements
-
-### Phase K - The school year in the first meeting
-
-**K1 - "Klasse" in the first-meeting form.** _(after Q1, Q7 and Q10)_
-
-- _Technique:_ a required `grade` field in `bookingEvents.kennenlernen` (`config.ts`) with
-  `target: { to: "bookingField", slug: "klasse" }` and the options of Q1; chips until F3 brings the select. The
-  shared note placeholder loses "Klassenstufe" for the first meeting only. The first-meeting fixtures gain a grade
-  (schema, actions, booker, the page layer's keyboard path). The settings list in the PR names the order of Q10: the
-  maintainer adds `klasse` to the Cal.com event type as optional before the release, and makes it required after,
-  if wanted; no agent touches Cal.com.
-- _Check:_ `/kontakt#kennenlernen`: the field, its options, the open-fields hint without it; the paid-lesson form on
-  `/termin` unchanged.
-- _Tests:_ none new; the existing required-field case becomes a `test.each` over the first meeting's required fields
-  only if it does not already cover a missing grade.
-- _Acceptance criteria:_
-  - [ ] Without a grade the form names "Klasse" as open and the server rejects it.
-  - [ ] The paid-lesson form and its tests are unchanged (PR evidence).
 
 ### Phase F - The form core
 
@@ -334,13 +324,14 @@ it:
 
 ### Phase R - The registration
 
-**R1 - Definition and answers.** _(after F3; Q1, Q2, Q3 and Q8 answered)_
+**R1 - Definition and answers.** _(after F3 and the API's answer to A-R14)_
 
-- _Technique:_ RF-05, RF-06, RF-08: `model/form.ts` with the fields of Q1, `model/answers.ts` (snapshot, form
-  version), `content/registration.ts`; the target type `RegistrationTarget` from `@knotum/api-client` once an API
-  release carrying its RG-2 or RG-4 publishes it (RG-1 adds the enum, but `openapi.json` holds only what a route
-  uses), until then a local union with its names, marked for replacement. The registration's other rows go into
-  `docs/testing.md`.
+- _Technique:_ RF-05, RF-06, RF-08: `model/form.ts` with the fields of Q1 (the subject chips send the site's titles,
+  which the API maps through A-R14's aliases); `adult` and `guardian` go with `target: null` until the API answers
+  A-R15; `model/answers.ts` (snapshot, form version), `content/registration.ts`; the target type `RegistrationTarget`
+  from `@knotum/api-client` once an API release carrying its RG-2 or RG-4 publishes it (RG-1 adds the enum, but
+  `openapi.json` holds only what a route uses), until then a local union with its names, marked for replacement. The
+  registration's other rows go into `docs/testing.md`.
 - _Check:_ none visible.
 - _Tests:_ registration answers (the snapshot: every visible field with its label, display text and target, no
   hidden one).
@@ -348,15 +339,15 @@ it:
   - [ ] A new field with an existing target is one entry in `form.ts` and one label in `content/`; no other file
         changes (shown in the PR with a scratch field, not committed).
 
-**R2 - The link, the page and the states.** _(after R1, the admin app's S1 and S4 and the API's RG-4; Q5, Q6
-and Q11 answered)_
+**R2 - The link, the page and the states.** _(after R1, the admin app's S1 and S4 and the API's RG-4)_
 
 - _Technique:_ RF-10, RF-11, RF-12: `app/anmeldung/[...token]/route.ts`, `app/anmeldung/page.tsx`,
   `server/cookie.ts`, `server/api.ts` (lookup), the lookup limiter, the `UmamiAnalytics` change, the `headers()`
   entry; `KNOTUM_API_URL`, `KNOTUM_API_CLIENT_ID` and `KNOTUM_API_CLIENT_SECRET` in `lib/env.ts` (the secret is the
-  switch, as in the admin; none: "not available"); `turbo.json` passes them through; Playwright gains a second
-  `webServer`, the stub of `packages/api-client/stub`, and points the three variables at it. The root layout's
-  navigation and footer stay; a click there leaves the form (Q9 covers the answers).
+  switch, as in the admin; none: "not available"); `turbo.json` passes them through; `openapi-fetch` becomes a
+  runtime dependency of the website (Q11); Playwright gains a second `webServer`, the stub of
+  `packages/api-client/stub`, and points the three variables at it. The root layout's navigation and footer stay; a
+  click there leaves the form and loses the answers (Q9).
 - _Check:_ against the stub: a fresh link, the page reloaded, a closed, an expired and an unknown token, the messaged
   link after a submit, a malformed path, the API down or refusing the client (`?link=fehler`), cookies blocked; the
   address bar after opening the link.
@@ -368,11 +359,11 @@ and Q11 answered)_
   - [ ] After the redirect the token is in no URL, HTML, RSC payload or log line.
   - [ ] Without the API's environment no request to `/anmeldung/<x>` sets a cookie.
 
-**R3 - Submit.** _(after R2 and the API's RG-13 for the required consents; Q9 answered)_
+**R3 - Submit.** _(after R2 and the API's RG-13 for the required consents)_
 
 - _Technique:_ [_Submit_](#submit): `server/actions.ts`, the submit limiter, `server/log.ts`;
-  `use-registration-submission.ts` (keeps the values, maps a rejected action call to `reload`, no analytics event;
-  per Q9 the answers in `sessionStorage`); the cookie replaced with the rotated token.
+  `use-registration-submission.ts` (keeps the values in memory only, maps a rejected action call to `reload`, no
+  analytics event; no answer stored in the browser, Q9); the cookie replaced with the rotated token.
 - _Check:_ against the stub: a complete submit, a missing consent, a stale document version, a consents-only
   confirmation through a new link, a deploy in between (the reload message), a double click, the API failing, a 422 at
   an answer's index, the submit limit, reopening the messaged link after submit.
@@ -382,15 +373,17 @@ and Q11 answered)_
         rotation each fails a test.
   - [ ] Success shows only after the API's answer; every other outcome is a visible message.
 
-**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6 and its answers to its Q4, Q13 and Q14 (and
-Q3 if its alternative is chosen); Q3, Q4, Q7 and Q12 answered)_
+**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6, its answer to A-R15 and its answers to its
+Q4, Q13 and Q14; the privacy policy's draft PR of Q7 approved; the maintainer's check of the logs named in Q6)_
 
-- _Technique:_ none in code beyond the env example: the maintainer grants `registration:submit` in `application` mode
-  to the website's client (A-R1) and sets its env variables, and publishes the privacy policy's new wording (Q7) in
-  the same release; from then the cookie goes live.
+- _Technique:_ in code only the env example and A-R15's targets for `adult` and `guardian` in `model/form.ts` (a new
+  form version, RF-08); the maintainer grants `registration:submit` in `application` mode to the website's client
+  (A-R1) and sets its env variables in the Dokploy application only (Q11), and the privacy policy's new wording (Q7)
+  ships in the same release; from then the cookie goes live.
 - _Check:_ the maintainer, on production, with a synthetic registration created in D1: link, form, submit, takeover.
 - _Tests:_ none.
 - _Acceptance criteria:_
+  - [ ] `adult` and `guardian` carry A-R15's targets.
   - [ ] The PR lists every setting and the privacy policy's PR it ships with.
 
 ## Test contract
@@ -410,131 +403,136 @@ first slice, the others.
 ## Timeline / phasing
 
 ```text
-F1 (now) -> F2 (+ admin U2) -> F3 -> R1 (Q1, Q2, Q3, Q8) -> R2 (+ admin S1, S4, API RG-4; Q5, Q6, Q11)
-  -> R3 (+ API RG-13; Q9)
-  -> R4 (+ admin goal-4 amendment, API RG-6 and its Q4, Q13, Q14, its Q3 if its alternative is chosen; Q3, Q4, Q7, Q12)
-K1 (Q1, Q7, Q10; chips before F3, a select after)
+F1 (now) -> F2 (+ admin U2) -> F3 -> R1 (+ API A-R14) -> R2 (+ admin S1, S4, API RG-4)
+  -> R3 (+ API RG-13)
+  -> R4 (+ admin goal-4 amendment, API RG-6, A-R15 and its Q4, Q13, Q14; Q7's privacy-policy PR; Q6's logs checked)
 ```
 
-Shared files: `modules/booking/**` (K1, F1, and the admin's S1), `lib/forms/` and `components/forms/` (F1, F3, K1),
+Shared files: `modules/booking/**` (F1, and the admin's S1), `lib/forms/` and `components/forms/` (F1, F3),
 `packages/ui/src/forms/` (F2, the admin's U2), `next.config.ts` (R2; the admin's S2a moves its headers to
-`packages/config/next`), `turbo.json` and `lib/env.ts` (R2), `content/registration.ts` (R1 to R3). The API's slices
-come from its `registration.md` (draft, knotum/api #329); R2 and R3 sync the contract from the API release that ships
-RG-4.
+`packages/config/next`), `turbo.json`, `lib/env.ts` and `apps/marketing/package.json` (R2), `content/registration.ts`
+(R1 to R3), `packages/documents/content/` (Q7's own PR). The API's slices come from its `registration.md` (draft,
+knotum/api #329); R2 and R3 sync the contract from the API release that ships RG-4.
 
 ## Open questions
 
-### For the maintainer
+### Decided by the maintainer
 
-1. **Fields, options and texts (R1, K1).** Proposal: the table in [_Proposed fields_](#proposed-fields-q1-q2); one page
-   with sections; the submit button stays enabled and shows per-field messages after the first submit; radios without a
-   default; an optional "Ich habe einen BuT-Bescheid"; an optional salutation of the payer ("Frau", "Herr", "keine
-   Angabe", sent as `female`, `male`, `none`; the API's Q6, without which every invoice greets "Sehr geehrte Damen und
-   Herren") and an optional country ("Deutschland", "Österreich", "Schweiz", "anderes Land"; the API's Q9; lessons are
-   online); a separate invoice e-mail, which the takeover labels `invoices` and billing's proposed M13 takes as the
-   recipient (A-R12); the first meeting asks "Klasse" only, and A1's school type comes from the registration. The
-   subject chips show the site's titles and send the CRM's ("Mathematik" sends "Mathe"), as the API matches titles
-   without an alias table (A-R8): the maintainer lists the CRM's titles, and a prefill names them too. Alternatives: the
-   maintainer renames the CRM's subjects to the site's titles (a data step, and invoices may print them), or the API
-   adds an alias table. Reason: families see every word; D1 shows these answers; a title the CRM does not know blocks
-   every takeover with `subject_unknown`.
-2. **Who may fill in, who contracts (R1).** The AGB make the contract with the guardians for a minor; the privacy policy
-   bases no processing on a minor's consent. Proposal: "für mich" only with "Ich bin volljährig"; otherwise the guardian
-   section is required, the person filling in declares to be a guardian (Mutter, Vater or another guardian; no
-   "Andere"), and the guardian is contact, payer and contracting party. The API sets `parent_of` only for "Mutter" and
-   "Vater"; another guardian stays in the answers and pays (`pays_for`, its decisions O and W). Also: are the
-   declarations ("Ich bin volljährig", the guardian's role) kept as statements like the consents, beyond Q12's clearing
-   of the answers? Proposal: yes, as the API offers in its P2 (A-R13); a yes needs targets of their own for `adult` and
-   `guardian`, a change of the API's spec, before the first family submits (R4), as its clearing keeps only answers with
-   a target. Reason: a minor must not become the contracting party through the form, and the declarations show who
-   contracted, as the consents show on which terms.
-3. **Consents (R1, R3).** Proposal: "Ich akzeptiere die AGB." (accepted); "Ich habe die Datenschutzerklärung zur
-   Kenntnis genommen." and "Ich habe die Widerrufsbelehrung zur Kenntnis genommen." (acknowledged; the privacy policy
-   rests on the contract, Art. 6 (1) b GDPR, not on consent); the early-start request as an optional checkbox whose
-   label states both statutory elements, drafted as "Ich verlange ausdrücklich, dass der Unterricht vor Ende der
-   Widerrufsfrist beginnt, und weiß, dass ich mein Widerrufsrecht bei vollständiger Erbringung verliere." Stored per
-   consent: kind, slug, version, date; appended per pair of kind and document when its version changed; no IP (the API's
-   Q3 proposes the same required set). An early-start request cannot be taken back by unticking it, as the API keeps a
-   pair a submit leaves out: once the lookup reports it, the form shows the box ticked and fixed and sends it no more
-   (RF-09); after a change of the withdrawal notice it shows unticked and active again, so a request on the new version
-   is always one the family ticked. Taking it back before the contract: the family writes to the maintainer, who
-   declines the registration and creates a new one, as the API records no withdrawal. The API's Q3 names an alternative:
-   a consent kind `revoked_early_start` that an untick sends, the newer row deciding; RG-4 would then go live only after
-   it. Before takeover a changed AGB or withdrawal notice (a version of `accepted agb` or `acknowledged widerruf` that
-   differs from `documentVersions`; a changed privacy policy reopens nothing, as it is information, not a term of the
-   contract) leads to a new link that shows only the consents, whatever token the browser holds (a consents-only submit,
-   A-R11); a current early-start request on an older withdrawal notice then does not count: D1 shows it as such, and the
-   box in the form is active again; after takeover nothing reopens (_Hand-off_). Whether the withdrawal notice keeps its
-   own row (D1 shows three). Reason: legal wording is the maintainer's; the contract forms at takeover, and the AGB in
-   force then governs.
-4. **Contract confirmation (R4, the admin).** The AGB let the contract form when the maintainer confirms the
-   registration; a distance contract needs a confirmation on a durable medium at the latest when teaching starts.
-   Proposal: at takeover the maintainer sends a confirmation with the PDFs of the stored AGB and withdrawal-notice
-   versions and the early-start choice, by WhatsApp or e-mail, and the admin records that it was sent
-   (`POST .../confirmation`, the API's decision DD; whether that record suffices as evidence is the API's Q15). Reason:
-   legal (§ 312f BGB); no e-mail sending exists.
-5. **What the link may show, and how long (R2, R3).** The link goes out by WhatsApp and can be forwarded, previewed
-   or planted in another family's browser. Proposal: it expires after 30 days, and a new link from the maintainer
-   ends the old one (a reminder only logs; the API's Q14 proposes the same 30 days and a cap of 20 changed submits);
-   the token rotates at the first submit, so the messaged link then shows only "received" (from the API's RG-4c, its
-   Q8; until then it reads as an unknown link) while the submitting browser can edit until takeover, at most until the
-   rotated token expires (30 days after the submit, its `expires_at`) and while the browser keeps its session cookie
-   (with its answers from RG-4b, its Q7); the prefill, typed by the maintainer, holds only what the family itself gave
-   in the first meeting; title and preview data name nobody. Reason: data protection of a minor's data; the rotation
-   also defeats a planted link.
-6. **A cookie on the website (R2).** The first request still carries the token past Cloudflare and Traefik, whose
-   logs may record the path, and the browser history keeps it. Proposal: RF-10's cookie, `__Secure-` with
-   `Path=/anmeldung`, the site's first cookie, technically necessary, without `Max-Age`, so it ends with the browser
-   session (a `Max-Age` up to the token's `expires_at` would keep a closed browser's changes possible but leave the
-   token on the device longer). Alternative: the link `/anmeldung#<token>`; a
-   small script posts the token once to the route handler, which sets the same cookie, and `history.replaceState` drops
-   the fragment: no server or proxy ever sees it, but the page needs JavaScript first. Also: are Traefik's access logs
-   on, and how long does Cloudflare keep request URLs? Reason: the token's expiry (Q5) limits what a logged path is
-   worth.
-7. **Privacy policy (K1, R4).** To change before K1 and R4 ship: "Diese Website setzt keine Cookies ein" (the cookie
-   of RF-10); a section for the registration form and the knotum API as the place the answers go; the API section's
-   data categories (school year, school type, billing address, Discord name, WhatsApp, consent records) and, per Q1,
-   the payer's salutation (sent to sevDesk), the country and the BuT answer, which reveals that a family receives
-   social benefits; per Q9 the answers in the tab's `sessionStorage`, which makes untrue the sentence that only
-   technically necessary settings, such as the chosen theme, are stored locally; the Microsoft
-   Forms line, which goal 4 retires; the retention line, matching Q12; the school year sent to Cal.com; the billing
-   address and the invoice e-mail going to sevDesk at takeover (the API's Q1). The API's Q13 asks the same. Reason:
-   legal texts change only on the maintainer's request.
-8. **Data that can reveal more than needed (R1).** Proposal: no "SBBZ" among the school types (it folds into
-   "Sonstige"), so the form never reveals a special educational need; the wish asks for times and frequency only; the
-   BuT answer stays an optional yes, with no detail of the decision. School types: Grundschule, Werkrealschule,
-   Realschule, Gemeinschaftsschule, Gymnasium, berufliche Schule, Sonstige. Reason: Art. 9 GDPR data about a minor.
-9. **Answers across a reload (R3).** A deploy while a family fills in, or a click on the navigation, loses the answers.
-   Proposal: keep them in the tab's `sessionStorage`, consents excluded, cleared on success and on a closed or expired
-   state. Alternative: nothing stored; the family types again. Reason: the form is long; the storage holds personal
-   data in the browser, which is ask-first.
-10. **Cal.com booking field (K1).** Proposal: the maintainer adds `klasse` to the `kennenlernen` event type as an
-    optional field before K1's release, and makes it required after it, if wanted. Reason: a required field the live
-    form does not send yet may break every first-meeting booking; no agent touches Cal.com.
-11. **The API on the website (R2).** Proposal: as the admin's Q6 and Q7 for `apps/marketing` too: `openapi-fetch` as a
-    runtime dependency of the website, the guard requiring `KNOTUM_API_CLIENT_SECRET=` in front of the website's
-    commands, e2e only against the stub. Reason: a new runtime dependency and a new secret on the website.
-12. **Retention (R4, with the API).** Proposal, as the API's Q4: a declined or discarded registration is erased 90 days
-    after it closed, and a sent one never filled in 90 days after its link expired; a taken-over one keeps its dates,
-    party ids, form id and version and the consents as proof, and its answers and prefill are cleared 90 days after the
-    takeover, when the student lives in the CRM. Two additions (A-R13): a submitted one nobody takes over or declines is
-    erased 90 days after its last submit (also in the API's Q4), and D1 marks it after 30 (this spec's proposal); the
-    clearing keeps school year and school type until goal 5 gives them a home on the student (the API's Q2, RG-P1-2),
-    and the declarations of Q2 outlive it only as statements. Reason: data protection; nothing is erased before the
-    API's RG-14, and no family submits before this is answered.
+The maintainer answered these questions on 2026-12-12; the body of this spec follows the answers.
+
+1. **Fields, options and texts (R1).** **Decided 2026-12-12:** as proposed, except the subjects: the table in
+   [_Proposed fields_](#proposed-fields-q1-q2); one page with sections; the submit button stays enabled and shows
+   per-field messages after the first submit; radios without a default; an optional "Ich habe einen BuT-Bescheid"; an
+   optional salutation of the payer ("Frau", "Herr", "keine Angabe", sent as `female`, `male`, `none`; the API's Q6,
+   without which every invoice greets "Sehr geehrte Damen und Herren") and an optional country ("Deutschland",
+   "Österreich", "Schweiz", "anderes Land"; the API's Q9; lessons are online); a separate invoice e-mail, which the
+   takeover labels `invoices` and billing's proposed M13 takes as the recipient (A-R12); A1's school year and school
+   type come from the registration (Q10). The subject chips show and send the site's titles; the knotum API keeps an
+   alias table and maps a title or an alias to the CRM's subject ignoring case, and an unknown title stays the blocker
+   `subject_unknown` (A-R14, amending its decision S). The maintainer keeps the aliases and no longer lists the CRM's
+   titles for the chips; a prefill names the site's titles too. Reason: families see every word and D1 shows these
+   answers, and an alias table keeps the site's titles without renaming the CRM's subjects or blocking a takeover.
+   Proposed had been: the chips send the CRM's titles, which the maintainer lists.
+2. **Who may fill in, who contracts (R1).** **Decided 2026-12-12:** as proposed: "für mich" only with "Ich bin
+   volljährig"; otherwise the guardian section is required, the person filling in declares to be a guardian (Mutter,
+   Vater or another guardian; no "Andere"), and the guardian is contact, payer and contracting party. The API sets
+   `parent_of` only for "Mutter" and "Vater"; another guardian stays in the answers and pays (`pays_for`, its decisions
+   O and W). The declarations ("Ich bin volljährig", the guardian's role) are kept as statements like the consents,
+   beyond Q12's clearing of the answers, as the API offers in its P2 (A-R13); as its clearing keeps only answers with a
+   target, they need targets of their own before the first family submits (R4), asked as A-R15. Reason: a minor must
+   not become the contracting party through the form, and the declarations show who contracted, as the consents show on
+   which terms.
+3. **Consents (R1, R3).** **Decided 2026-12-12:** as proposed, wording included: "Ich akzeptiere die AGB."
+   (accepted); "Ich habe die Datenschutzerklärung zur Kenntnis genommen." and "Ich habe die Widerrufsbelehrung zur
+   Kenntnis genommen." (acknowledged; the privacy policy rests on the contract, Art. 6 (1) b GDPR, not on consent);
+   the early-start request as an optional checkbox whose label states both statutory elements: "Ich verlange
+   ausdrücklich, dass der Unterricht vor Ende der Widerrufsfrist beginnt, und weiß, dass ich mein Widerrufsrecht bei
+   vollständiger Erbringung verliere." Stored per consent: kind, slug, version, date; appended per pair of kind and
+   document when its version changed; no IP (the API's Q3 proposes the same required set). An early-start request
+   cannot be taken back by unticking it, as the API keeps a pair a submit leaves out: once the lookup reports it, the
+   form shows the box ticked and fixed and sends it no more (RF-09); after a change of the withdrawal notice it shows
+   unticked and active again, so a request on the new version is always one the family ticked. Taking it back before
+   the contract: the family writes to the maintainer, who declines the registration and creates a new one; the API's
+   alternative, a consent kind `revoked_early_start` that an untick sends, is not chosen. Before takeover a changed AGB
+   or withdrawal notice (a version of `accepted agb` or `acknowledged widerruf` that differs from `documentVersions`)
+   leads to a new link that shows only the consents, whatever token the browser holds (a consents-only submit,
+   A-R11); a current early-start request on an older withdrawal notice then does not count: D1 shows it as such, and
+   the box in the form is active again. A changed privacy policy reopens nothing, as it is information, not a term of
+   the contract; after takeover nothing reopens (_Hand-off_). The withdrawal notice keeps its own row (D1 shows three).
+   Reason: the contract forms at takeover and the AGB in force then governs, so only a changed term asks the family
+   again.
+4. **Contract confirmation (R4, the admin).** **Decided 2026-12-12:** as proposed: at takeover the maintainer sends a
+   confirmation with the PDFs of the stored AGB and withdrawal-notice versions and the early-start choice, by WhatsApp
+   or e-mail, and the admin records that it was sent (`POST .../confirmation`, the API's decision DD); whether that
+   record suffices as evidence stays the API's Q15. Reason: the AGB let the contract form when the maintainer confirms
+   the registration, and a distance contract needs a confirmation on a durable medium at the latest when teaching
+   starts (§ 312f BGB), while no e-mail sending exists.
+5. **What the link may show, and how long (R2, R3).** **Decided 2026-12-12:** as proposed: the link expires after 30
+   days, and a new link from the maintainer ends the old one (a reminder only logs; the API's Q14 proposes the same 30
+   days and a cap of 20 changed submits); the token rotates at the first submit, so the messaged link then shows only
+   "received" (from the API's RG-4c, its Q8; until then it reads as an unknown link) while the submitting browser can
+   edit until takeover, at most until the rotated token expires (30 days after the submit, its `expires_at`) and while
+   the browser keeps its session cookie (with its answers from RG-4b, its Q7); the prefill, typed by the maintainer,
+   holds only what the family itself gave in the first meeting; title and preview data name nobody. Reason: the link
+   goes out by WhatsApp and can be forwarded, previewed or planted in another family's browser, so a minor's data needs
+   this protection, and the rotation also defeats a planted link.
+6. **A cookie on the website (R2).** **Decided 2026-12-12:** as proposed: the token in the link's path and RF-10's
+   cookie, `__Secure-` with `Path=/anmeldung`, the site's first cookie, technically necessary, without `Max-Age`, so it
+   ends with the browser session. The alternative, the link `/anmeldung#<token>` whose fragment a script posts once, is
+   rejected. Still open for the maintainer before R4, not blocking R1 to R3: whether Traefik's access logs are on, and
+   how long Cloudflare keeps request URLs. Reason: the token's expiry (Q5) limits what a path logged at the first
+   request is worth, while the fragment would make the page need JavaScript first.
+7. **Privacy policy (R4).** **Decided 2026-12-12:** the agent drafts the changes as a draft PR of its own in
+   `packages/documents` before R4, and the maintainer approves the wording; this answer is the explicit request legal
+   texts need. The changes: "Diese Website setzt keine Cookies ein" (the cookie of RF-10); a section for the
+   registration form and the knotum API as the place the answers go; the API section's data categories (school year,
+   school type, billing address, Discord name, WhatsApp, consent records) and, per Q1, the payer's salutation (sent to
+   sevDesk), the country and the BuT answer, which reveals that a family receives social benefits; the Microsoft Forms
+   line, which goal 4 retires; the retention line, matching Q12; the billing address and the invoice e-mail going to
+   sevDesk at takeover (the API's Q1). The API's Q13 asks the same. Reason: legal texts change only on the maintainer's
+   request, and the cookie and the registration must be in the privacy policy before the first family submits.
+8. **Data that can reveal more than needed (R1).** **Decided 2026-12-12:** as proposed: no "SBBZ" among the school
+   types (it folds into "Sonstige"), so the form never reveals a special educational need; the wish asks for times and
+   frequency only; the BuT answer stays an optional yes, with no detail of the decision. School types: Grundschule,
+   Werkrealschule, Realschule, Gemeinschaftsschule, Gymnasium, berufliche Schule, Sonstige. A student at university
+   picks "Studium" in `grade`, so no school type is asked ([_Proposed fields_](#proposed-fields-q1-q2)). Reason: Art. 9
+   GDPR data about a minor.
+9. **Answers across a reload (R3).** **Decided 2026-12-12:** no answer is stored in the browser; a reload, a deploy
+   while a family fills in or a click on the navigation loses the answers, and the family types them again. Reason: no
+   personal data stays in the browser, so the privacy policy need not cover answers stored locally. Proposed had been:
+   the tab's `sessionStorage`, consents excluded.
+10. **Cal.com booking field.** **Decided 2026-12-12:** the first-meeting form on the website stays as it is, with its
+    optional note field only: no grade in the booking, no Cal.com field and no placeholder change; grade and school
+    type come only from the registration. Reason: the registration asks both, so the booking and its Cal.com event
+    type need no change. Proposed had been: a required "Klasse" in the first-meeting form (the former slice K1), with
+    a `klasse` field the maintainer adds to the Cal.com event type.
+11. **The API on the website (R2).** **Decided 2026-12-12:** as proposed, adapted to the admin's Q7 decision:
+    `openapi-fetch` as a runtime dependency of the website; the real API secret only in the Dokploy application, never
+    in a checkout's env file; e2e only against the stub; no guard rule. Reason: a secret no checkout holds cannot reach
+    an agent session, as in the admin. Proposed had been: the guard requiring `KNOTUM_API_CLIENT_SECRET=` in front of
+    the website's commands.
+12. **Retention (R4, with the API).** **Decided 2026-12-12:** as proposed, as the API's Q4: a declined or discarded
+    registration is erased 90 days after it closed, and a sent one never filled in 90 days after its link expired; a
+    taken-over one keeps its dates, party ids, form id and version and the consents as proof, and its answers and
+    prefill are cleared 90 days after the takeover, when the student lives in the CRM. Two additions (A-R13): a
+    submitted one nobody takes over or declines is erased 90 days after its last submit (also in the API's Q4), and D1
+    marks it after 30; the clearing keeps school year and school type until goal 5 gives them a home on the student
+    (the API's Q2, RG-P1-2), and the declarations of Q2 outlive it as statements (A-R15). Reason: data protection;
+    nothing is erased before the API's RG-14, and R4 waits for the API's answer to its Q4.
 
 ### For the knotum API
 
 Asked of the knotum API's session on 2026-12-09; it answered on 2026-12-10 in its `registration.md` (draft, knotum/api
 #329, section "knotum Site's asks"). The body of this spec follows the answers, with an **Amended** line where one
 differs from the ask. A-R10 and A-R11 were answered the same day, A-R12 and A-R13 in a third round (#329 at dca5eae),
-where the API also aligned its citations with this spec's question numbers.
+where the API also aligned its citations with this spec's question numbers. A-R14 and A-R15 follow from the
+maintainer's decisions of 2026-12-12 (Q1, Q2) and are open.
 
 - **A-R1 Lookup and submit.** Adopted (decisions G, Y, M): `POST /api/v1/registrations/lookup {token}` and
   `POST /api/v1/registrations/submit {token, form_id, form_version, answers, consents}`; `registration:submit` in
-  `CLIENT_ONLY_SCOPES`, in no role, granted to the website's client only once the API's Q4, Q13 and Q14 are answered
-  (and its Q3, if its alternative is chosen); at most `MAX_SUBMITS` changed submits per registration
-  (`409 registration_submit_limit`; 20 proposed, its Q14). The API sets no limit per address. **Amended:** R4, _Submit_.
+  `CLIENT_ONLY_SCOPES`, in no role, granted to the website's client only once the API's Q4, Q13 and Q14 are answered; at
+  most `MAX_SUBMITS` changed submits per registration (`409 registration_submit_limit`; 20 proposed, its Q14). The API
+  sets no limit per address. **Amended:** R4, _Submit_.
 - **A-R2 The answers.** Adopted with one change: the envelope and its bounds as asked, published in `openapi.json`;
   a refusal's `loc` names the answer's index, not its key (the API's shared `RequestValidationError` handler), and
   never the value. **Amended:** RF-06, _Submit_.
@@ -559,10 +557,10 @@ where the API also aligned its citations with this spec's question numbers.
 - **A-R7 The token.** Adopted: `rg_` plus 32 random bytes in base64url (46 characters), stored as a SHA-256 digest;
   valid `REGISTRATION__TOKEN_EXPIRE_DAYS` (30 proposed, its Q14); a new link (`POST /{id}/link`) ends the live token,
   a rotated one included, and resets the submit count; a reminder only logs. **Amended:** RF-10, Q5.
-- **A-R8 Subjects.** Adopted with changes (decision S): `student.subjects` carries the titles; the takeover matches
-  them ignoring case, without an alias table; an unknown title is the blocker `subject_unknown`, resolved by choosing
-  subjects at takeover. **Amended:** the site's titles differ from the CRM's ("Mathematik", "Mathe"), so the chips send
-  the CRM's titles and a prefill names them too (Q1, _Proposed fields_).
+- **A-R8 Subjects.** Adopted with changes (decision S): `student.subjects` carries the titles; the takeover matches them
+  ignoring case, without an alias table; an unknown title is the blocker `subject_unknown`, resolved by choosing
+  subjects at takeover. **Amended**, then superseded by A-R14: the site's titles differ from the CRM's ("Mathematik",
+  "Mathe"), and the maintainer chose an alias table over sending the CRM's titles (Q1, _Proposed fields_).
 - **A-R9 Erasure.** Pending the API's Q4 (RG-14); Q12 follows its proposal.
 - **A-R10 The contract confirmation (Q4).** Adapted (decision DD, RG-19):
   `POST /api/v1/registrations/{registration_id}/confirmation` (`registration:write`; `taken_over` only, else
@@ -583,17 +581,31 @@ where the API also aligned its citations with this spec's question numbers.
   registration nobody acts on is deleted 90 days after its last submit; grade and school type stay until RG-P1-2 copies
   them onto the student, then the next pass clears them; the declarations become its P2 statement if the maintainer says
   yes to Q2 and they carry targets of their own (its decisions J, K) before the first family submits, else they are
-  cleared with the answers. **Amended:** Q2, Q12, _Proposed fields_.
+  cleared with the answers. The maintainer said yes to Q2 on 2026-12-12; the targets are A-R15. **Amended:** Q2, Q12,
+  _Proposed fields_.
 - **Taking back an early start (Q3).** The API took Q3's proposal into its own Q3, with a consent kind
-  `revoked_early_start` as the alternative; its RG-13 waits for the answer.
+  `revoked_early_start` as the alternative; its RG-13 waits for the answer. The maintainer chose the proposal on
+  2026-12-12: a family takes an early-start request back by a message to the maintainer, who declines the registration
+  and creates a new one; the alternative was not chosen, so no consent kind withdraws one.
+- **A-R14 An alias table for subjects (Q1).** **Open.** Amends decision S: the API keeps an alias table per CRM
+  subject, which the maintainer maintains (for example "Mathematik" for "Mathe"); the takeover matches a title or an
+  alias of `student.subjects` ignoring case, and an unknown title stays the blocker `subject_unknown`. The site's chips
+  show and send the site's titles, and a prefill names them too. Reason: the maintainer's Q1; the site's titles differ
+  from the CRM's. R1 waits for the answer.
+- **A-R15 Targets for the declarations (Q2).** **Open.** The maintainer said yes to keeping "Ich bin volljährig" and
+  the guardian's role as statements (the API's P2 offer, A-R13); they need targets of their own so the clearing keeps
+  them, before the first family submits (R4). Proposal: the API names them in `RegistrationTarget`. Reason: its
+  clearing keeps only answers with a target, and `adult` and `guardian` carry none yet (_Proposed fields_).
 
 ## Rules for implementing agents
 
-- [`AGENTS.md`](../../AGENTS.md) applies in full. `Review: deep` (families see it, personal data, legal consent): K1,
-  R2, R3 and R4; `Review: evidence`: F1, F2, F3 and R1.
-- Never submit to a real knotum API or Cal.com; synthetic families against the stub only; `KNOTUM_API_CLIENT_SECRET=`
-  empty, as `CAL_API_KEY=`.
-- A field, an option or a text change is the maintainer's (Q1, Q3, Q8); the slice proposes, it does not decide.
-- No change to `packages/documents/content/` from this arc; a needed wording goes into Q3 or Q7.
+- [`AGENTS.md`](../../AGENTS.md) applies in full. `Review: deep` (families see it, personal data, legal consent): R2,
+  R3 and R4; `Review: evidence`: F1, F2, F3 and R1.
+- Never submit to a real knotum API or Cal.com; synthetic families against the stub only; the real
+  `KNOTUM_API_CLIENT_SECRET` lives only in the Dokploy application, never in a checkout's env file (Q11).
+- A field, an option or a text beyond Q1, Q2, Q3 and Q8 as decided is the maintainer's; the slice proposes, it does not
+  decide.
+- No change to `packages/documents/content/` from a slice; the privacy policy's changes are Q7's own draft PR, whose
+  wording the maintainer approves, and any other wording that touches a legal text goes to the maintainer first.
 - A decision here changes only with the maintainer; an API answer that differs from a proposal above gets an
   **Amended** line before code follows it.
