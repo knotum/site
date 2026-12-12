@@ -1,16 +1,16 @@
 # Spec: Registration form (goal 4: the registration behind a personal link)
 
-> Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its `registration.md`,
-> draft, knotum/api #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
-> maintainer_](#decided-by-the-maintainer)). No slice started. This spec is the decision record for the website's forms
-> of goal 4. Can start now: F1; F2 waits for the admin app's U2. Phase R waits for the knotum API: R2 and R3 for its
-> RG-4 (lookup and submit), R3 also for its RG-13 (the required consents; RG-4b and RG-4c add the answers back and the
-> answer to a lost first submit), R4 for its RG-6 (the takeover), its RG-20 (the subject aliases, A-R14, which the
-> maintainer enters before R4) and its own questions Q4, Q13 and Q14, before which no client gets `registration:submit`;
-> RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R also waits for S1 and S4 of the
-> [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates registrations and sends their links
-> (next step after this spec), for the privacy policy's draft PR (Q7), and for the maintainer's check of Traefik's
-> access logs and Cloudflare's retention of request URLs (Q6).
+> Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, three rounds, and 2026-12-12 with its
+> answers to A-R14 and A-R15 (its `registration.md`, draft, knotum/api #329); the maintainer answered the open questions
+> on 2026-12-12 ([_Decided by the maintainer_](#decided-by-the-maintainer)). No slice started. This spec is the decision
+> record for the website's forms of goal 4. Can start now: F1; F2 waits for the admin app's U2. Phase R waits for the
+> knotum API: R2 and R3 for its RG-4 (lookup and submit), R3 also for its RG-13 (the required consents; RG-4b and RG-4c
+> add the answers back and the answer to a lost first submit), R4 for its RG-6 (the takeover), its RG-20 (the subject
+> aliases, A-R14, which the maintainer enters before R4) and its own questions Q4, Q13 and Q14, before which no client
+> gets `registration:submit`; RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R also
+> waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates
+> registrations and sends their links (next step after this spec), for the privacy policy's draft PR (Q7), and for the
+> maintainer's check of Traefik's access logs and Cloudflare's retention of request URLs (Q6).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 4, "knotum Site - forms" and "Modular"), the D1
 > mockup `F-Anmeldungen.dc.html` (the answers the maintainer reads) and A1's first-meeting card, the booking's field
 > definition (`apps/marketing/src/modules/booking/model/`), [`documents.md`](documents.md) E-15 for legal-text
@@ -172,11 +172,12 @@ type FieldDef<Target> = {
 ### Proposed fields (Q1, Q2)
 
 All of it is what families see; the maintainer said yes to the list, the labels and the options on 2026-12-12 (Q1, Q2,
-Q8), with the subjects changed (Q1, A-R14). Targets are the API's `RegistrationTarget` (A-R3, **amended 2026-12-10**);
-`null` keeps a value in the answers only, for the maintainer to read in D1. A target's value must have its kind (text of
-1 to n characters, one of a choice's values, an e-mail or phone the CRM accepts, 1 to 10 titles), so an empty value goes
-with `null` (RF-06). "Prefilled" is the first meeting's data, typed by the maintainer into the registration (A-R5), the
-subjects by the site's titles; a prefill value outside a field's options leaves the field empty.
+Q8), with the subjects changed (Q1, A-R14). Targets are the API's `RegistrationTarget` (A-R3, **amended 2026-12-10**;
+the declarations' targets A-R15, 2026-12-12); `null` keeps a value in the answers only, for the maintainer to read in
+D1. A target's value must have its kind (text of 1 to n characters, one of a choice's values, an e-mail or phone the CRM
+accepts, 1 to 10 titles, a boolean for a flag), so an empty value goes with `null` (RF-06). "Prefilled" is the first
+meeting's data, typed by the maintainer into the registration (A-R5), the subjects by the site's titles; a prefill value
+outside a field's options leaves the field empty.
 
 | Section    | Key                                            | Kind                                                                    | Required             | Shown when                      | Target                                                              |
 | ---------- | ---------------------------------------------- | ----------------------------------------------------------------------- | -------------------- | ------------------------------- | ------------------------------------------------------------------- |
@@ -282,6 +283,8 @@ it:
 - The form asks what D1's mockup does not show: the salutation, the country, the BuT answer and the declarations "Ich
   bin volljährig" and the guardian's role, which outlive the clearing as statements (Q2, A-R15). The goal-4 amendment
   puts them to the maintainer as mockup gaps, as the admin's Q16 does for goal 1.
+- The maintainer enters the subject aliases (A-R14) before R4, through `PATCH /api/v1/crm/subjects/{subject_id}`
+  (`crm:write`); no admin screen calls the CRM's subject routes yet, so the goal-4 amendment adds one or names the tool.
 
 ## Requirements
 
@@ -338,6 +341,7 @@ it:
 - _Acceptance criteria:_
   - [ ] A new field with an existing target is one entry in `form.ts` and one label in `content/`; no other file
         changes (shown in the PR with a scratch field, not committed).
+  - [ ] `adult` and `guardian` carry `registration.declared_adult` and `registration.declared_guardian` (A-R15).
 
 **R2 - The link, the page and the states.** _(after R1, the admin app's S1 and S4 and the API's RG-4)_
 
@@ -377,14 +381,15 @@ it:
 answers to its Q4, Q13 and Q14; the privacy policy's draft PR of Q7 approved; the maintainer's check of the logs named
 in Q6)_
 
-- _Technique:_ in code only the env example; the maintainer enters the subject aliases in the CRM (A-R14), grants
+- _Technique:_ in code only the env example; with the subject aliases entered (A-R14), the maintainer grants
   `registration:submit` in `application` mode to the website's client (A-R1) and sets its env variables in the Dokploy
   application only (Q11), and the privacy policy's new wording (Q7) ships in the same release; from then the cookie goes
   live.
 - _Check:_ the maintainer, on production, with a synthetic registration created in D1: link, form, submit, takeover.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] `adult` and `guardian` carry `registration.declared_adult` and `registration.declared_guardian` (A-R15).
+  - [ ] Every subject title of the chips maps to a CRM subject: the synthetic registration's takeover checks show no
+        `subject_unknown` (the aliases entered, A-R14).
   - [ ] The PR lists every setting and the privacy policy's PR it ships with.
 
 ## Test contract
@@ -431,11 +436,11 @@ The maintainer answered these questions on 2026-12-12; the body of this spec fol
    `invoices` and billing's proposed M13 takes as the recipient (A-R12); A1's school year and school type come from the
    registration (Q10). The subject chips show and send the site's titles; the knotum API keeps an alias table and maps a
    title or an alias to the CRM's subject ignoring case, and an unknown title stays the blocker `subject_unknown`
-   (A-R14, amending its decision S). The maintainer keeps the aliases in the CRM (`aliases` on its subject routes,
-   A-R14), enters them before R4, and no longer lists the CRM's titles for the chips; a prefill names the site's titles
-   too. Reason: families see every word and D1 shows these answers, and an alias table keeps the site's titles without
-   renaming the CRM's subjects or blocking a takeover. Proposed had been: the chips send the CRM's titles, which the
-   maintainer lists.
+   (A-R14, amending its decision S). The maintainer keeps the aliases in the CRM (`aliases` on
+   `PATCH /api/v1/crm/subjects/{subject_id}`, A-R14), enters them before R4, and no longer lists the CRM's titles for
+   the chips; a prefill names the site's titles too. Reason: families see every word and D1 shows these answers, and an
+   alias table keeps the site's titles without renaming the CRM's subjects or blocking a takeover. Proposed had been:
+   the chips send the CRM's titles, which the maintainer lists.
 2. **Who may fill in, who contracts (R1).** **Decided 2026-12-12:** as proposed: "für mich" only with "Ich bin
    volljährig"; otherwise the guardian section is required, the person filling in declares to be a guardian (Mutter,
    Vater or another guardian; no "Andere"), and the guardian is contact, payer and contracting party. The API sets
@@ -531,7 +536,7 @@ differs from the ask. A-R10 and A-R11 were answered the same day, A-R12 and A-R1
 where the API also aligned its citations with this spec's question numbers. A-R14 and A-R15 follow from the maintainer's
 decisions of 2026-12-12 (Q1, Q2) and were answered the same day (#329 at 2d6167c). The maintainer's answers here to the
 API's own questions (its Q3, Q4, Q6 to Q9, Q13 and Q14) take effect once the maintainer confirms them in the knotum
-API's session (listed on knotum/api#329).
+API's session (listed on #329).
 
 - **A-R1 Lookup and submit.** Adopted (decisions G, Y, M): `POST /api/v1/registrations/lookup {token}` and
   `POST /api/v1/registrations/submit {token, form_id, form_version, answers, consents}`; `registration:submit` in
@@ -544,9 +549,9 @@ API's session (listed on knotum/api#329).
 - **A-R3 Targets.** Adopted with changes (decision K): `RegistrationTarget` takes the CRM's names where a target is one
   field and states the answer where the takeover derives the field (`student.subjects`, `contact.whatsapp`,
   `contact.relation`); also `registration.registrant`, `student.grade`, `student.school_type`, `student.discord_name`,
-  `lesson.minutes` and, pending its Q6, `payer.salutation`. Grade and school type stay in the answers until goal 5;
-  the address and the invoice e-mail reach sevDesk with RG-11 (pending its Q1). **Amended:** _Proposed fields_,
-  RF-07, _Done when_.
+  `lesson.minutes` and, pending its Q6, `payer.salutation`, and, from A-R15, `registration.declared_adult` and
+  `registration.declared_guardian`. Grade and school type stay in the answers until goal 5; the address and the invoice
+  e-mail reach sevDesk with RG-11 (pending its Q1). **Amended:** _Proposed fields_, RF-07, _Done when_.
 - **A-R4 Consents.** Adopted with changes (decision L): appended per pair of kind and document when version or date
   changed; a pair a submit leaves out stays current; the lookup returns the current consents, and the site compares
   them with `documentVersions`; the required set waits for its Q3 (RG-13, `422 registration_consent_missing`).
@@ -593,17 +598,17 @@ API's session (listed on knotum/api#329).
   2026-12-12: a family takes an early-start request back by a message to the maintainer, who declines the registration
   and creates a new one; the alternative was not chosen, so no consent kind withdraws one.
 - **A-R14 An alias table for subjects (Q1).** Adopted (decision S amended, RG-20, which waits for goal 3 and lands
-  before RG-5): the takeover maps each title of `student.subjects` by its title, else by an alias, case ignored; an
-  unknown title stays the blocker `subject_unknown`. The aliases are CRM reference data the maintainer keeps:
-  `core.subject_alias`, `aliases` on `SubjectDetail` of `GET`, `POST` and `PATCH /api/v1/crm/subjects`, set as a whole
-  (at most 20 per subject); titles and aliases are one name space, and a clash is `409 subject_already_exists`. The
-  site's chips send the site's titles once RG-20 and RG-5 are in and the maintainer has entered the aliases.
-  **Amended:** Q1, R1, R4.
+  before RG-5): the takeover maps each title of `student.subjects` to a subject by the subject's title, else by one of
+  its aliases, case ignored; an unknown title stays the blocker `subject_unknown`. The aliases are CRM reference data
+  the maintainer keeps: `core.subject_alias`, `aliases` on `SubjectDetail` of `GET` and `POST /api/v1/crm/subjects` and
+  `PATCH /api/v1/crm/subjects/{subject_id}`, set as a whole (at most 20 per subject); titles and aliases are one name
+  space, and a clash is `409 subject_already_exists`. The site's titles map once RG-20 and RG-5 are in and the
+  maintainer has entered the aliases (R4); until then an unmatched title is `subject_unknown`. **Amended:** Q1, R1, R4.
 - **A-R15 Targets for the declarations (Q2).** Adopted for the vocabulary: RG-1 adds `registration.declared_adult` (the
   field `adult`, sent for `student`) and `registration.declared_guardian` (the field `guardian`, sent for `guardian`),
   both of kind flag, answers only, before RG-4 goes live; the API's Q4 proposal keeps their items until its P2 statement
   is recorded from them, pending the maintainer's confirmation there (data protection). **Amended:** _Proposed fields_,
-  R1, R4, Q2.
+  R1, R4, Q2, _Hand-off_.
 
 ## Rules for implementing agents
 
