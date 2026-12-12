@@ -1,7 +1,9 @@
 /**
  * Turbo runs tasks in strict env mode and drops every variable turbo.json does not declare. `CAL_API_KEY= just dev`
  * (also `build`, `smoke`) must reach Next as an empty value: Next never overrides a variable that is set, so the
- * booking reports `unconfigured` instead of loading the real key from `apps/marketing/.env`.
+ * booking reports `unconfigured` instead of loading the real key from `apps/marketing/.env`. CLAUDECODE (set by
+ * Claude Code in every command) must reach the server too: there `parseServerEnv` drops the key, whatever an env file
+ * holds. A missing entry fails nothing else - the server would just keep the key.
  *
  * Behind a proxy (an agent sandbox reaches the network only through one), `next/font` and the Storybook build fetch
  * Google Fonts with Node's `fetch`, which uses the proxy only when NODE_USE_ENV_PROXY and the proxy variables reach
@@ -24,13 +26,15 @@ const turbo = JSON.parse(
   globalPassThroughEnv?: string[];
 };
 
-test("turbo passes CAL_API_KEY through to every task", () => {
-  assert.ok(
-    turbo.envMode === "loose" ||
-      turbo.globalPassThroughEnv?.includes("CAL_API_KEY"),
-    "turbo.json must list CAL_API_KEY in globalPassThroughEnv",
-  );
-});
+test.each(["CAL_API_KEY", "CLAUDECODE"])(
+  "turbo passes %s through to every task, so an agent session books nothing real",
+  (name) => {
+    assert.ok(
+      turbo.envMode === "loose" || turbo.globalPassThroughEnv?.includes(name),
+      `turbo.json must list ${name} in globalPassThroughEnv`,
+    );
+  },
+);
 
 const proxyVariables = [
   "NODE_USE_ENV_PROXY",
