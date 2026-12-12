@@ -1,19 +1,22 @@
 # Spec: Admin app (goal 1: billing and invoices, hosted, login through the site's server)
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
-> knotum/api #326 to #329). No slice started. Can start now: S1, S2a, S2b, S3, U1 to U4 and S4's generator. Waits for
-> answers: S4's runtime client for Q6, S5 for Q2 and Q7, every billing slice for Q1 (a knotum API release carrying its
-> slices; the latest, 0.6.0, has no `/billing`), L5 for Q8, L6 for Q9 to Q11, L11 for Q12, I4 for Q13, L10 for Q14, the
-> screens' gaps for Q16, G1 for Q2 to Q5 and Q17. Every screen slice also waits for the `billing.md` slices it names
-> (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the API's own maintainer questions (M12 to M28).
+> knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
+> maintainer_](#decided-by-the-maintainer)). No slice started. Can start now: S1, S2a, S2b, S3, S4 and U1 to U4; S5
+> follows S2b and S4. Every billing slice waits for a knotum API release carrying its slices (Q1; the latest, 0.6.0,
+> has no `/billing`) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for
+> the API's own maintainer questions (M13 to M28 apart from M25; Q10 and Q3 answered M12 and M25). Still open with the
+> knotum API: A-U3 and A-U5 (before G1) and A-B29 (B4's reason chips, L6). G1 also waits for the maintainer's answer
+> whether `knotum/workflows`' deploy can deploy two applications of one repository (Q5).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 1, decisions of 2026-12-09) and the
 > [mockups](../admin/mockups/README.md) A2, A3, A4 and B4; on the knotum API's [`billing.md`][billing], the BFF
 > contract in [`user-authentication.md`][auth] and [ADR 0001][adr-0001]; on
 > [`foundation-refactor.md`](foundation-refactor.md) for module rules, `@knotum/ui` and tokens. Of that spec's phase F
-> it decides auth, session store, domain, OpenAPI sourcing, status colours, analytics, typography density and the API
-> mock; a family portal stays out. The two ideas the roadmap brings back (a generated client, the login through the
-> site's server) are decided anew here (AD-08, AD-09, Q2, Q6); no other decision of the discarded admin-helper spec
-> (#269) applies. This spec is the decision record for the admin app.
+> it decides the portal app (`apps/portal`, whose first area the admin is), auth, session store, domain, OpenAPI
+> sourcing, status colours, analytics, typography density and the API mock; the student area comes later into the same
+> app (AD-07). The two ideas the roadmap brings back (a generated client, the login through the site's server) are
+> decided anew here (AD-08, AD-09, Q2, Q6); no other decision of the discarded admin-helper spec (#269) applies. This
+> spec is the decision record for the admin and for the portal app it starts.
 
 ## Problem statement
 
@@ -30,11 +33,12 @@ nothing exists for it:
   type scale is set for the website.
 - **The mockups leave gaps a build cannot guess:** no check before "Rechnung erstellen", no opener for A4 and B4, no
   way to leave a lesson out of an invoice, no draft state in A3, and a "Betrag" field where the API takes a rate.
-  _Decisions_ closes them or asks.
+  _Decisions_ closes them.
 
 ## Goals
 
-1. A hosted admin app, public behind the maintainer's login, usable on a desktop and on an iPad in landscape.
+1. A hosted admin, the first area of the portal app (AD-07), public behind the maintainer's login, usable on a
+   desktop and on an iPad in landscape.
 2. The login runs through the site's server: no token reaches the browser, which holds one session cookie.
 3. A typed client generated from a pinned `openapi.json`; contract drift fails a check, not a click.
 4. A2: not-confirmed lessons, one block per payer, the "edit lesson" popover, deferring, and "create invoice" with
@@ -51,7 +55,7 @@ sevDesk look like today's. Then the time tracker is switched off.
 - The other screens (A1, B1 to B3, C1 to C6, D1, D2); their navigation entries stay hidden until their goal ships.
 - Replacement slots in B4 (goal 2) and "Serie ab hier pausieren" (goal 3).
 - Push to the iPad (goal 5); an installable app and offline use (no goal yet).
-- A family login or portal.
+- The student area of the portal (later, in the same app and with the same login, AD-07) and a family login.
 - Money logic in the site: no rate resolution, no sums, no 24-hour rule, no hours derived from a balance.
 - Writing to sevDesk or the calendar from the site; both stay the API's.
 - Creating and editing students, payers, rates and sevDesk links (goals 4 and 5).
@@ -59,29 +63,29 @@ sevDesk look like today's. Then the time tracker is switched off.
 
 ## Decisions
 
-| #     | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Date                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| AD-01 | The admin is hosted and public, behind the maintainer's login; no VPN.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-09, maintainer (roadmap)        |
-| AD-02 | The portal stack is discarded and the admin built anew from the mockups.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, maintainer (roadmap)        |
-| AD-03 | The site computes nothing: amounts, sums, counts, balances, hours left, the date a credit lasts until and the cancellation suggestion come from the API, and what it does not send is not shown. Formatting cents, minutes and Berlin dates is display, not computing.                                                                                                                                                                                                                                                                      | 2026-12-09, maintainer (roadmap)        |
-| AD-04 | During the trial phase "create invoice" creates drafts; afterwards the API finalises and sends. The switch is the API's (`BILLING__SEND_INVOICES`): a create always makes a draft, and with `sending_enabled` (`GET /billing/invoices/summary`) a second call sends it; the admin labels its buttons after that flag. **Amended 2026-12-10** (`billing.md` decision B as amended, A-B10).                                                                                                                                                   | 2026-12-09, maintainer (roadmap)        |
-| AD-05 | Combining is free: per payer the maintainer bills the lessons picked and defers the rest; no setting.                                                                                                                                                                                                                                                                                                                                                                                                                                       | 2026-12-09, maintainer (roadmap)        |
-| AD-06 | Binding in the mockups: data, flows, columns, states and dialogs; wording, rounding and pixel values are refined in code on `@knotum/ui`. Where sample data breaks a fixed rule of the mockups README, the rule wins: A2's rows show full names.                                                                                                                                                                                                                                                                                            | 2026-12-09, maintainer (mockups README) |
-| AD-07 | A separate Next.js app `apps/admin` (`@knotum/admin`) with its own image, container and host, not a route of `apps/marketing`: its own cookie scope, CSP and `noindex`, no Umami, and its own container, so an admin failure or restart never takes the website down. How the two ship is Q5.                                                                                                                                                                                                                                               | 2026-12-09, this spec; release Q5       |
-| AD-08 | Backend-for-frontend after the API's BFF contract ([_Session_](#session)): an opaque session id in a host-only cookie, tokens in a server-side store, refresh single-flight, logout revokes with the client that logged in. The store's persistence is Q2.                                                                                                                                                                                                                                                                                  | 2026-12-09, this spec; store Q2         |
-| AD-09 | `packages/api-client` (`@knotum/api-client`, server-only) generated with `openapi-typescript` from an `openapi.json` vendored from an API **release tag**, never a branch. The runtime library is Q6.                                                                                                                                                                                                                                                                                                                                       | 2026-12-09, this spec; runtime Q6       |
-| AD-10 | The domain-free server helpers both apps need move from `apps/marketing` into `packages/server` (`@knotum/server`): `createLogger`, `loggable`, `compact`, `clientIdFromHeaders`, `createSweeper`, `createRateLimiter`. The booking keeps its limiter instance, `ANTI_SPAM`, `maskEmail` and its log; `lib/env.ts` and `lib/health.ts` stay one copy per app, as their schemas differ.                                                                                                                                                      | 2026-12-09, this spec                   |
-| AD-11 | Admin components go into `@knotum/ui` without a new runtime dependency, extending what exists: status tones on `Tag`, `NavLink` variants for the side navigation and the filter tabs, a native checkbox, the defer menu as a popover with buttons, native date and time inputs (the iPad's own pickers).                                                                                                                                                                                                                                    | 2026-12-09, this spec                   |
-| AD-12 | Routes follow the navigation labels: `/abrechnen` (A2), `/rechnungen` (A3, state in search params), `/login`; `/` redirects to `/abrechnen` until A1 exists. The navigation model holds all seven entries with their goal and renders only shipped ones.                                                                                                                                                                                                                                                                                    | 2026-12-09, this spec                   |
-| AD-13 | Reads are Server Components per request through the session's client; each write is a server action calling one API operation and then `refresh()`. The quote and the cancellation, invoice and top-up previews are POST reads under `billing:read` that store nothing: a dialog calls them through a server action that only reads, without `refresh()` and without a write log line. No client-side data cache, no optimistic amounts.                                                                                                    | 2026-12-09, this spec                   |
-| AD-14 | "Rechnung erstellen" opens a check: the API's preview with positions, total, blockers and warnings. Confirming sends the selection with the preview's fingerprint; `preview_outdated` reloads the check and never creates (roadmap deviation 2, `billing.md` PD2).                                                                                                                                                                                                                                                                          | 2026-12-09, this spec                   |
-| AD-15 | A checkbox per row of a payer block leaves a lesson out of the invoice (default: all in); a left-out lesson stays open in the block. With a partial selection the block's button drops its sum, and the check shows the preview's total.                                                                                                                                                                                                                                                                                                    | proposed, Q8                            |
-| AD-16 | Openers: A2's header gets "Termin eintragen" (A4); "Absage < 24 h" on a not-confirmed lesson stays the mockup's one click: the cancellation route with `kind` `family`, `status` `cancelled`, `billable` true and no time (`billing.md` decision AC); "Absage eintragen" in the popover opens B4 for kind, time, channel and the billing decision. **Amended 2026-12-10:** B4 no longer replaces the one click, as the API takes a family's late cancellation without a time. Whether B4 also opens for an upcoming lesson in goal 1 is Q9. | 2026-12-10, this spec; Q9               |
-| AD-17 | The popover and A4 edit the lesson's own rate per hour, not an amount; "Betrag" is the API's amount, read-only (`billing.md` PD3: no flat price per lesson), and for an unsaved change the answer of `POST /billing/lessons/quote` (SF5-5). Duration in quarter hours: the chips 30, 45, 60, 90 plus a field for any other quarter hour; "Ende" follows from start and duration.                                                                                                                                                            | 2026-12-09, this spec                   |
-| AD-18 | A3 shows drafts (chip and tab "Entwürfe" while any exist) and offers per state only the actions the API supports ([A3](#a3-rechnungen)). Resend, reminder and cancelling from the admin are Q13.                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec; Q13              |
-| AD-19 | Light theme only: no `ThemeProvider` (its inline script would need the CSP nonce, and the light tokens sit on `:root`). Designed for 1024 px and wider (iPad landscape, desktop); narrower widths stack the navigation above the page and stay usable.                                                                                                                                                                                                                                                                                      | 2026-12-09, this spec                   |
-| AD-20 | Agents never run the admin against a real API or sevDesk. Tests use a standalone HTTP stub typed against `@knotum/api-client`'s `paths`, fed by one synthetic fixture module that component tests read too. Not MSW, as `foundation-refactor.md` chose in July: the production server under Playwright is a separate process MSW cannot intercept. The maintainer checks against the stub or a local API (`just seed-demo`; from SF5-4 also `SEVDESK__MODE=fake`).                                                                          | 2026-12-09, this spec                   |
-| AD-21 | The admin uses the existing type scale: body `text-small`, metadata `text-caption`, page title `text-h4`, region headings `text-title`; no new size tokens in goal 1. Reason: the mockups are denser than the website, and a size outside the scale is a ratcheted bypass.                                                                                                                                                                                                                                                                  | 2026-12-09, this spec                   |
+| #     | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Date                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| AD-01 | The admin is hosted and public, behind the maintainer's login; no VPN.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-09, maintainer (roadmap)                              |
+| AD-02 | The portal stack is discarded and the admin built anew from the mockups.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, maintainer (roadmap)                              |
+| AD-03 | The site computes nothing: amounts, sums, counts, balances, hours left, the date a credit lasts until and the cancellation suggestion come from the API, and what it does not send is not shown. Formatting cents, minutes and Berlin dates is display, not computing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-09, maintainer (roadmap)                              |
+| AD-04 | During the trial phase "create invoice" creates drafts; afterwards the API finalises and sends. The switch is the API's (`BILLING__SEND_INVOICES`): a create always makes a draft, and with `sending_enabled` (`GET /billing/invoices/summary`) a second call sends it; the admin labels its buttons after that flag. **Amended 2026-12-10** (`billing.md` decision B as amended, A-B10). Turning sending on waits for TOTP on the admin login (Q3, the API's M25).                                                                                                                                                                                                                                                                                                                                                         | 2026-12-09, maintainer (roadmap); 2026-12-12, maintainer (Q3) |
+| AD-05 | Combining is free: per payer the maintainer bills the lessons picked and defers the rest; no setting. The ticks pick the lessons, and deferral works per block (AD-15).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-09, maintainer (roadmap); 2026-12-12, maintainer (Q8) |
+| AD-06 | Binding in the mockups: data, flows, columns, states and dialogs; wording, rounding and pixel values are refined in code on `@knotum/ui`. Where sample data breaks a fixed rule of the mockups README, the rule wins: A2's rows show full names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, maintainer (mockups README)                       |
+| AD-07 | A separate Next.js app `apps/portal` (`@knotum/portal`) on `lernen.leonweimann.de`, not a route of `apps/marketing`, with its own image (`ghcr.io/knotum/site-portal`), container and host behind Cloudflare with authenticated origin pulls, so a portal failure or restart never takes the website down; its own cookie scope, CSP and `noindex`, no Umami. The admin is its first area; the student portal comes later into the same app with the same login, by the account's API roles, so what `/` shows depends on the account. Rejected: the website's host (a shared origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). Both apps ship in one release (Q5).                                                                                                            | 2026-12-09, this spec; 2026-12-12, maintainer (Q4, Q5)        |
+| AD-08 | Backend-for-frontend after the API's BFF contract ([_Session_](#session)): an opaque session id in a host-only cookie, tokens in a server-side store, refresh single-flight, logout revokes with the client that logged in. The store keeps sessions in process memory, one replica (Q2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 2026-12-09, this spec; store 2026-12-12, maintainer (Q2)      |
+| AD-09 | `packages/api-client` (`@knotum/api-client`, server-only) generated with `openapi-typescript` from an `openapi.json` vendored from an API **release tag**, never a branch. The runtime library is `openapi-fetch` (Q6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-09, this spec; runtime 2026-12-12, maintainer (Q6)    |
+| AD-10 | The domain-free server helpers both apps need move from `apps/marketing` into `packages/server` (`@knotum/server`): `createLogger`, `loggable`, `compact`, `clientIdFromHeaders`, `createSweeper`, `createRateLimiter`. The booking keeps its limiter instance, `ANTI_SPAM`, `maskEmail` and its log; `lib/env.ts` and `lib/health.ts` stay one copy per app, as their schemas differ.                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-09, this spec                                         |
+| AD-11 | Admin components go into `@knotum/ui` without a new runtime dependency, extending what exists: status tones on `Tag`, `NavLink` variants for the side navigation and the filter tabs, a native checkbox, the defer menu as a popover with buttons, native date and time inputs (the iPad's own pickers).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, this spec                                         |
+| AD-12 | Routes follow the navigation labels under the prefix `/admin`: `/admin/abrechnen` (A2), `/admin/rechnungen` (A3, state in search params); `/login` serves the whole app; `/` redirects by role, the admin to `/admin/abrechnen` until A1 exists. The prefix is this spec's reversible decision for the portal (AD-07); the student area gets its own when it comes (no roadmap goal yet). The navigation model holds all seven entries with their goal and renders only shipped ones.                                                                                                                                                                                                                                                                                                                                       | 2026-12-09, this spec; prefix 2026-12-12, this spec           |
+| AD-13 | Reads are Server Components per request through the session's client; each write is a server action calling one API operation and then `refresh()`. The quote and the cancellation, invoice and top-up previews are POST reads under `billing:read` that store nothing: a dialog calls them through a server action that only reads, without `refresh()` and without a write log line. No client-side data cache, no optimistic amounts.                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, this spec                                         |
+| AD-14 | "Rechnung erstellen" opens a check: the API's preview with positions, total, blockers and warnings. Confirming sends the previewed lessons with the preview's fingerprint; `preview_outdated` reloads the check and never creates (roadmap deviation 2, `billing.md` PD2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 2026-12-09, this spec; 2026-12-12, maintainer (Q8)            |
+| AD-15 | No checkbox per row: whether a lesson is billable is decided when it is ticked (held, a no-show, a cancellation billed or with "Kulanz"). An invoice takes every lesson of a `ready` block as the preview lists them, and deferral works per block (L7); the roadmap's "picks the lessons and defers the rest" is met by the ticks and the block's deferral.                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-12, maintainer (Q8)                                   |
+| AD-16 | Openers: A2's header gets "Termin eintragen" (A4); "Absage < 24 h" on a not-confirmed lesson stays the mockup's one click: the cancellation route with `kind` `family`, `status` `cancelled`, `billable` true and no time (`billing.md` decision AC); "Absage eintragen" in the popover opens B4 for kind, time, channel and the billing decision. **Amended 2026-12-10:** B4 no longer replaces the one click, as the API takes a family's late cancellation without a time. In goal 1 B4 opens only from the popover of a lesson A2 lists (a row of a ready or blocked block, L2; a not-confirmed row offers its one click, "Ausgefallen" and "Gehalten"); cancellations of upcoming lessons come with scheduling (B1, goal 2), as the mockups plan, and until then the maintainer handles an early cancellation by hand. | 2026-12-10, this spec; 2026-12-12, maintainer (Q9)            |
+| AD-17 | The popover and A4 edit the lesson's own rate per hour, not an amount; "Betrag" is the API's amount, read-only (`billing.md` PD3: no flat price per lesson), and for an unsaved change the answer of `POST /billing/lessons/quote` (SF5-5). Duration in quarter hours: the chips 30, 45, 60, 90 plus a field for any other quarter hour; "Ende" follows from start and duration.                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec                                         |
+| AD-18 | A3 shows drafts (chip and tab "Entwürfe" while any exist) and offers per state only the actions the API supports ([A3](#a3-rechnungen)). Resend and reminders stay in sevDesk, and a Storno made there is recorded with `mark-cancelled` (Q13).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; 2026-12-12, maintainer (Q13)           |
+| AD-19 | Light theme only: no `ThemeProvider` (its inline script would need the CSP nonce, and the light tokens sit on `:root`). Designed for 1024 px and wider (iPad landscape, desktop); narrower widths stack the navigation above the page and stay usable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-12-09, this spec                                         |
+| AD-20 | Agents never run the portal against a real API or sevDesk: its real client secret lives only in its Dokploy application, never in a checkout's env file, so dev, e2e and smoke run against the stub (Q7). Tests use a standalone HTTP stub typed against `@knotum/api-client`'s `paths`, fed by one synthetic fixture module that component tests read too. Not MSW, as `foundation-refactor.md` chose in July: the production server under Playwright is a separate process MSW cannot intercept. The maintainer checks against the stub or a local API (`just seed-demo`; from SF5-4 also `SEVDESK__MODE=fake`).                                                                                                                                                                                                          | 2026-12-09, this spec; secret 2026-12-12, maintainer (Q7)     |
+| AD-21 | The admin uses the existing type scale: body `text-small`, metadata `text-caption`, page title `text-h4`, region headings `text-title`; no new size tokens in goal 1. Reason: the mockups are denser than the website, and a size outside the scale is a ratcheted bypass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 2026-12-09, this spec                                         |
 
 ## Rules of the arc
 
@@ -89,8 +93,9 @@ sevDesk look like today's. Then the time tracker is switched off.
   component's props, a log line or browser storage. Only `modules/auth/server` and `@knotum/api-client`'s
   `service-token.ts` (both server-only) hold them. `requireSession()` returns a frozen `{ userId, partyId, roles }`;
   the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard.
-- **Every page, route handler and server action checks the session itself.** `proxy.ts` only redirects early, and a
-  layout does not re-render on client navigation (Next's authentication guide, "Layouts and auth checks").
+- **Every page, route handler and server action checks the session itself**, under `admin/` with the admin role.
+  `proxy.ts` only redirects early, and a layout does not re-render on client navigation (Next's authentication guide,
+  "Layouts and auth checks").
 - **Fail closed on the API.** Token and `/auth/me` bodies are parsed with `zod/mini`; every call has `redirect:
 "error"`, `cache: "no-store"` and the timeout of its operation; an answer off the contract is an error state, never a
   default.
@@ -105,26 +110,27 @@ sevDesk look like today's. Then the time tracker is switched off.
 <outcome>` line per write, with ids only: no name, e-mail, note or amount.
 - **The contract comes from a release.** `openapi.json` is synced from an API release tag only; a screen slice
   starts once its operation is in a released contract.
-- **Module rules** of `AGENTS.md` hold in `apps/admin` (`moduleBoundaries`); `packages/server` and
+- **Module rules** of `AGENTS.md` hold in `apps/portal` (`moduleBoundaries`); `packages/server` and
   `packages/api-client` use `packageBoundaries`.
 
 ## Target shape
 
 ```text
-apps/admin/                           @knotum/admin, Next.js 16; dev port 3001, Playwright 3101 (package.json, playwright.config.ts)
+apps/portal/                          @knotum/portal, Next.js 16; dev port 3001, Playwright 3101 (package.json, playwright.config.ts)
   public/                             favicon and icons (the Dockerfile copies public/)
   src/
     app/
       layout.tsx                      fonts before globals.css; await connection(): every route dynamic (CSP nonce)
-      (app)/layout.tsx                AppShell, requireSession()
-      (app)/abrechnen/page.tsx        A2
-      (app)/rechnungen/page.tsx       A3: ?status, ?q, ?seite, ?rechnung
-      (app)/rechnungen/[id]/rechnung.pdf/route.ts   requireSession(), streams the API's PDF (SF6-7), no-store
+      admin/layout.tsx                AppShell; each page, route handler and action under admin/ calls requireSession()
+                                      with the admin role
+      admin/abrechnen/page.tsx        A2
+      admin/rechnungen/page.tsx       A3: ?status, ?q, ?seite, ?rechnung
+      admin/rechnungen/[id]/rechnung.pdf/route.ts   requireSession(), streams the API's PDF (SF6-7), no-store
       login/page.tsx                  works before hydration
       error.tsx, global-error.tsx, not-found.tsx    on @knotum/ui/layout/status-page
       health/route.ts
       robots.ts                       disallow all
-      page.tsx                        redirect to /abrechnen
+      page.tsx                        redirect by role: the admin to /admin/abrechnen
     proxy.ts                          CSP nonce; redirect without a session cookie
     instrumentation.ts                env check at start
     modules/
@@ -142,7 +148,7 @@ packages/api-client/                  @knotum/api-client, server-only
   src/schema.ts                       generated, never edited
   src/index.ts                        createKnotumApiClient({ baseUrl, fetch }); timeouts per operation
   src/service-token.ts                client_credentials token, cached per client id; takes id and secret as arguments
-  stub/                               the synthetic API for e2e (admin, later the website's registration form)
+  stub/                               the synthetic API for dev and e2e (portal, later the website's registration form)
   scripts/sync.ts, scripts/generate.ts
 packages/server/                      @knotum/server, server-only, domain-free (moved from apps/marketing)
   src/log.ts, src/client-id.ts, src/rate-limit.ts (+ forgive), src/sweeper.ts
@@ -158,19 +164,20 @@ packages/config/eslint/               envAccess() beside moduleBoundaries, used 
 
 The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of it; this spec fixes the rest.
 
-- **Cookie:** `__Host-knotum-admin` in production, `knotum-admin` in development (cookies ignore ports, and the
+- **Cookie:** `__Host-knotum-portal` in production, `knotum-portal` in development (cookies ignore ports, and the
   website shares `localhost`); `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production, no `Domain`. The value is
   32 random bytes (base64url), new at every login; `Max-Age` is the login response's `refresh_expires_in`.
 - **Store:** a `SessionStore` interface; v1 keeps sessions in process memory on `globalThis` under a `Symbol.for`
   key (Next bundles server code more than once); one replica. A restart ends every session (Q2).
-- **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`.
-  Only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
-  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle;
-  each is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
+- **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`. In
+  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
+  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle; each
+  is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
-  e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes
-  and revokes that session first.
-- **After login** always `/abrechnen`; a return path only when it equals a route of `lib/routes.ts`.
+  e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
+  revokes that session first.
+- **After login** always `/`, which sends the admin to `/admin/abrechnen`; a return path only when it equals a route
+  of `lib/routes.ts`.
 - **Refresh:** when 60 s or less are left, single-flight per session. `invalid_grant` ends the session; a timeout or a
   5xx ends it too and revokes with the refresh token it held. Each refresh re-reads `/auth/me`; a lost role ends the
   session.
@@ -185,6 +192,10 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   pulls, G1), 5 attempts a minute and 20 an hour, counted at the start. `forgive()` removes the attempt only when the
   password was never checked: the API unreachable, an answer off the contract, `invalid_client`,
   `unauthorized_client`.
+- **Lockout and second factor:** the API locks a password login per account after 5 failures for up to 15 minutes.
+  The admin account logs in with the provider's published address, so anyone who knows it can lock the account that
+  long, which the maintainer accepts (Q3, A-U7). TOTP for the admin role comes later; turning sending on waits for it
+  (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
   `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons; on prefetch requests it skips the redirect,
@@ -195,16 +206,18 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `X-Robots-Tag: noindex, nofollow` and the shared headers.
 - **Env** (`lib/env.ts`): `KNOTUM_API_CLIENT_SECRET` is the switch. Absent or empty means "not configured" on
   `/login`, whatever `KNOTUM_API_URL` and `KNOTUM_API_CLIENT_ID` hold. With a secret, the URL (https outside
-  localhost) and the client id must be valid, or the server stops at start. `turbo.json` passes all three through.
+  localhost) and the client id must be valid, or the server stops at start. The real secret lives only in the Dokploy
+  application, never in a checkout's env file (Q7); `.env.example` names the three. `turbo.json` passes them through,
+  so a shell can point `just dev` at the stub; `playwright.config.ts` sets them for e2e and the smoke.
 
 ### API client
 
 - **Generation:** `openapi-typescript` (dev dependency) writes `src/schema.ts`. The slice first proves it runs under
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
-- **Runtime:** `createKnotumApiClient` over the generated `paths` (Q6: `openapi-fetch`, or a typed wrapper of the
-  same shape): `baseUrl` required, injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per
-  call, after the booking's `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its
-  errors use the API's envelope, not RFC 6749.
+- **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
+  injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
+  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
   create, send, the PDF, the manual invoice, top-up preview and create, reconcile, refresh, discard, mark-cancelled,
@@ -215,20 +228,20 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Sync:** `pnpm --filter @knotum/api-client sync <tag>` fetches `openapi.json` at that release tag of the public
   API repository, writes `source.json` (`tag`, `sha256`) and regenerates. A branch or SHA is refused.
 - **Drift fails a check:** a freshness test regenerates in memory and compares with `src/schema.ts`;
-  `apps/admin` has `"typecheck": "next typegen && tsc --noEmit"`, so `turbo run typecheck` fails on a removed or
+  `apps/portal` has `"typecheck": "next typegen && tsc --noEmit"`, so `turbo run typecheck` fails on a removed or
   renamed operation or field; a weekly CI job syncs the API's latest release into its own checkout and runs that
   typecheck, so a breaking API release turns red before anyone clicks.
 
 ### A2 Abrechnen
 
-| Region                                | Data (from the API)                                                                                                                                                                                                                                                                                                                              | Actions                                                                                                                                    |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                                                                          | "Termin eintragen" (A4)                                                                                                                    |
-| Noch nicht bestätigt                  | count (the read's `total`); ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)                                                | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16)                       |
-| Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                                                                    | row opens the popover; row checkbox (AD-15); "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block |
-| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                                                                        | "Jetzt abrechnen" ends the deferral                                                                                                        |
-| Vorkasse bald aufgebraucht            | family (`payer_name`), balance (`balance_cents`) and top-up size (`default_topup_cents`) of each account from `GET /billing/prepaid-accounts?low_credit=true` (A-B21; an account with a top-up pending is not flagged and leaves the card); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16) | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                                       |
-| Aside                                 | ready sum and count (the summary); open invoices: count and outstanding sum (`GET /billing/invoices/summary`), the first items of the view `overdue`, a dunning level as their chip (I1, as the mockup)                                                                                                                                          | "Alle erstellen" (one check for every ready block, L8); "Alle Rechnungen" (A3)                                                             |
+| Region                                | Data (from the API)                                                                                                                                                                                                                                                                                                                              | Actions                                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                                                                          | "Termin eintragen" (A4)                                                                                              |
+| Noch nicht bestätigt                  | count (the read's `total`); ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)                                                | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16) |
+| Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                                                                    | row opens the popover; "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block |
+| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                                                                        | "Jetzt abrechnen" ends the deferral                                                                                  |
+| Vorkasse bald aufgebraucht            | family (`payer_name`), balance (`balance_cents`) and top-up size (`default_topup_cents`) of each account from `GET /billing/prepaid-accounts?low_credit=true` (A-B21; an account with a top-up pending is not flagged and leaves the card); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16) | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                 |
+| Aside                                 | ready sum and count (the summary); open invoices: count and outstanding sum (`GET /billing/invoices/summary`), the first items of the view `overdue`, a dunning level as their chip (I1, as the mockup)                                                                                                                                          | "Alle erstellen" (one check for every ready block, L8); "Alle Rechnungen" (A3)                                       |
 
 - **Marks and states are the API's**, never site rules (`billing.md` "Open lessons per payer", decision AN): BuT is
   route `manual` (blocker `manual_payer`), prepaid is route `prepaid` (`prepaid_payer`), no sevDesk contact is the
@@ -239,11 +252,12 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   and the aside's numbers are the summary's and leave blocked blocks out.
 - **The cancellation chip** comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
   reads "Absage < 24 h", `no_show` reads "Nicht erschienen".
-- **The check:** the API's preview (`POST /billing/invoices/preview`, SF5-4): positions with their texts and amounts,
-  the total, every blocker (create disabled) and the warnings, which block nothing: `payer_changed` (confirming keeps
-  the stored payer, "Neu ermitteln" calls `POST /billing/lessons/{id}/resolve-payer` and reloads the check) and, while
-  sending is on, `no_invoice_recipient` (the draft can be created, but not sent; pending the API's M13). Confirming
-  creates a draft (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
+- **The check:** the API's preview of every lesson of the block (`POST /billing/invoices/preview`, SF5-4; AD-15):
+  positions with their texts and amounts, the total, every blocker (create disabled) and the warnings, which block
+  nothing: `payer_changed` (confirming keeps the stored payer, "Neu ermitteln" calls
+  `POST /billing/lessons/{id}/resolve-payer` and reloads the check) and, while sending is on, `no_invoice_recipient`
+  (the draft can be created, but not sent; pending the API's M13). Confirming creates a draft
+  (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
   (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes: the
   invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
   `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus", never
@@ -270,8 +284,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
   "Als gehalten abhaken" (on by default). "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
   box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown.
-- **B4 "Absage eintragen":** student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht
-  erschienen"). The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
+- **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a ready or blocked block, L2; a
+  not-confirmed row offers its one click, "Ausgefallen" and "Gehalten"; AD-16); student, subject, day and time; kind
+  ("Familie sagt ab", "Ich sage ab", "Nicht erschienen"). The fields follow the kind, as the API's cancellation route
+  allows (`billing.md`, "Cancellations"):
   - "Familie sagt ab": "Abgesagt am" (date and time; defaults to now, cut to the whole minute, only for a lesson that
     has not started, otherwise required); "Über" (WhatsApp, Telefon, E-Mail, optional); "verspätet" or "rechtzeitig"
     (`cancelled` or `not_held`; preselected only from the API's `notice`, Q10); for "verspätet" the "Abrechnung"
@@ -279,12 +295,15 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   - "Ich sage ab": "Abgesagt am" (required) and "Über"; no "Abrechnung" (`not_held`, not billable).
   - "Nicht erschienen": no time and no channel; the "Abrechnung".
 
-  The banner shows the preview's `minutes_before`, worded as hours or days, and per Q10 the API's suggestion; the
-  preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the
-  maintainer decides. No reason is asked (Q11). "Absage speichern" sends `PUT /billing/lessons/{id}/cancellation`
-  with `kind`, `cancelled_at`, `channel`, `status` and `billable` in one call. A recorded `cancelled` (late or a
-  no-show) makes the API set "Abgesagt" in Outlook once its job is live (SF2-7); any other cancellation writes nothing
-  there, and the maintainer deletes that appointment. Hidden in goal 1: "Ersatztermin anbieten" (goal 2) and
+  The banner shows the preview's `minutes_before`, worded as hours or days, and the API's suggestion (its M12, Q10);
+  the preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the
+  maintainer decides. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one
+  optional choice, stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is
+  stored, and B4 has no note field, as the lesson's note stays in the popover (Q11). The chips come with the API's
+  A-B29; until then B4 shows none. "Absage speichern" sends `PUT /billing/lessons/{id}/cancellation` with `kind`,
+  `cancelled_at`, `channel`, `status`, `billable` and, from A-B29, the reason in one call. A recorded `cancelled` (late
+  or a no-show) makes the API set "Abgesagt" in Outlook once its job is live (SF2-7); any other cancellation writes
+  nothing there, and the maintainer deletes that appointment. Hidden in goal 1: "Ersatztermin anbieten" (goal 2) and
   "Betrifft" (goal 3).
 
 ### A3 Rechnungen
@@ -362,9 +381,9 @@ logged.
   (`modules/booking/server/rate-limit.ts`) move into `packages/server`, each with its generic tests; the booking's
   limiter, `ANTI_SPAM`, `maskEmail` and their tests stay and import from `@knotum/server`. `packageBoundaries` for the
   package; its Vitest project and the `AGENTS.md` glob; `AGENTS.md` "Where to look" names `@knotum/server`. As the
-  arc's first slice it replaces the stale "Portal" row of `docs/testing.md` with the admin's rows
-  ([_Test contract_](#test-contract)), adds `packages/server` and `packages/api-client` to the areas, and names
-  `apps/admin/src` (logic, component) and `apps/admin/e2e` against the stub (page) in the layers table.
+  arc's first slice it fills the "Portal (`apps/portal`)" row of `docs/testing.md` ("no contract yet") with the
+  admin's rows ([_Test contract_](#test-contract)), adds `packages/server` and `packages/api-client` to the areas, and
+  names `apps/portal/src` (logic, component) and `apps/portal/e2e` against the stub (page) in the layers table.
 - _Check:_ none visible.
 - _Tests:_ the moved tests; none new.
 - _Acceptance criteria:_
@@ -383,52 +402,56 @@ logged.
 
 **S2b - App scaffold.** _(after S2a)_
 
-- _Technique:_ `apps/admin` on the shared presets with `envAccess()`, `lib/env.ts` ([_Session_](#session), Env),
+- _Technique:_ `apps/portal` on the shared presets with `envAccess()`, `lib/env.ts` ([_Session_](#session), Env),
   `instrumentation.ts`, `/health`, `robots.ts`, `public/`, `error.tsx`, `global-error.tsx` and `not-found.tsx`
   (fonts before `globals.css`), the root layout without `ThemeProvider` and with `await connection()`, `proxy.ts` with
   the CSP; the `typecheck` script; ports in `package.json` and `playwright.config.ts`, whose `webServer.env` sets the
-  three `KNOTUM_API_*` to the stub; `AGENTS.md` names `apps/admin` in "Where to look" and in the env and `content/`
-  conventions.
+  three `KNOTUM_API_*` to the stub; `.env.example` names the three; `AGENTS.md` names `apps/portal` in "Where to
+  look" and in the env and `content/` conventions.
 - _Check:_ `http://localhost:3001` shows the placeholder page; `/health`; the response headers.
 - _Tests:_ headers (page layer, smoke).
 - _Acceptance criteria:_
   - [ ] The `next build` route list shows no static page apart from `robots.txt` and the icons.
   - [ ] The smoke logs no CSP violation on the placeholder page and on a page with a dialog.
-  - [ ] `process.env` in `apps/admin/src` outside `lib/env.ts`, `instrumentation.ts` and tests fails `just lint`.
+  - [ ] `process.env` in `apps/portal/src` outside `lib/env.ts`, `instrumentation.ts` and tests fails `just lint`.
 
 **S3 - CI and image.** _(after S2b)_
 
-- _Technique:_ `ci.yml`: an `admin` area (`apps/admin/**` without Markdown) with scoped lint, test, build and smoke
-  steps; a `ui` change runs the admin's build and smoke too; the `docker` filter adds `apps/admin/**`; the Playwright
+- _Technique:_ `ci.yml`: a `portal` area (`apps/portal/**` without Markdown) with scoped lint, test, build and smoke
+  steps; a `ui` change runs the portal's build and smoke too; the `docker` filter adds `apps/portal/**`; the Playwright
   version resolved without naming marketing; `docker-build` as a matrix over `APP`. `build.yml` takes an `app` input.
   The recipes that name marketing (`check-repeat`, `docker-build`, `docker-run`) take the app.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] A PR touching only `apps/admin` runs the admin steps, not the full suite.
-  - [ ] `docker build --build-arg APP=admin .` builds, and `/health` answers in the container.
+  - [ ] A PR touching only `apps/portal` runs the portal steps, not the full suite.
+  - [ ] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
   - [ ] The website's image and deploy are unchanged; nothing deploys.
 
-**S4 - API client.** _(now: generator, sync and freshness test; `createKnotumApiClient` after Q6)_
+**S4 - API client.** _(now)_
 
 - _Technique:_ `packages/api-client` as in [_API client_](#api-client), the contract from the latest API release
-  (0.6.0: auth, enough for S5); `service-token.ts`; `stub/` with the synthetic fixture module; `packageBoundaries`,
-  its Vitest project and the `AGENTS.md` glob; the weekly drift job (`.github/workflows/contract.yml`, also on changes
-  to `packages/api-client/**`) runs `sync <latest tag>` and `pnpm turbo run typecheck`.
+  (0.6.0: auth, enough for S5); `service-token.ts`; `stub/` with the synthetic fixture module and a `stub` script that
+  serves it on a local port, run beside the portal's `just dev` with the three `KNOTUM_API_*` pointing at it;
+  `packageBoundaries`, its Vitest project and the `AGENTS.md` glob; the weekly drift job
+  (`.github/workflows/contract.yml`, also on changes to `packages/api-client/**`) runs `sync <latest tag>` and
+  `pnpm turbo run typecheck`.
 - _Check:_ none visible.
 - _Tests:_ contract.
 - _Acceptance criteria:_
   - [ ] Changing one description in `contract/openapi.json` fails the freshness test (mutation probe in the PR).
   - [ ] A wrong path, method or body fails the typecheck (`@ts-expect-error` type tests).
   - [ ] `sync` refuses a branch name; `source.json` names the tag and the file's SHA-256.
-  - [ ] The runtime library follows Q6's answer.
+  - [ ] `createKnotumApiClient` runs on `openapi-fetch`, the runtime dependency approved in Q6.
 
-**S5 - Login and session.** _(after S2b and S4; Q2 and Q7 answered)_
+**S5 - Login and session.** _(after S2b and S4)_
 
 - _Technique:_ `modules/auth` after [_Session_](#session): `server/session-store.ts`, `server/session.ts`
   (`requireSession`, `apiFor(session)`), `server/actions.ts` (`login`, `logout`), `server/throttle.ts` (with
   `forgive()` added to `createRateLimiter` in `@knotum/server`), `server/log.ts`; the redirect in `proxy.ts`;
-  `app/login/page.tsx`. May land as S5a (store, login, logout) and S5b (refresh, lifetime, throttle).
+  `app/login/page.tsx`; `AGENTS.md` gains one sentence under "Data protection and secrets": the portal's real API
+  secret never goes into a checkout's env file (Q7). May land as S5a (store, login, logout) and S5b (refresh,
+  lifetime, throttle).
 - _Check:_ `/login` against the stub: wrong password, locked account, not configured, an account without the admin
   role, success, logout, the session gone after a restart.
 - _Tests:_ session, tokens, login gate, throttle, logs.
@@ -445,8 +468,9 @@ logged.
 - _Technique:_ `components/layout/navigation.ts` (seven entries with icon, label, route and goal; only shipped goals
   render), `AppShell` with `SideNav`, the brand block (`@knotum/ui/shell/logo` and a label), the last calendar import
   from `GET /billing/sync-status` once the API release carrying SF4-4 ships, logout in the navigation footer; `/`
-  redirects.
-- _Check:_ `/abrechnen` and `/rechnungen` (placeholders): navigation, current page, logout; at 1180 px and 1440 px.
+  redirects by role (AD-12).
+- _Check:_ `/admin/abrechnen` and `/admin/rechnungen` (placeholders): navigation, current page, logout; at 1180 px
+  and 1440 px.
 - _Tests:_ none beyond U3's.
 - _Acceptance criteria:_
   - [ ] Entries of later goals are not in the DOM.
@@ -467,8 +491,8 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 
 **U2 - Checkbox and segmented chips.** _(after U1)_
 
-- _Technique:_ `forms/checkbox` (a native input with its label); `ChoiceChips` gains `variant: "segmented"` for the
-  duration and kind controls. Stories.
+- _Technique:_ `forms/checkbox` (a native input with its label, for A4's "Als gehalten abhaken"); `ChoiceChips` gains
+  `variant: "segmented"` for the duration and kind controls. Stories.
 - _Check:_ Storybook: both stories, keyboard and pointer.
 - _Tests:_ none new (the checkbox is native; the existing choice widget tests cover the segmented variant).
 - _Acceptance criteria:_
@@ -496,7 +520,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 
 ### Phase L - A2 and the lesson dialogs
 
-Every slice here waits for Q1: an API release carrying the `billing.md` slices it names. SF2-2, SF3-1 and SF4-3 are
+Every slice here waits for an API release carrying the `billing.md` slices it names (Q1). SF2-2, SF3-1 and SF4-3 are
 merged on the API's `main`; SF5-1 to SF5-4, SF6-1, SF6-2 and SFP-1a to SFP-2b are specified but not built; the
 others come with its amendment (knotum/api #326).
 
@@ -506,7 +530,7 @@ others come with its amendment (knotum/api #326).
   (SF2-4; the read's `total` is the region's count): past `planned` lessons and the `cancelled` ones the import made
   from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`) and the one click
   "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions.
-- _Check:_ `/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
+- _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, an API error.
 - _Tests:_ lesson writes, cancellation.
 - _Acceptance criteria:_
@@ -543,35 +567,39 @@ others come with its amendment (knotum/api #326).
   100 a call, `limit` set to their number; A-B19), so a block without a payer and a payer's two blocks read exactly
   their own rows, marks, sums, the header and the aside's ready part from the summary; read-only apart from the popover
   (L2).
-- _Check:_ `/abrechnen` against the stub: a family with two children, a self-paying student, a BuT payer, a prepaid
-  payer, a payer without a sevDesk contact, a blocked block, a lesson without a payer.
+- _Check:_ `/admin/abrechnen` against the stub: a family with two children, a self-paying student, a BuT payer, a
+  prepaid payer, a payer without a sevDesk contact, a blocked block, a lesson without a payer.
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [ ] The fixture's block sum differs from the sum of its rows on purpose, and the screen shows the fixture's sum.
 
-**L5 - Check and create.** _(after L4, U2 and the API's preview and create, SF5-4 and SF6-1; Q8 answered)_
+**L5 - Check and create.** _(after L4 and the API's preview and create, SF5-4 and SF6-1)_
 
-- _Technique:_ the check of AD-14 as a dialog in `modules/billing/components/`; the row checkboxes (AD-15);
-  `server/actions.ts` sends the ticked lesson ids with the fingerprint; every outcome in [_A2_](#a2-abrechnen).
+- _Technique:_ the check of AD-14 as a dialog in `modules/billing/components/`, opened from a `ready` block;
+  `server/actions.ts` sends the block's lesson ids as the preview listed them, with its fingerprint (AD-15); every
+  outcome in [_A2_](#a2-abrechnen).
 - _Check:_ against the stub: a clean draft, a blocker, `payer_changed` kept and resolved anew, `preview_outdated`,
-  `failed`, `unknown`, `mixed_payers`, the API's dry run, a double click, a partial selection.
+  `failed`, `unknown`, `mixed_payers`, the API's dry run, a double click.
 - _Tests:_ create invoice, money display.
 - _Acceptance criteria:_
-  - [ ] Mutation probes: dropping a lesson id, the fingerprint or the double-click guard each fails a test.
+  - [ ] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
+        the double-click guard each fails a test.
   - [ ] `preview_outdated` reloads the check and sends no create.
 
-**L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; Q9, Q10 and Q11
-answered; the suggestion after the API's SF2-6, its M12)_
+**L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion
+after the API's SF2-6, its M12; the reason chips after its A-B29)_
 
-- _Technique:_ the dialog of [_A4 and B4_](#a4-and-b4) in `modules/lessons/components/`; the preview call on every
-  change of kind or time; one server action to record.
+- _Technique:_ the dialog of [_A4 and B4_](#a4-and-b4) in `modules/lessons/components/`, opened only from the popover
+  (AD-16); the preview call on every change of kind or time; the "Grund" chips once the API's A-B29 ships; one server
+  action to record.
 - _Check:_ B4 from the popover: a family cancelling 21 hours before ("verspätet", "Berechnen" and "Kulanz"), a family
-  cancelling in time, "Ich sage ab", "Nicht erschienen" (no time, no channel); per Q9 an upcoming lesson five days
-  ahead.
+  cancelling in time, "Ich sage ab", "Nicht erschienen" (no time, no channel); after A-B29 a cancellation with
+  "Notfall" and one without a reason.
 - _Tests:_ cancellation.
 - _Acceptance criteria:_
   - [ ] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`.
-  - [ ] Kind, status, time, channel and billing decision sent are the ones on screen (mutation probe).
+  - [ ] Kind, status, time, channel, billing decision and, from A-B29, the reason sent are the ones on screen
+        (mutation probe).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 
@@ -611,7 +639,7 @@ upper bound after its M28)_
 - _Acceptance criteria:_
   - [ ] Balance, top-up size and, after M20, hours left and total are the API's values.
 
-**L10 - Unassigned calendar events.** _(after S6 and the API release carrying SF4-3; only if Q14 is answered yes)_
+**L10 - Unassigned calendar events.** _(after S6 and the API release carrying SF4-3)_
 
 - _Technique:_ a region above "Noch nicht bestätigt" from `GET /billing/calendar/events`: assign (student, subject,
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
@@ -622,8 +650,8 @@ upper bound after its M28)_
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer.
 
-**L11 - Manual and prepaid blocks.** _(after L4; Q12 answered; the API's SFP-1b and the block's `prepaid_account_id`
-(SF5-6 or SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
+**L11 - Manual and prepaid blocks.** _(after L4; the API's SFP-1b and the block's `prepaid_account_id` (SF5-6 or
+SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 
 - _Technique:_ per Q12: "Manuell abgerechnet" on a BuT block records the hand-written invoice by its sevDesk number
   (`POST /billing/invoices/manual` with the block's lesson ids); "Mit Vorkasse verrechnen" on a prepaid block calls
@@ -642,8 +670,8 @@ upper bound after its M28)_
 - _Technique:_ `modules/invoices`: tabs, search, table, pager from search params; counts and the header from
   `GET /billing/invoices/summary`; the A2 aside's open-invoices box from the summary and the first items of the view
   `overdue`.
-- _Check:_ `/rechnungen` against the stub: each tab, a search without hits, page 2 of 7, a long recipient; the box in
-  A2.
+- _Check:_ `/admin/rechnungen` against the stub: each tab, a search without hits, page 2 of 7, a long recipient; the
+  box in A2.
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [ ] A filter or search change lands on page 1; 50 rows per page.
@@ -669,7 +697,7 @@ SF6-7)_
 - _Acceptance criteria:_
   - [ ] A refused recording changes nothing on screen.
 
-**I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22; Q13 answered)_
+**I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22)_
 
 - _Technique:_ "Senden" on a draft in A3 and the send after a create in the check (L5, L8), both only while the API
   reports `sending_enabled`; "Abgleichen" on a draft whose send is `pending` or `unknown` (reconcile, from SF6-8);
@@ -683,29 +711,32 @@ SF6-7)_
 
 ### Phase G - Go-live
 
-**G1 - Hosting.** _(after S3, S5 and S6; Q1 to Q5 and Q17 answered; the API's A-U3 and A-U5 released)_
+**G1 - Hosting.** _(after S3, S5 and S6; the API's A-U3 and A-U5 released; the maintainer's answer whether
+`knotum/workflows`' deploy can deploy two applications of one repository, Q5)_
 
-- _Technique:_ `release.yml` gains an `image-admin` job calling `build.yml` with `app: admin` (image per Q5), and the
-  deploy waits for both; the admin's service in `compose.yml` carries `# x-release-please-version` (the file is in
-  `extra-files` already). `.env.example` for the admin. Settings for the maintainer, listed in the PR:
-  `just bootstrap-client knotum-admin --application "auth:users:login" --delegated "account:self crm:read billing:read
-billing:write"` at the API, then a secret with `expires_at` (`POST /auth/clients/knotum-admin/secrets`); the admin
-  account's login address (Q3); the host and its Dokploy application; Cloudflare with authenticated origin pulls; the
-  env variables. No agent deploys.
+- _Technique:_ `release.yml` gains an `image-portal` job calling `build.yml` with `app: portal` (the image
+  `ghcr.io/knotum/site-portal`, Q5), and the deploy waits for both; the portal's service in `compose.yml` carries
+  `# x-release-please-version` (the file is in `extra-files` already). Settings for the maintainer, listed in the PR:
+  `just bootstrap-client knotum-portal --application "auth:users:login" --delegated "account:self crm:read billing:read
+billing:write"` at the API, then a secret with `expires_at` (`POST /auth/clients/knotum-portal/secrets`), set only in
+  the Dokploy application (Q7); the admin account's login address, the provider's published one (Q3); the host
+  `lernen.leonweimann.de` and its Dokploy application (Q4); Cloudflare with authenticated origin pulls; the env
+  variables; the contract rule of Q17 in the API's `AGENTS.md` and `release-flow.md`. No agent deploys.
 - _Check:_ the maintainer, on the host: login, logout, `/health`, headers; a request that bypasses Cloudflare is
   refused.
 - _Tests:_ none.
 - _Acceptance criteria:_
   - [ ] The PR lists every setting; nothing in it needs a secret in the repository.
 
-**G2 - Parallel month.** _(after G1, L1, L2, L3, L5, L6, L7, L8, L9, L11's prepaid part, I3, L10 if Q14 is yes, and
-the API's SF2-4, SF4-4, SF4-5 and `calendar-week.md`'s CW-1)_
+**G2 - Parallel month.** _(after G1, L1, L2, L3, L5, L6, L7, L8, L9, L11's prepaid part, I3, L10, and the API's
+SF2-4, SF4-4, SF4-5 and `calendar-week.md`'s CW-1)_
 
 - _Technique:_ none: the maintainer runs a month in parallel to the time tracker; each difference is a `fix:` PR with
-  its regression test. Afterwards the time tracker is switched off and the API's switch of AD-04 turned. The month
-  waits for the import job (SF4-4) and for CW-1, without which a tentative appointment becomes a planned lesson, a
-  difference the month would count; it does not wait for the scheduled invoice refresh (SF6-5), as "Aktualisieren"
-  covers it, nor for L11's BuT part (the API's P1 slice SF6-9), as BuT stays billed by hand.
+  its regression test. Afterwards the time tracker is switched off; the API's switch of AD-04 is turned only once TOTP
+  for the admin role is live (Q3, the API's M25). The month waits for the import job (SF4-4) and for CW-1, without which
+  a tentative appointment becomes a planned lesson, a difference the month would count; it does not wait for the
+  scheduled invoice refresh (SF6-5), as "Aktualisieren" covers it, nor for L11's BuT part (the API's P1 slice SF6-9), as
+  BuT stays billed by hand.
 - _Check:_ the month's invoices in sevDesk against today's.
 - _Tests:_ one regression test per difference.
 - _Acceptance criteria:_
@@ -715,40 +746,40 @@ the API's SF2-4, SF4-4, SF4-5 and `calendar-week.md`'s CW-1)_
 
 The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows get mutation probes.
 
-| Contract       | What a user relies on, or what costs money, rights or data when wrong                                                                                                                   | Layer                                                                     |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Session        | No page, route handler or action answers without a valid session; a forged or expired cookie lands on `/login`; logout ends the session and revokes it with the login's client          | page (forged cookie, logout); logic (store, lifetime, refresh)            |
-| Tokens         | No token or secret reaches the browser                                                                                                                                                  | page: scan of HTML, RSC payloads and static assets                        |
-| Login gate     | Only role `admin` with the billing scopes gets a session; a login of another role looks like a wrong password and is revoked                                                            | logic                                                                     |
-| Throttle       | Per client key, counted at the start, forgiven only when the password was never checked                                                                                                 | logic                                                                     |
-| Contract       | The generated schema matches the vendored contract; a wrong path, method or body fails the typecheck                                                                                    | logic, typecheck                                                          |
-| Money display  | Every amount, sum and count is the API's value, formatted; nothing is added up                                                                                                          | component (the fixture's sums differ from their rows); logic (formatters) |
-| Create invoice | Exactly the ticked lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible | logic (action), component (check)                                         |
-| Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success                                                                             | logic, component                                                          |
-| Cancellation   | Kind, status, time, channel and the billing decision reach the API as chosen; the suggestion is the API's                                                                               | logic                                                                     |
-| Recordings     | Refresh, discard, cancellation, reconcile, settle and the manual invoice send one call each and show the API's answer                                                                   | logic                                                                     |
-| Headers        | Every admin response is `noindex`, not frameable and carries the CSP                                                                                                                    | page (smoke)                                                              |
-| Logs           | One line per login attempt and write, ids only                                                                                                                                          | logic                                                                     |
+| Contract       | What a user relies on, or what costs money, rights or data when wrong                                                                                                                      | Layer                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Session        | No page, route handler or action answers without a valid session; a forged or expired cookie lands on `/login`; logout ends the session and revokes it with the login's client             | page (forged cookie, logout); logic (store, lifetime, refresh)            |
+| Tokens         | No token or secret reaches the browser                                                                                                                                                     | page: scan of HTML, RSC payloads and static assets                        |
+| Login gate     | Only role `admin` with the billing scopes gets a session; a login of another role looks like a wrong password and is revoked                                                               | logic                                                                     |
+| Throttle       | Per client key, counted at the start, forgiven only when the password was never checked                                                                                                    | logic                                                                     |
+| Contract       | The generated schema matches the vendored contract; a wrong path, method or body fails the typecheck                                                                                       | logic, typecheck                                                          |
+| Money display  | Every amount, sum and count is the API's value, formatted; nothing is added up                                                                                                             | component (the fixture's sums differ from their rows); logic (formatters) |
+| Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible | logic (action), component (check)                                         |
+| Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success                                                                                | logic, component                                                          |
+| Cancellation   | Kind, status, time, channel, the billing decision and the reason reach the API as chosen; the suggestion is the API's                                                                      | logic                                                                     |
+| Recordings     | Refresh, discard, cancellation, reconcile, settle and the manual invoice send one call each and show the API's answer                                                                      | logic                                                                     |
+| Headers        | Every portal response is `noindex`, not frameable and carries the CSP                                                                                                                      | page (smoke)                                                              |
+| Logs           | One line per login attempt and write, ids only                                                                                                                                             | logic                                                                     |
 
 ## Timeline / phasing
 
 ```text
-S1;  S2a -> S2b -> S3;  S4 (generator now, runtime after Q6);  U1 -> U2 -> U3 -> U4
-S2b + S4 + Q2 + Q7 -> S5;  S5 + U3 -> S6
+S1;  S2a -> S2b -> S3;  S4;  U1 -> U2 -> U3 -> U4
+S2b + S4 -> S5;  S5 + U3 -> S6
 API slices ship in releases (Q1):
-S6 + U2 + API SF2-4, SF2-5 (+ SF4-5) -> L1;  S6 + U2 + API SF2-4, SF5-5 -> L3;  S6 + API SF4-3 + Q14 -> L10
-S6 + U1 + API SF5-5, SF5-6 -> L4 -> L2;  L4 + U2 + API SF5-4, SF6-1 + Q8 -> L5 -> L8
+S6 + U2 + API SF2-4, SF2-5 (+ SF4-5) -> L1;  S6 + U2 + API SF2-4, SF5-5 -> L3;  S6 + API SF4-3 -> L10
+S6 + U1 + API SF5-5, SF5-6 -> L4 -> L2;  L4 + API SF5-4, SF6-1 -> L5 -> L8
 L5 + API SFP-1a..SFP-2b (+ SFP-2c, M20; M28) -> L9
-L1 + L2 + API SF2-5 (+ SF2-6, M12) + Q9-Q11 -> L6;  L4 + API SF5-6 -> L7
-L4 + Q12 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11
+L1 + L2 + API SF2-5 (+ SF2-6, M12; A-B29) -> L6;  L4 + API SF5-6 -> L7
+L4 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11
 S6 + U1 + U3 + U4 + API SF6-3, SF6-4 -> I1 -> I2 (SFP-1c, SF6-6, SF6-7) -> I3 (API SF6-2; SFP-2b)
-  -> I4 (+ L5; API SF6-8, M13, M22; Q13)
-S3 + S5 + S6 + Q1-Q5, Q17 + API A-U3, A-U5 -> G1;  G1 + all flows + API SF2-4, SF4-4, SF4-5, CW-1 -> G2
+  -> I4 (+ L5; API SF6-8, M13, M22)
+S3 + S5 + S6 + Q5's deploy + API A-U3, A-U5 -> G1;  G1 + all flows + API SF2-4, SF4-4, SF4-5, CW-1 -> G2
 ```
 
-Shared files: `AGENTS.md` (S1, S2a, S2b, S4), the Vitest projects and `turbo.json` (S1, S4, S5), `ci.yml` and
+Shared files: `AGENTS.md` (S1, S2a, S2b, S4, S5), the Vitest projects and `turbo.json` (S1, S4, S5), `ci.yml` and
 `justfile` (S2b, S3), `packages/ui/package.json` (U1 to U4), `tokens.css` (U1), `primitives/link.tsx` (U3),
-`packages/ui/src/forms/choice-chips` (U2), `content/` of the admin (every screen slice), `modules/lessons/components/`
+`packages/ui/src/forms/choice-chips` (U2), `content/` of the portal (every screen slice), `modules/lessons/components/`
 (L1, L2, L3, L6), and `apps/marketing/src/modules/booking/**` (S1 here, F1 of
 [`registration-form.md`](registration-form.md)). The API's slices named above come from `billing.md` and its
 amendment of 2026-12-09 (draft, knotum/api #326); `calendar-week.md` (#327) and `calendar-series.md` (#328) bring goals
@@ -757,101 +788,101 @@ API release that ships its operation.
 
 ## Open questions
 
-### For the maintainer
+### Decided by the maintainer
 
-1. **An API release before the billing slices (L1, L3, L10, G1).** The latest knotum API release, 0.6.0, has no
-   `/billing` route and no billing scopes; lessons, rates, payers and the calendar import are merged but unreleased,
-   and `billing.md` builds each site module after the release that carries its API slices. Besides the merged ones,
-   goal 1's screens need the specified but unbuilt SF5-1 to SF5-4, SF6-1, SF6-2 and SFP-1a to SFP-2b, and the
-   amendment's SF2-4, SF2-5, SF4-4, SF4-5, SF5-5, SF5-6, SF6-3 and SF6-4 (the last two after SF-PAY, which waits for
-   its Q19); sending (SF6-8) and the scheduled refresh (SF6-5) follow the API's own questions. Proposal: release the
-   API once SF2-4 and SF2-5 are merged (L1 starts on them), then with each further group of slices. Reason: the admin
-   vendors its contract only from a release tag.
-2. **Session store (S5, G1).** Proposal: process memory, one replica; a deploy or restart logs the maintainer out, and
-   the API sessions left behind expire on their own. Alternative: a file on a Dokploy volume, encrypted with a key
-   from the environment, so a deploy keeps the session. Reason: no new service, no database in Next, tokens stay on
-   the server; a login a day costs less than a store to run. Lifetime: 24 hours idle, at most the API's refresh
-   lifetime.
-3. **Second factor and lockout (G1).** The API locks a password login per account after 5 failures for up to 15 minutes
-   and accepts that anyone who knows the address can keep an account locked; the Impressum publishes the provider's
-   e-mail. Proposal: the admin account logs in with an address published nowhere; goal 1 goes live with password, per-IP
-   throttle and the API's lockout; the API adds TOTP for the admin role (its P2) before sending goes live (AD-04). The
-   API's M25 proposes the same gate: sending is turned on only after the second factor is answered; MFA itself is still
-   P2 in `user-authentication.md`. The API's session leaves A-U7 (the lockout of accounts with a stored role) to this
-   question: proposal, keep the lockout as it is for goal 1, since the admin's address is published nowhere, and revisit
-   it with TOTP. Reason: the admin is public and shows every family's data and money.
-4. **Host (G1).** Proposal: a subdomain next to the website's and the API's, behind Cloudflare with authenticated
-   origin pulls like the others; the maintainer names it and sets up the Dokploy application. Reason: AD-07.
-5. **Image and release (S3, G1).** Proposal: one release for both apps (one version, one tag, one changelog); a
-   second image `ghcr.io/knotum/site-admin`; the deploy deploys both. Consequence: every admin release redeploys the
-   website too. Alternative: a second release-please component for `apps/admin` with its own tag and changelog.
-   Reason: one component stays simpler while one person ships both; it also settles `foundation-refactor.md`'s open
-   2.0.0 item. Open: whether `knotum/workflows`' deploy can deploy two applications of one repository.
-6. **Runtime dependency `openapi-fetch` (S4).** Proposal: yes (by the generator's authors, small, typed paths and
-   bodies); otherwise a typed wrapper over `fetch` of about 100 lines with the same shape. Reason: a new runtime
-   dependency is ask-first.
-7. **Agents and the API secret (S5).** Proposal: the agent guard requires `KNOTUM_API_CLIENT_SECRET=` in front of the
-   admin's `dev`, `build`, `smoke` and `check`, as it does `CAL_API_KEY=`; `turbo.json` passes the three
-   `KNOTUM_API_*` through; e2e uses only the stub. Reason: AD-20; the guard is the maintainer's file.
-8. **Leaving a lesson out of an invoice (L5, AD-15).** Proposal: a checkbox per row, all ticked by default; with a
-   partial selection the button reads "Rechnung erstellen" without a sum and the check shows the preview's total.
-   Reason: the roadmap's "picks the lessons and defers the rest" needs it and the mockup does not draw it; a sum of
-   the ticked rows would be computed on the site.
-9. **Where B4 opens in goal 1 (L6).** The B4 mockup records cancellations of upcoming lessons, but in goal 1 only A2
-   lists lessons, all of them ended. Proposal: also an "Absage eintragen" button in A2's header that picks an upcoming
-   lesson (`GET /billing/lessons?from=<today>&student_id=`) or an ended one nobody confirmed, so a no-show is recorded
-   with its kind rather than through the one click, which stores a family's late cancellation. Alternative: ended
-   lessons only, through the popover, until B1 (goal 2).
-   Reason: a family cancels before the lesson; recording it afterwards loses the time the 24-hour rule needs. The API
-   supports both: its cancellation route takes any lesson and the import keeps lessons 63 days ahead (SF4-4); an
-   in-time cancellation deleted in Outlook takes its untouched lesson along (`billing.md` AF), and an "Abgesagt" set
-   by hand arrives as a not-confirmed `cancelled` lesson (AA).
-10. **The 24-hour suggestion (L6).** The AGB make a cancellation later than 24 hours before the start, and a no-show,
-    billable unless an important reason is shown. Proposal, as the API's M12: its preview and read carry `notice`
-    (`late` below 1440 minutes, `in_time` from there) and `suggest_billable`; B4 preselects "verspätet" or
-    "rechtzeitig" and the "Abrechnung" from them, and the maintainer decides. Until M12 is answered, or with a no, B4
-    shows only `minutes_before` and preselects nothing: the maintainer picks "verspätet" or "rechtzeitig", which the
-    API needs as the status. Reason: AD-03; the status decides the money and whether Outlook gets "Abgesagt".
-11. **"Grund" in B4 (L6).** Proposal: no reason chips and no note field in B4; the lesson's note stays in the popover.
-    The API's M21 proposes the same. Reason: "krank" is health data, usually about a minor. The AGB's exception for an
-    important reason leads to "Kulanz", which the billing decision already records.
-12. **BuT and prepaid blocks (L11).** `billing.md` decision V bills authorities by hand in v1, but the mockup shows a
-    BuT block with "Rechnung erstellen" and a BuT invoice in A3. A prepaid lesson is charged at the tick; one that was
-    not (its payer was fixed later; opening an account charges the open lessons in its window) shows with route
-    `prepaid` and has no action in the mockup. Proposal, as the API's M19 for BuT: keep decision V; "Manuell
-    abgerechnet" records the hand-written invoice by its sevDesk number (`POST /billing/invoices/manual`, SF6-9), and
-    "Mit Vorkasse verrechnen" settles a prepaid block (`POST /billing/prepaid-accounts/{id}/settle`, SFP-1b: every open
-    lesson in the account's window). Reason: an authority invoice through sevDesk is a `billing.md` change no roadmap
-    deviation names.
-13. **Resend, reminder and cancel from A3 (I4).** Proposal, as the API's M14 to M16: a Storno is made in sevDesk and
-    recorded in the admin (`mark-cancelled`); reminders stay in sevDesk, and the API reads their level (SF6-6); resend
-    is not in v1, and A3 offers "In sevDesk öffnen". I4 then sends drafts only. Reason: `billing.md` decides sending
-    (decision B as amended, SF6-8) and keeps "Cancelling and dunning from the knotum API" a non-goal.
-14. **Unassigned calendar events in A2 (L10).** Proposal: yes, a region above "Noch nicht bestätigt"; no "Kalender
-    abgleichen", as the API imports every 15 minutes from 28 days back to 63 ahead (SF4-4) and G2 waits for that job.
-    Reason: an unmatched appointment is a lesson missing from billing; no mockup places unassigned or changed
-    occurrences, B1 included, and B3 comes with goal 3.
-15. **The payment page's spec.** `payment-page.md` P1 and P2 sit on the discarded stack (#299, #300). Proposal: mark it
-    paused and rebuild P1 on `@knotum/api-client` after S4, with the scope `billing:payment:read` (`billing.md`
-    decision X, api#256, not on `main`). Reason: a spec on `main` still points at a client that will not exist.
-16. **What goal 1 leaves out of the mockups, and adds (A2, A3).** The API's answers leave out: the date a credit lasts
-    until (its P2) and hours of credit until its M20; invoices from before the cut-over in A3 (its M18: they stay in
-    sevDesk); a contact line in A3's detail; history entries beyond what it stores (no reminders before SF6-6, no
-    "replaced by" number, no payment channel such as "PayPal" and no day of a part payment); the hours of any top-up but
-    the current one in A3's detail, and the top-up size in hours on A2's "Neue Vorkasse-Rechnung" button (the API holds
-    it in cents). This spec adds what the mockups do not draw: "Abgesagt" on a not-confirmed row the import made from
-    the calendar, with the same actions as any other (the one click, "Ausgefallen", "Gehalten"); a mark for a vanished
-    or changed appointment there; discarded drafts under "Storniert", as the API's view holds them; "BuT" for a
-    hand-written invoice (kind `manual`, L11); "Neu ermitteln" in the popover of a lesson without a stored payer
-    (`resolve-payer`), the action goal 1 has for such a block (A-B20; changing the lesson's day or student also resolves
-    afresh); the hours of a top-up changed in its check, and before an account's first top-up chosen per child and
-    subject (L9, A-B27). Proposal: accept all of it for goal 1. Reason: AD-06 makes the mockups binding, so each gap and
+1. **An API release before the billing slices (L1, L3, L10, G1).** **Decided 2026-12-12:** as proposed: the knotum API
+   is released once SF2-4 and SF2-5 are merged (L1 starts on them), then with each further group of the slices goal 1
+   needs. Reason: the admin vendors its contract only from a release tag.
+2. **Session store (S5, G1).** **Decided 2026-12-12:** as proposed: process memory, one replica; a deploy or restart
+   logs the maintainer out, and the API sessions left behind expire on their own; 24 hours idle end a session, never
+   later than the API's refresh lifetime. Reason: no new service and no database in Next, and a login a day costs less
+   than a store to run.
+3. **Second factor and lockout (G1).** **Decided 2026-12-12:** the admin account logs in with the provider's published
+   e-mail address (the Impressum's), and the maintainer accepts that anyone who knows it can lock the account for up to
+   15 minutes; the API's lockout stays as it is (A-U7). Goal 1 goes live with password, per-IP throttle and the API's
+   lockout. TOTP for the admin role, with codes from an authenticator in the maintainer's password manager, comes
+   later, and turning invoice sending on waits for it (the API's M25 as proposed, AD-04). Reason: a lockout costs at
+   most 15 minutes of waiting and shows no data, while a send reaches families and cannot be undone. Proposed had been:
+   an address published nowhere.
+4. **Host (G1).** **Decided 2026-12-12:** the admin is the first area of one app, `apps/portal` (`@knotum/portal`,
+   image `ghcr.io/knotum/site-portal`), on `lernen.leonweimann.de`, behind Cloudflare with authenticated origin pulls;
+   the maintainer sets up the Dokploy application. The student portal comes later into the same app, with the same
+   login, by the account's API roles: what `/` shows depends on the account. Rejected: the website's host (a shared
+   origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). This spec's own
+   reversible decision: the admin screens get the prefix `/admin`, `/` redirects by role, and the student area gets its
+   own prefix when it comes (AD-07, AD-12). Reason: its own image, container, host, cookie scope and CSP keep the
+   website untouched, and one login serves both areas. Proposed had been: an admin-only app on a subdomain of its own.
+5. **Image and release (S3, G1).** **Decided 2026-12-12:** as proposed: one release for both apps (one version, one
+   tag, one changelog), a second image `ghcr.io/knotum/site-portal`, and the deploy deploys both, so every portal
+   release redeploys the website too. Reason: one component stays simpler while one person ships both, and it settles
+   `foundation-refactor.md`'s open 2.0.0 item. Still open for the maintainer at G1: whether `knotum/workflows`' deploy
+   can deploy two applications of one repository.
+6. **Runtime dependency `openapi-fetch` (S4).** **Decided 2026-12-12:** as proposed: yes, `createKnotumApiClient` runs
+   on `openapi-fetch`. Reason: it comes from the generator's authors, is small and types paths and bodies.
+7. **Agents and the API secret (S5).** **Decided 2026-12-12:** no guard rule. The portal's real client secret lives
+   only in its Dokploy application, never in an env file of a checkout; dev, e2e and smoke run against the stub, and
+   `.env.example` names the variables. S5 adds one sentence to `AGENTS.md`: the portal's real API secret never goes
+   into a checkout's env file. Reason: a secret no checkout holds cannot reach an agent's command, so no guard needs to
+   stop one (AD-20). Proposed had been: the guard requires `KNOTUM_API_CLIENT_SECRET=` as it does `CAL_API_KEY=`.
+8. **Leaving a lesson out of an invoice (L5, AD-15).** **Decided 2026-12-12:** no checkbox per row. Whether a lesson
+   is billable is decided when it is ticked (held, a no-show, a cancellation billed or with "Kulanz"); an invoice takes
+   every lesson of a ready block as the preview lists them, and deferral works per block (L7). The roadmap's "picks the
+   lessons and defers the rest" is met by the ticks and the block's deferral. Reason: the tick already decides each
+   lesson, so the check needs no second choice and the block's button keeps the API's sum. Proposed had been: a
+   checkbox per row, all ticked by default.
+9. **Where B4 opens in goal 1 (L6).** **Decided 2026-12-12:** no "Absage eintragen" button in A2's header; in goal 1
+   B4 opens only from the popover of a lesson A2 lists. Cancellations of upcoming lessons come with scheduling (B1,
+   goal 2), as the mockups plan; until then the maintainer handles an early cancellation by hand. Reason: goal 1 lists
+   only ended lessons, and B1 is where the mockups show upcoming ones. Proposed had been: a header button that picks an
+   upcoming lesson or an ended one nobody confirmed.
+10. **The 24-hour suggestion (L6).** **Decided 2026-12-12:** as proposed, the API's M12: its preview and read carry
+    `notice` (`late` below 1440 minutes, `in_time` from there) and `suggest_billable`; B4 preselects "verspätet" or
+    "rechtzeitig" and the "Abrechnung" from them, and the maintainer decides. Until the API ships it (SF2-6), B4 shows
+    only `minutes_before` and preselects nothing: the maintainer picks "verspätet" or "rechtzeitig", which the API
+    needs as the status. Reason: the site computes nothing (AD-03), and the status decides the money and whether
+    Outlook gets "Abgesagt".
+11. **"Grund" in B4 (L6).** **Decided 2026-12-12:** B4 shows the mockup's reason chips without "krank": "Notfall",
+    "Schule", "Sonstiges", one optional choice, stored with the cancellation; no free-text note field in B4, as the
+    lesson's note stays in the popover. Illness is recorded as "Notfall" or "Sonstiges", so no health data is stored.
+    The API stores no reason yet: A-B29 asks for it and amends its M21; L6 builds the chips only after A-B29, and
+    before that B4 shows none. Reason: the maintainer's ruling after the Art. 9 GDPR point was raised: the mockup's
+    reason stays, without "krank", which would be health data, usually about a minor. Proposed had been: no chips.
+12. **BuT and prepaid blocks (L11).** **Decided 2026-12-12:** as proposed, as the API's M19 for BuT: `billing.md`
+    decision V stays; "Manuell abgerechnet" records the hand-written invoice by its sevDesk number
+    (`POST /billing/invoices/manual`, SF6-9), and "Mit Vorkasse verrechnen" settles a prepaid block
+    (`POST /billing/prepaid-accounts/{id}/settle`, SFP-1b: every open lesson in the account's window). Reason: an
+    authority invoice through sevDesk is a `billing.md` change no roadmap deviation names.
+13. **Resend, reminder and cancel from A3 (I4).** **Decided 2026-12-12:** as proposed, as the API's M14 to M16: a
+    Storno is made in sevDesk and recorded in the admin (`mark-cancelled`); reminders stay in sevDesk, and the API reads
+    their level (SF6-6); resend is not in v1, and A3 offers "In sevDesk öffnen". I4 sends drafts only. Reason:
+    `billing.md` decides sending (decision B as amended, SF6-8) and keeps "Cancelling and dunning from the knotum API" a
+    non-goal.
+14. **Unassigned calendar events in A2 (L10).** **Decided 2026-12-12:** as proposed: yes, a region above "Noch nicht
+    bestätigt" (L10); no "Kalender abgleichen", as the API imports every 15 minutes from 28 days back to 63 ahead
+    (SF4-4) and G2 waits for that job. Reason: an unmatched appointment is a lesson missing from billing, and no mockup
+    places unassigned or changed occurrences.
+15. **The payment page's spec.** **Decided 2026-12-12:** as proposed: `payment-page.md` is paused; P1 is rebuilt on
+    `@knotum/api-client` after S4, with the scope `billing:payment:read` (`billing.md` decision X, api#256, not on
+    `main`); #299 and #300 are discarded with the portal stack. Its status line says so. Reason: a spec on `main` still
+    points at a client that will not exist.
+16. **What goal 1 leaves out of the mockups, and adds (A2, A3).** **Decided 2026-12-12:** as proposed: goal 1 accepts
+    every gap and addition below. Left out, after the API's answers: the date a credit lasts until (its P2) and hours of
+    credit until its M20; invoices from before the cut-over in A3 (its M18: they stay in sevDesk); a contact line in
+    A3's detail; history entries beyond what it stores (no reminders before SF6-6, no "replaced by" number, no payment
+    channel such as "PayPal" and no day of a part payment); the hours of any top-up but the current one in A3's detail,
+    and the top-up size in hours on A2's "Neue Vorkasse-Rechnung" button (the API holds it in cents). Added: "Abgesagt"
+    on a not-confirmed row the import made from the calendar, with the same actions as any other (the one click,
+    "Ausgefallen", "Gehalten"); a mark for a vanished or changed appointment there; discarded drafts under "Storniert",
+    as the API's view holds them; "BuT" for a hand-written invoice (kind `manual`, L11); "Neu ermitteln" in the popover
+    of a lesson without a stored payer (`resolve-payer`), the action goal 1 has for such a block (A-B20; changing the
+    lesson's day or student also resolves afresh); the hours of a top-up changed in its check, and before an account's
+    first top-up chosen per child and subject (L9, A-B27). Reason: AD-06 makes the mockups binding, so each gap and
     addition is the maintainer's to accept.
-17. **The API's contract once the admin is live (G1).** The admin vendors `openapi.json` from release tags, and a
-    renamed or removed operation or field breaks it at the next sync. The API's session leaves A-U6 to this question.
-    Proposal: from the admin's first production release, such a change in the knotum API needs `!` in its PR title and a
-    knotum Site PR in the same release window; `openapi.json` may become a release asset. Reason: the rule lives in the
-    API's `AGENTS.md` and `release-flow.md`, which only the maintainer changes for both repositories.
+17. **The API's contract once the admin is live (G1).** **Decided 2026-12-12:** as proposed: from the admin's first
+    production release, a renamed or removed operation or field in the knotum API needs `!` in its PR title and a
+    knotum Site PR in the same release window; no release asset is required. The rule goes into the API's `AGENTS.md`
+    and `release-flow.md`, which only the maintainer changes for both repositories (A-U6, G1). Reason: the admin
+    vendors `openapi.json` from release tags, and such a change breaks it at the next sync.
 
 ### For the knotum API
 
@@ -860,9 +891,11 @@ amendment (knotum/api #326, table "knotum Site's asks"), `calendar-week.md` (#32
 goals 2 and 3, and `registration.md` (#329) for the registration form. The follow-up asks A-B19 to A-B25 and a third
 round (A-B26, the rest of A-B9 and the registration form's A-R12) were answered the same day (#326 at 821a3aa).
 `user-authentication.md` is unchanged: A-U4 is answered through `billing.md`'s M25; A-U3 and A-U5 are the API session's
-maintainer points before goal 1's release; A-U2, A-U6 and A-U7 it leaves to this spec. The body of this spec follows the
-answers, with an **Amended** line where one differs from the ask. A-B27 and A-B28, from the review of the last round,
-were answered the same day (#326 at 71a7e0f).
+maintainer points before goal 1's release; A-U2, A-U6 and A-U7 it leaves to this spec, and the maintainer decided A-U6
+and A-U7 on 2026-12-12 (Q17, Q3). The maintainer's Q10 and Q3 answer the API's M12 and M25 as proposed. The body
+of this spec follows the answers, with an **Amended** line where one differs from the ask. A-B27 and A-B28, from the
+review of the last round, were answered the same day (#326 at 71a7e0f). A-B29, from the maintainer's answer to Q11 on
+2026-12-12, is **Open**.
 
 `billing.md` (knotum/api #326):
 
@@ -946,6 +979,10 @@ were answered the same day (#326 at 71a7e0f).
   **Amended:** Q16.
 - **A-B26 A hand-written BuT invoice in the refresh (A3, L11).** Adopted inside SF6-9, so pending M19: the refresh of a
   `manual` invoice compares only sevDesk's net sum with `total_cents`.
+- **A-B29 A reason on a cancellation (B4, L6).** **Open**, asked 2026-12-12 after the maintainer's Q11. Proposal: the
+  cancellation route (`PUT /lessons/{id}/cancellation`) and its read carry an optional `reason`: `emergency`, `school`
+  or `other` (shown "Notfall", "Schule", "Sonstiges"); no free text and no health value. It amends the API's M21, which
+  proposed none. Reason: the mockup's chips without "krank".
 
 `calendar-week.md` (#327) and `calendar-series.md` (#328): goal 1 uses none of their routes; CW-1 adds the reason
 `tentative` to billing's calendar events (L10, G2).
@@ -959,22 +996,24 @@ were answered the same day (#326 at 71a7e0f).
 - **A-U3 Own sessions and password (P1-2, api#158).** **Open**, in no slice of the stack; a maintainer point of the
   API's session before goal 1's release. Proposal: a slice before goal 1's release, so the admin never needs
   `auth:users:manage`. Reason: G1 waits for it.
-- **A-U4 Second factor.** The API's M25 gates turning sending on until this is answered (Q3); MFA stays its P2.
+- **A-U4 Second factor.** The API's M25 gates turning sending on until this is answered; the maintainer's Q3: TOTP for
+  the admin role comes later (MFA is the API's P2), and turning sending on waits for it, as M25 proposes.
 - **A-U5 `Cache-Control: no-store` on token responses (api#163).** **Open**, in no slice of the stack; a maintainer
   point of the API's session before goal 1's release. Proposal: a slice before goal 1's release.
-- **A-U6 The contract once the admin is live** (the API's `AGENTS.md` and `release-flow.md`). Left to this spec, now
-  Q17. Proposal: from the admin's first production release, a renamed or removed operation or field needs `!` and a site
-  PR in the same release window; optionally `openapi.json` as a release asset.
-- **A-U7 Lockout of role accounts.** Left to this spec, now part of Q3: keep the accepted trade-off (anyone who knows
-  the address can keep an account locked) for goal 1 and revisit it with TOTP.
+- **A-U6 The contract once the admin is live** (the API's `AGENTS.md` and `release-flow.md`). Left to this spec and
+  decided in Q17: from the admin's first production release, a renamed or removed operation or field needs `!` and a
+  site PR in the same release window; no release asset.
+- **A-U7 Lockout of role accounts.** Left to this spec and decided in Q3: the lockout stays as it is; the admin account
+  logs in with the provider's published address, and the maintainer accepts that anyone who knows it can lock the
+  account for up to 15 minutes.
 
 ## Rules for implementing agents
 
 - [`AGENTS.md`](../../AGENTS.md) applies in full. `Review: deep` (auth, money: every write that changes status,
   minutes, rate, deferral or charges): S4, S5, L1, L2, L3, L5, L6, L7, L8, L9, L10, L11, I3 and I4. `Review:
 evidence`: S1, S2a, S2b, S3, S6, U1 to U4, L4, I1, I2, G1 and G2.
-- Never run the admin against a real knotum API or sevDesk, and never put a real client secret into an env file a
-  command of yours loads (AD-20); the stub or a local API with synthetic data only.
+- Never run the portal against a real knotum API or sevDesk, and never put its real client secret into a checkout's
+  env file (AD-20, Q7); the stub or a local API with synthetic data only.
 - Sync the contract only from an API release tag; a slice whose operation is not released waits.
 - Before a screen slice, re-read its mockup: data, flows, columns, states and dialogs are binding (AD-06).
 - A decision here changes only with the maintainer; an API answer that differs from a proposal above gets an
