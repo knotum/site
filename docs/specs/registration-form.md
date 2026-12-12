@@ -3,14 +3,14 @@
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its `registration.md`,
 > draft, knotum/api #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
 > maintainer_](#decided-by-the-maintainer)). No slice started. This spec is the decision record for the website's forms
-> of goal 4. Can start now: F1; F2 waits for the admin app's U2. Phase R waits for the knotum API: R1 for its answer to
-> A-R14 (the subject aliases), R2 and R3 for its RG-4 (lookup and submit), R3 also for its RG-13 (the required
-> consents; RG-4b and RG-4c add the answers back and the answer to a lost first submit), R4 for its RG-6 (the
-> takeover), its answer to A-R15 (the declarations' targets) and its own questions Q4, Q13 and Q14, before which no
-> client gets `registration:submit`; RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R
-> also waits for S1 and S4 of the [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates
-> registrations and sends their links (next step after this spec), for the privacy policy's draft PR (Q7), and for the
-> maintainer's check of Traefik's access logs and Cloudflare's retention of request URLs (Q6).
+> of goal 4. Can start now: F1; F2 waits for the admin app's U2. Phase R waits for the knotum API: R2 and R3 for its
+> RG-4 (lookup and submit), R3 also for its RG-13 (the required consents; RG-4b and RG-4c add the answers back and the
+> answer to a lost first submit), R4 for its RG-6 (the takeover), its RG-20 (the subject aliases, A-R14, which the
+> maintainer enters before R4) and its own questions Q4, Q13 and Q14, before which no client gets `registration:submit`;
+> RG-1 to RG-4 start before the roadmap's goal 3 only with a yes to its Q12. Phase R also waits for S1 and S4 of the
+> [admin app](admin-app.md), and R4 for the admin's goal-4 amendment, which creates registrations and sends their links
+> (next step after this spec), for the privacy policy's draft PR (Q7), and for the maintainer's check of Traefik's
+> access logs and Cloudflare's retention of request URLs (Q6).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 4, "knotum Site - forms" and "Modular"), the D1
 > mockup `F-Anmeldungen.dc.html` (the answers the maintainer reads) and A1's first-meeting card, the booking's field
 > definition (`apps/marketing/src/modules/booking/model/`), [`documents.md`](documents.md) E-15 for legal-text
@@ -181,14 +181,14 @@ subjects by the site's titles; a prefill value outside a field's options leaves 
 | Section    | Key                                            | Kind                                                                    | Required             | Shown when                      | Target                                                              |
 | ---------- | ---------------------------------------------- | ----------------------------------------------------------------------- | -------------------- | ------------------------------- | ------------------------------------------------------------------- |
 | Anmeldung  | `registrant`                                   | radio: "für mein Kind", "für mich" (Q2), no default                     | yes                  | always                          | `registration.registrant` (`guardian`, `student`)                   |
-| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                          | yes                  | `registrant` is "für mich"      | pending A-R15                                                       |
+| Anmeldung  | `adult`                                        | checkbox: "Ich bin volljährig"                                          | yes                  | `registrant` is "für mich"      | `registration.declared_adult`                                       |
 | Schüler:in | `studentFirstName`, `studentLastName`          | text                                                                    | yes                  | always; prefilled               | `student.firstname`, `student.lastname`                             |
 | Schüler:in | `grade`                                        | select: 1 to 13, "Ausbildung", "Studium", "Sonstiges"                   | yes                  | always; prefilled               | `student.grade` (answers only until goal 5)                         |
 | Schüler:in | `schoolType`                                   | select: the school types of Q8                                          | yes                  | `grade` is 1 to 13              | `student.school_type` (answers only until goal 5)                   |
 | Schüler:in | `subjects`                                     | chips, several, at most 10; the site's titles as labels and values (Q1) | yes                  | always; prefilled               | `student.subjects` (titles, A-R8; aliases, A-R14)                   |
 | Kontakt    | `contactFirstName`, `contactLastName`          | text                                                                    | yes                  | `registrant` is "für mein Kind" | `contact.firstname`, `contact.lastname`                             |
 | Kontakt    | `contactRelation`                              | radio: "Mutter", "Vater", "anderer Erziehungsberechtigter"              | yes                  | `registrant` is "für mein Kind" | `contact.relation` (`mother`, `father`, `other`)                    |
-| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                | yes                  | `registrant` is "für mein Kind" | pending A-R15                                                       |
+| Kontakt    | `guardian`                                     | checkbox: "Ich bin erziehungsberechtigt"                                | yes                  | `registrant` is "für mein Kind" | `registration.declared_guardian`                                    |
 | Kontakt    | `phone`                                        | tel                                                                     | yes                  | always; prefilled               | `contact.phone`                                                     |
 | Kontakt    | `whatsapp`                                     | checkbox: "per WhatsApp erreichbar"                                     | no                   | always                          | `contact.whatsapp` (sets the phone's label)                         |
 | Kontakt    | `email`                                        | email                                                                   | yes                  | always; prefilled               | `contact.email`                                                     |
@@ -279,9 +279,9 @@ it:
   answers once. A lost link is a new link.
 - Until the API's Q9 the admin offers sevDesk's `create` only when the country answer is Germany: the API cannot tell
   a foreign address with a five-digit postal code from a German one.
-- The form asks what D1's mockup does not show: the salutation, the country, the BuT answer and the declarations
-  "Ich bin volljährig" and the guardian's role, which outlive the clearing as statements once A-R15 gives them targets
-  (Q2). The goal-4 amendment puts them to the maintainer as mockup gaps, as the admin's Q16 does for goal 1.
+- The form asks what D1's mockup does not show: the salutation, the country, the BuT answer and the declarations "Ich
+  bin volljährig" and the guardian's role, which outlive the clearing as statements (Q2, A-R15). The goal-4 amendment
+  puts them to the maintainer as mockup gaps, as the admin's Q16 does for goal 1.
 
 ## Requirements
 
@@ -324,14 +324,14 @@ it:
 
 ### Phase R - The registration
 
-**R1 - Definition and answers.** _(after F3 and the API's answer to A-R14)_
+**R1 - Definition and answers.** _(after F3)_
 
 - _Technique:_ RF-05, RF-06, RF-08: `model/form.ts` with the fields of Q1 (the subject chips send the site's titles,
-  which the API maps through A-R14's aliases); `adult` and `guardian` go with `target: null` until the API answers
-  A-R15; `model/answers.ts` (snapshot, form version), `content/registration.ts`; the target type `RegistrationTarget`
-  from `@knotum/api-client` once an API release carrying its RG-2 or RG-4 publishes it (RG-1 adds the enum, but
-  `openapi.json` holds only what a route uses), until then a local union with its names, marked for replacement. The
-  registration's other rows go into `docs/testing.md`.
+  which the API maps by title or alias, A-R14); `adult` and `guardian` with the targets `registration.declared_adult`
+  and `registration.declared_guardian` (A-R15); `model/answers.ts` (snapshot, form version), `content/registration.ts`;
+  the target type `RegistrationTarget` from `@knotum/api-client` once an API release carrying its RG-2 or RG-4 publishes
+  it (RG-1 adds the enum, but `openapi.json` holds only what a route uses), until then a local union with its names,
+  marked for replacement. The registration's other rows go into `docs/testing.md`.
 - _Check:_ none visible.
 - _Tests:_ registration answers (the snapshot: every visible field with its label, display text and target, no
   hidden one).
@@ -373,17 +373,18 @@ it:
         rotation each fails a test.
   - [ ] Success shows only after the API's answer; every other outcome is a visible message.
 
-**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6, its answer to A-R15 and its answers to its
-Q4, Q13 and Q14; the privacy policy's draft PR of Q7 approved; the maintainer's check of the logs named in Q6)_
+**R4 - Go-live.** _(after R3, the admin's goal-4 amendment, the API's RG-6 and RG-20 with the aliases entered, and its
+answers to its Q4, Q13 and Q14; the privacy policy's draft PR of Q7 approved; the maintainer's check of the logs named
+in Q6)_
 
-- _Technique:_ in code only the env example and A-R15's targets for `adult` and `guardian` in `model/form.ts` (a new
-  form version, RF-08); the maintainer grants `registration:submit` in `application` mode to the website's client
-  (A-R1) and sets its env variables in the Dokploy application only (Q11), and the privacy policy's new wording (Q7)
-  ships in the same release; from then the cookie goes live.
+- _Technique:_ in code only the env example; the maintainer enters the subject aliases in the CRM (A-R14), grants
+  `registration:submit` in `application` mode to the website's client (A-R1) and sets its env variables in the Dokploy
+  application only (Q11), and the privacy policy's new wording (Q7) ships in the same release; from then the cookie goes
+  live.
 - _Check:_ the maintainer, on production, with a synthetic registration created in D1: link, form, submit, takeover.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] `adult` and `guardian` carry A-R15's targets.
+  - [ ] `adult` and `guardian` carry `registration.declared_adult` and `registration.declared_guardian` (A-R15).
   - [ ] The PR lists every setting and the privacy policy's PR it ships with.
 
 ## Test contract
@@ -403,9 +404,10 @@ first slice, the others.
 ## Timeline / phasing
 
 ```text
-F1 (now) -> F2 (+ admin U2) -> F3 -> R1 (+ API A-R14) -> R2 (+ admin S1, S4, API RG-4)
+F1 (now) -> F2 (+ admin U2) -> F3 -> R1 -> R2 (+ admin S1, S4, API RG-4)
   -> R3 (+ API RG-13)
-  -> R4 (+ admin goal-4 amendment, API RG-6, A-R15 and its Q4, Q13, Q14; Q7's privacy-policy PR; Q6's logs checked)
+  -> R4 (+ admin goal-4 amendment, API RG-6, RG-20 and the aliases, its Q4, Q13, Q14;
+        Q7's privacy-policy PR; Q6's logs checked)
 ```
 
 Shared files: `modules/booking/**` (F1, and the admin's S1), `lib/forms/` and `components/forms/` (F1, F3),
@@ -420,28 +422,29 @@ knotum/api #329); R2 and R3 sync the contract from the API release that ships RG
 
 The maintainer answered these questions on 2026-12-12; the body of this spec follows the answers.
 
-1. **Fields, options and texts (R1).** **Decided 2026-12-12:** as proposed, except the subjects: the table in
-   [_Proposed fields_](#proposed-fields-q1-q2); one page with sections; the submit button stays enabled and shows
-   per-field messages after the first submit; radios without a default; an optional "Ich habe einen BuT-Bescheid"; an
-   optional salutation of the payer ("Frau", "Herr", "keine Angabe", sent as `female`, `male`, `none`; the API's Q6,
-   without which every invoice greets "Sehr geehrte Damen und Herren") and an optional country ("Deutschland",
-   "Österreich", "Schweiz", "anderes Land"; the API's Q9; lessons are online); a separate invoice e-mail, which the
-   takeover labels `invoices` and billing's proposed M13 takes as the recipient (A-R12); A1's school year and school
-   type come from the registration (Q10). The subject chips show and send the site's titles; the knotum API keeps an
-   alias table and maps a title or an alias to the CRM's subject ignoring case, and an unknown title stays the blocker
-   `subject_unknown` (A-R14, amending its decision S). The maintainer keeps the aliases and no longer lists the CRM's
-   titles for the chips; a prefill names the site's titles too. Reason: families see every word and D1 shows these
-   answers, and an alias table keeps the site's titles without renaming the CRM's subjects or blocking a takeover.
-   Proposed had been: the chips send the CRM's titles, which the maintainer lists.
+1. **Fields, options and texts (R1).** **Decided 2026-12-12:** as proposed, except the subjects: the table in [_Proposed
+   fields_](#proposed-fields-q1-q2); one page with sections; the submit button stays enabled and shows per-field
+   messages after the first submit; radios without a default; an optional "Ich habe einen BuT-Bescheid"; an optional
+   salutation of the payer ("Frau", "Herr", "keine Angabe", sent as `female`, `male`, `none`; the API's Q6, without
+   which every invoice greets "Sehr geehrte Damen und Herren") and an optional country ("Deutschland", "Österreich",
+   "Schweiz", "anderes Land"; the API's Q9; lessons are online); a separate invoice e-mail, which the takeover labels
+   `invoices` and billing's proposed M13 takes as the recipient (A-R12); A1's school year and school type come from the
+   registration (Q10). The subject chips show and send the site's titles; the knotum API keeps an alias table and maps a
+   title or an alias to the CRM's subject ignoring case, and an unknown title stays the blocker `subject_unknown`
+   (A-R14, amending its decision S). The maintainer keeps the aliases in the CRM (`aliases` on its subject routes,
+   A-R14), enters them before R4, and no longer lists the CRM's titles for the chips; a prefill names the site's titles
+   too. Reason: families see every word and D1 shows these answers, and an alias table keeps the site's titles without
+   renaming the CRM's subjects or blocking a takeover. Proposed had been: the chips send the CRM's titles, which the
+   maintainer lists.
 2. **Who may fill in, who contracts (R1).** **Decided 2026-12-12:** as proposed: "für mich" only with "Ich bin
    volljährig"; otherwise the guardian section is required, the person filling in declares to be a guardian (Mutter,
    Vater or another guardian; no "Andere"), and the guardian is contact, payer and contracting party. The API sets
    `parent_of` only for "Mutter" and "Vater"; another guardian stays in the answers and pays (`pays_for`, its decisions
    O and W). The declarations ("Ich bin volljährig", the guardian's role) are kept as statements like the consents,
    beyond Q12's clearing of the answers, as the API offers in its P2 (A-R13); as its clearing keeps only answers with a
-   target, they need targets of their own before the first family submits (R4), asked as A-R15. Reason: a minor must
-   not become the contracting party through the form, and the declarations show who contracted, as the consents show on
-   which terms.
+   target, they need targets of their own before the first family submits (R4): the API's RG-1 adds
+   `registration.declared_adult` and `registration.declared_guardian` (A-R15). Reason: a minor must not become the
+   contracting party through the form, and the declarations show who contracted, as the consents show on which terms.
 3. **Consents (R1, R3).** **Decided 2026-12-12:** as proposed, wording included: "Ich akzeptiere die AGB."
    (accepted); "Ich habe die Datenschutzerklärung zur Kenntnis genommen." and "Ich habe die Widerrufsbelehrung zur
    Kenntnis genommen." (acknowledged; the privacy policy rests on the contract, Art. 6 (1) b GDPR, not on consent);
@@ -525,8 +528,10 @@ The maintainer answered these questions on 2026-12-12; the body of this spec fol
 Asked of the knotum API's session on 2026-12-09; it answered on 2026-12-10 in its `registration.md` (draft, knotum/api
 #329, section "knotum Site's asks"). The body of this spec follows the answers, with an **Amended** line where one
 differs from the ask. A-R10 and A-R11 were answered the same day, A-R12 and A-R13 in a third round (#329 at dca5eae),
-where the API also aligned its citations with this spec's question numbers. A-R14 and A-R15 follow from the
-maintainer's decisions of 2026-12-12 (Q1, Q2) and are open.
+where the API also aligned its citations with this spec's question numbers. A-R14 and A-R15 follow from the maintainer's
+decisions of 2026-12-12 (Q1, Q2) and were answered the same day (#329 at 2d6167c). The maintainer's answers here to the
+API's own questions (its Q3, Q4, Q6 to Q9, Q13 and Q14) take effect once the maintainer confirms them in the knotum
+API's session (listed on knotum/api#329).
 
 - **A-R1 Lookup and submit.** Adopted (decisions G, Y, M): `POST /api/v1/registrations/lookup {token}` and
   `POST /api/v1/registrations/submit {token, form_id, form_version, answers, consents}`; `registration:submit` in
@@ -587,15 +592,18 @@ maintainer's decisions of 2026-12-12 (Q1, Q2) and are open.
   `revoked_early_start` as the alternative; its RG-13 waits for the answer. The maintainer chose the proposal on
   2026-12-12: a family takes an early-start request back by a message to the maintainer, who declines the registration
   and creates a new one; the alternative was not chosen, so no consent kind withdraws one.
-- **A-R14 An alias table for subjects (Q1).** **Open.** Amends decision S: the API keeps an alias table per CRM
-  subject, which the maintainer maintains (for example "Mathematik" for "Mathe"); the takeover matches a title or an
-  alias of `student.subjects` ignoring case, and an unknown title stays the blocker `subject_unknown`. The site's chips
-  show and send the site's titles, and a prefill names them too. Reason: the maintainer's Q1; the site's titles differ
-  from the CRM's. R1 waits for the answer.
-- **A-R15 Targets for the declarations (Q2).** **Open.** The maintainer said yes to keeping "Ich bin volljährig" and
-  the guardian's role as statements (the API's P2 offer, A-R13); they need targets of their own so the clearing keeps
-  them, before the first family submits (R4). Proposal: the API names them in `RegistrationTarget`. Reason: its
-  clearing keeps only answers with a target, and `adult` and `guardian` carry none yet (_Proposed fields_).
+- **A-R14 An alias table for subjects (Q1).** Adopted (decision S amended, RG-20, which waits for goal 3 and lands
+  before RG-5): the takeover maps each title of `student.subjects` by its title, else by an alias, case ignored; an
+  unknown title stays the blocker `subject_unknown`. The aliases are CRM reference data the maintainer keeps:
+  `core.subject_alias`, `aliases` on `SubjectDetail` of `GET`, `POST` and `PATCH /api/v1/crm/subjects`, set as a whole
+  (at most 20 per subject); titles and aliases are one name space, and a clash is `409 subject_already_exists`. The
+  site's chips send the site's titles once RG-20 and RG-5 are in and the maintainer has entered the aliases.
+  **Amended:** Q1, R1, R4.
+- **A-R15 Targets for the declarations (Q2).** Adopted for the vocabulary: RG-1 adds `registration.declared_adult` (the
+  field `adult`, sent for `student`) and `registration.declared_guardian` (the field `guardian`, sent for `guardian`),
+  both of kind flag, answers only, before RG-4 goes live; the API's Q4 proposal keeps their items until its P2 statement
+  is recorded from them, pending the maintainer's confirmation there (data protection). **Amended:** _Proposed fields_,
+  R1, R4, Q2.
 
 ## Rules for implementing agents
 
