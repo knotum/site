@@ -76,12 +76,16 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - **Secrets**: never read or print `.env` files, only the tracked `*.example` files. No environment dumps, no remote
   shells. A prompt for credentials or a login means stop and ask.
 - **Agent safeguards** catch accidents; they are no security boundary. The deny rules in `.claude/settings.json` block
-  secret reads, environment dumps, remote shells, repo administration and unsigned commits; its ask rules hold merges
-  and `just docker-run` for the maintainer's dialog. In code, under `CLAUDECODE=1`, the server drops the Cal.com key
-  (`parseServerEnv` in `apps/marketing/src/lib/env.ts`). A block or a dialog means stop and ask, never work around
-  it. Approvals, workflow runs (`deploy.yml` deploys to production) and merges an agent starts only when the
-  maintainer asks for it in the session.
-- **No hooks in `.claude/settings.json`**: machine policy (managed and user settings) lives outside the repository.
+  secret reads, environment dumps, remote shells, repo administration (`gh api` on secrets, variables, rulesets,
+  environments, deployments, hooks and releases too), a dispatch of `deploy.yml` and unsigned commits. Its ask rules
+  hold for the maintainer's dialog: merges, reviews (`gh pr review`), workflow runs, enables and disables, edits or
+  deletions of existing comments, `gh api` with `PUT`, `PATCH` or `DELETE`, on a review, a merge or a dispatch route,
+  GraphQL mutations that merge, review or edit comments, and `just docker-run`. Re-running a CI run needs no dialog.
+  In code, under `CLAUDECODE=1`, the server drops the Cal.com key (`parseServerEnv` in
+  `apps/marketing/src/lib/env.ts`). A block or a dialog means stop and ask, never work around it. Approvals, workflow
+  runs and merges an agent starts only when the maintainer asks for it in the session.
+- **No hooks in `.claude/settings.json`**: machine policy (managed and user settings) lives outside the repository;
+  what it must provide is in the [agent work guide][agent-work] in knotum/api (_Machine_).
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
 - **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
@@ -176,8 +180,9 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
   GitHub stack (`gh stack`), never a hand-built chain; `gh stack sync` restacks with `--force-with-lease`.
 - **Existing issue, pull request and review comments** (`gh pr comment`/`gh issue comment` with `--edit-last` or
   `--delete-last`, their `gh api` endpoints and GraphQL mutations) an agent edits or deletes only when the maintainer
-  asks for it in the session, never on its own. PR titles and descriptions (`gh pr edit --title`, `--body`,
-  `--body-file`) and new comments (`gh pr comment`, `gh issue comment`) need no confirmation.
+  asks for it in the session and confirms the permission dialog, never on its own. PR titles and descriptions
+  (`gh pr edit --title`, `--body`, `--body-file`) and new comments (`gh pr comment`, `gh issue comment`) need no
+  confirmation.
 - Never tag, release, or change repo settings, rulesets, secrets, variables or deploy configuration; name a needed
   setting in the chat handoff.
 - Plumbing is never `fix:` but `refactor`, `chore`, `ci`, `build`, `docs` or `test`.
