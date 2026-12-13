@@ -34,5 +34,8 @@ export default defineConfig({
       },
     ],
     restoreMocks: true,
+    // The suite runs as in CI whoever starts it: turbo passes an agent's CLAUDECODE=1 through, which drops the
+    // Cal.com key. A test of that sets the variable itself.
+    env: { CLAUDECODE: "" },
   },
 });

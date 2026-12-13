@@ -25,6 +25,10 @@ Each behaviour is guarded on the cheapest layer that can see it, and on one laye
 | Widget    | Playwright against the built Storybook: [`packages/ui/e2e/`](../packages/ui/e2e/) (`just widgets`)                                 | each widget's keyboard and screen-reader contract after its [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) pattern: role and name, keys, focus in, out and back, dismissal. The only place for widget behaviour. Smoke: every story renders without console or page errors                                                                                                                                                                                                                                                         | how a page wires the widget                    |
 | Page      | Playwright against the production build: [`apps/marketing/e2e/`](../apps/marketing/e2e/) (`just smoke`)                            | what only a page shows (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | widget details the widget layer already guards |
 
+An agent session books nothing real: with `CLAUDECODE=1` the server drops the Cal.com key (`parseServerEnv`), and
+turbo passes `CLAUDECODE` and an empty `CAL_API_KEY` through to every task ([`tests/`](../tests/)); both on the
+logic layer.
+
 The print kit (`packages/print-kit`) stays dependency-free, so its own tests use `node --test` instead of Vitest
 (`just test` runs them): the specimen compiles through the pinned Typst as PDF/A-2a and PDF/UA-1 with the kit's
 fonts only, and the runner refuses a wrong SHA-256 and ignores a Typst on the `PATH`. Drift tests in

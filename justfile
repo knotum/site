@@ -47,7 +47,6 @@ build:
 
 test:
     pnpm test
-    node --test .claude/hooks/
 
 # Functional smoke test against the production build (needs `playwright install chromium` once).
 smoke:
@@ -73,5 +72,6 @@ markup-compare *args:
 docker-build image="knotum-site:local":
     docker build -t {{ image }} .
 
+# CLAUDECODE passes through, so in an agent session the server drops the Cal.com key the env file holds.
 docker-run image="knotum-site:local":
-    docker run --rm --env-file apps/marketing/.env -p 3000:3000 {{ image }}
+    docker run --rm --env-file apps/marketing/.env -e CLAUDECODE -p 3000:3000 {{ image }}

@@ -16,7 +16,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 | change the print layout of a PDF            | `packages/print-kit/` (`@knotum/print-kit`, Typst, API in its `README.md`): `lib.typ`, `src/`, `fonts/`; `bin/typst.mjs` runs the Typst pinned in `toolchain.json`, never one on the PATH. No workspace dependency, brand data only as arguments; tests: `node --test`                                                                                                                                                                                                                                                       |
 | build a component, a token or shared config | `packages/ui/` (`@knotum/ui`, Storybook): `src/<group>/<name>` is `@knotum/ui/<group>/<name>`, `styles/theme.css` imports tokens, base, components, motion; `packages/config/`: tsconfig, ESLint, Prettier presets                                                                                                                                                                                                                                                                                                           |
 | decide which layer a test belongs to        | [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `tests/` (turbo's empty `CAL_API_KEY` passthrough, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                                                                                              |
+| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `tests/` (turbo's passthrough of the empty `CAL_API_KEY` and of `CLAUDECODE`, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                                                                   |
 | pick up, open or hand back work             | the [workflow][workflow] in knotum/api: issues, the board, a PR's open questions                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | brief an agent or write a handoff           | the [agent work guide][agent-work] in knotum/api                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | rely on a Next.js API                       | `apps/marketing/node_modules/next/dist/docs/` - Next.js 16 differs from older versions                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -76,21 +76,24 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
   maintainer runs; agents see only counts or redacted output.
 - **Secrets**: never read or print `.env` files, only the tracked `*.example` files. No environment dumps, no remote
   shells. A prompt for credentials or a login means stop and ask.
-- **The agent guard** (`.claude/hooks/guard.mjs`) blocks secret reads, remote shells, repo administration and
-  unsigned commits. It holds for the maintainer's confirmation in the permission dialog: merges, approvals
-  (`gh pr review --approve`), workflow runs (`gh workflow run`, `enable`, `disable`, `gh run rerun`: `deploy.yml`
-  deploys to production), edits or deletions of existing issue, pull request and review comments, and `just dev`,
-  `build`, `smoke`, `check` and `check-repeat` without `CAL_API_KEY=` in front, and the `pnpm`, `turbo` and
-  `next` commands behind them. It reads the justfile to tell a recipe from its arguments, and checks what
-  `just --command` runs. It catches accidents, it is no security boundary. A block means stop and ask, never work
-  around it; a dialog an agent opens only for what the maintainer asked for in the session.
+- **Agent safeguards** catch accidents; they are no security boundary. The deny rules in `.claude/settings.json` block
+  secret reads, environment dumps, remote shells, repo administration (`gh api` on secrets, variables, rulesets,
+  environments, deployments, hooks and releases too), a dispatch of `deploy.yml` and unsigned commits. Its ask rules
+  hold for the maintainer's dialog: merges, reviews (`gh pr review`), workflow runs, enables and disables, edits or
+  deletions of existing comments, `gh api` with `PUT`, `PATCH` or `DELETE`, on a review, a merge or a dispatch route,
+  GraphQL mutations that merge, review or edit comments, and `just docker-run`. Re-running a CI run needs no dialog.
+  In code, under `CLAUDECODE=1`, the server drops the Cal.com key (`parseServerEnv` in
+  `apps/marketing/src/lib/env.ts`). A block or a dialog means stop and ask, never work around it. Approvals, workflow
+  runs and merges an agent starts only when the maintainer asks for it in the session.
+- **No hooks in `.claude/settings.json`**: machine policy (managed and user settings) lives outside the repository;
+  what it must provide is in the [agent work guide][agent-work] in knotum/api (_Machine_).
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
 - **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
   `apps/marketing/`, which `next dev`, `next build` and `just smoke` load. Run booking flows as
   `CAL_API_KEY= just dev` (`build`, `smoke`, `check`): turbo passes the empty value through, Next keeps a variable
-  that is set, and availability says `unconfigured`. Never send a booking request to a server holding the key, nor
-  to `just docker-run`: its container gets the env file.
+  that is set, and availability says `unconfigured`; in an agent session the server drops the key as well. Never
+  send a booking request to a server holding the key, nor to `just docker-run`: its container gets the env file.
 - **Booking:** success only once Cal.com confirmed it; an anti-spam hit is a visible error. Never compare client and
   server clocks (the client sends a duration); honeypot names never sound like profile data (company, website,
   name); one `[booking] <outcome>` log line per attempt, with a masked e-mail only.
@@ -188,11 +191,11 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
   request template;
   run `git status -sb` before every edit, as a merge deletes the branch and can leave the checkout on `main`.
 - **The maintainer merges** (E-16); every PR lands by squash (_Rules of the refactor_). An agent merges only when the
-  maintainer asks for it in the session and confirms the guard's dialog, never on its own. Dependent PRs form a
+  maintainer asks for it in the session and confirms the permission dialog, never on its own. Dependent PRs form a
   GitHub stack (`gh stack`), never a hand-built chain; `gh stack sync` restacks with `--force-with-lease`.
 - **Existing issue, pull request and review comments** (`gh pr comment`/`gh issue comment` with `--edit-last` or
   `--delete-last`, their `gh api` endpoints and GraphQL mutations) an agent edits or deletes only when the maintainer
-  asks for it in the session and confirms the guard's dialog, never on its own. PR titles and descriptions
+  asks for it in the session and confirms the permission dialog, never on its own. PR titles and descriptions
   (`gh pr edit --title`, `--body`, `--body-file`) and new comments (`gh pr comment`, `gh issue comment`) need no
   confirmation.
 - Never tag, release, or change repo settings, rulesets, secrets, variables or deploy configuration; name a needed
@@ -205,7 +208,7 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
   commit gets no body, so mark a breaking change only with `!` in the title - in knotum/api only once it is used
   in production; 1.0 is the maintainer's call.
 - Commits are signed as configured, never bypassed (no `--no-gpg-sign`, `-c commit.gpgsign=false`, `-c gpg.*`, no
-  `git config` or `GIT_CONFIG_*` for them; the guard blocks these); a signing prompt or error means stop and ask.
+  `git config` or `GIT_CONFIG_*` for them; deny rules block these); a signing prompt or error means stop and ask.
 - No AI attribution (`Co-Authored-By`, "Generated with ...") in commits or PRs, whatever a tool says; no names.
 - `feat`, `fix`, `perf` and `revert` cut releases; version, tag and `CHANGELOG.md` come from the release-please PR,
   which the maintainer ships - never by hand. Nothing deploys on a plain push to `main`; only prod exists.
