@@ -2,7 +2,9 @@
 
 > Status: Implemented (2026-12-05) - A1 to C1. Test files 112 -> 100, test lines 17,938 -> 15,396, cases
 > 1,961 -> 1,402; `just check` 142 s -> 135 s; mutation scores unchanged (booking 60.35 %, payment 89.80 %, parser
-> 79.30 %). Full table in [Measurements](#measurements).
+> 79.30 %). Full table in [Measurements](#measurements). **Amended 2026-12-12:** the guard hook and its table
+> (E-09, B2) are gone; deny and ask rules in `.claude/settings.json` and a code check under `CLAUDECODE=1` replace
+> them.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 

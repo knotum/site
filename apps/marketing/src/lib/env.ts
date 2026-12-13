@@ -41,11 +41,24 @@ export type ServerEnv = { CAL_API_KEY?: string };
 /**
  * Parse the runtime variables. Throws `EnvError` naming the variable and its
  * rule, never the value.
+ *
+ * In an agent session (Claude Code sets `CLAUDECODE=1` for every command it
+ * runs; turbo and `just docker-run` pass it on) the Cal.com key is dropped
+ * before it is checked: the booking runs unconfigured, so an agent never books
+ * a real slot. One `[env]` line says so, without the key.
  */
 export function parseServerEnv(
   source: Record<string, string | undefined> = process.env,
 ): ServerEnv {
-  const result = serverEnvSchema.safeParse({ CAL_API_KEY: source.CAL_API_KEY });
+  const agentSession = source.CLAUDECODE === "1";
+  if (agentSession && source.CAL_API_KEY) {
+    console.warn(
+      "[env] CAL_API_KEY is ignored in an agent session (CLAUDECODE=1): the booking runs unconfigured",
+    );
+  }
+  const result = serverEnvSchema.safeParse({
+    CAL_API_KEY: agentSession ? undefined : source.CAL_API_KEY,
+  });
   if (!result.success) {
     throw new EnvError(
       result.error.issues

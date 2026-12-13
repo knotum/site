@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "globalPassThroughEnv": [
     "CAL_API_KEY",
+    "CLAUDECODE",
     "NODE_USE_ENV_PROXY",
     "HTTP_PROXY",
     "HTTPS_PROXY",
