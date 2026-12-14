@@ -83,7 +83,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@knotum/config": "workspace:*",
-    "@storybook/nextjs-vite": "^10.6.6",
+    "@storybook/nextjs-vite": "^11.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -93,7 +93,7 @@
     "eslint": "^10.13.0",
     "jsdom": "^31.0.0",
     "next": "16.4.5",
-    "storybook": "^10.6.6",
+    "storybook": "^11.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",
