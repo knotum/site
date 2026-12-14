@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # Multi-stage build for one Next.js app from the pnpm/turbo monorepo
 # (standalone output). Select the app via: --build-arg APP=marketing|portal
 # `turbo prune` derives the app's workspace dependencies from the graph, so
 # new packages/* never need Dockerfile changes.
 ARG APP=marketing
 
-FROM node:26-bookworm-slim AS base
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS base
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -44,7 +44,7 @@ RUN --mount=type=cache,id=typst,target=/app/packages/print-kit/.cache \
     pnpm turbo run build --filter="@knotum/${APP}"
 
 # --- Runtime image ---
-FROM node:26-bookworm-slim AS runner
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS runner
 ARG APP
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
