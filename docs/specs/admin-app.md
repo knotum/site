@@ -403,7 +403,7 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] Marketing's response headers from a production build, before and after, in the PR: byte-identical.
+  - [x] Marketing's response headers from a production build, before and after, in the PR: byte-identical.
 
 **S2b - App scaffold.** _(after S2a)_
 
