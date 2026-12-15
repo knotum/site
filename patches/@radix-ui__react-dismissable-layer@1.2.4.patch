@@ -1,14 +1,17 @@
 diff --git a/dist/index.js b/dist/index.js
-index 402fee19053394d5a404bc818d9dff4348cc1e21..491acdf5da63df14bd67ee5af4e16905ac92bfd1 100644
+index ae0f6d0d19fd48b1eb89c6cb481253c4501c5932..a09b3f95cb0b6fe3aaafcd015b2202a07bbc9fca 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -125,11 +125,13 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+@@ -125,7 +125,6 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
        onInteractOutside?.(event);
        if (!event.defaultPrevented) onDismiss?.();
      }, ownerDocument);
 -    const isHighestLayer = node ? index === layers.length - 1 : false;
      const handleKeyDown = (0, import_react_use_callback_ref.useCallbackRef)((event) => {
        if (event.key !== "Escape") {
+         return;
+@@ -133,6 +132,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+       if (event.isComposing || event.keyCode === 229) {
          return;
        }
 +      // Event-time guard for https://github.com/radix-ui/primitives/issues/4143.
@@ -17,7 +20,7 @@ index 402fee19053394d5a404bc818d9dff4348cc1e21..491acdf5da63df14bd67ee5af4e16905
        onEscapeKeyDown?.(event);
        if (!event.defaultPrevented && onDismiss) {
          event.preventDefault();
-@@ -137,12 +139,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+@@ -140,12 +142,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
        }
      });
      React.useEffect(() => {
@@ -32,16 +35,19 @@ index 402fee19053394d5a404bc818d9dff4348cc1e21..491acdf5da63df14bd67ee5af4e16905
        if (!node) return;
        if (disableOutsidePointerEvents) {
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 8b8b80f54b3b11264b3156f13a537e3d7d534490..cc5233937f5c9ba7a8cd79d3d723ba6211bd2f3b 100644
+index d1b11c314aaea30475512be4f56135c26dcd3c27..e04c4b42b8ba94e40ad8bcba845cb60d79d66591 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -87,11 +87,13 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+@@ -87,7 +87,6 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
        onInteractOutside?.(event);
        if (!event.defaultPrevented) onDismiss?.();
      }, ownerDocument);
 -    const isHighestLayer = node ? index === layers.length - 1 : false;
      const handleKeyDown = useCallbackRef((event) => {
        if (event.key !== "Escape") {
+         return;
+@@ -95,6 +94,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+       if (event.isComposing || event.keyCode === 229) {
          return;
        }
 +      // Event-time guard for https://github.com/radix-ui/primitives/issues/4143.
@@ -50,7 +56,7 @@ index 8b8b80f54b3b11264b3156f13a537e3d7d534490..cc5233937f5c9ba7a8cd79d3d723ba62
        onEscapeKeyDown?.(event);
        if (!event.defaultPrevented && onDismiss) {
          event.preventDefault();
-@@ -99,12 +101,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+@@ -102,12 +104,9 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
        }
      });
      React.useEffect(() => {

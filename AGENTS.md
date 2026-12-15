@@ -229,7 +229,8 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - `next/font/google` downloads the fonts at build time: `just build` needs network access to Google Fonts.
 - Keep exactly one `<footer>`: the iOS 26 Safari toolbar tint follows it (`components/layout/ios-toolbar-tint.tsx`).
 - `next dev` writes its own `AGENTS.md` into the project directory, `apps/marketing/`, not the repo root.
-  `agentRules: false` in `apps/marketing/next.config.ts` switches that off; the root `AGENTS.md` is the only anchor.
+  `agentRules: false` and `experimental.agentUpgrade: false` in `apps/marketing/next.config.ts` switch that off; the
+  root `AGENTS.md` is the only anchor.
 - A component passed to `Reveal as={…}` from a server page must be a client module (`"use client"`); a lifting card
   stays a child of a `Reveal`, not merged via `as` - on one element the `.reveal` rules beat `lift`'s hover.
 - Import `@knotum/ui/shell/fonts` before `globals.css` in `app/layout.tsx` and `global-error.tsx`: imported after
