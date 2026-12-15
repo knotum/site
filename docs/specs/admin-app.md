@@ -492,7 +492,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook, the tag story with every tone.
 - _Tests:_ none (token values and variants are configuration).
 - _Acceptance criteria:_
-  - [ ] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
+  - [x] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
 
 **U2 - Checkbox and segmented chips.** _(after U1)_
 
