@@ -43,8 +43,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // The root AGENTS.md is the repo's only agent anchor; `next dev` would otherwise write one into apps/marketing/.
+  // The root AGENTS.md is the repo's only agent anchor (E-15); `next dev` would otherwise write one into
+  // apps/marketing/: its docs rules (`agentRules`) and, since 16.5, its upgrade-reminder block (`agentUpgrade`).
   agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   // Emit a self-contained server bundle (.next/standalone) so the Docker
   // runtime image ships only the server plus the node_modules it actually uses.
   output: "standalone",
