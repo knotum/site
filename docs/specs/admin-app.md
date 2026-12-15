@@ -356,8 +356,8 @@ as the API refuses a young pending row with the same code and the site compares 
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
-`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `struck`
-(cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
+`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `neutral`
+with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
 
 ### Error codes
 
@@ -493,7 +493,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook, the tag story with every tone.
 - _Tests:_ none (token values and variants are configuration).
 - _Acceptance criteria:_
-  - [ ] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
+  - [x] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
 
 **U2 - Checkbox and segmented chips.** _(after U1)_
 
