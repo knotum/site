@@ -2,8 +2,9 @@
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
 > knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
-> maintainer_](#decided-by-the-maintainer)). No slice started. Can start now: S1, S2a, S2b, S3, S4 and U1 to U4; S5
-> follows S2b and S4. Every billing slice waits for a knotum API release carrying its slices (Q1; the latest, 0.6.0, has
+> maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
+> under #350); a slice's progress is its task and its ticked criteria. Every billing slice waits for a knotum API
+> release carrying its slices (Q1; the latest, 0.6.0, has
 > no `/billing`) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
 > API's own maintainer questions (M12 to M28); the maintainer's answers here to M12, M14 to M16, M19, M21 and M25 (Q10,
 > Q13, Q12, Q11, Q3) take effect once the maintainer confirms them in the knotum API's session. Still open with the
@@ -403,7 +404,7 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] Marketing's response headers from a production build, before and after, in the PR: byte-identical.
+  - [x] Marketing's response headers from a production build, before and after, in the PR: byte-identical.
 
 **S2b - App scaffold.** _(after S2a)_
 

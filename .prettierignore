@@ -30,6 +30,7 @@ packages/documents/content/**/*.md
 /.zshrc
 /.claude/agents
 /.claude/commands
+/.claude/hooks
 /.claude/launch.json
 /.claude/loop.md
 /.claude/output-styles
