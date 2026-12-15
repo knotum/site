@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Multi-stage build for one Next.js app from the pnpm/turbo monorepo
 # (standalone output). Select the app via: --build-arg APP=marketing|portal
 # `turbo prune` derives the app's workspace dependencies from the graph, so
