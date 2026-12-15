@@ -171,7 +171,8 @@ The knotum API writes appointments for the first time here, hence a spec of its 
 
 **knotum Site - forms:**
 
-- First-meeting request: the existing first-meeting form gains the school year ("Klasse").
+- First-meeting request: the existing first-meeting form stays as it is; the school year ("Klasse") comes from the
+  registration ([`registration-form.md`](../specs/registration-form.md) Q10, 2026-12-12).
 - The registration form behind a personal link: student, billing address, Discord or Teams, and the consent to the
   AGB, the privacy policy and the withdrawal notice, each stored with the version of the legal text.
 - "du" in the form, "Sie" in the legal texts.
