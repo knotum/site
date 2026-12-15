@@ -2,7 +2,8 @@
 
 The website of Nachhilfe Leon Weimann - marketing pages, appointment booking through Cal.com and the
 payment links printed on invoices - as a pnpm/Turborepo workspace with the Next.js app in
-[`apps/marketing`](apps/marketing) and shared packages in [`packages/`](packages).
+[`apps/marketing`](apps/marketing) and shared packages in [`packages/`](packages). [`apps/portal`](apps/portal) is
+the admin portal under construction ([`docs/specs/admin-app.md`](docs/specs/admin-app.md)).
 
 ## Development
 
@@ -12,11 +13,12 @@ Needs Node 26, `pnpm` and `just`. `just check`'s smoke test needs a one-time bro
 The environment is optional. `apps/marketing/.env` (see `.env.example` next to it) holds `CAL_API_KEY`: without
 it, the booker shows its "unconfigured" state; with it, the key must start with `cal_live_` and contain no
 whitespace, or the server stops at start with an `[env]` line naming the rule. `.env.local.example` documents what
-only local development needs.
+only local development needs. The portal's `apps/portal/.env.example` names the knotum API's three variables; left
+empty, the portal runs "not configured".
 
 | Command                                 |                                                                                           |
 | --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `just dev`                              | run the site                                                                              |
+| `just dev`                              | run the site (port 3000) and the portal (port 3001)                                       |
 | `just check`                            | the full suite, green before every push; CI scopes pull requests to the areas they change |
 | `just docker-build` / `just docker-run` | build and run the production image locally                                                |
 

@@ -417,9 +417,9 @@ logged.
 - _Check:_ `http://localhost:3001` shows the placeholder page; `/health`; the response headers.
 - _Tests:_ headers (page layer, smoke).
 - _Acceptance criteria:_
-  - [ ] The `next build` route list shows no static page apart from `robots.txt` and the icons.
-  - [ ] The smoke logs no CSP violation on the placeholder page and on a page with a dialog.
-  - [ ] `process.env` in `apps/portal/src` outside `lib/env.ts`, `instrumentation.ts` and tests fails `just lint`.
+  - [x] The `next build` route list shows no static page apart from `robots.txt` and the icons.
+  - [x] The smoke logs no CSP violation on the placeholder page and on a page with a dialog.
+  - [x] `process.env` in `apps/portal/src` outside `lib/env.ts`, `instrumentation.ts` and tests fails `just lint`.
 
 **S3 - CI and image.** _(after S2b)_
 
