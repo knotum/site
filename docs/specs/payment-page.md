@@ -1,10 +1,12 @@
 # Spec: Payment page (`/zahlung` looks the invoice up in the knotum API)
 
-> Status: In review, 2026-11-25 - P0 #297, P1 #299, P2 #300 (stacked on the portal stack, #273).
+> Status: Paused, 2026-12-12 ([`admin-app.md`](admin-app.md) Q15) - P0 #297 merged. P1 is rebuilt on
+> `@knotum/api-client` after the admin app's S4, with the scope `billing:payment:read` (`billing.md` decision X); #299
+> (P1) and #300 (P2) are discarded with the portal stack (#273).
 > Builds on the knotum API's [billing spec][billing], slice `SF-PAY` (the payment-request lookup), on the
-> `client_credentials` grant of [`user-authentication.md`][auth] and on the admin helper's typed client
-> (`@knotum/api-client`, AH-8). This spec covers knotum Site only; what the knotum API reads from sevDesk, the blocked
-> customers and the invoice texts are decided in `billing.md`.
+> `client_credentials` grant of [`user-authentication.md`][auth] and on the typed client `@knotum/api-client`
+> ([`admin-app.md`](admin-app.md) S4, replacing the admin helper's AH-8). This spec covers knotum Site only; what the
+> knotum API reads from sevDesk, the blocked customers and the invoice texts are decided in `billing.md`.
 
 ## Problem statement
 
