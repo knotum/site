@@ -48,4 +48,4 @@ peerDependencyRules:
     "tsconfck>typescript": "7"
 
 patchedDependencies:
-  "@radix-ui/react-dismissable-layer@1.2.1": patches/@radix-ui__react-dismissable-layer@1.2.1.patch
+  "@radix-ui/react-dismissable-layer@1.2.4": patches/@radix-ui__react-dismissable-layer@1.2.4.patch
