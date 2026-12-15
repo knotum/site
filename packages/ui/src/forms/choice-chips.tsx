@@ -20,6 +20,12 @@ type ChoiceChipsProps = {
    */
   required?: boolean;
   disabled?: boolean;
+  /**
+   * `chips` (default): separate pills that wrap. `segmented`: the pills joined
+   * in one track, the chosen one raised (a duration, a kind). Only the look
+   * differs; roles, keys and values are the same.
+   */
+  variant?: "chips" | "segmented";
   className?: string;
 } & (
   | {
@@ -38,20 +44,43 @@ type ChoiceChipsProps = {
     }
 );
 
-const chipClass = (active: boolean) =>
+type Variant = NonNullable<ChoiceChipsProps["variant"]>;
+
+const groupVariants: Record<Variant, string> = {
+  chips: "flex flex-wrap gap-2",
+  segmented:
+    "flex w-fit max-w-full flex-wrap gap-1 rounded-full bg-surface-2 p-1",
+};
+
+const chipVariants: Record<Variant, { base: string; on: string; off: string }> =
+  {
+    chips: {
+      base: "px-4 py-2",
+      on: "border-coral bg-coral text-white",
+      off: "border-line bg-bg text-ink enabled:hover:border-coral",
+    },
+    segmented: {
+      base: "px-3.5 py-1.5",
+      on: "border-line bg-surface text-ink shadow-card",
+      off: "border-transparent bg-transparent text-ink-soft enabled:hover:text-ink",
+    },
+  };
+
+const chipClass = (variant: Variant, active: boolean) =>
   cn(
-    "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-    active
-      ? "border-coral bg-coral text-white"
-      : "border-line bg-bg text-ink enabled:hover:border-coral",
+    "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+    chipVariants[variant].base,
+    active ? chipVariants[variant].on : chipVariants[variant].off,
   );
 
 function ChipContent({
   option,
   active,
+  variant,
 }: {
   option: ChoiceOption;
   active: boolean;
+  variant: Variant;
 }) {
   const Icon = option.icon;
   return (
@@ -61,7 +90,7 @@ function ChipContent({
           aria-hidden
           className={cn(
             "text-chip-icon",
-            active ? "text-on-accent-75" : "text-coral",
+            active && variant === "chips" ? "text-on-accent-75" : "text-coral",
           )}
         >
           <Icon className="size-5" />
@@ -81,8 +110,9 @@ function ChipContent({
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
   const { label, options, required, disabled, className } = props;
+  const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
-  const groupClass = "flex flex-wrap gap-2";
+  const groupClass = groupVariants[variant];
 
   return (
     <div className={className}>
@@ -108,9 +138,13 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(active)}
+                className={chipClass(variant, active)}
               >
-                <ChipContent option={option} active={active} />
+                <ChipContent
+                  option={option}
+                  active={active}
+                  variant={variant}
+                />
               </ToggleGroupPrimitive.Item>
             );
           })}
@@ -131,9 +165,13 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(active)}
+                className={chipClass(variant, active)}
               >
-                <ChipContent option={option} active={active} />
+                <ChipContent
+                  option={option}
+                  active={active}
+                  variant={variant}
+                />
               </RadioGroupItem>
             );
           })}
