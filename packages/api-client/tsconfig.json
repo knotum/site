@@ -1,0 +1,17 @@
+{
+  "extends": "@knotum/config/typescript/base.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom"],
+    "types": ["node"],
+    // `node scripts/*.ts` and `node stub/server.ts` strip the types: only erasable syntax, explicit type imports.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": [
+    "src",
+    "scripts",
+    "stub",
+    "vitest.config.mts",
+    "vitest.server-only.ts"
+  ]
+}
