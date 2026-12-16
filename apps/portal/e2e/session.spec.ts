@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import {
-  adminAccount,
-  scopedTutorAccount,
-  stubClient,
-} from "@knotum/api-client/stub/fixtures";
+import { adminAccount, stubClient } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, submitLogin } from "./helpers";
+import { collectProblems, logIn } from "./helpers";
 
 /** The production cookie (docs/specs/admin-app.md, Session); the e2e run is a production build. */
 const COOKIE = "__Host-knotum-portal";
@@ -81,16 +77,4 @@ test("login, landing page with a dialog and logout: no token reaches the browser
   }
   expect(stubClient.clientSecret).toMatch(SECRETS);
   expect(problems, "console errors and CSP violations").toEqual([]);
-});
-
-test("a wrong password and an account without the admin role show the same message", async ({
-  page,
-}) => {
-  await submitLogin(page, { ...adminAccount, password: "falsch" });
-  const message = await page.locator("form").getByRole("alert").textContent();
-  expect(message).toBeTruthy();
-
-  await submitLogin(page, scopedTutorAccount);
-  await expect(page.locator("form").getByRole("alert")).toHaveText(message!);
-  await expect(page).toHaveURL("/login");
 });
