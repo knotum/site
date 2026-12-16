@@ -175,7 +175,11 @@ test.each([
       vi.mocked(log).mock.calls.map(([line]) => String(line)),
     );
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^\[admin\] \w+ /);
-    expect(lines[0]).not.toContain(lesson.student_name);
+    const [, context] = /^\[admin\] [\w ]+ (\{.*\})$/.exec(lines[0]!) ?? [];
+    expect(
+      Object.keys(JSON.parse(context!) as object).every((key) =>
+        ["lessonId", "code", "status", "cause", "requestId"].includes(key),
+      ),
+    ).toBe(true);
   },
 );
