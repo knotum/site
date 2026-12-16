@@ -593,11 +593,13 @@ export interface paths {
          *     A new occurrence becomes a `planned` lesson, a `cancelled` one for a late cancellation, or none: a phone call, an
          *     all-day entry or a first meeting is kept with its reason and not listed; any other occurrence without a lesson
          *     waits for an assignment. An untouched lesson - `planned`, no note, no own rate, at the start and length of its
-         *     occurrence as last seen - goes when its occurrence vanishes, and follows a moved, resized or cancelled appointment
-         *     only while the title rules still give this student and this subject. Otherwise the lesson never changes and its
-         *     occurrence is flagged `changed`. Importing an unchanged
+         *     occurrence as last seen - goes when its occurrence vanishes before the lesson starts, and follows a moved, resized
+         *     or cancelled appointment only while the title rules still give this student and this subject. Otherwise the lesson
+         *     never changes and its occurrence is flagged `changed`; a vanished one is flagged `vanished` too, and only marked
+         *     `vanished` for a `not_held` lesson. Importing an unchanged
          *     range again changes nothing. Answers with counts only; a calendar that cannot be read is `calendar_unavailable`,
-         *     and nothing is imported.
+         *     and nothing is imported. A successful import counts as the calendar's last sync (`GET /sync-status`); a failing
+         *     one changes nothing there - the import job runs by itself every 15 minutes and records an outage.
          */
         post: operations["billing_import_calendar"];
         delete?: never;
@@ -621,7 +623,8 @@ export interface paths {
         put?: never;
         /**
          * Create Lesson
-         * @description Add a lesson by hand. It starts `planned`; tick it with `PATCH`. The `Location` header points to it.
+         * @description Add a lesson by hand. It starts `planned` - tick it with `PATCH` - or, with `status` `held`, ticked at once.
+         *     The `Location` header points to it.
          */
         post: operations["billing_create_lesson"];
         delete?: never;
@@ -651,9 +654,54 @@ export interface paths {
          * Update Lesson
          * @description Change a lesson: tick it (`status: held`), switch `billable`, or correct its data.
          *
-         *     Only the fields that are sent change; an empty body changes nothing.
+         *     Only the fields that are sent change; an empty body changes nothing. A `status` other than `planned`, or a
+         *     `billable`, confirms the lesson even when unchanged; `planned` takes the confirmation back.
          */
         patch: operations["billing_update_lesson"];
+        trace?: never;
+    };
+    "/api/v1/billing/lessons/{lesson_id}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Cancellation
+         * @description Record a cancellation: who cancelled, when, through which channel and the reason given, with the status and
+         *     `billable`, in one write. It confirms the lesson. `billable` is what is sent - a late cancellation or a no-show is
+         *     never billable by itself. Recording the same cancellation again changes nothing; setting the status through
+         *     `PATCH` takes it back.
+         */
+        put: operations["billing_record_cancellation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/lessons/{lesson_id}/cancellation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Cancellation
+         * @description What a cancellation would show before it is saved: `minutes_before` and the 24-hour suggestion. Stores
+         *     nothing.
+         */
+        post: operations["billing_preview_cancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/billing/lessons/{lesson_id}/resolve-payer": {
@@ -818,6 +866,30 @@ export interface paths {
          * @description Remove the rate of that day; the rate before it then holds on. A charge keeps the rate it was priced with.
          */
         delete: operations["billing_delete_rate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/sync-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sync Status
+         * @description How current billing's copies are: when the calendar import and the invoice refresh last succeeded and last
+         *     ran, the failing run's error class and the last success's counts. A source that never ran answers `null` times.
+         *
+         *     The calendar import runs by itself every 15 minutes; a successful `POST /calendar/import` counts too, a failing
+         *     one changes nothing here.
+         */
+        get: operations["billing_get_sync_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1656,8 +1728,9 @@ export interface components {
              * @description The maintainer has to look: the title names another student or subject than the lesson's (flagged at every
              *     import until the lesson, the title or an alias settles it; a dismiss then clears it); the rules give no lesson;
              *     the appointment of a lesson the import does not change moved, was resized, cancelled or vanished; a lesson could
-             *     not follow; or the occurrence could not get its lesson. Dismissing acknowledges all but another student or
-             *     subject, until the occurrence changes again.
+             *     not follow; or the occurrence could not get its lesson. A `not_held` lesson's vanished appointment is only
+             *     `vanished`, never `changed`. Dismissing acknowledges all but another student or subject, until the occurrence
+             *     changes again.
              */
             changed: boolean;
             /**
@@ -1754,7 +1827,7 @@ export interface components {
             lessons_created: number;
             /**
              * Lessons Removed
-             * @description `planned` lessons whose appointment vanished from the range.
+             * @description Untouched `planned` lessons whose appointment vanished from the range before they started.
              */
             lessons_removed: number;
             /**
@@ -1772,6 +1845,35 @@ export interface components {
              * @description Occurrences of the range that wait for an assignment.
              */
             unassigned: number;
+        };
+        /**
+         * CalendarImportStatus
+         * @description The calendar import's state: the job's every run, and a successful `POST /calendar/import`.
+         */
+        CalendarImportStatus: {
+            /**
+             * Attempted At
+             * @description The last run, whatever its outcome; `null` for a source that never ran.
+             */
+            attempted_at: string | null;
+            /** @description What the last successful run did; `null` before the first. */
+            counts: components["schemas"]["CalendarImportResponse"] | null;
+            /**
+             * Failure
+             * @description The failing run's error class, such as `CalendarUnavailableError`; `null` after a success.
+             */
+            failure: string | null;
+            /**
+             * Source
+             * @description The copy: `calendar_import`, billing's import of the lesson calendar.
+             * @constant
+             */
+            source: "calendar_import";
+            /**
+             * Succeeded At
+             * @description The last run that read everything; `null` before the first.
+             */
+            succeeded_at: string | null;
         };
         /**
          * CalendarRule
@@ -1809,6 +1911,110 @@ export interface components {
              *     also none, every other character for itself. 1 to 200 characters, at most 8 `*`, not blank.
              */
             title: string;
+        };
+        /**
+         * CalendarState
+         * @description Where a lesson stands with its appointment, from its occurrence's flags.
+         * @enum {string}
+         */
+        CalendarState: "none" | "in_calendar" | "changed" | "vanished";
+        /**
+         * CancellationChannel
+         * @description How a cancellation reached the maintainer (decision AC).
+         * @enum {string}
+         */
+        CancellationChannel: "whatsapp" | "phone" | "email";
+        /**
+         * CancellationKind
+         * @description Who cancelled a lesson (decision AC). The kind fixes the status a cancellation may have.
+         * @enum {string}
+         */
+        CancellationKind: "family" | "maintainer" | "no_show";
+        /**
+         * CancellationPreview
+         * @description What a cancellation would show before it is saved. Nothing is stored.
+         */
+        CancellationPreview: {
+            /**
+             * Minutes Before
+             * @description Whole minutes from `cancelled_at` to the start, negative after it; `null` without a time.
+             */
+            minutes_before: number | null;
+            /** @description `late` below 1440 minutes before the start, `in_time` from 1440 on; `null` without a time. */
+            notice: components["schemas"]["Notice"] | null;
+            /**
+             * Suggest Billable
+             * @description The 24-hour suggestion, never stored: `true` for a late family cancellation and a no-show, `false` for one in
+             *     time and the maintainer's; `null` for a family's cancellation without a time.
+             */
+            suggest_billable: boolean | null;
+        };
+        /**
+         * CancellationPreviewRequest
+         * @description Body of `POST /lessons/{lesson_id}/cancellation/preview`: the cancellation not yet saved.
+         */
+        CancellationPreviewRequest: {
+            /**
+             * Cancelled At
+             * @description When the cancellation reached the maintainer, on a whole minute: required for `maintainer`, never for
+             *     `no_show`.
+             */
+            cancelled_at?: string | null;
+            /** @description Who cancelled: `family`, `maintainer` or `no_show`. */
+            kind: components["schemas"]["CancellationKind"];
+        };
+        /**
+         * CancellationReason
+         * @description The reason given for a family's late cancellation or a no-show (decision AC, M21): closed and optional, never
+         *     free text and never a health value. Nothing computes with it.
+         * @enum {string}
+         */
+        CancellationReason: "emergency" | "school" | "other";
+        /**
+         * CancellationRequest
+         * @description Body of `PUT /lessons/{lesson_id}/cancellation`: kind, time, channel, reason, status and `billable` in one
+         *     write.
+         *
+         *     | `kind` | `status` | `cancelled_at` | `channel` | `billable` | `reason` |
+         *     |---|---|---|---|---|---|
+         *     | `family` | `cancelled` or `not_held` | optional | optional | as sent; only `cancelled` | only `cancelled` |
+         *     | `maintainer` | `not_held` | required | optional | `false` | none |
+         *     | `no_show` | `cancelled` | none | none | as sent | optional |
+         *
+         *     A family's late cancellation is `cancelled`, one in time `not_held`.
+         *
+         *     A combination off the table is a `422`. Recording the same cancellation again changes nothing; one sent without
+         *     `reason` clears a stored reason.
+         */
+        CancellationRequest: {
+            /**
+             * Billable
+             * @description Whether the lesson is billed; only with status `cancelled`. A late cancellation or a no-show is never
+             *     billable by itself: what is sent is what is stored.
+             * @default false
+             */
+            billable: boolean;
+            /**
+             * Cancelled At
+             * @description When the cancellation reached the maintainer, with its UTC offset, on a whole minute. Required for
+             *     `maintainer`, optional for `family` (omit it when the time was not recorded), never for `no_show`.
+             */
+            cancelled_at?: string | null;
+            /** @description How it came: `whatsapp`, `phone` or `email`; never for `no_show`. */
+            channel?: components["schemas"]["CancellationChannel"] | null;
+            /** @description Who cancelled: `family`, `maintainer` or `no_show`. */
+            kind: components["schemas"]["CancellationKind"];
+            /**
+             * @description The reason given for a cancelled lesson: `emergency`, `school` or `other`; only with status `cancelled`.
+             *     Recorded for the maintainer's overview; it changes neither `billable` nor the status.
+             */
+            reason?: components["schemas"]["CancellationReason"] | null;
+            /**
+             * Status
+             * @description `cancelled` for a late family cancellation or a no-show, `not_held` for one in time or the maintainer's.
+             * @enum {string}
+             */
+            status: "cancelled" | "not_held";
         };
         /**
          * CompanyCreateRequest
@@ -2111,8 +2317,76 @@ export interface components {
          */
         HealthStatus: "ok" | "unhealthy" | "error";
         /**
+         * InvoiceRefreshStatus
+         * @description The invoice refresh's state: `null` times until the scheduled refresh runs.
+         */
+        InvoiceRefreshStatus: {
+            /**
+             * Attempted At
+             * @description The last run, whatever its outcome; `null` for a source that never ran.
+             */
+            attempted_at: string | null;
+            /**
+             * Counts
+             * @description What the last successful run did; `null` before the first.
+             */
+            counts: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Failure
+             * @description The failing run's error class; `null` after a success.
+             */
+            failure: string | null;
+            /**
+             * Source
+             * @description The copy: `invoice_refresh`, billing's read of the invoices' state in sevDesk.
+             * @constant
+             */
+            source: "invoice_refresh";
+            /**
+             * Succeeded At
+             * @description The last run that read everything; `null` before the first.
+             */
+            succeeded_at: string | null;
+        };
+        /**
+         * LessonCancellation
+         * @description A recorded cancellation: who cancelled, when and how it reached the maintainer.
+         */
+        LessonCancellation: {
+            /**
+             * Cancelled At
+             * @description When the cancellation reached the maintainer, in UTC; `null` for a `no_show` and for a family's cancellation
+             *     recorded without a time.
+             */
+            cancelled_at: string | null;
+            /** @description How it came: `whatsapp`, `phone` or `email`; `null` when not recorded. */
+            channel: components["schemas"]["CancellationChannel"] | null;
+            /** @description `family`, `maintainer` or `no_show`. */
+            kind: components["schemas"]["CancellationKind"];
+            /**
+             * Minutes Before
+             * @description Whole minutes from `cancelled_at` to the start, negative when the cancellation came after it; `null` without a
+             *     time.
+             */
+            minutes_before: number | null;
+            /** @description `late` below 1440 minutes before the start, `in_time` from 1440 on; `null` without a time. */
+            notice: components["schemas"]["Notice"] | null;
+            /** @description The reason given for a cancelled lesson: `emergency`, `school` or `other`; `null` when none was given. */
+            reason: components["schemas"]["CancellationReason"] | null;
+            /**
+             * Suggest Billable
+             * @description The 24-hour suggestion, never stored and never applied: `true` for a late family cancellation and a no-show,
+             *     `false` for one in time and the maintainer's; `null` for a family's cancellation without a time. `billable` is
+             *     what the maintainer sends.
+             */
+            suggest_billable: boolean | null;
+        };
+        /**
          * LessonCreateRequest
-         * @description Body of `POST /lessons`: a lesson added by hand. It starts `planned` and not billable.
+         * @description Body of `POST /lessons`: a lesson added by hand. It starts `planned` and not billable, or - with `status`
+         *     `held` - ticked at once: billable, with its payer stored, and confirmed.
          */
         LessonCreateRequest: {
             /**
@@ -2139,6 +2413,13 @@ export interface components {
              * @example 2026-11-02T16:00:00+01:00
              */
             starts_at: string;
+            /**
+             * Status
+             * @description `planned` (the default), or `held` to add and tick the lesson in one call.
+             * @default planned
+             * @enum {string}
+             */
+            status: "planned" | "held";
             /**
              * Student Id
              * Format: uuid
@@ -2193,11 +2474,33 @@ export interface components {
              */
             billable: boolean;
             /**
+             * @description `none` for a lesson added by hand; else its appointment: `in_calendar`, `changed` (the maintainer has to look)
+             *     or `vanished` (gone from the calendar while the lesson stays).
+             */
+            calendar_state: components["schemas"]["CalendarState"];
+            /**
+             * @description The recorded cancellation (`PUT /lessons/{lesson_id}/cancellation`); `null` when none is recorded. A status set
+             *     through `PATCH` clears it.
+             */
+            cancellation: components["schemas"]["LessonCancellation"] | null;
+            /**
+             * Confirmed At
+             * @description When a person first decided the lesson's outcome; `null` while nobody did, or after the lesson returned to
+             *     `planned`. An ended lesson without it is "not confirmed yet".
+             */
+            confirmed_at: string | null;
+            /**
              * Created At
              * Format: date-time
              * @description When the lesson was recorded.
              */
             created_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             * @description When the lesson ends: `starts_at` plus `minutes`, in UTC.
+             */
+            ends_at: string;
             /**
              * Id
              * Format: uuid
@@ -2214,6 +2517,22 @@ export interface components {
              * @description Free-text note.
              */
             note: string | null;
+            /**
+             * Payer Id
+             * @description ID of the payer stored when the lesson became billable; `null` on a lesson that is not billable - every
+             *     `planned` one included - and on a billable one whose student had several payers.
+             */
+            payer_id: string | null;
+            /**
+             * Planned Minutes
+             * @description The appointment's length in whole minutes as the import last saw it; `null` for a lesson added by hand.
+             */
+            planned_minutes: number | null;
+            /**
+             * Planned Starts At
+             * @description The appointment's start as the import last saw it, in UTC; `null` for a lesson added by hand.
+             */
+            planned_starts_at: string | null;
             /**
              * Rate Cents Per Hour
              * @description The lesson's own rate in cents per hour, or `null` for the student's rate or the default.
@@ -2237,6 +2556,11 @@ export interface components {
              */
             student_id: string;
             /**
+             * Student Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            student_name: string;
+            /**
              * Subject
              * @description The subject as a label (`Mathe`), as the calendar title names it.
              */
@@ -2258,8 +2582,11 @@ export interface components {
          * @description Body of `PATCH /lessons/{lesson_id}`: only the fields that are sent change; an empty body changes nothing.
          *
          *     Changing `status` sets the default `billable` of the new status: `held` (the tick) makes the lesson billable,
-         *     every other status does not. Sending the status the lesson already has changes nothing. A `billable` sent along
-         *     wins; `true` is `lesson_not_billable` for a `planned` or `not_held` lesson.
+         *     every other status does not. A `billable` sent along wins; `true` is `lesson_not_billable` for a `planned` or
+         *     `not_held` lesson. A `status` other than `planned`, or a `billable`, confirms the lesson even when it is the value
+         *     the lesson already has - `{"billable": false}` keeps an ended lesson free and confirms it; `planned` takes the
+         *     confirmation back. A `status` sent with a new value takes a recorded cancellation back; a `billable` sent alone
+         *     keeps it.
          */
         LessonUpdateRequest: {
             /**
@@ -2474,7 +2801,14 @@ export interface components {
          * @description Why an occurrence is no lesson: ``calendar_event.reason``.
          * @enum {string}
          */
-        NoLessonReason: "all_day" | "phone" | "first_meeting" | "no_title_pattern" | "duration" | "unmatched" | "ambiguous";
+        NoLessonReason: "all_day" | "tentative" | "phone" | "first_meeting" | "no_title_pattern" | "duration" | "unmatched" | "ambiguous";
+        /**
+         * Notice
+         * @description How early a cancellation came (M12): `late` under 1440 minutes (24 hours) before the start, `in_time` from 1440
+         *     on.
+         * @enum {string}
+         */
+        Notice: "late" | "in_time";
         /** Page[ApplicationClientResponse] */
         Page_ApplicationClientResponse_: {
             /**
@@ -3191,6 +3525,16 @@ export interface components {
              * @description New title of the subject. Surrounding whitespace is stripped; must be unique regardless of case.
              */
             title?: string;
+        };
+        /**
+         * SyncStatusResponse
+         * @description How current billing's copy of the lesson calendar and of sevDesk is, one entry per source.
+         */
+        SyncStatusResponse: {
+            /** @description The lesson calendar: billing's import of the appointments. */
+            calendar_import: components["schemas"]["CalendarImportStatus"];
+            /** @description sevDesk: billing's read of the invoices' payment state. */
+            invoice_refresh: components["schemas"]["InvoiceRefreshStatus"];
         };
         /** SystemHealthCheckResponse */
         SystemHealthCheckResponse: {
@@ -5856,6 +6200,14 @@ export interface operations {
                 student_id?: string | null;
                 /** @description Only lessons in this status. */
                 status?: components["schemas"]["LessonStatus"] | null;
+                /** @description Only lessons whose stored payer is this party. */
+                payer_id?: string | null;
+                /** @description Only lessons that are billable (`true`) or are not (`false`). */
+                billable?: boolean | null;
+                /** @description Only lessons that have ended (`true`: start plus minutes is the request's time or earlier) or have not (`false`). */
+                ended?: boolean | null;
+                /** @description Only lessons a person decided (`true`) or nobody did (`false`). `ended=true&confirmed=false` is "not confirmed yet". */
+                confirmed?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -6119,6 +6471,164 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_record_cancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the lesson. */
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_preview_cancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the lesson. */
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationPreview"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
@@ -6886,6 +7396,44 @@ export interface operations {
                      *       ]
                      *     }
                      */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_get_sync_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatusResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
