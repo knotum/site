@@ -1,3 +1,5 @@
+import "server-only";
+
 /** How often the in-memory client stores are swept for expired addresses. */
 export const SWEEP_INTERVAL_MS = 60_000;
 
