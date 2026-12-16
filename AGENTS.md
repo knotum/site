@@ -29,7 +29,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
   push. `just check` - the full suite; before a push also when the change touches routes, the booking UI or
   `packages/ui` widgets: run `just format` first, then `CAL_API_KEY= just check`.
 - `just build` - production build and type check of the apps; `just typecheck` covers the other packages;
-  `just docker-build` / `just docker-run` - the production image.
+  `just docker-build [app]` / `just docker-run [app]` - the production image of an app (`marketing` by default).
 - `just smoke` - smoke test on the production build; `just widgets` - Storybook keyboard checks. Both need, once,
   `pnpm --filter @knotum/marketing exec playwright install chromium`.
 - `pnpm documents:pdf [--out <dir>] [--png]` - the PDFs of the legal texts, into `packages/documents/dist/` unless

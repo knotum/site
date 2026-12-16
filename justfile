@@ -30,9 +30,9 @@ verify: static-checks test
 # The full suite, before a push that touches routes, the booking UI or packages/ui widgets; CI scopes pull requests to the areas they change (ci.yml).
 check: static-checks test build smoke widgets
 
-# `check` with every browser test three times, to surface flaky tests (CI on the release PR).
-check-repeat: static-checks test build
-    pnpm --filter @knotum/marketing e2e --repeat-each=3
+# `check` with every browser test three times, to surface flaky tests (CI on the release PR); `app` limits it to one app.
+check-repeat app="*": static-checks test build
+    pnpm --filter "./apps/{{ app }}" e2e --repeat-each=3
     pnpm --filter @knotum/ui widgets --repeat-each=3
 
 # --- Site ---
@@ -68,10 +68,10 @@ markup-compare *args:
 
 # --- Docker ---
 
-# Builds the marketing app; another app via `--build-arg APP=<name>`.
-docker-build image="knotum-site:local":
-    docker build -t {{ image }} .
+# Builds the image of an app (`marketing` or `portal`).
+docker-build app="marketing" image=("knotum-" + app + ":local"):
+    docker build --build-arg APP={{ app }} -t {{ image }} .
 
 # CLAUDECODE passes through, so in an agent session the server drops the Cal.com key the env file holds.
-docker-run image="knotum-site:local":
-    docker run --rm --env-file apps/marketing/.env -e CLAUDECODE -p 3000:3000 {{ image }}
+docker-run app="marketing" image=("knotum-" + app + ":local"):
+    docker run --rm --env-file apps/{{ app }}/.env -e CLAUDECODE -p 3000:3000 {{ image }}
