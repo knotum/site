@@ -365,7 +365,8 @@ unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or chang
 
 ### Error codes
 
-`content/` holds a message for each code a screen meets: the popover and A4 (`lesson_already_exists`,
+`content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
+`lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
@@ -548,8 +549,8 @@ others come with its amendment (knotum/api #326).
   imported cancellation, a vanished appointment, an API error.
 - _Tests:_ lesson writes, cancellation.
 - _Acceptance criteria:_
-  - [ ] "Gehalten" sends one `PATCH` with `status` and `minutes` only; the row leaves only after the API confirmed.
-  - [ ] "Absage < 24 h" sends `kind` `family`, `status` `cancelled`, `billable` true and no time.
+  - [x] "Gehalten" sends one `PATCH` with `status` and `minutes` only; the row leaves only after the API confirmed.
+  - [x] "Absage < 24 h" sends `kind` `family`, `status` `cancelled`, `billable` true and no time.
 
 **L2 - Edit a lesson.** _(after L1 and L4; the quote after the API's SF5-5)_
 

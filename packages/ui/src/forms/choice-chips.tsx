@@ -114,8 +114,7 @@ function ChipContent({
  * order they were pressed.
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
-  const { label, labelHidden, options, required, disabled, className } =
-    props;
+  const { label, labelHidden, options, required, disabled, className } = props;
   const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
   const groupClass = groupVariants[variant];
