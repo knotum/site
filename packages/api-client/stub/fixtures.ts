@@ -154,6 +154,13 @@ const of = (party: Party) => ({
   student_name: party.display_name,
 });
 
+/** The default rate the stub prices every lesson at, in cents per hour. */
+export const stubRate = 4000;
+
+/** A lesson's amount at the stub's rate, as the API computes it: `minutes // 15 * (rate_cents_per_hour // 4)`. */
+export const stubAmount = (minutes: number) =>
+  Math.floor(minutes / 15) * Math.floor(stubRate / 4);
+
 /** A lesson as the import made it from its appointment: planned, nobody confirmed it, no payer stored yet. */
 function importedLesson(
   lesson: Pick<
@@ -174,10 +181,17 @@ function importedLesson(
     billable: false,
     cancellation: null,
     payer_id: null,
+    payer_name: null,
     confirmed_at: null,
     planned_starts_at: lesson.starts_at,
     planned_minutes: lesson.minutes,
-    rate_cents_per_hour: null,
+    rate_cents_per_hour: stubRate,
+    rate_source: "default",
+    own_rate_cents_per_hour: null,
+    amount_cents: stubAmount(lesson.minutes),
+    route: "invoice",
+    invoice_id: null,
+    prepaid_account_id: null,
     note: null,
     created_at: "2026-11-30T05:00:00+00:00",
     updated_at: "2026-11-30T05:00:00+00:00",
@@ -330,11 +344,21 @@ export const calendarLessons: readonly Lesson[] = [
   ),
 ];
 
+/** The `lesson_id` and `student_name` of an occurrence with `lesson`. */
+const ofLesson = (lesson: Lesson) => ({
+  lesson_id: lesson.id,
+  student_name: lesson.student_name,
+});
+
 const occurrence = (
-  event: Pick<CalendarEvent, "id" | "starts_at" | "ends_at" | "title_subject"> &
+  event: Pick<
+    CalendarEvent,
+    "id" | "starts_at" | "ends_at" | "title_subject" | "minutes"
+  > &
     Partial<CalendarEvent>,
 ): CalendarEvent => ({
   title_name: null,
+  student_name: null,
   cancelled: false,
   reason: null,
   changed: false,
@@ -355,9 +379,10 @@ export const calendarEvents = {
     starts_at: "2026-12-01T13:00:00Z",
     ends_at: "2026-12-01T14:00:00Z",
     title_subject: "Physik",
+    minutes: 60,
     reason: "tentative",
     changed: true,
-    lesson_id: calendarLessons[0]!.id,
+    ...ofLesson(calendarLessons[0]!),
   }),
   /** Gone from the calendar while its lesson stays. */
   vanished: occurrence({
@@ -365,9 +390,10 @@ export const calendarEvents = {
     starts_at: "2026-12-02T09:00:00Z",
     ends_at: "2026-12-02T09:45:00Z",
     title_subject: "Python",
+    minutes: 45,
     changed: true,
     vanished: true,
-    lesson_id: calendarLessons[1]!.id,
+    ...ofLesson(calendarLessons[1]!),
     last_seen_at: "2026-12-05T14:04:00+00:00",
   }),
   /** Moved in the calendar after its lesson was ticked. */
@@ -376,8 +402,9 @@ export const calendarEvents = {
     starts_at: "2026-12-03T17:30:00Z",
     ends_at: "2026-12-03T18:30:00Z",
     title_subject: "Mathe",
+    minutes: 60,
     changed: true,
-    lesson_id: calendarLessons[2]!.id,
+    ...ofLesson(calendarLessons[2]!),
   }),
   /** A family name two students share. */
   ambiguous: occurrence({
@@ -385,6 +412,7 @@ export const calendarEvents = {
     starts_at: "2026-12-04T14:00:00Z",
     ends_at: "2026-12-04T15:30:00Z",
     title_subject: "Physik",
+    minutes: 90,
     title_name: "Becker",
     reason: "ambiguous",
   }),
@@ -394,6 +422,7 @@ export const calendarEvents = {
     starts_at: "2026-12-07T15:00:00Z",
     ends_at: "2026-12-07T16:00:00Z",
     title_subject: "Mathe",
+    minutes: 60,
     title_name: "Mia S.",
     reason: "unmatched",
   }),

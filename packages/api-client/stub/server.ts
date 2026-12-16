@@ -30,6 +30,8 @@ import {
   calendarLessons,
   notConfirmedLessons,
   refusedLessonId,
+  stubAmount,
+  stubRate,
   serviceOnlyClient,
   stubAccounts,
   stubClient,
@@ -540,13 +542,18 @@ export function startStub({
       billable: false,
       cancellation: null,
       payer_id: null,
+      payer_name: null,
       confirmed_at: null,
       calendar_state: "in_calendar",
       planned_starts_at: event.starts_at,
-      planned_minutes: Math.round(
-        (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60_000,
-      ),
-      rate_cents_per_hour: null,
+      planned_minutes: event.minutes,
+      rate_cents_per_hour: stubRate,
+      rate_source: "default",
+      own_rate_cents_per_hour: null,
+      amount_cents: stubAmount(body.minutes),
+      route: "invoice",
+      invoice_id: null,
+      prepaid_account_id: null,
       note: null,
       created_at: now,
       updated_at: now,
@@ -554,7 +561,7 @@ export function startStub({
     session.lessons.set(lesson.id, lesson);
     if (body.alias) session.aliases.push(body.alias);
     event.lesson_id = lesson.id;
-    event.title_name = null;
+    event.student_name = party.display_name;
     storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
@@ -575,18 +582,6 @@ export function startStub({
     // With a lesson, the occurrence as last seen is acknowledged.
     else event.changed = false;
     return send(res, 204);
-  }
-
-  /** `GET /billing/lessons/{id}`: a lesson of the login's own copy. */
-  function handleLesson(
-    req: IncomingMessage,
-    res: ServerResponse,
-    lessonId: string,
-  ) {
-    const session = personWith(req, res, "billing:read");
-    if (!session) return;
-    const lesson = session.lessons.get(lessonId);
-    return lesson ? send(res, 200, lesson) : fail(res, 404, "lesson_not_found");
   }
 
   function handleParties(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -691,6 +686,7 @@ export function startStub({
     lesson.billable = nextBillable;
     if (minutes !== undefined) {
       lesson.minutes = minutes;
+      lesson.amount_cents = stubAmount(minutes);
       lesson.ends_at = new Date(
         Date.parse(lesson.starts_at) + minutes * 60_000,
       ).toISOString();
@@ -799,7 +795,6 @@ export function startStub({
       /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/dismiss$/,
       handleDismiss,
     ],
-    [/^GET \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLesson],
     [/^PATCH \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLessonUpdate],
     [
       /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
