@@ -4,6 +4,8 @@
  */
 export const notConfirmed = {
   title: "Noch nicht bestätigt",
+  /** The count's name for screen readers; the count itself is the API's `total`. */
+  count: "{count} nicht bestätigt",
   /** The duration chips of a row; the lesson's own minutes carry the unit. */
   duration: "Dauer",
   minutes: "{minutes} Min.",

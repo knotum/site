@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
 import { Button } from "@knotum/ui/primitives/button";
@@ -37,7 +37,9 @@ const OUTCOME_BUTTONS: readonly {
 /**
  * One not-confirmed lesson: day, time, full name, subject, its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
- * While a write runs, its buttons are disabled, so one click sends one write.
+ * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
+ * minutes sent are always the ones a chip shows. While a write runs, a further submit is ignored (one click, one
+ * write); the buttons stay focusable, so focus stays in the row.
  */
 export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
   const [minutes, setMinutes] = useState(lesson.minutes);
@@ -45,22 +47,45 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
     confirmLesson,
     {},
   );
+  const id = useId();
+  const describedBy = ["day", "time", "name"]
+    .map((part) => `${id}-${part}`)
+    .join(" ");
 
   return (
     <li className="py-3">
       <form
         action={confirm}
+        onSubmit={(event) => {
+          if (pending) event.preventDefault();
+        }}
         className="flex flex-wrap items-center gap-x-4 gap-y-2"
       >
         <input type="hidden" name="lessonId" value={lesson.id} />
         <input type="hidden" name="minutes" value={minutes} />
-        <Text as="span" size="small" className="w-24 font-semibold">
+        <Text
+          as="span"
+          id={`${id}-day`}
+          size="small"
+          className="w-24 font-semibold"
+        >
           {lesson.day}
         </Text>
-        <Text as="span" size="small" tone="muted" className="w-24">
+        <Text
+          as="span"
+          id={`${id}-time`}
+          size="small"
+          tone="muted"
+          className="w-24"
+        >
           {lesson.time}
         </Text>
-        <Text as="span" size="small" className="min-w-48 flex-1">
+        <Text
+          as="span"
+          id={`${id}-name`}
+          size="small"
+          className="min-w-48 flex-1"
+        >
           <span className="font-semibold">{lesson.studentName}</span>
           <span className="text-ink-soft"> · {lesson.subject}</span>
         </Text>
@@ -72,7 +97,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
         <ChoiceChips
           variant="segmented"
           label={notConfirmed.duration}
-          labelHidden
+          hideLabel
           disabled={pending}
           value={String(minutes)}
           onChange={(value) => setMinutes(Number(value))}
@@ -97,7 +122,9 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
               value={outcome}
               variant={variant}
               size="sm"
-              disabled={pending}
+              aria-describedby={describedBy}
+              aria-disabled={pending || undefined}
+              className="aria-disabled:opacity-60"
             >
               {label}
             </Button>
