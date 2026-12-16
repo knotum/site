@@ -1,22 +1,40 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { adminAccount } from "@knotum/api-client/stub/fixtures";
+import type { components } from "@knotum/api-client";
+import {
+  adminAccount,
+  notConfirmedLessons,
+} from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn } from "./helpers";
+import { collectProblems, logIn, STUB_PORT } from "./helpers";
+
+/** The lessons as the stub's writes stored them (a stub-only route, not the contract). */
+async function storedLessons(
+  request: APIRequestContext,
+): Promise<components["schemas"]["LessonResponse"][]> {
+  const response = await request.get(
+    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
+  );
+  return response.json();
+}
+const idOf = (name: string) =>
+  notConfirmedLessons.find((lesson) => lesson.student_name === name)!.id;
 
 // Each login gets its own copy of the stub's lessons, so this test starts from the fixtures on every run.
 test("not-confirmed lessons: each outcome confirms its row, the marks show, a refusal stays on its row", async ({
   page,
+  request,
 }) => {
   const problems = await collectProblems(page);
   await logIn(page, adminAccount);
 
   const region = page.getByRole("region", { name: "Noch nicht bestätigt" });
-  const count = region.locator("h2 + span");
+  const count = region.getByRole("status");
   const row = (name: string) =>
     region.getByRole("listitem").filter({ hasText: name });
   await expect(region.getByRole("listitem")).toHaveCount(6);
   await expect(count).toHaveText("6");
+  await expect(count).toHaveAccessibleName("6 nicht bestätigt");
   await expect(row("Lea Becker")).toContainText("Mo., 07.12.");
   await expect(row("Lea Becker")).toContainText("16:00–17:30");
   await expect(row("Elif Yılmaz")).toContainText("Abgesagt");
@@ -32,6 +50,10 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await lea.getByRole("button", { name: "Gehalten" }).click();
   await expect(lea).toHaveCount(0);
   await expect(count).toHaveText("5");
+  // Focus moves to the row now in its place.
+  await expect(
+    row("Mia Wagner").getByRole("button", { name: "Gehalten" }),
+  ).toBeFocused();
 
   await row("Jonas Becker")
     .getByRole("button", { name: "Ausgefallen" })
@@ -53,6 +75,19 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   );
   await expect(noah).toHaveCount(1);
   await expect(count).toHaveText("3");
+
+  // What the API stored: the minutes chosen, the outcomes pressed, a late family cancellation without a time.
+  const stored = await storedLessons(request);
+  const last = (name: string) =>
+    stored.findLast((lesson) => lesson.id === idOf(name));
+  expect(last("Lea Becker")).toMatchObject({ status: "held", minutes: 45 });
+  expect(last("Jonas Becker")).toMatchObject({ status: "not_held" });
+  expect(last("Elif Yılmaz")).toMatchObject({
+    status: "cancelled",
+    billable: true,
+    cancellation: { kind: "family", cancelled_at: null },
+  });
+  expect(last("Noah Klein")).toBeUndefined();
 
   expect(problems).toEqual([]);
 });
