@@ -1,15 +1,18 @@
 /**
  * The synthetic knotum API for dev and e2e: a plain HTTP server that answers
  * the contract's operations from `fixtures.ts` (AD-20). It never talks to a
- * real API. So far it serves what the login needs (token, `/auth/me`,
- * revoke) and the navigation footer's sync status; a screen slice adds its routes here, typed against `paths`.
+ * real API. It serves what the login needs (token, `/auth/me`, revoke), the
+ * navigation footer's sync status, the calendar events with their assign and
+ * dismiss, the lessons and the CRM's students and subjects; a screen slice adds
+ * its routes here, typed against `paths`. Writes change the stub's own copy of
+ * the fixtures; `POST /__stub/reset` restores it (for e2e runs that repeat).
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
  * prints the three `KNOTUM_API_*` values to run the portal against it.
  * Playwright starts it in-process with `startStub()`.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
@@ -20,10 +23,15 @@ import { parseArgs } from "node:util";
 
 import type { components, paths } from "../src/schema.ts";
 import {
+  calendarAliases,
+  calendarEvents,
+  lessons,
   serviceOnlyClient,
   stubAccounts,
   stubClient,
   stubLifetimes,
+  students,
+  subjects,
   syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
@@ -36,6 +44,9 @@ type MeBody =
 
 type SyncStatusBody =
   paths["/api/v1/billing/sync-status"]["get"]["responses"][200]["content"]["application/json"];
+type CalendarEvent = components["schemas"]["CalendarEventResponse"];
+type Lesson = components["schemas"]["LessonResponse"];
+type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
@@ -53,11 +64,71 @@ export interface StubRevocation {
   ended: boolean;
 }
 
+/** An assign the stub received: the occurrence and the body as sent, refused or not. */
+export interface StubAssignment {
+  eventId: string;
+  body: unknown;
+}
+
 export interface RunningStub {
   /** `http://127.0.0.1:<port>`, the value for `KNOTUM_API_URL`. */
   url: string;
   revocations: readonly StubRevocation[];
+  assignments: readonly StubAssignment[];
+  /** The occurrences a dismiss reached, in order. */
+  dismissals: readonly string[];
   close(): Promise<void>;
+}
+
+/** The billing data a stub run writes to: a fresh copy of the fixtures. */
+function billingState() {
+  return {
+    lessons: structuredClone(lessons) as Lesson[],
+    events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
+    /** Occurrences without a lesson a dismiss took off the list. */
+    dismissed: new Set<string>(),
+    aliases: calendarAliases.map(({ name }) => name),
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `limit` and `offset` of a list request, with the API's bounds; undefined when one is off them. */
+function pageOf(query: URLSearchParams) {
+  const limit = Number(query.get("limit") ?? 50);
+  const offset = Number(query.get("offset") ?? 0);
+  return Number.isInteger(limit) &&
+    limit >= 1 &&
+    limit <= 100 &&
+    Number.isInteger(offset) &&
+    offset >= 0
+    ? { limit, offset }
+    : undefined;
+}
+
+function page<T>(
+  items: readonly T[],
+  { limit, offset }: { limit: number; offset: number },
+) {
+  return {
+    items: items.slice(offset, offset + limit),
+    total: items.length,
+    limit,
+    offset,
+  };
+}
+
+const byStart = (a: { starts_at: string }, b: { starts_at: string }) =>
+  Date.parse(a.starts_at) - Date.parse(b.starts_at);
+
+/** A boolean query filter: `true`, `false`, or absent (undefined); anything else is null. */
+function flag(
+  query: URLSearchParams,
+  name: string,
+): boolean | undefined | null {
+  const value = query.get(name);
+  if (value === null) return undefined;
+  return value === "true" ? true : value === "false" ? false : null;
 }
 
 const token = (prefix: string) =>
@@ -270,6 +341,240 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /** The caller's account when it holds `scope`, else the 401 or 403 is sent and undefined returned. */
+  function authorize(
+    req: IncomingMessage,
+    res: ServerResponse,
+    scope: string,
+  ): StubAccount | undefined {
+    const caller = bearer(req);
+    if (!caller) {
+      fail(res, 401, "unauthorized");
+      return undefined;
+    }
+    if (!caller.account?.me.scopes.includes(scope)) {
+      fail(res, 403, "forbidden");
+      return undefined;
+    }
+    return caller.account;
+  }
+
+  let billing = billingState();
+  const assignments: StubAssignment[] = [];
+  const dismissals: string[] = [];
+
+  /** Waits for an assignment, or is flagged `changed` and not acknowledged since. */
+  const listed = (event: CalendarEvent) =>
+    (event.lesson_id === null && !billing.dismissed.has(event.id)) ||
+    event.changed;
+
+  function handleCalendarEvents(
+    req: IncomingMessage,
+    res: ServerResponse,
+    query: URLSearchParams,
+  ) {
+    if (!authorize(req, res, "billing:read")) return;
+    const bounds = pageOf(query);
+    if (!bounds) return fail(res, 422, "validation_error");
+    return send(
+      res,
+      200,
+      page(billing.events.filter(listed).sort(byStart), bounds),
+    );
+  }
+
+  /** The assign's body as the contract describes it, or undefined. */
+  function assignBody(raw: string): AssignBody | undefined {
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+    if (typeof body !== "object" || body === null) return undefined;
+    const { student_id, subject, minutes, alias } = body as Record<
+      string,
+      unknown
+    >;
+    const valid =
+      typeof student_id === "string" &&
+      UUID.test(student_id) &&
+      typeof subject === "string" &&
+      subject.trim().length >= 1 &&
+      subject.trim().length <= 100 &&
+      Number.isInteger(minutes) &&
+      (minutes as number) > 0 &&
+      (minutes as number) <= 1440 &&
+      (minutes as number) % 15 === 0 &&
+      (alias === undefined ||
+        alias === null ||
+        (typeof alias === "string" &&
+          alias.length >= 1 &&
+          alias.length <= 200));
+    return valid
+      ? {
+          student_id,
+          subject: subject.trim(),
+          minutes: minutes as number,
+          alias: (alias as string | null | undefined) ?? null,
+        }
+      : undefined;
+  }
+
+  async function handleAssign(
+    req: IncomingMessage,
+    res: ServerResponse,
+    eventId: string,
+  ) {
+    if (!authorize(req, res, "billing:write")) return;
+    const raw = await readBody(req);
+    let sent: unknown;
+    try {
+      sent = JSON.parse(raw);
+    } catch {
+      sent = raw;
+    }
+    assignments.push({ eventId, body: sent });
+    const event = billing.events.find((candidate) => candidate.id === eventId);
+    if (!event) return fail(res, 404, "calendar_event_not_found");
+    const body = assignBody(raw);
+    if (!body) return fail(res, 422, "validation_error");
+    const party = Object.values(students).find(
+      (candidate) => candidate.id === body.student_id,
+    );
+    if (!party) return fail(res, 422, "unknown_student");
+    if (event.lesson_id !== null) {
+      return fail(res, 409, "calendar_event_already_assigned");
+    }
+    if (new Date(event.starts_at).getUTCSeconds() !== 0) {
+      return fail(res, 422, "calendar_event_not_assignable");
+    }
+    if (
+      billing.lessons.some(
+        (lesson) =>
+          lesson.student_id === party.id &&
+          Date.parse(lesson.starts_at) === Date.parse(event.starts_at),
+      )
+    ) {
+      return fail(res, 409, "lesson_already_exists");
+    }
+    if (body.alias && billing.aliases.includes(body.alias)) {
+      return fail(res, 409, "calendar_alias_already_exists");
+    }
+
+    const now = new Date().toISOString();
+    const lesson: Lesson = {
+      id: randomUUID(),
+      student_id: party.id,
+      student_name: party.display_name,
+      subject: body.subject,
+      starts_at: event.starts_at,
+      minutes: body.minutes,
+      ends_at: new Date(
+        Date.parse(event.starts_at) + body.minutes * 60_000,
+      ).toISOString(),
+      status: event.cancelled ? "cancelled" : "planned",
+      billable: false,
+      cancellation: null,
+      payer_id: null,
+      confirmed_at: null,
+      calendar_state: "in_calendar",
+      planned_starts_at: event.starts_at,
+      planned_minutes: Math.round(
+        (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60_000,
+      ),
+      rate_cents_per_hour: null,
+      note: null,
+      created_at: now,
+      updated_at: now,
+    };
+    billing.lessons.push(lesson);
+    billing.lessons.sort(byStart);
+    if (body.alias) billing.aliases.push(body.alias);
+    event.lesson_id = lesson.id;
+    event.title_name = null;
+    res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
+    return send(res, 201, lesson);
+  }
+
+  function handleDismiss(
+    req: IncomingMessage,
+    res: ServerResponse,
+    eventId: string,
+  ) {
+    if (!authorize(req, res, "billing:write")) return;
+    dismissals.push(eventId);
+    const event = billing.events.find((candidate) => candidate.id === eventId);
+    if (!event) return fail(res, 404, "calendar_event_not_found");
+    if (event.lesson_id === null) billing.dismissed.add(event.id);
+    // With a lesson, the occurrence as last seen is acknowledged.
+    else event.changed = false;
+    return send(res, 204);
+  }
+
+  function handleLessons(
+    req: IncomingMessage,
+    res: ServerResponse,
+    query: URLSearchParams,
+  ) {
+    if (!authorize(req, res, "billing:read")) return;
+    const bounds = pageOf(query);
+    const ended = flag(query, "ended");
+    const confirmed = flag(query, "confirmed");
+    if (!bounds || ended === null || confirmed === null) {
+      return fail(res, 422, "validation_error");
+    }
+    const now = Date.now();
+    const items = billing.lessons.filter(
+      (lesson) =>
+        (ended === undefined || Date.parse(lesson.ends_at) <= now === ended) &&
+        (confirmed === undefined ||
+          (lesson.confirmed_at !== null) === confirmed),
+    );
+    return send(res, 200, page(items, bounds));
+  }
+
+  function handleLesson(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    if (!authorize(req, res, "billing:read")) return;
+    const lesson = billing.lessons.find(
+      (candidate) => candidate.id === lessonId,
+    );
+    return lesson ? send(res, 200, lesson) : fail(res, 404, "lesson_not_found");
+  }
+
+  function handleParties(
+    req: IncomingMessage,
+    res: ServerResponse,
+    query: URLSearchParams,
+  ) {
+    if (!authorize(req, res, "crm:read")) return;
+    const bounds = pageOf(query);
+    if (!bounds) return fail(res, 422, "validation_error");
+    const role = query.get("role");
+    const type = query.get("type");
+    const items = Object.values(students).filter(
+      (party) =>
+        (role === null || (party.roles as string[]).includes(role)) &&
+        (type === null || party.type === type),
+    );
+    return send(res, 200, page(items, bounds));
+  }
+
+  function handleSubjects(
+    req: IncomingMessage,
+    res: ServerResponse,
+    query: URLSearchParams,
+  ) {
+    if (!authorize(req, res, "crm:read")) return;
+    const bounds = pageOf(query);
+    if (!bounds) return fail(res, 422, "validation_error");
+    return send(res, 200, page(subjects, bounds));
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -292,18 +597,56 @@ export function startStub({
     return send(res, 204);
   }
 
+  /** The routes with a path parameter: `METHOD /path/{id}/rest` -> its handler. */
+  const parameterised: [
+    RegExp,
+    (req: IncomingMessage, res: ServerResponse, id: string) => unknown,
+  ][] = [
+    [
+      /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/assign$/,
+      handleAssign,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/dismiss$/,
+      handleDismiss,
+    ],
+    [/^GET \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLesson],
+  ];
+
+  function route(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? "/", "http://stub");
+    const key = `${req.method} ${url.pathname}`;
+    switch (key) {
+      case "POST /api/v1/auth/token":
+        return handleToken(req, res);
+      case "GET /api/v1/auth/me":
+        return handleMe(req, res);
+      case "POST /api/v1/auth/revoke":
+        return handleRevoke(req, res);
+      case "GET /api/v1/billing/sync-status":
+        return handleSyncStatus(req, res);
+      case "GET /api/v1/billing/calendar/events":
+        return handleCalendarEvents(req, res, url.searchParams);
+      case "GET /api/v1/billing/lessons":
+        return handleLessons(req, res, url.searchParams);
+      case "GET /api/v1/crm/parties":
+        return handleParties(req, res, url.searchParams);
+      case "GET /api/v1/crm/subjects":
+        return handleSubjects(req, res, url.searchParams);
+      // Not the API's: restores the fixtures, so a repeated e2e run starts from the same data.
+      case "POST /__stub/reset":
+        billing = billingState();
+        return send(res, 204);
+    }
+    for (const [pattern, handle] of parameterised) {
+      const id = pattern.exec(key)?.[1];
+      if (id !== undefined) return handle(req, res, decodeURIComponent(id));
+    }
+    return fail(res, 404, "not_found");
+  }
+
   const server = createServer((req, res) => {
-    const route = `${req.method} ${new URL(req.url ?? "/", "http://stub").pathname}`;
-    const handled =
-      route === "POST /api/v1/auth/token"
-        ? handleToken(req, res)
-        : route === "GET /api/v1/auth/me"
-          ? handleMe(req, res)
-          : route === "POST /api/v1/auth/revoke"
-            ? handleRevoke(req, res)
-            : route === "GET /api/v1/billing/sync-status"
-              ? handleSyncStatus(req, res)
-              : fail(res, 404, "not_found");
+    const handled = route(req, res);
     Promise.resolve(handled).catch(() => {
       if (!res.headersSent) fail(res, 500, "internal_error");
       else res.destroy();
@@ -317,6 +660,8 @@ export function startStub({
       resolve({
         url: `http://${host}:${bound}`,
         revocations,
+        assignments,
+        dismissals,
         close: () =>
           new Promise((done, failed) =>
             server.close((error) => (error ? failed(error) : done())),
