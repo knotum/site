@@ -13,9 +13,20 @@ export const stubClient = {
   clientSecret: "stub-secret-not-real",
 } as const;
 
+/**
+ * An application client that may use only `client_credentials`, as the website's form will: a password login
+ * with it answers `unauthorized_client`.
+ */
+export const serviceOnlyClient = {
+  clientId: "service-stub",
+  clientSecret: "stub-service-secret-not-real",
+} as const;
+
 export interface StubAccount {
   username: string;
   password: string;
+  /** Locked after failed logins: every password login answers `invalid_grant`, the right password too. */
+  locked?: true;
   me: Omit<Me, "client_id" | "principal_type">;
 }
 
@@ -43,9 +54,31 @@ export const tutorAccount: StubAccount = {
   },
 };
 
+/** Holds the admin's scopes without the admin role: only the portal's role check stops it. */
+export const scopedTutorAccount: StubAccount = {
+  username: "scoped-tutor@example.test",
+  password: "stub-scoped-tutor-password",
+  me: {
+    user_id: "00000000-0000-4000-8000-000000000003",
+    party_id: "00000000-0000-4000-8000-000000000103",
+    roles: ["tutor"],
+    scopes: ["billing:read", "billing:write", "crm:read"],
+  },
+};
+
+/** An admin locked by the API after failed logins: looks like a wrong password. */
+export const lockedAdminAccount: StubAccount = {
+  username: "locked-admin@example.test",
+  password: "stub-locked-admin-password",
+  locked: true,
+  me: { ...adminAccount.me, user_id: "00000000-0000-4000-8000-000000000004" },
+};
+
 export const stubAccounts: readonly StubAccount[] = [
   adminAccount,
   tutorAccount,
+  scopedTutorAccount,
+  lockedAdminAccount,
 ];
 
 /** Token lifetimes the stub answers with, in seconds. */
