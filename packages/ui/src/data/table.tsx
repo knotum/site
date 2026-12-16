@@ -3,18 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../utils/cn";
 
 /**
- * A column's width, named by size: `xs` to `xl` are fixed (3 rem to 7 rem),
- * `fill` takes what the fixed columns leave. The widths hold whatever the
- * cells contain.
+ * A column's width, named by size: `xs` to `xl` are fixed (4 rem to 8 rem),
+ * `fill` takes what the fixed columns leave. A width includes the cell's
+ * padding (1 rem, the first and last cell 1.5 rem), so a middle cell's
+ * content is 3, 4, 5, 6 and 7 rem wide, the first and last cell's 0.5 rem
+ * less. The widths hold whatever the cells contain.
  */
 type ColumnWidth = "xs" | "sm" | "md" | "lg" | "xl" | "fill";
 
 const columnWidths: Record<ColumnWidth, string> = {
-  xs: "w-12",
-  sm: "w-16",
-  md: "w-20",
-  lg: "w-24",
-  xl: "w-28",
+  xs: "w-16",
+  sm: "w-20",
+  md: "w-24",
+  lg: "w-28",
+  xl: "w-32",
   fill: "",
 };
 
@@ -43,7 +45,7 @@ export function Table({
     <div className="overflow-x-auto">
       <table
         className={cn(
-          "w-full min-w-160 table-fixed border-collapse text-small",
+          "w-full min-w-176 table-fixed border-collapse text-small",
           className,
         )}
         {...props}
@@ -85,12 +87,12 @@ type TableRowProps = React.ComponentProps<"tr"> & {
   current?: boolean;
 };
 
-/** A row. */
+/** A row; the current one has a tinted ground and a bar on its first cell. */
 export function TableRow({ current, className, ...props }: TableRowProps) {
   return (
     <tr
       aria-current={current ? "true" : undefined}
-      className={cn(current && "bg-bg", className)}
+      className={cn(current && "bg-bg *:first:shadow-marker", className)}
       {...props}
     />
   );
@@ -129,10 +131,10 @@ type TableCellProps = Omit<React.ComponentProps<"td">, "align"> &
     /**
      * Keep the content on one line and cut it with an ellipsis. Put the full
      * text in a `title` or elsewhere on the page; text that must stay whole
-     * (a number) takes no `truncate`.
+     * (a number) takes `numeric` instead.
      */
     truncate?: boolean;
-    /** The cell's figures keep their width, so a column of them lines up. */
+    /** The cell's figures keep their width and stay on one line (a date, an amount). */
     numeric?: boolean;
   };
 
@@ -150,7 +152,7 @@ export function TableCell({
         "px-2 py-3 break-words first:pl-4 last:pr-4",
         alignVariants({ align }),
         truncate && "truncate",
-        numeric && "tabular-nums",
+        numeric && "tabular-nums whitespace-nowrap",
         className,
       )}
       {...props}

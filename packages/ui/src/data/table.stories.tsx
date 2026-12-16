@@ -46,6 +46,16 @@ const rows: Row[] = [
     amount: "180,00 €",
   },
   {
+    status: "1. Erinnerung",
+    tone: "caution",
+    number: "RE-1862",
+    date: "16.11.",
+    to: "Familie Test",
+    lessons: 2,
+    due: "30.11.",
+    amount: "120,00 €",
+  },
+  {
     status: "Bezahlt",
     tone: "positive",
     number: "RE-1859",

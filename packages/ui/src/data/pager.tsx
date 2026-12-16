@@ -76,7 +76,9 @@ export function Pager({
 }: PagerProps) {
   if (total <= 0) return null;
   const pageCount = Math.ceil(total / pageSize);
-  const current = Math.min(Math.max(page, 1), pageCount);
+  // A page that is no whole number (`NaN` from a bad query) counts as page 1.
+  const requested = Number.isInteger(page) ? page : 1;
+  const current = Math.min(Math.max(requested, 1), pageCount);
   const from = (current - 1) * pageSize + 1;
   const to = Math.min(current * pageSize, total);
 
