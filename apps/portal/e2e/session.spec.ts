@@ -29,11 +29,13 @@ test("no cookie and a forged cookie both land on /login", async ({
       sameSite: "Lax",
     },
   ]);
-  await page.goto("/");
-  await expect(page).toHaveURL("/login");
+  for (const path of ["/", "/admin/abrechnen", "/admin/rechnungen"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/login");
+  }
 });
 
-test("login, landing page with a dialog and logout: no token reaches the browser, no CSP violation", async ({
+test("login, the admin's pages with their navigation and logout: no token reaches the browser, no CSP violation", async ({
   page,
   context,
 }) => {
@@ -52,11 +54,12 @@ test("login, landing page with a dialog and logout: no token reaches the browser
     sameSite: "Lax",
     path: "/",
   });
-  // A cookie added the way the forged one is reaches the server: the session's own still opens `/`.
+  // A cookie added the way the forged one is reaches the server: the session's own opens `/`, which sends the
+  // admin on to A2.
   await context.clearCookies();
   await context.addCookies([session!]);
   await page.goto("/");
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin/abrechnen");
   // The cookie expired while the page was open: the action itself answers with the login. The proxy's own
   // redirect (307) would reach the page as a lost answer.
   await context.clearCookies();
@@ -68,16 +71,39 @@ test("login, landing page with a dialog and logout: no token reaches the browser
   await expect(page).toHaveURL("/login");
   await context.addCookies([session!]);
   await page.goto("/");
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin/abrechnen");
 
-  // The login refreshed the root layout: a dialog's injected style still carries the document's nonce.
-  await page.getByRole("button", { name: "Stand anzeigen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Im Aufbau" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Schließen" }).click();
-  await expect(dialog).toBeHidden();
+  // One navigation landmark and one main; of the seven entries only goal 1's are in the DOM.
+  const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(navigation.getByRole("link")).toHaveText([
+    "Abrechnen",
+    "Rechnungen",
+  ]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abrechnen");
+  await expect(
+    navigation.getByRole("link", { name: "Abrechnen" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    navigation.getByRole("link", { name: "Rechnungen" }),
+  ).not.toHaveAttribute("aria-current", "page");
+  // The last calendar import, in Berlin time and with its date, as the stub's fixed day is not today.
+  await expect(navigation).toContainText("Abgeglichen 08.12., 15:04");
 
-  await page.getByRole("button", { name: "Abmelden" }).click();
+  // A client-side move marks the new page, though the layout does not render again.
+  await navigation.getByRole("link", { name: "Rechnungen" }).click();
+  await expect(page).toHaveURL("/admin/rechnungen");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Rechnungen",
+  );
+  await expect(
+    navigation.getByRole("link", { name: "Rechnungen" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    navigation.getByRole("link", { name: "Abrechnen" }),
+  ).not.toHaveAttribute("aria-current", "page");
+
+  await navigation.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL("/login");
   // The session is gone on the server: its old cookie opens nothing.
   await context.addCookies([session!]);
