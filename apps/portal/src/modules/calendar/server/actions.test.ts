@@ -1,13 +1,6 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  test,
-  vi,
-} from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
+import { createKnotumApiClient } from "@knotum/api-client";
 import { startStub, type RunningStub } from "@knotum/api-client/stub";
 import {
   adminAccount,
@@ -17,48 +10,32 @@ import {
 } from "@knotum/api-client/stub/fixtures";
 import { calendarEvents as copy } from "@/content/calendar-events";
 
-const { jar, env, refresh, visitor } = vi.hoisted(() => ({
-  jar: new Map<string, { value: string; options: { maxAge?: number } }>(),
-  env: {} as {
-    knotumApi?: { url: string; clientId: string; clientSecret: string };
-  },
+const { api, refresh, requireSession } = vi.hoisted(() => ({
+  /** The stub and the access token of this test's own login: each login has its own copy of the data. */
+  api: { url: "", token: "" },
   /** `refresh()` re-reads the page: the only way a row leaves the region. */
   refresh: vi.fn(),
-  /** Each test logs in as a visitor of its own, so the login throttle starts afresh. */
-  visitor: { address: "" },
+  requireSession: vi.fn(async () => ({
+    userId: "u",
+    partyId: null,
+    roles: ["admin"],
+  })),
 }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-for": visitor.address }),
-  cookies: async () => ({
-    get: (name: string) => {
-      const cookie = jar.get(name);
-      return cookie && cookie.options.maxAge !== 0
-        ? { name, value: cookie.value }
-        : undefined;
-    },
-    set: (name: string, value: string, options: { maxAge?: number }) =>
-      jar.set(name, { value, options }),
-  }),
-}));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw Object.assign(new Error(`redirect to ${path}`), { path });
-  },
-  notFound: () => {
-    throw Object.assign(new Error("not found"), { notFound: true });
-  },
-}));
-vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("next/cache", () => ({ refresh }));
-vi.mock("@/lib/env", () => ({
-  serverEnv: () => env,
-  isProduction: () => false,
+vi.mock("@/modules/auth/server", () => ({
+  requireSession,
+  apiFor: () =>
+    createKnotumApiClient({
+      baseUrl: api.url,
+      fetch: (request) => {
+        request.headers.set("Authorization", `Bearer ${api.token}`);
+        return fetch(request);
+      },
+    }),
 }));
 
-import { apiFor, login, requireSession } from "@/modules/auth/server";
-// eslint-disable-next-line import/no-restricted-paths -- the login gate admits only the admin, so a test builds a session of another role in the store, as auth's tests do.
-import { sessionStore } from "@/modules/auth/server/session-store";
+import { apiFor } from "@/modules/auth/server";
 
 import { assignCalendarEvent, dismissCalendarEvent } from "./actions";
 
@@ -70,11 +47,11 @@ const form = (fields: Record<string, string | undefined>) => {
   return data;
 };
 
+const client = () => apiFor(undefined as never);
+
 /** The occurrences the API lists now, by id. */
 async function listed(): Promise<string[]> {
-  const { data } = await apiFor(await requireSession()).GET(
-    "/api/v1/billing/calendar/events",
-  );
+  const { data } = await client().GET("/api/v1/billing/calendar/events");
   return data!.items.map(({ id }) => id);
 }
 
@@ -90,28 +67,32 @@ const errorLines = () =>
     .mock.calls.map(([line]) => String(line))
     .filter((line) => line.startsWith("[admin]"));
 
-const COOKIE = "knotum-portal";
-
 let stub: RunningStub;
 beforeAll(async () => {
   stub = await startStub();
+  api.url = stub.url;
 });
 afterAll(() => stub.close());
-afterEach(() => vi.useRealTimers());
-let visitors = 0;
 beforeEach(async () => {
-  visitor.address = `198.51.100.${(visitors += 1)}`;
-  env.knotumApi = { url: stub.url, ...stubClient };
-  jar.clear();
   refresh.mockClear();
+  requireSession.mockClear();
   for (const level of ["info", "warn", "error"] as const) {
     vi.spyOn(console, level).mockImplementation(() => {});
   }
-  await fetch(`${stub.url}/__stub/reset`, { method: "POST" });
-  const data = new FormData();
-  data.set("username", adminAccount.username);
-  data.set("password", adminAccount.password);
-  await expect(login({}, data)).rejects.toMatchObject({ path: "/" });
+  // A login of its own: the test starts from the fixtures, whatever another test wrote.
+  const response = await fetch(`${stub.url}/api/v1/auth/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "password",
+      username: adminAccount.username,
+      password: adminAccount.password,
+      client_id: stubClient.clientId,
+      client_secret: stubClient.clientSecret,
+    }),
+  });
+  api.token = (
+    (await response.json()) as { access_token: string }
+  ).access_token;
 });
 
 test("assigning sends the chosen student, subject and minutes with the ticked alias, and the event leaves only after the API created the lesson", async () => {
@@ -130,6 +111,7 @@ test("assigning sends the chosen student, subject and minutes with the ticked al
   );
 
   expect(state).toEqual({});
+  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
   expect(stub.assignments.slice(sent)).toEqual([
     {
       eventId: event.id,
@@ -144,11 +126,15 @@ test("assigning sends the chosen student, subject and minutes with the ticked al
   expect(refresh).toHaveBeenCalledOnce();
   expect(await listed()).not.toContain(event.id);
   // The lesson is ended and nobody confirmed it: "Noch nicht bestätigt" lists it (L1).
-  const { data } = await apiFor(await requireSession()).GET(
-    "/api/v1/billing/lessons",
-    { params: { query: { ended: true, confirmed: false } } },
+  const { data } = await client().GET("/api/v1/billing/lessons", {
+    params: { query: { ended: true, confirmed: false } },
+  });
+  const created = data!.items.filter(
+    (lesson) =>
+      lesson.student_id === students.miaSchneider.id &&
+      lesson.starts_at === event.starts_at,
   );
-  expect(data!.items).toEqual([
+  expect(created).toEqual([
     expect.objectContaining({
       student_id: students.miaSchneider.id,
       subject: "Mathe",
@@ -160,7 +146,7 @@ test("assigning sends the chosen student, subject and minutes with the ticked al
   ]);
   // One line, ids only: no alias, name or subject.
   expect(adminLines()).toEqual([
-    `[admin] calendar_assign ok {"eventId":"${event.id}","lessonId":"${data!.items[0]!.id}"}`,
+    `[admin] calendar_assign ok {"eventId":"${event.id}","lessonId":"${created[0]!.id}"}`,
   ]);
 });
 
@@ -193,9 +179,7 @@ test.each([
 ])(
   "an assign the API did not take ($outcome) shows its message and re-reads only a stale row or an open outcome",
   async ({ event, student, message, rereads, line, ...setup }) => {
-    if ("failNext" in setup) {
-      await fetch(`${stub.url}/__stub/fail-next`, { method: "POST" });
-    }
+    if ("failNext" in setup) stub.failNextWrite(event.id);
     const state = await assignCalendarEvent(
       event.id,
       {},
@@ -203,6 +187,7 @@ test.each([
     );
 
     expect(state).toEqual({ message });
+    expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
     expect(refresh).toHaveBeenCalledTimes(rereads ? 1 : 0);
     expect(await listed()).toContain(event.id);
     expect(adminLines().concat(errorLines())).toEqual([
@@ -215,26 +200,16 @@ test("dismissing an event sends one dismiss and it leaves the list", async () =>
   const event = calendarEvents.unmatched;
   const sent = stub.dismissals.length;
   expect(await dismissCalendarEvent(event.id)).toEqual({});
+  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
   expect(stub.dismissals.slice(sent)).toEqual([event.id]);
   expect(refresh).toHaveBeenCalledOnce();
   expect(await listed()).not.toContain(event.id);
 });
 
-test.each([
-  { who: "without a session", rejects: { path: "/login" }, role: undefined },
-  {
-    who: "with a session of another role",
-    rejects: { notFound: true },
-    role: "tutor",
-  },
-])("an action $who sends nothing", async ({ rejects, role }) => {
-  if (role === undefined) jar.clear();
-  else {
-    // The login gate admits only the admin: a session of another role is built in the store, as in auth's tests.
-    Object.assign(sessionStore().get(jar.get(COOKIE)!.value)!, {
-      roles: [role],
-    });
-  }
+test("an action without an admin session sends nothing", async () => {
+  // `requireSession` redirects to the login, or answers 404 for another role, by throwing.
+  const refused = Object.assign(new Error("not found"), { notFound: true });
+  requireSession.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
   const assignments = stub.assignments.length;
   const dismissals = stub.dismissals.length;
   await expect(
@@ -247,10 +222,10 @@ test.each([
         minutes: "60",
       }),
     ),
-  ).rejects.toMatchObject(rejects);
-  await expect(
-    dismissCalendarEvent(calendarEvents.unmatched.id),
-  ).rejects.toMatchObject(rejects);
+  ).rejects.toBe(refused);
+  await expect(dismissCalendarEvent(calendarEvents.unmatched.id)).rejects.toBe(
+    refused,
+  );
   expect(stub.assignments.length).toBe(assignments);
   expect(stub.dismissals.length).toBe(dismissals);
 });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { adminAccount } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, resetStub } from "./helpers";
+import { collectProblems, logIn } from "./helpers";
 
 /** L10's region on A2, against the stub's occurrences (docs/specs/admin-app.md, L10, Check). */
 const region = (page: Page) =>
@@ -10,11 +10,8 @@ const region = (page: Page) =>
 const row = (page: Page, text: string) =>
   region(page).getByRole("listitem").filter({ hasText: text });
 
-test.beforeEach(async ({ request }) => {
-  await resetStub(request);
-});
-
-test("a refused assign stays on its row; an assigned, a dismissed and an acknowledged occurrence leave after the API's answer", async ({
+// Each login gets its own copy of the stub's data, so this test starts from the fixtures on every run.
+test('a refused assign stays on its row; an assigned, a dismissed and an acknowledged occurrence leave after the API\'s answer, and the assigned one waits in "Noch nicht bestätigt"', async ({
   page,
 }) => {
   const problems = await collectProblems(page);
@@ -42,6 +39,13 @@ test("a refused assign stays on its row; an assigned, a dismissed and an acknowl
   await chooseStudent("Jonas Becker");
   await ambiguous.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(ambiguous).toHaveCount(0);
+  // The lesson the API created has ended and nobody confirmed it: L1's region lists it.
+  const assigned = page
+    .getByRole("region", { name: "Noch nicht bestätigt" })
+    .getByRole("listitem")
+    .filter({ hasText: "Jonas Becker" })
+    .filter({ hasText: "Fr., 04.12." });
+  await expect(assigned).toContainText("15:00–16:30");
 
   const unmatched = row(page, "Mia S.");
   await unmatched.getByRole("button", { name: "Ausblenden" }).click();

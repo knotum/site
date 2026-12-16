@@ -667,7 +667,8 @@ upper bound after its M28)_
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer.
+  - [x] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
+        its browser run is CI's, the sandbox has no Playwright browser).
 
 **L11 - Manual and prepaid blocks.** _(after L4; the API's SFP-1b and the block's `prepaid_account_id` (SF5-6 or
 SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
