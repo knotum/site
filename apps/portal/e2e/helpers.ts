@@ -46,8 +46,8 @@ export async function submitLogin(
   await page.getByRole("button", { name: "Anmelden" }).click();
 }
 
-/** Log in and wait for the landing page. */
+/** Log in and wait for the landing page: `/` sends the admin to A2. */
 export async function logIn(page: Page, account: StubAccount) {
   await submitLogin(page, account);
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/admin/abrechnen");
 }

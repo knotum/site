@@ -479,13 +479,15 @@ logged.
 
 - _Technique:_ `components/layout/navigation.ts` (seven entries with icon, label, route and goal; only shipped goals
   render), `AppShell` with `SideNav`, the brand block (`@knotum/ui/shell/logo` and a label), the last calendar import
-  from `GET /billing/sync-status` once the API release carrying SF4-4 ships, logout in the navigation footer; `/`
-  redirects by role (AD-12).
+  from `GET /billing/sync-status` (read on a contract synced with `--unreleased` until the API release carrying SF4-4
+  ships; `calendar_import.succeeded_at` only, nothing when it is null or the read fails), logout in the navigation
+  footer; `/` redirects by role (AD-12).
 - _Check:_ `/admin/abrechnen` and `/admin/rechnungen` (placeholders): navigation, current page, logout; at 1180 px
   and 1440 px.
-- _Tests:_ none beyond U3's.
+- _Tests:_ the navigation model and the redirect by role (logic); the footer's sync time (logic); page: both pages
+  after the login, the current page marked, logout from the footer, no CSP violation.
 - _Acceptance criteria:_
-  - [ ] Entries of later goals are not in the DOM.
+  - [x] Entries of later goals are not in the DOM.
 
 ### Phase U - Components in `@knotum/ui`
 

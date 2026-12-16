@@ -86,3 +86,24 @@ export const stubLifetimes = {
   accessToken: 300,
   session: 8 * 60 * 60,
 } as const;
+
+/**
+ * What `GET /billing/sync-status` answers: the calendar imported at 15:04 Berlin time on the fixtures' "today"
+ * (a winter date, UTC+1); sevDesk's payment state never ran.
+ */
+export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
+  calendar_import: {
+    source: "calendar_import",
+    succeeded_at: "2026-12-08T14:04:00+00:00",
+    attempted_at: "2026-12-08T14:04:00+00:00",
+    failure: null,
+    counts: null,
+  },
+  invoice_refresh: {
+    source: "invoice_refresh",
+    succeeded_at: null,
+    attempted_at: null,
+    failure: null,
+    counts: null,
+  },
+};
