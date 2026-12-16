@@ -8,7 +8,7 @@ export const metadata: Metadata = billingPage.metadata;
 
 /** A2 Abrechnen: the placeholder until its slices land. */
 export default async function BillingPage() {
-  await requireSession();
+  await requireSession({ role: "admin" });
   return (
     <Heading as="h1" size="h4">
       {billingPage.title}
