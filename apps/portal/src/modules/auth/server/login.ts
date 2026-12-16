@@ -23,8 +23,10 @@ export type LoginFailure =
   | "not_admin"
   | "invalid_client"
   | "unauthorized_client"
-  /** No usable token answer: unreachable, timed out or off the contract. */
+  /** No token answer the password could have been checked by: unreachable, or an answer off the contract. */
   | "unavailable"
+  /** No answer in time: the API had the request and may have checked the password. */
+  | "timeout"
   /** The token endpoint answered an error the login does not expect, or a token without a session. */
   | "api_error"
   /** `/auth/me` gave no usable answer after the token. */
@@ -34,7 +36,8 @@ export type LoginFailure =
  * What a visitor sees for each failure, and whether the throttle forgives the attempt. A login without the admin
  * role looks like a wrong password; only a client the API refuses, checked before the password, says "not
  * available". An attempt is forgiven only when the password was never checked: the API unreachable or off the
- * contract, `invalid_client`, `unauthorized_client` (docs/specs/admin-app.md, Session, Throttle).
+ * contract, `invalid_client`, `unauthorized_client` (docs/specs/admin-app.md, Session, Throttle); a timeout
+ * counts.
  */
 export const LOGIN_FAILURES: Record<
   LoginFailure,
@@ -47,6 +50,7 @@ export const LOGIN_FAILURES: Record<
   invalid_client: { message: "unavailable", forgive: true },
   unauthorized_client: { message: "unavailable", forgive: true },
   unavailable: { message: "failed", forgive: true },
+  timeout: { message: "failed", forgive: false },
   api_error: { message: "failed", forgive: false },
   me_failed: { message: "failed", forgive: false },
 };
@@ -95,7 +99,13 @@ function tokenFailure(failure: TokenFailure): {
   context: Record<string, unknown>;
 } {
   if (failure.cause !== "http") {
-    return { outcome: "unavailable", context: { cause: failure.cause } };
+    // A timeout (or the caller's abort) came after sending: unlike no answer at all, it may follow the
+    // password check, so it counts against the throttle.
+    const sent = failure.cause === "timeout" || failure.cause === "aborted";
+    return {
+      outcome: sent ? "timeout" : "unavailable",
+      context: { cause: failure.cause },
+    };
   }
   const context = { status: failure.status, code: failure.code };
   switch (failure.code) {

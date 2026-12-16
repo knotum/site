@@ -214,7 +214,12 @@ test("concurrent requests renew a session's token once, a minute before it expir
   // A second refresh would present the rotated token, which the stub refuses: the session would end.
   await Promise.all([requireSession(), requireSession()]);
   expect(stored.accessToken).not.toBe(accessToken);
+  // The next refresh presents the rotated refresh token; the spent one would end the session.
+  vi.setSystemTime(stored.accessExpiresAt - 60_000);
   await expect(requireSession()).resolves.toBeDefined();
+  expect(authLines().filter((line) => line.includes("session_ended"))).toEqual(
+    [],
+  );
 });
 
 test("a session ends with the API session it holds", async () => {
