@@ -472,7 +472,7 @@ logged.
   - [x] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
         or static asset (page layer, stub).
   - [x] The stub sees the revoke from the client that logged in.
-  - [ ] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
+  - [x] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
         `forgive()` condition each fails a test.
 
 **S6 - App shell.** _(after S5 and U3)_
