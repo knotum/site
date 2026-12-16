@@ -65,14 +65,14 @@ function SingleExample({
   disabled,
   variant,
   label = "In welchem Fach kann ich dir helfen?",
-  labelHidden,
+  hideLabel,
 }: {
   initial?: string;
   options?: ChoiceOption[];
   disabled?: boolean;
   variant?: "chips" | "segmented";
   label?: string;
-  labelHidden?: boolean;
+  hideLabel?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   const [changes, setChanges] = useState(0);
@@ -80,7 +80,7 @@ function SingleExample({
     <Frame value={value} changes={changes}>
       <ChoiceChips
         label={label}
-        labelHidden={labelHidden}
+        hideLabel={hideLabel}
         variant={variant}
         required
         disabled={disabled}
@@ -184,7 +184,7 @@ export const SegmentedLabelHidden: Story = {
     <SingleExample
       variant="segmented"
       label="Dauer"
-      labelHidden
+      hideLabel
       initial="60"
       options={durations}
     />
