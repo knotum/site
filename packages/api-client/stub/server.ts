@@ -159,6 +159,14 @@ export function startStub({
   const secondsLeft = (session: Session) =>
     Math.floor((session.endsAt - Date.now()) / 1000);
   const revocations: StubRevocation[] = [];
+  /** Each lesson as a write stored it, in the order of the writes, across all logins. */
+  const storedLessons: Lesson[] = [];
+
+  /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
+  function stored(res: ServerResponse, lesson: Lesson) {
+    storedLessons.push(structuredClone(lesson));
+    send(res, 200, lesson);
+  }
 
   function issue(
     clientId: string,
@@ -440,7 +448,7 @@ export function startStub({
       lesson.confirmed_at = now;
     }
     lesson.updated_at = now;
-    return send(res, 200, lesson);
+    return stored(res, lesson);
   }
 
   /** `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel and `billable`. */
@@ -501,7 +509,7 @@ export function startStub({
     };
     lesson.confirmed_at = now;
     lesson.updated_at = now;
-    return send(res, 200, lesson);
+    return stored(res, lesson);
   }
 
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
@@ -545,7 +553,10 @@ export function startStub({
                   ? handleLessonUpdate(req, res, lessonWrite[1]!)
                   : lessonWrite && req.method === "PUT" && lessonWrite[2]
                     ? handleCancellation(req, res, lessonWrite[1]!)
-                    : fail(res, 404, "not_found");
+                    : // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
+                      route === "GET /__stub/stored-lessons"
+                      ? send(res, 200, storedLessons)
+                      : fail(res, 404, "not_found");
     Promise.resolve(handled).catch(() => {
       if (!res.headersSent) fail(res, 500, "internal_error");
       else res.destroy();
