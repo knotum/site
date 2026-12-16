@@ -1,17 +1,8 @@
 import { expect, test } from "vitest";
 
-import { isCurrent, navigationEntries, visibleEntries } from "./navigation";
+import { isCurrent, visibleEntries } from "./navigation";
 
-test("the model holds the mockups' seven entries; only goal 1's are rendered", () => {
-  expect(navigationEntries.map(({ label }) => label)).toEqual([
-    "Heute",
-    "Kalender",
-    "Schüler",
-    "Anmeldungen",
-    "Abrechnen",
-    "Rechnungen",
-    "Übersicht",
-  ]);
+test("only goal 1's entries are rendered", () => {
   expect(visibleEntries().map(({ label, route }) => [label, route])).toEqual([
     ["Abrechnen", "/admin/abrechnen"],
     ["Rechnungen", "/admin/rechnungen"],

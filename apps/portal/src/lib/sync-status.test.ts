@@ -38,27 +38,34 @@ const json = (status: number, payload: unknown) =>
 
 // One row per answer: the footer shows the time in Berlin, or nothing, and the read never throws.
 test.each([
-  ["a winter time", json(200, body("2026-12-08T14:04:00Z")), "15:04"],
-  ["a summer time", json(200, body("2026-07-08T14:04:00+00:00")), "16:04"],
-  ["a source that never ran", json(200, body(null)), undefined],
-  ["a time that is no timestamp", json(200, body("gestern")), undefined],
-  ["an answer off the contract", json(200, { calendar_import: {} }), undefined],
+  ["a winter time", () => json(200, body("2026-12-08T14:04:00Z")), "15:04"],
+  [
+    "a summer time",
+    () => json(200, body("2026-07-08T14:04:00+00:00")),
+    "16:04",
+  ],
+  ["a source that never ran", () => json(200, body(null)), undefined],
+  ["a time that is no timestamp", () => json(200, body("gestern")), undefined],
+  [
+    "an answer off the contract",
+    () => json(200, { calendar_import: {} }),
+    undefined,
+  ],
   [
     "a refusal",
-    json(403, { code: "forbidden", detail: "Missing required scope" }),
+    () => json(403, { code: "forbidden", detail: "Missing required scope" }),
     undefined,
   ],
   [
     "a server error",
-    json(500, { code: "internal_error", detail: "x" }),
+    () => json(500, { code: "internal_error", detail: "x" }),
+    undefined,
+  ],
+  [
+    "an unreachable API",
+    () => Promise.reject(new TypeError("fetch failed")),
     undefined,
   ],
 ])("the footer's sync time for %s", async (_name, response, expected) => {
-  expect(await answer(() => response)).toBe(expected);
-});
-
-test("the footer's sync time is nothing when the API is unreachable", async () => {
-  expect(
-    await answer(() => Promise.reject(new TypeError("fetch failed"))),
-  ).toBeUndefined();
+  expect(await answer(response)).toBe(expected);
 });

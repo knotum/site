@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import * as React from "react";
 
@@ -206,8 +206,11 @@ function renew(id: string, stored: StoredSession): Promise<boolean> {
  * The session of the request, or a redirect to `/login`. Every page, route handler and server action calls it
  * itself (docs/specs/admin-app.md, Rules of the arc): `proxy.ts` only redirects early. It enforces the lifetime
  * (24 hours idle, never past the API session) and renews the access token when a minute or less is left.
+ * With `role`, a session without that role is answered with a 404, as the area does not exist for it.
  */
-export async function requireSession(): Promise<Session> {
+export async function requireSession({
+  role,
+}: { role?: string } = {}): Promise<Session> {
   const id = (await cookies()).get(sessionCookieName())?.value;
   const stored = id === undefined ? undefined : sessionStore().get(id);
   if (id === undefined || stored === undefined) redirect(routes.login);
@@ -224,6 +227,8 @@ export async function requireSession(): Promise<Session> {
   ) {
     redirect(routes.login);
   }
+
+  if (role !== undefined && !stored.roles.includes(role)) notFound();
 
   const session: Session = Object.freeze({
     userId: stored.userId,

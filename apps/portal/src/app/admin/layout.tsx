@@ -15,7 +15,7 @@ import { requireSession } from "@/modules/auth/server";
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await requireSession();
+  const session = await requireSession({ role: "admin" });
   return (
     <AppShell
       navigation={

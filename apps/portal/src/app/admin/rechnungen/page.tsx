@@ -8,7 +8,7 @@ export const metadata: Metadata = invoicesPage.metadata;
 
 /** A3 Rechnungen: the placeholder until its slices land. */
 export default async function InvoicesPage() {
-  await requireSession();
+  await requireSession({ role: "admin" });
   return (
     <Heading as="h1" size="h4">
       {invoicesPage.title}
