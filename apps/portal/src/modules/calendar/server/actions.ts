@@ -25,6 +25,12 @@ const MAX_ALIAS = 200;
 
 const Created = z.object({ id: z.string() });
 
+/** Refusals that say the row is stale: the occurrence has its lesson already, or is gone. Its row is re-read. */
+const STALE = new Set([
+  "calendar_event_already_assigned",
+  "calendar_event_not_found",
+]);
+
 const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
 
@@ -58,9 +64,10 @@ function assignment(form: FormData): AssignBody | undefined {
 }
 
 /**
- * Sends one write and answers the row. Only a 2xx re-reads the page (`refresh()`), so the occurrence leaves the
- * region once the API took the write. A refusal leaves everything as it is and says why, by its code. A write
- * that got no answer or a 5xx may have happened: it is never retried, the page is read again (Rules of the arc).
+ * Sends one write and answers the row. A 2xx re-reads the page (`refresh()`), so the occurrence leaves the region
+ * once the API took the write. A refusal says why, by its code, and leaves the row, unless the refusal says the
+ * row is stale. A write that got no answer, a 5xx or failed on the site may have happened: it is never retried,
+ * the page is read again (Rules of the arc).
  */
 async function write(
   operation: Operation,
@@ -72,12 +79,17 @@ async function write(
   try {
     answer = await send();
   } catch (error) {
-    if (!(error instanceof KnotumApiError)) throw error;
-    logAdmin(`${operation} failed`, {
-      eventId,
-      cause: error.reason,
-      requestId: error.requestId,
-    });
+    logAdmin(
+      `${operation} failed`,
+      error instanceof KnotumApiError
+        ? { eventId, cause: error.reason, requestId: error.requestId }
+        : {
+            eventId,
+            cause: "unexpected",
+            // The name only: a message may carry data.
+            error: error instanceof Error ? error.name : typeof error,
+          },
+    );
     refresh();
     return { message: copy.errors.unknown };
   }
@@ -96,6 +108,7 @@ async function write(
     return { message: copy.errors.unknown };
   }
   logAdmin(`${operation} refused`, { eventId, status, code });
+  if (STALE.has(code)) refresh();
   return { message: messageFor(code) };
 }
 

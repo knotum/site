@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { Checkbox } from "@knotum/ui/forms/checkbox";
 import { Field, Input } from "@knotum/ui/forms/field";
@@ -31,10 +31,12 @@ function Problem({ state }: { state: CalendarActionState }) {
  * The row stays until the page is read again after the API created the lesson; nothing is hidden before.
  */
 function AssignForm({
+  id: formId,
   row,
   options,
   onCancel,
 }: {
+  id: string;
   row: Row;
   options: AssignOptions;
   onCancel: () => void;
@@ -45,12 +47,23 @@ function AssignForm({
   );
   const [studentId, setStudentId] = useState("");
   const [subject, setSubject] = useState(row.subject ?? "");
-  const [minutes, setMinutes] = useState(row.minutes?.toString() ?? "");
+  // Empty: the site does not derive the billed minutes from the appointment (AD-03).
+  const [minutes, setMinutes] = useState("");
   const [alias, setAlias] = useState(false);
   const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Opening the form moves focus to its first field, the student.
+  useEffect(() => {
+    formRef.current
+      ?.querySelector<HTMLElement>("button, input:not([type=hidden])")
+      ?.focus();
+  }, []);
 
   return (
     <form
+      ref={formRef}
+      id={formId}
       action={action}
       aria-label={copy.actions.assign}
       className="flex w-full flex-col gap-3 rounded-xl bg-surface-2 p-4"
@@ -85,7 +98,12 @@ function AssignForm({
             <option key={title} value={title} />
           ))}
         </datalist>
-        <Field label={copy.assign.minutes} htmlFor={`${id}-minutes`} required>
+        <Field
+          label={copy.assign.minutes}
+          htmlFor={`${id}-minutes`}
+          hint={row.time}
+          required
+        >
           <Input
             id={`${id}-minutes`}
             name="minutes"
@@ -105,7 +123,7 @@ function AssignForm({
           value={row.aliasName}
           checked={alias}
           onCheckedChange={setAlias}
-          label={copy.assign.alias.replace("{name}", row.aliasName)}
+          label={copy.assign.alias.replace("{name}", () => row.aliasName ?? "")}
         />
       ) : null}
       <Problem state={state} />
@@ -136,14 +154,31 @@ function DismissForm({ row }: { row: Row }) {
     {},
   );
   const [confirming, setConfirming] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  /** Where focus goes after the next switch: the confirmation, or back to "Ausblenden". */
+  const focusNext = useRef<"confirm" | "trigger" | null>(null);
+
+  useEffect(() => {
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (target === "confirm") confirmRef.current?.focus();
+    if (target === "trigger") triggerRef.current?.focus();
+  }, [confirming]);
+
+  const confirm = (next: boolean) => {
+    focusNext.current = next ? "confirm" : "trigger";
+    setConfirming(next);
+  };
 
   if (!row.hasLesson && !confirming) {
     return (
       <Button
+        ref={triggerRef}
         type="button"
         variant="ghost"
         size="sm"
-        onClick={() => setConfirming(true)}
+        onClick={() => confirm(true)}
       >
         {copy.actions.dismiss}
       </Button>
@@ -156,12 +191,18 @@ function DismissForm({ row }: { row: Row }) {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => setConfirming(false)}
+          onClick={() => confirm(false)}
         >
           {copy.actions.cancel}
         </Button>
       ) : null}
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+      <Button
+        ref={confirmRef}
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={pending}
+      >
         {row.hasLesson ? copy.actions.acknowledge : copy.actions.confirmDismiss}
       </Button>
       <Problem state={state} />
@@ -178,6 +219,14 @@ export function EventRow({
   options: AssignOptions;
 }) {
   const [assigning, setAssigning] = useState(false);
+  const assignRef = useRef<HTMLButtonElement>(null);
+  const formId = useId();
+
+  const closeForm = () => {
+    setAssigning(false);
+    // "Zuordnen" stays in place, so focus returns to it.
+    assignRef.current?.focus();
+  };
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3 text-small">
@@ -198,23 +247,27 @@ export function EventRow({
         ))}
       </span>
       <span className="flex flex-wrap items-center gap-2">
-        {!row.hasLesson && !assigning ? (
+        {row.hasLesson ? null : (
           <Button
+            ref={assignRef}
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setAssigning(true)}
+            aria-expanded={assigning}
+            aria-controls={assigning ? formId : undefined}
+            onClick={() => setAssigning((open) => !open)}
           >
             {copy.actions.assign}
           </Button>
-        ) : null}
+        )}
         <DismissForm row={row} />
       </span>
       {assigning ? (
         <AssignForm
+          id={formId}
           row={row}
           options={options}
-          onCancel={() => setAssigning(false)}
+          onCancel={closeForm}
         />
       ) : null}
     </div>

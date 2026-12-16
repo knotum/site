@@ -8,6 +8,12 @@ export type NoLessonReason = components["schemas"]["NoLessonReason"];
 /** A label per reason of the contract: a sync that adds one fails the typecheck here. */
 const reasonLabels: Record<NoLessonReason, string> = copy.reasons;
 
+/** The contract's reasons, from the labels' keys: the read's schema accepts exactly the ones labelled. */
+export const NO_LESSON_REASONS = Object.keys(reasonLabels) as [
+  NoLessonReason,
+  ...NoLessonReason[],
+];
+
 export type MarkTone = "caution" | "neutral";
 
 export interface Mark {
@@ -26,10 +32,11 @@ export interface EventRow {
   marks: readonly Mark[];
   /** With a lesson only "Gesehen" (dismiss acknowledges); without one, assign or dismiss. */
   hasLesson: boolean;
-  /** The calendar's name, offered as the student's alias. */
+  /**
+   * The calendar's name, offered as the student's alias only when no student carries it (`unmatched`): an
+   * `ambiguous` name belongs to several, and an alias would send all of them to one (the maintainer's decision).
+   */
   aliasName: string | null;
-  /** The appointment's length when it is a whole number of quarter hours, the assign's preset. */
-  minutes: number | undefined;
 }
 
 /** A student to choose in the assign form. */
@@ -65,20 +72,10 @@ export function eventMarks(event: CalendarEvent): Mark[] {
   return marks;
 }
 
-const QUARTER_HOUR_MS = 15 * 60_000;
-const MAX_MINUTES = 1440;
-
-/** The appointment's length in minutes, when the assign can take it as it is. */
-function appointmentMinutes(event: CalendarEvent): number | undefined {
-  const length = Date.parse(event.ends_at) - Date.parse(event.starts_at);
-  return length > 0 &&
-    length % QUARTER_HOUR_MS === 0 &&
-    length / 60_000 <= MAX_MINUTES
-    ? length / 60_000
-    : undefined;
-}
-
-/** The row of an occurrence; `studentName` is the name of its lesson's student, when it has a lesson. */
+/**
+ * The row of an occurrence; `studentName` is the name of its lesson's student, when it has a lesson and its read
+ * found it. No minutes: the site does not derive the billed duration from the appointment (AD-03).
+ */
 export function eventRow(
   event: CalendarEvent,
   studentName: string | undefined,
@@ -93,7 +90,9 @@ export function eventRow(
     subject: event.title_subject,
     marks: eventMarks(event),
     hasLesson: event.lesson_id !== null,
-    aliasName: event.lesson_id === null ? event.title_name : null,
-    minutes: appointmentMinutes(event),
+    aliasName:
+      event.lesson_id === null && event.reason === "unmatched"
+        ? event.title_name
+        : null,
   };
 }
