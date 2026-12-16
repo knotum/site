@@ -1,6 +1,7 @@
-# The image tag is the deployed version: release-please rewrites the annotated `image:` line in the
-# release commit, so `main` records what prod runs. Change the tag by hand only to roll back
-# (the knotum/api README, "Rolling back").
+# The image tags are the deployed version: release-please rewrites the annotated `image:` lines in the
+# release commit, so `main` records what prod runs. Change the tags by hand only to roll back
+# (the knotum/api README, "Rolling back"); a version from before the portal has no `site-portal`
+# image, so a rollback that far drops the `portal` service.
 services:
   app:
     image: ghcr.io/knotum/site:v1.2.7 # x-release-please-version
@@ -18,6 +19,36 @@ services:
       resources:
         limits:
           memory: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # The portal (apps/portal, docs/specs/admin-app.md AD-07): its own image, container and host, released with the
+  # website. Nothing ties the two services together - no depends_on, no shared env file - so a portal that fails or
+  # restarts never takes the website down.
+  portal:
+    image: ghcr.io/knotum/site-portal:v1.2.7 # x-release-please-version
+    pull_policy: always
+    restart: unless-stopped
+    init: true
+    # Its own file, so the website never sees the knotum API's client secret and the portal never sees the
+    # website's keys: Dokploy's file mount `portal.env` (Advanced -> Mounts), which Dokploy keeps in `../files/`
+    # beside the stored compose file. Optional: without it the portal starts "not configured" (lib/env.ts)
+    # instead of failing the whole deploy.
+    env_file:
+      - path: ../files/portal.env
+        required: false
+    expose:
+      - "3000"
+    security_opt:
+      - no-new-privileges:true
+    # Healthcheck ships in the image (see Dockerfile); not duplicated here.
+    deploy:
+      resources:
+        limits:
+          memory: 512m
     logging:
       driver: json-file
       options:
