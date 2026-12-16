@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 import { startStub, type RunningStub } from "@knotum/api-client/stub";
 import {
@@ -7,7 +15,7 @@ import {
   stubClient,
 } from "@knotum/api-client/stub/fixtures";
 
-const { jar, pending, env } = vi.hoisted(() => ({
+const { jar, pending, env, visitor } = vi.hoisted(() => ({
   /** The response's cookies as the actions set them; `maxAge: 0` deletes. */
   jar: new Map<string, { value: string; options: { maxAge?: number } }>(),
   /** Tasks the actions hand to `after()`. */
@@ -15,9 +23,12 @@ const { jar, pending, env } = vi.hoisted(() => ({
   env: {} as {
     knotumApi?: { url: string; clientId: string; clientSecret: string };
   },
+  /** The client address of the requests; each test is its own visitor, so the throttle starts afresh. */
+  visitor: { address: "" },
 }));
 
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": visitor.address }),
   cookies: async () => ({
     get: (name: string) => {
       const cookie = jar.get(name);
@@ -42,8 +53,11 @@ vi.mock("@/lib/env", () => ({
   isProduction: () => false,
 }));
 
+import { loginPage } from "@/content/login";
+
 import { login, logout } from "./actions";
 import { requireSession } from "./session";
+import { sessionStore } from "./session-store";
 
 const COOKIE = "knotum-portal";
 const form = ({
@@ -76,10 +90,13 @@ let seen = 0;
 const revocations = () => stub.revocations.slice(seen);
 beforeAll(async () => {
   stub = await startStub();
-  env.knotumApi = { url: stub.url, ...stubClient };
 });
 afterAll(() => stub.close());
+afterEach(() => vi.useRealTimers());
+let visitors = 0;
 beforeEach(() => {
+  visitor.address = `198.51.100.${(visitors += 1)}`;
+  env.knotumApi = { url: stub.url, ...stubClient };
   seen = stub.revocations.length;
   jar.clear();
   pending.length = 0;
@@ -163,4 +180,56 @@ test("a login that carries a session cookie ends that session first", async () =
   ]);
   jar.set(COOKIE, first);
   await expect(requireSession()).rejects.toMatchObject({ path: "/login" });
+});
+
+test("a wrong password counts against the throttle; an attempt the API never checked the password of does not", async () => {
+  env.knotumApi!.url = "http://127.0.0.1:9"; // nothing listens: the password is never checked
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    expect((await login({}, form(adminAccount))).message).toBe(
+      loginPage.messages.failed,
+    );
+  }
+  env.knotumApi!.url = stub.url;
+
+  const wrong = form({ ...adminAccount, password: "wrong" });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    expect((await login({}, wrong)).message).toBe(
+      loginPage.messages.invalidCredentials,
+    );
+  }
+  expect(await login({}, form(adminAccount))).toEqual({
+    message: loginPage.messages.rateLimited,
+  });
+});
+
+test("concurrent requests renew a session's token once, a minute before it expires", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await expect(login({}, form(adminAccount))).rejects.toMatchObject({
+    path: "/",
+  });
+  const stored = sessionStore().get(jar.get(COOKIE)!.value)!;
+  const { accessToken } = stored;
+
+  vi.setSystemTime(stored.accessExpiresAt - 60_000);
+  // A second refresh would present the rotated token, which the stub refuses: the session would end.
+  await Promise.all([requireSession(), requireSession()]);
+  expect(stored.accessToken).not.toBe(accessToken);
+  // The next refresh presents the rotated refresh token; the spent one would end the session.
+  vi.setSystemTime(stored.accessExpiresAt - 60_000);
+  await expect(requireSession()).resolves.toBeDefined();
+  expect(authLines().filter((line) => line.includes("session_ended"))).toEqual(
+    [],
+  );
+});
+
+test("a session ends with the API session it holds", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await expect(login({}, form(adminAccount))).rejects.toMatchObject({
+    path: "/",
+  });
+
+  vi.setSystemTime(sessionStore().get(jar.get(COOKIE)!.value)!.endsAt);
+  await expect(requireSession()).rejects.toMatchObject({ path: "/login" });
+  // Ended by the lifetime check, before any refresh is tried.
+  expect(authLines().at(-1)).toMatch(/^\[auth\] session_expired /);
 });

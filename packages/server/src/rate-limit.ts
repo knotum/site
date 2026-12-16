@@ -93,6 +93,19 @@ export function createRateLimiter({ windows, maxClients }: RateLimitOptions) {
       sweeper.ensureRunning();
       return { ok: true };
     },
+    /**
+     * Takes back the attempt `check()` recorded for `ip` at `at`, as if it had not happened: for an attempt that
+     * turns out not to count. Does nothing when none was recorded then. The address keeps its place in the
+     * order, so the sweep may hold it a little longer; the bound still holds.
+     */
+    forgive(ip: string, at: number): void {
+      const client = ip.slice(0, MAX_CLIENT_KEY_LENGTH);
+      const recent = attempts.get(client);
+      const index = recent?.lastIndexOf(at) ?? -1;
+      if (recent === undefined || index < 0) return;
+      recent.splice(index, 1);
+      if (recent.length === 0) attempts.delete(client);
+    },
     trackedClients: () => attempts.size,
   };
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
@@ -11,6 +11,7 @@ import { routes } from "@/lib/routes";
 import { logAuth } from "./log";
 import { authenticate, LOGIN_FAILURES } from "./login";
 import { apiClient, endSession, openSession, revoke } from "./session";
+import { countLoginAttempt } from "./throttle";
 
 /** What the login form shows after an attempt: a message, and the e-mail to fill in again. */
 export type LoginState = { message?: string; username?: string };
@@ -23,8 +24,9 @@ const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
 
 /**
- * Logs in with e-mail and password through the API's password grant. Each attempt leaves one `[auth]` line;
- * success sets the session cookie and goes to `/`. A session the request already carries ends first.
+ * Logs in with e-mail and password through the API's password grant. Each attempt counts against the throttle
+ * and leaves one `[auth]` line; success sets the session cookie and goes to `/`. A session the request already
+ * carries ends first.
  */
 export async function login(
   _previous: LoginState,
@@ -34,6 +36,12 @@ export async function login(
   if (!config) {
     logAuth("not_configured", {});
     return { message: loginPage.messages.notConfigured };
+  }
+
+  const attempt = countLoginAttempt(await headers());
+  if (!attempt.ok) {
+    logAuth("rate_limited", {});
+    return { message: loginPage.messages.rateLimited };
   }
 
   const jar = await cookies();
@@ -59,13 +67,12 @@ export async function login(
     password,
   });
   if (result.outcome !== "signed_in") {
+    const { message, forgive } = LOGIN_FAILURES[result.outcome];
+    if (forgive) attempt.forgive();
     const { revoke: refreshToken } = result;
     if (refreshToken) after(() => revoke(refreshToken, config.clientId));
     logAuth(result.outcome, result.context);
-    return {
-      message: loginPage.messages[LOGIN_FAILURES[result.outcome]],
-      username,
-    };
+    return { message: loginPage.messages[message], username };
   }
 
   openSession(jar, result.grant, config.clientId);

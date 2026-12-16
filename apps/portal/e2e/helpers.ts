@@ -25,11 +25,21 @@ export async function collectProblems(page: Page) {
   return problems;
 }
 
-/** Fill in and send the login form. */
+/** A random /64 of the IPv6 documentation prefix: the throttle's key for one visitor. */
+const visitorAddress = () => {
+  const group = () => Math.floor(Math.random() * 0x10000).toString(16);
+  return `2001:db8:${group()}:${group()}::1`;
+};
+
+/**
+ * Fill in and send the login form, as a visitor of its own: the login throttle counts per client key, and the
+ * suite logs in more often than it allows within a minute.
+ */
 export async function submitLogin(
   page: Page,
   { username, password }: Pick<StubAccount, "username" | "password">,
 ) {
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": visitorAddress() });
   await page.goto("/login");
   await page.getByLabel("E-Mail").fill(username);
   await page.getByLabel("Passwort").fill(password);
