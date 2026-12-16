@@ -6,6 +6,7 @@ import type { KnotumApiClient } from "@knotum/api-client";
 
 import {
   eventRow,
+  NO_LESSON_REASONS,
   type AssignOptions,
   type CalendarEvent,
   type EventRow,
@@ -16,16 +17,7 @@ const EVENTS_LIMIT = 100;
 /** Students and subjects are read in full, page by page, up to this many pages. */
 const MAX_PAGES = 20;
 
-const Reason = z.enum([
-  "all_day",
-  "tentative",
-  "phone",
-  "first_meeting",
-  "no_title_pattern",
-  "duration",
-  "unmatched",
-  "ambiguous",
-]);
+const Reason = z.enum(NO_LESSON_REASONS);
 
 const Event = z.object({
   id: z.string(),
@@ -110,7 +102,10 @@ function readSubjects(api: KnotumApiClient) {
   );
 }
 
-/** The student of each lesson the occurrences have, by lesson id: the event names none once it has one. */
+/**
+ * The student of each lesson the occurrences have, by lesson id: the event names none once it has one. A lesson
+ * the API no longer finds (404) leaves its row without a name rather than the region without rows.
+ */
 async function readStudentNames(
   api: KnotumApiClient,
   events: readonly CalendarEvent[],
@@ -123,17 +118,20 @@ async function readStudentNames(
     ),
   ];
   const names = await Promise.all(
-    ids.map((lesson_id) =>
-      read(
+    ids.map(async (lesson_id) => {
+      const answer = api.GET("/api/v1/billing/lessons/{lesson_id}", {
+        params: { path: { lesson_id } },
+      });
+      if ((await answer).response.status === 404) return [];
+      const { student_name } = await read(
         "GET /billing/lessons/{id}",
-        api.GET("/api/v1/billing/lessons/{lesson_id}", {
-          params: { path: { lesson_id } },
-        }),
+        answer,
         Lesson,
-      ),
-    ),
+      );
+      return [[lesson_id, student_name] as const];
+    }),
   );
-  return new Map(ids.map((id, index) => [id, names[index]!.student_name]));
+  return new Map(names.flat());
 }
 
 export interface CalendarEventsView {
