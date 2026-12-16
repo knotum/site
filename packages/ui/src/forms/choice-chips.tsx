@@ -1,6 +1,7 @@
 "use client";
 
 import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
+import { cva } from "class-variance-authority";
 import { useId } from "react";
 
 import { cn } from "../utils/cn";
@@ -20,6 +21,12 @@ type ChoiceChipsProps = {
    */
   required?: boolean;
   disabled?: boolean;
+  /**
+   * `chips` (default): separate pills that wrap. `segmented`: the pills joined
+   * in one track, the chosen one raised (a duration, a kind). Only the look
+   * differs; roles, keys and values are the same.
+   */
+  variant?: "chips" | "segmented";
   className?: string;
 } & (
   | {
@@ -38,20 +45,62 @@ type ChoiceChipsProps = {
     }
 );
 
-const chipClass = (active: boolean) =>
-  cn(
-    "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-    active
-      ? "border-coral bg-coral text-white"
-      : "border-line bg-bg text-ink enabled:hover:border-coral",
-  );
+type Variant = NonNullable<ChoiceChipsProps["variant"]>;
+
+const groupVariants = cva("flex flex-wrap", {
+  variants: {
+    variant: {
+      chips: "gap-2",
+      segmented: "w-fit max-w-full gap-1 rounded-full bg-surface-2 p-1",
+    },
+  },
+});
+
+const chipVariants = cva(
+  "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+  {
+    variants: {
+      variant: {
+        chips: "px-4 py-2",
+        segmented: "px-3.5 py-1.5",
+      },
+      /** The chosen chip (single) or a pressed one (`multiple`). */
+      active: { true: "", false: "" },
+    },
+    compoundVariants: [
+      {
+        variant: "chips",
+        active: true,
+        class: "border-coral bg-coral text-white",
+      },
+      {
+        variant: "chips",
+        active: false,
+        class: "border-line bg-bg text-ink enabled:hover:border-coral",
+      },
+      {
+        variant: "segmented",
+        active: true,
+        class: "border-line bg-surface text-ink shadow-card",
+      },
+      {
+        variant: "segmented",
+        active: false,
+        class:
+          "border-transparent bg-transparent text-ink-soft enabled:hover:text-ink",
+      },
+    ],
+  },
+);
 
 function ChipContent({
   option,
   active,
+  variant,
 }: {
   option: ChoiceOption;
   active: boolean;
+  variant: Variant;
 }) {
   const Icon = option.icon;
   return (
@@ -61,7 +110,7 @@ function ChipContent({
           aria-hidden
           className={cn(
             "text-chip-icon",
-            active ? "text-on-accent-75" : "text-coral",
+            active && variant === "chips" ? "text-on-accent-75" : "text-coral",
           )}
         >
           <Icon className="size-5" />
@@ -81,8 +130,9 @@ function ChipContent({
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
   const { label, options, required, disabled, className } = props;
+  const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
-  const groupClass = "flex flex-wrap gap-2";
+  const groupClass = groupVariants({ variant });
 
   return (
     <div className={className}>
@@ -108,9 +158,13 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(active)}
+                className={chipVariants({ variant, active })}
               >
-                <ChipContent option={option} active={active} />
+                <ChipContent
+                  option={option}
+                  active={active}
+                  variant={variant}
+                />
               </ToggleGroupPrimitive.Item>
             );
           })}
@@ -131,9 +185,13 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(active)}
+                className={chipVariants({ variant, active })}
               >
-                <ChipContent option={option} active={active} />
+                <ChipContent
+                  option={option}
+                  active={active}
+                  variant={variant}
+                />
               </RadioGroupItem>
             );
           })}

@@ -501,7 +501,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook: both stories, keyboard and pointer.
 - _Tests:_ none new (the checkbox is native; the existing choice widget tests cover the segmented variant).
 - _Acceptance criteria:_
-  - [ ] Existing `ChoiceChips` stories and widget tests pass unchanged.
+  - [x] Existing `ChoiceChips` stories and widget tests pass unchanged.
 
 **U3 - App shell, side navigation and tabs.** _(after U2)_
 
