@@ -521,7 +521,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook: a long recipient truncates; the pager at page 1, a middle page and the last page; the meter.
 - _Tests:_ component: the pager's links and gaps.
 - _Acceptance criteria:_
-  - [ ] Columns keep their widths with any content.
+  - [x] Columns keep their widths with any content.
 
 ### Phase L - A2 and the lesson dialogs
 

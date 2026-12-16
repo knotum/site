@@ -109,9 +109,32 @@ function useFieldProps<
   };
 }
 
-export function Input({ className, ...props }: React.ComponentProps<"input">) {
+type InputProps = React.ComponentProps<"input"> & {
+  /**
+   * A decorative icon before the text, for `type="search"` (a magnifier).
+   * The input makes room for it; the label still names the control.
+   */
+  icon?: React.ReactNode;
+};
+
+export function Input({ icon, className, ...props }: InputProps) {
+  const control = (
+    <input
+      className={cn(controlClass, icon && "pl-11", className)}
+      {...useFieldProps(props)}
+    />
+  );
+  if (!icon) return control;
   return (
-    <input className={cn(controlClass, className)} {...useFieldProps(props)} />
+    <div className="relative">
+      {control}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ink-soft [&>svg]:size-4"
+      >
+        {icon}
+      </span>
+    </div>
   );
 }
 
