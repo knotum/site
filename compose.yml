@@ -1,6 +1,7 @@
 # The image tags are the deployed version: release-please rewrites the annotated `image:` lines in the
 # release commit, so `main` records what prod runs. Change the tags by hand only to roll back
-# (the knotum/api README, "Rolling back").
+# (the knotum/api README, "Rolling back"); a version from before the portal has no `site-portal`
+# image, so a rollback that far drops the `portal` service.
 services:
   app:
     image: ghcr.io/knotum/site:v1.2.7 # x-release-please-version
