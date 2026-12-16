@@ -3,15 +3,19 @@ import type { Metadata } from "next";
 import { Heading } from "@knotum/ui/typography/heading";
 import { billingPage } from "@/content/admin";
 import { requireSession } from "@/modules/auth/server";
+import { NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
 
-/** A2 Abrechnen: the placeholder until its slices land. */
+/** A2 Abrechnen (docs/specs/admin-app.md, A2): its regions, each reading its own data. */
 export default async function BillingPage() {
-  await requireSession({ role: "admin" });
+  const session = await requireSession({ role: "admin" });
   return (
-    <Heading as="h1" size="h4">
-      {billingPage.title}
-    </Heading>
+    <>
+      <Heading as="h1" size="h4">
+        {billingPage.title}
+      </Heading>
+      <NotConfirmedRegion session={session} />
+    </>
   );
 }
