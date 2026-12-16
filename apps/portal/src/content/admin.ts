@@ -8,3 +8,9 @@ export const invoicesPage = {
   metadata: { title: "Rechnungen" },
   title: "Rechnungen",
 };
+
+/** A region of an admin page whose read failed (docs/specs/admin-app.md, A2, Regions). */
+export const regionError = {
+  failed: "„{title}“ konnte nicht geladen werden.",
+  retry: "Erneut laden",
+};
