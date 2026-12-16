@@ -20,9 +20,8 @@ test('a refused assign stays on its row; an assigned, a dismissed and an acknowl
   const ambiguous = row(page, "Becker");
   await ambiguous.getByRole("button", { name: "Zuordnen" }).click();
   await expect(ambiguous.getByLabel("Fach")).toHaveValue("Physik");
-  // The site presets no minutes (AD-03) and offers no alias for a name two students share.
-  await expect(ambiguous.getByLabel("Minuten")).toHaveValue("");
-  await ambiguous.getByLabel("Minuten").fill("90");
+  // The minutes the API measured on the appointment; no alias for a name two students share.
+  await expect(ambiguous.getByLabel("Minuten")).toHaveValue("90");
   await expect(ambiguous.getByRole("checkbox")).toHaveCount(0);
   const chooseStudent = async (name: string) => {
     await ambiguous.getByRole("combobox", { name: "Schüler" }).click();

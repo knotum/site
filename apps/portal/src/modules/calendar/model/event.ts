@@ -26,9 +26,11 @@ export interface EventRow {
   id: string;
   day: string;
   time: string;
-  /** The name after " mit " while the occurrence waits, else the student of its lesson. */
+  /** The student of its lesson, else the name after " mit " while the occurrence waits. */
   name: string | null;
   subject: string | null;
+  /** The appointment's length as the API measured it, the assign form's preset; null when no lesson can have it. */
+  minutes: number | null;
   marks: readonly Mark[];
   /** With a lesson only "Gesehen" (dismiss acknowledges); without one, assign or dismiss. */
   hasLesson: boolean;
@@ -72,20 +74,15 @@ export function eventMarks(event: CalendarEvent): Mark[] {
   return marks;
 }
 
-/**
- * The row of an occurrence; `studentName` is the name of its lesson's student, when it has a lesson and its read
- * found it. No minutes: the site does not derive the billed duration from the appointment (AD-03).
- */
-export function eventRow(
-  event: CalendarEvent,
-  studentName: string | undefined,
-): EventRow {
+/** The row of an occurrence: names and minutes as the API sends them; the site computes neither. */
+export function eventRow(event: CalendarEvent): EventRow {
   return {
     id: event.id,
     day: formatBerlinDay(event.starts_at) ?? "",
     time: formatBerlinTimeRange(event.starts_at, event.ends_at) ?? "",
-    name: event.title_name ?? studentName ?? null,
+    name: event.student_name ?? event.title_name,
     subject: event.title_subject,
+    minutes: event.minutes,
     marks: eventMarks(event),
     hasLesson: event.lesson_id !== null,
     aliasName:

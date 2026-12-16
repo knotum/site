@@ -663,7 +663,8 @@ upper bound after its M28)_
 - _Technique:_ a region above "Noch nicht bestätigt" from `GET /billing/calendar/events`: assign (student, subject,
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
   domain keeps no unassigned list); an occurrence whose reason is `tentative` (`calendar-week.md` CW-1) gets its own
-  label in `content/`.
+  label in `content/`. The minutes field starts at the occurrence's `minutes` and stays empty when it is null; a row
+  with a lesson names its `student_name` (SF4-6); the site computes neither.
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
