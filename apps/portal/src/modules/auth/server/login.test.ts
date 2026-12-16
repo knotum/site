@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
 import { adminAccount } from "@knotum/api-client/stub/fixtures";
@@ -29,8 +29,15 @@ const me = (overrides: object) =>
     ...overrides,
   });
 const networkDown = () => Promise.reject(new TypeError("fetch failed"));
+/** No answer until the call's timeout aborts it. */
+const noAnswerInTime = (request: Request) =>
+  new Promise<Response>((_, reject) =>
+    request.signal.addEventListener("abort", () =>
+      reject(request.signal.reason),
+    ),
+  );
 
-type Answer = () => Response | Promise<Response>;
+type Answer = (request: Request) => Response | Promise<Response>;
 
 /**
  * Every answer of `POST /auth/token` and, after a token, of `GET /auth/me` (the API's `auth/errors.py` and the
@@ -49,6 +56,7 @@ test.each<[string, Answer, Answer | null, string, string, boolean, boolean]>([
   ["internal_error", () => apiError(500, "internal_error", "Internal server error"), null, "api_error", "failed", false, false],
   ["an error without the envelope", () => new Response("Bad Gateway", { status: 502 }), null, "unavailable", "failed", true, false],
   ["no answer", networkDown, null, "unavailable", "failed", true, false],
+  ["no answer in time", noAnswerInTime, null, "timeout", "failed", false, false],
   ["a token off the contract", () => json(200, { token_type: "bearer" }), null, "unavailable", "failed", true, false],
   ["a token without a refresh token", () => json(200, { access_token: "at-test", token_type: "bearer", expires_in: 300, scope: "" }), null, "api_error", "failed", false, false],
   ["me: the admin", () => token.clone(), () => me({}), "signed_in", "", false, false],
@@ -62,12 +70,15 @@ test.each<[string, Answer, Answer | null, string, string, boolean, boolean]>([
 ])(
   "token %s maps to one outcome",
   async (_answer, tokenAnswer, meAnswer, outcome, message, forgiven, revoked) => {
+    // Every call's timeout, shortened from seconds: the other answers come at once.
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(200));
     const api = createKnotumApiClient({
       baseUrl: "http://api.test",
       fetch: async (request) => {
         const path = new URL(request.url).pathname;
-        if (path === "/api/v1/auth/token") return tokenAnswer();
-        if (path === "/api/v1/auth/me" && meAnswer) return meAnswer();
+        if (path === "/api/v1/auth/token") return tokenAnswer(request);
+        if (path === "/api/v1/auth/me" && meAnswer) return meAnswer(request);
         throw new Error(`unexpected call: ${path}`);
       },
     });

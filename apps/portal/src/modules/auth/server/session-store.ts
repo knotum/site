@@ -32,6 +32,13 @@ export function sessionEnded(session: StoredSession, now: number): boolean {
   return now - session.lastSeenAt >= IDLE_LIMIT_MS || now >= session.endsAt;
 }
 
+/** A request uses the session at `now`: false if its lifetime is over, else the request is its last use. */
+export function touchSession(session: StoredSession, now: number): boolean {
+  if (sessionEnded(session, now)) return false;
+  session.lastSeenAt = now;
+  return true;
+}
+
 /** Where sessions live (docs/specs/admin-app.md, Session, Store); v1 keeps them in process memory. */
 export interface SessionStore {
   get(id: string): StoredSession | undefined;

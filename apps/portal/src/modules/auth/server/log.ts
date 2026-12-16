@@ -29,6 +29,7 @@ export const logAuth = createLogger<AuthOutcome>("auth", {
   invalid_client: "error",
   unauthorized_client: "error",
   unavailable: "error",
+  timeout: "error",
   api_error: "error",
   me_failed: "error",
   not_configured: "warn",
