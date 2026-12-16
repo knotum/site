@@ -10,7 +10,7 @@
  * carries no name, no e-mail and no IP address.
  */
 
-import { compact, createLogger, loggable } from "@/lib/log";
+import { compact, createLogger, loggable } from "@knotum/server/log";
 
 export type PaymentOutcome =
   /** The customer was sent to PayPal's checkout. */

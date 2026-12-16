@@ -13,7 +13,7 @@ import {
 } from "../model/config";
 import { detectSpamSignal } from "../model/anti-spam";
 import { checkRateLimit } from "./rate-limit";
-import { clientIdFromHeaders } from "./client-id";
+import { clientIdFromHeaders } from "@knotum/server/client-id";
 import { checkBookingSubmission, type BookingIssue } from "../model/schema";
 import { buildCalBookingBody } from "../model/mapping";
 import { createCalBooking } from "./cal-client";
