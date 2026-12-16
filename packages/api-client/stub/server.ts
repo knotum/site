@@ -1,0 +1,249 @@
+/**
+ * The synthetic knotum API for dev and e2e: a plain HTTP server that answers
+ * the contract's operations from `fixtures.ts` (AD-20). It never talks to a
+ * real API. So far it serves what the login needs (token, `/auth/me`,
+ * revoke); a screen slice adds its routes here, typed against `paths`.
+ *
+ *   pnpm --filter @knotum/api-client stub [--port 3901]
+ *
+ * prints the three `KNOTUM_API_*` values to run the portal against it.
+ * Playwright starts it in-process with `startStub()`.
+ */
+import { randomBytes } from "node:crypto";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
+import type { AddressInfo } from "node:net";
+import { parseArgs } from "node:util";
+
+import type { components, paths } from "../src/schema.ts";
+import { stubAccounts, stubClient, stubLifetimes } from "./fixtures.ts";
+import type { StubAccount } from "./fixtures.ts";
+
+type ErrorBody = components["schemas"]["ErrorResponse"];
+type TokenBody =
+  paths["/api/v1/auth/token"]["post"]["responses"][200]["content"]["application/json"];
+type MeBody =
+  paths["/api/v1/auth/me"]["get"]["responses"][200]["content"]["application/json"];
+
+interface Session {
+  clientId: string;
+  account: StubAccount;
+  refreshToken: string;
+}
+
+/** A revoke the stub received: which client sent it and whether it ended a session. */
+export interface StubRevocation {
+  clientId: string;
+  ended: boolean;
+}
+
+export interface RunningStub {
+  /** `http://127.0.0.1:<port>`, the value for `KNOTUM_API_URL`. */
+  url: string;
+  revocations: readonly StubRevocation[];
+  close(): Promise<void>;
+}
+
+const token = (prefix: string) =>
+  `${prefix}_${randomBytes(24).toString("base64url")}`;
+
+function send(res: ServerResponse, status: number, body?: unknown): void {
+  if (body === undefined) {
+    res.writeHead(status).end();
+    return;
+  }
+  res
+    .writeHead(status, { "Content-Type": "application/json" })
+    .end(JSON.stringify(body));
+}
+
+const fail = (res: ServerResponse, status: number, code: string) =>
+  send(res, status, { code, detail: `stub: ${code}` } satisfies ErrorBody);
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** The client of a token request: HTTP Basic wins over the form, as in the API. */
+function tokenClient(req: IncomingMessage, form: URLSearchParams) {
+  const [scheme, encoded] = (req.headers.authorization ?? "").split(" ");
+  if (scheme?.toLowerCase() === "basic" && encoded) {
+    const decoded = Buffer.from(encoded, "base64").toString("utf8");
+    const at = decoded.indexOf(":");
+    if (at > 0)
+      return { id: decoded.slice(0, at), secret: decoded.slice(at + 1) };
+  }
+  return { id: form.get("client_id"), secret: form.get("client_secret") };
+}
+
+export function startStub({
+  port = 0,
+  host = "127.0.0.1",
+}: { port?: number; host?: string } = {}): Promise<RunningStub> {
+  /** access token -> who it speaks for (`null`: the application client itself). */
+  const accessTokens = new Map<
+    string,
+    { clientId: string; account: StubAccount | null }
+  >();
+  const sessions = new Map<string, Session>();
+  const revocations: StubRevocation[] = [];
+
+  function issue(
+    clientId: string,
+    account: StubAccount | null,
+    session?: Session,
+  ): TokenBody {
+    const accessToken = token("stub_at");
+    accessTokens.set(accessToken, { clientId, account });
+    return {
+      access_token: accessToken,
+      token_type: "bearer",
+      expires_in: stubLifetimes.accessToken,
+      scope: account ? account.me.scopes.join(" ") : "auth:users:login",
+      ...(session && {
+        refresh_token: session.refreshToken,
+        refresh_expires_in: stubLifetimes.session,
+      }),
+    };
+  }
+
+  function openSession(clientId: string, account: StubAccount): TokenBody {
+    const session = { clientId, account, refreshToken: token("stub_rt") };
+    sessions.set(session.refreshToken, session);
+    return issue(clientId, account, session);
+  }
+
+  const bearer = (req: IncomingMessage) => {
+    const [scheme, value] = (req.headers.authorization ?? "").split(" ");
+    return scheme?.toLowerCase() === "bearer" && value
+      ? accessTokens.get(value)
+      : undefined;
+  };
+
+  async function handleToken(req: IncomingMessage, res: ServerResponse) {
+    const form = new URLSearchParams(await readBody(req));
+    const client = tokenClient(req, form);
+    if (
+      client.id !== stubClient.clientId ||
+      client.secret !== stubClient.clientSecret
+    ) {
+      return fail(res, 401, "invalid_client");
+    }
+    switch (form.get("grant_type")) {
+      case null:
+        return fail(res, 422, "invalid_request");
+      case "client_credentials":
+        return send(res, 200, issue(client.id, null));
+      case "password": {
+        const account = stubAccounts.find(
+          (candidate) =>
+            candidate.username === form.get("username") &&
+            candidate.password === form.get("password"),
+        );
+        return account
+          ? send(res, 200, openSession(client.id, account))
+          : fail(res, 400, "invalid_grant");
+      }
+      case "refresh_token": {
+        const session = sessions.get(form.get("refresh_token") ?? "");
+        if (!session || session.clientId !== client.id) {
+          return fail(res, 400, "invalid_grant");
+        }
+        sessions.delete(session.refreshToken);
+        return send(res, 200, openSession(client.id, session.account));
+      }
+      default:
+        return fail(res, 400, "unsupported_grant_type");
+    }
+  }
+
+  function handleMe(req: IncomingMessage, res: ServerResponse) {
+    const caller = bearer(req);
+    if (!caller) return fail(res, 401, "unauthorized");
+    const me: MeBody = caller.account
+      ? {
+          ...caller.account.me,
+          client_id: caller.clientId,
+          principal_type: "user",
+        }
+      : {
+          client_id: caller.clientId,
+          principal_type: "application",
+          user_id: null,
+          party_id: null,
+          roles: [],
+          scopes: ["auth:users:login"],
+        };
+    return send(res, 200, me);
+  }
+
+  async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
+    const caller = bearer(req);
+    if (!caller) return fail(res, 401, "unauthorized");
+    if (caller.account) return fail(res, 403, "forbidden");
+    let refreshToken: unknown;
+    try {
+      refreshToken = (
+        JSON.parse(await readBody(req)) as { refresh_token?: unknown }
+      ).refresh_token;
+    } catch {
+      return fail(res, 422, "validation_error");
+    }
+    if (typeof refreshToken !== "string")
+      return fail(res, 422, "validation_error");
+    // Only a session this client opened ends; the answer is the same either way.
+    const session = sessions.get(refreshToken);
+    const ended = session?.clientId === caller.clientId;
+    if (ended) sessions.delete(refreshToken);
+    revocations.push({ clientId: caller.clientId, ended });
+    return send(res, 204);
+  }
+
+  const server = createServer((req, res) => {
+    const route = `${req.method} ${new URL(req.url ?? "/", "http://stub").pathname}`;
+    const handled =
+      route === "POST /api/v1/auth/token"
+        ? handleToken(req, res)
+        : route === "GET /api/v1/auth/me"
+          ? handleMe(req, res)
+          : route === "POST /api/v1/auth/revoke"
+            ? handleRevoke(req, res)
+            : fail(res, 404, "not_found");
+    Promise.resolve(handled).catch(() => fail(res, 500, "internal_error"));
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      const { port: bound } = server.address() as AddressInfo;
+      resolve({
+        url: `http://${host}:${bound}`,
+        revocations,
+        close: () =>
+          new Promise((done, failed) =>
+            server.close((error) => (error ? failed(error) : done())),
+          ),
+      });
+    });
+  });
+}
+
+if (import.meta.main) {
+  const { values } = parseArgs({
+    options: { port: { type: "string", default: "3901" } },
+  });
+  const stub = await startStub({ port: Number(values.port) });
+  console.log(
+    [
+      `[api-client] stub API on ${stub.url} (synthetic data, stub/fixtures.ts)`,
+      `KNOTUM_API_URL=${stub.url}`,
+      `KNOTUM_API_CLIENT_ID=${stubClient.clientId}`,
+      `KNOTUM_API_CLIENT_SECRET=${stubClient.clientSecret}`,
+    ].join("\n"),
+  );
+}
