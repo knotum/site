@@ -22,46 +22,53 @@ export type ServiceTokens = (
 /**
  * A cache of `client_credentials` tokens, one per client id: a token is reused
  * until a minute before it expires, concurrent callers share one request, and
- * a failure is never cached. The id and secret come in as arguments on every
- * call; the cache keeps only the access token. The portal uses it for the
- * logout's revoke, which the client that opened the session must send.
+ * a failure is never cached; a failed renewal keeps the old token while it is
+ * still valid. The id and secret come in as arguments on every call; the cache
+ * keeps only the access token. The portal uses it for the logout's revoke,
+ * which the client that opened the session must send.
  */
 export function createServiceTokens(
   now: () => number = Date.now,
 ): ServiceTokens {
-  const tokens = new Map<
-    string,
-    { accessToken: string; renewAt: number } | Promise<ServiceTokenResult>
-  >();
+  type Cached = { accessToken: string; renewAt: number; expiresAt: number };
+  const tokens = new Map<string, Cached | Promise<ServiceTokenResult>>();
 
   return async (api, client) => {
-    const cached = tokens.get(client.clientId);
+    const id = client.clientId;
+    const cached = tokens.get(id);
     if (cached instanceof Promise) return cached;
     if (cached && now() < cached.renewAt) {
       return { ok: true, accessToken: cached.accessToken };
     }
+    const fallBack = (): ServiceTokenResult | undefined => {
+      if (cached && now() < cached.expiresAt) {
+        tokens.set(id, cached);
+        return { ok: true, accessToken: cached.accessToken };
+      }
+      tokens.delete(id);
+      return undefined;
+    };
 
     const pending = (async (): Promise<ServiceTokenResult> => {
       try {
         const result = await requestToken(api, client, {
           grant_type: "client_credentials",
         });
-        if (!result.ok) {
-          tokens.delete(client.clientId);
-          return result;
-        }
+        if (!result.ok) return fallBack() ?? result;
         const { access_token, expires_in } = result.token;
-        tokens.set(client.clientId, {
+        const expiresAt = now() + expires_in * 1000;
+        tokens.set(id, {
           accessToken: access_token,
-          renewAt: now() + expires_in * 1000 - RENEW_BEFORE_MS,
+          renewAt: expiresAt - RENEW_BEFORE_MS,
+          expiresAt,
         });
         return { ok: true, accessToken: access_token };
       } catch (error) {
-        tokens.delete(client.clientId);
+        fallBack();
         throw error;
       }
     })();
-    tokens.set(client.clientId, pending);
+    tokens.set(id, pending);
     return pending;
   };
 }

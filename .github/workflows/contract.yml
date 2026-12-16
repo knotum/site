@@ -3,7 +3,8 @@ name: Contract
 # Contract drift (docs/specs/admin-app.md, "API client"): vendors the knotum API's latest release into this run's
 # checkout and type-checks the workspace against it, so a breaking API release turns red before anyone clicks.
 # Nothing is committed; a red run means: sync the release in a PR and fix what the typecheck names.
-# A pull request touching the client runs it too, against the latest release, whatever its contract/ holds.
+# A pull request touching the client runs it too: first it re-syncs the release contract/source.json names and
+# fails on any difference, then it checks the latest release as above.
 
 on:
   schedule:
@@ -45,6 +46,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The vendored files must be the named release's bytes and what they generate: a hand edit, a pasted tag or
+      # an unreleased contract (no tag: the sync refuses) turns this red.
+      - name: Check the vendored contract against its release
+        if: github.event_name == 'pull_request'
+        run: |
+          pnpm --filter @knotum/api-client sync "$(node -p 'require("./packages/api-client/contract/source.json").tag')"
+          git diff --exit-code -- packages/api-client
+
       # Reads the public API repository over git's HTTPS transport; no token.
       - name: Sync the latest API release
         run: pnpm --filter @knotum/api-client sync latest
@@ -52,6 +61,6 @@ jobs:
       - name: Show what changed
         run: git diff --stat -- packages/api-client
 
-      # The client and every package that depends on it; `--force` as a cached result would not see the new contract.
+      # The client and every package that depends on it.
       - name: Typecheck against it
-        run: pnpm turbo run typecheck --force --filter=...@knotum/api-client
+        run: pnpm turbo run typecheck --filter=...@knotum/api-client

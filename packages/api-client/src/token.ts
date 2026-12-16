@@ -3,6 +3,7 @@ import "server-only";
 import * as z from "zod/mini";
 
 import {
+  ErrorEnvelope,
   KnotumApiError,
   type KnotumApiClient,
   type KnotumApiFailureCause,
@@ -31,12 +32,9 @@ const AccessToken = z.object({
   expires_in: z.int().check(z.positive()),
   scope: z.string(),
   refresh_token: z.optional(z.nullable(z.string())),
-  refresh_expires_in: z.optional(z.nullable(z.int())),
+  refresh_expires_in: z.optional(z.nullable(z.int().check(z.positive()))),
 });
 export type AccessToken = z.infer<typeof AccessToken>;
-
-/** The API's error envelope (ADR 0006): branch on `code`, never on `detail`. */
-const ErrorEnvelope = z.object({ code: z.string(), detail: z.string() });
 
 /**
  * Why no token came back: the API's error `code` with its HTTP status (for
@@ -51,9 +49,18 @@ export type TokenFailure =
 export type TokenResult =
   { ok: true; token: AccessToken } | { ok: false; failure: TokenFailure };
 
-/** HTTP Basic as the API decodes it: base64 of `id:secret`, UTF-8. */
-const basic = ({ clientId, clientSecret }: ClientCredentials) =>
-  `Basic ${Buffer.from(`${clientId}:${clientSecret}`, "utf8").toString("base64")}`;
+/**
+ * HTTP Basic as the API decodes it: base64 of `id:secret`, UTF-8, split at the
+ * first colon - so an id with a colon cannot be sent.
+ */
+function basic({ clientId, clientSecret }: ClientCredentials): string {
+  if (clientId.includes(":")) {
+    throw new TypeError(
+      "A client id with a colon cannot be sent by HTTP Basic.",
+    );
+  }
+  return `Basic ${Buffer.from(`${clientId}:${clientSecret}`, "utf8").toString("base64")}`;
+}
 
 /**
  * `POST /api/v1/auth/token`, form-encoded, the client authenticated by HTTP

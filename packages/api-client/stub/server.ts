@@ -28,10 +28,14 @@ type TokenBody =
 type MeBody =
   paths["/api/v1/auth/me"]["get"]["responses"][200]["content"]["application/json"];
 
+/** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
   clientId: string;
   account: StubAccount;
-  refreshToken: string;
+  /** The refresh token that renews it; revoke also takes the one it replaced. */
+  current: string;
+  replaced?: string;
+  endsAt: number;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -69,14 +73,18 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** The client of a token request: HTTP Basic wins over the form, as in the API. */
+/**
+ * The client of a token request: HTTP Basic wins over the form, as in the API;
+ * a Basic header the API cannot read leaves no client (`invalid_client`).
+ */
 function tokenClient(req: IncomingMessage, form: URLSearchParams) {
   const [scheme, encoded] = (req.headers.authorization ?? "").split(" ");
-  if (scheme?.toLowerCase() === "basic" && encoded) {
-    const decoded = Buffer.from(encoded, "base64").toString("utf8");
+  if (scheme?.toLowerCase() === "basic") {
+    const decoded = Buffer.from(encoded ?? "", "base64").toString("utf8");
     const at = decoded.indexOf(":");
-    if (at > 0)
-      return { id: decoded.slice(0, at), secret: decoded.slice(at + 1) };
+    return at < 0
+      ? null
+      : { id: decoded.slice(0, at), secret: decoded.slice(at + 1) };
   }
   return { id: form.get("client_id"), secret: form.get("client_secret") };
 }
@@ -90,7 +98,10 @@ export function startStub({
     string,
     { clientId: string; account: StubAccount | null }
   >();
+  /** refresh token (current or replaced) -> its session */
   const sessions = new Map<string, Session>();
+  const secondsLeft = (session: Session) =>
+    Math.floor((session.endsAt - Date.now()) / 1000);
   const revocations: StubRevocation[] = [];
 
   function issue(
@@ -106,16 +117,26 @@ export function startStub({
       expires_in: stubLifetimes.accessToken,
       scope: account ? account.me.scopes.join(" ") : "auth:users:login",
       ...(session && {
-        refresh_token: session.refreshToken,
-        refresh_expires_in: stubLifetimes.session,
+        refresh_token: session.current,
+        refresh_expires_in: secondsLeft(session),
       }),
     };
   }
 
   function openSession(clientId: string, account: StubAccount): TokenBody {
-    const session = { clientId, account, refreshToken: token("stub_rt") };
-    sessions.set(session.refreshToken, session);
+    const session: Session = {
+      clientId,
+      account,
+      current: token("stub_rt"),
+      endsAt: Date.now() + stubLifetimes.session * 1000,
+    };
+    sessions.set(session.current, session);
     return issue(clientId, account, session);
+  }
+
+  function endSession(session: Session): void {
+    sessions.delete(session.current);
+    if (session.replaced) sessions.delete(session.replaced);
   }
 
   const bearer = (req: IncomingMessage) => {
@@ -129,6 +150,7 @@ export function startStub({
     const form = new URLSearchParams(await readBody(req));
     const client = tokenClient(req, form);
     if (
+      !client ||
       client.id !== stubClient.clientId ||
       client.secret !== stubClient.clientSecret
     ) {
@@ -150,12 +172,22 @@ export function startStub({
           : fail(res, 400, "invalid_grant");
       }
       case "refresh_token": {
-        const session = sessions.get(form.get("refresh_token") ?? "");
-        if (!session || session.clientId !== client.id) {
+        const presented = form.get("refresh_token") ?? "";
+        const session = sessions.get(presented);
+        if (
+          !session ||
+          session.current !== presented ||
+          session.clientId !== client.id ||
+          secondsLeft(session) <= 0
+        ) {
           return fail(res, 400, "invalid_grant");
         }
-        sessions.delete(session.refreshToken);
-        return send(res, 200, openSession(client.id, session.account));
+        // Rotate: the presented token stops renewing, revoke still takes it.
+        if (session.replaced) sessions.delete(session.replaced);
+        session.replaced = presented;
+        session.current = token("stub_rt");
+        sessions.set(session.current, session);
+        return send(res, 200, issue(client.id, session.account, session));
       }
       default:
         return fail(res, 400, "unsupported_grant_type");
@@ -199,7 +231,7 @@ export function startStub({
     // Only a session this client opened ends; the answer is the same either way.
     const session = sessions.get(refreshToken);
     const ended = session?.clientId === caller.clientId;
-    if (ended) sessions.delete(refreshToken);
+    if (session && ended) endSession(session);
     revocations.push({ clientId: caller.clientId, ended });
     return send(res, 204);
   }
@@ -214,7 +246,10 @@ export function startStub({
           : route === "POST /api/v1/auth/revoke"
             ? handleRevoke(req, res)
             : fail(res, 404, "not_found");
-    Promise.resolve(handled).catch(() => fail(res, 500, "internal_error"));
+    Promise.resolve(handled).catch(() => {
+      if (!res.headersSent) fail(res, 500, "internal_error");
+      else res.destroy();
+    });
   });
 
   return new Promise((resolve, reject) => {

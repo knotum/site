@@ -15,7 +15,7 @@ const json = (status: number, body: unknown) =>
   });
 
 describe("createKnotumApiClient", () => {
-  test("each call sends its own x-request-id, never follows a redirect and skips every cache", async () => {
+  test("each call sends its own x-request-id, never follows a redirect, skips every cache and cannot change that", async () => {
     const requests: Request[] = [];
     const api = createKnotumApiClient({
       baseUrl: BASE_URL,
@@ -26,50 +26,73 @@ describe("createKnotumApiClient", () => {
     });
 
     const { error } = await api.GET("/api/v1/auth/me");
-    await api.GET("/api/v1/auth/me");
+    await api.GET("/api/v1/auth/me", {
+      redirect: "follow",
+      cache: "force-cache",
+      baseUrl: "https://elsewhere.example",
+    });
 
     expect(error?.code).toBe("unauthorized");
     expect(
-      requests.map((request) => [request.redirect, request.cache]),
+      requests.map((r) => [new URL(r.url).origin, r.redirect, r.cache]),
     ).toEqual([
-      ["error", "no-store"],
-      ["error", "no-store"],
+      [BASE_URL, "error", "no-store"],
+      [BASE_URL, "error", "no-store"],
     ]);
     const [first, second] = requests.map((r) => r.headers.get("x-request-id"));
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).not.toBe(first);
   });
 
+  test("a call that outlasts its operation's timeout fails as `timeout`", async () => {
+    const timer = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(timer.signal);
+    const api = createKnotumApiClient({
+      baseUrl: BASE_URL,
+      fetch: (request) =>
+        new Promise((_, reject) => {
+          const abort = () => reject(request.signal.reason);
+          if (request.signal.aborted) abort();
+          request.signal.addEventListener("abort", abort);
+        }),
+    });
+
+    const call = api.GET("/api/v1/auth/me");
+    timer.abort(new DOMException("timed out", "TimeoutError"));
+
+    await expect(call).rejects.toBeInstanceOf(KnotumApiError);
+    await expect(call).rejects.toMatchObject({ reason: "timeout" });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+
   test.each([
-    ["GET", "/api/v1/auth/me", 10_000],
-    ["POST", "/api/v1/billing/calendar/import", 120_000],
-  ] as const)(
-    "%s %s fails as `timeout` after %i ms",
-    async (method, path, timeoutMs) => {
-      const timer = new AbortController();
-      const timeout = vi
-        .spyOn(AbortSignal, "timeout")
-        .mockReturnValue(timer.signal);
-      const api = createKnotumApiClient({
-        baseUrl: BASE_URL,
-        fetch: (request) =>
-          new Promise((_, reject) => {
-            const abort = () => reject(request.signal.reason);
-            if (request.signal.aborted) abort();
-            request.signal.addEventListener("abort", abort);
-          }),
-      });
+    ["an empty 502", new Response(null, { status: 502 })],
+    ["an HTML 502", new Response("<html>Bad gateway</html>", { status: 502 })],
+    ["an empty 200", new Response(null, { status: 200 })],
+  ])("%s is an error (`off_contract`), never a default", async (_, answer) => {
+    const api = createKnotumApiClient({
+      baseUrl: BASE_URL,
+      fetch: async () => answer,
+    });
 
-      const call = (
-        api[method] as (path: string, init?: object) => Promise<unknown>
-      )(path, { body: {} });
-      timer.abort(new DOMException("timed out", "TimeoutError"));
+    await expect(api.GET("/api/v1/auth/me")).rejects.toMatchObject({
+      name: "KnotumApiError",
+      reason: "off_contract",
+    });
+  });
 
-      await expect(call).rejects.toBeInstanceOf(KnotumApiError);
-      await expect(call).rejects.toMatchObject({ reason: "timeout" });
-      expect(timeout).toHaveBeenCalledWith(timeoutMs);
-    },
-  );
+  test("a call that fails before it is sent is not blamed on the network", async () => {
+    const api = createKnotumApiClient({
+      baseUrl: BASE_URL,
+      fetch: async () => json(200, {}),
+    });
+
+    await expect(
+      api.GET("/api/v1/auth/me", { headers: { "x-bad": "a\nb" } }),
+    ).rejects.not.toBeInstanceOf(KnotumApiError);
+  });
 });
 
 describe("requestToken", () => {

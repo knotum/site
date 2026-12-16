@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import createClient, { type Client, type Middleware } from "openapi-fetch";
+import * as z from "zod/mini";
 
 import type { paths } from "./schema.ts";
 import { type Method, timeoutFor } from "./timeouts.ts";
@@ -11,7 +12,8 @@ import { type Method, timeoutFor } from "./timeouts.ts";
  * The typed client of the knotum API: openapi-fetch over the generated
  * `paths`, one method per HTTP method. An HTTP error comes back as
  * `{ error, response }` with the API's envelope (branch on `error.code`); a
- * call that got no usable answer throws a `KnotumApiError` with its cause.
+ * call without a usable answer - none, or one off the contract - throws a
+ * `KnotumApiError` with its cause, so `error` and `data` are never a default.
  */
 export type KnotumApiClient = Pick<Client<paths>, Method>;
 
@@ -25,8 +27,10 @@ export interface KnotumApiClientOptions {
 /**
  * Why a call got no usable answer. `timeout`: the operation's timeout ran out
  * (after a write, re-read: it may have happened); `aborted`: the caller's
- * signal; `network`: no response, a redirect included (`redirect: "error"`);
- * `off_contract`: a success whose body is not JSON.
+ * signal; `network`: the request was sent and no response came, or it broke
+ * off, a redirect included (`redirect: "error"`); `off_contract`: an answer
+ * the contract does not describe - an error without the API's envelope, or a
+ * success without the body its operation declares.
  */
 export type KnotumApiFailureCause =
   "timeout" | "aborted" | "network" | "off_contract";
@@ -52,25 +56,27 @@ export class KnotumApiError extends Error {
   }
 }
 
+/** The API's error envelope (ADR 0006): branch on `code`, never on `detail`. */
+export const ErrorEnvelope = z.object({ code: z.string(), detail: z.string() });
+
+/** Successes the contract declares without a body (`204`, `202 Accepted`). */
+const BODILESS = new Set([202, 204]);
+
+/** Options that are the client's, never a call's: a call cannot send elsewhere. */
+const CLIENT_ONLY = new Set(["baseUrl", "fetch", "Request"]);
+
 const METHODS: readonly Method[] = ["GET", "PUT", "POST", "DELETE", "PATCH"];
 
-type Call = (path: string, init?: Record<string, unknown>) => Promise<unknown>;
-
-function reasonOf(
-  error: unknown,
-  timeout: AbortSignal,
-  caller: AbortSignal | undefined,
-): KnotumApiFailureCause {
-  if (timeout.aborted) return "timeout";
-  if (caller?.aborted) return "aborted";
-  if (error instanceof SyntaxError) return "off_contract";
-  return "network";
-}
+type Call = (
+  path: string,
+  init?: Record<string, unknown>,
+) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
 
 /**
  * Creates the client for one API origin. Every call is `cache: "no-store"`,
- * never follows a redirect, sends a fresh `x-request-id` and is aborted after
- * its operation's timeout (`timeouts.ts`), reading the body included.
+ * never follows a redirect, goes to `baseUrl` only, sends a fresh
+ * `x-request-id` and is aborted after its operation's timeout (`timeouts.ts`),
+ * reading the body included; a call cannot override any of these.
  */
 export function createKnotumApiClient({
   baseUrl,
@@ -94,28 +100,55 @@ export function createKnotumApiClient({
       const requestId = randomUUID();
       const timeout = AbortSignal.timeout(timeoutFor(method, path));
       const caller = init.signal as AbortSignal | undefined;
-      const tagRequest: Middleware = {
+      // Which phase a failure happened in: only one after sending is the network's.
+      const at: { phase: "request" | "sent" | "response" } = {
+        phase: "request",
+      };
+      const track: Middleware = {
         onRequest: ({ request }) => {
           request.headers.set("x-request-id", requestId);
+          at.phase = "sent";
+        },
+        onResponse: () => {
+          at.phase = "response";
         },
       };
+      const fail = (reason: KnotumApiFailureCause, cause?: unknown) =>
+        new KnotumApiError(operation, reason, requestId, { cause });
+
+      const callInit = Object.fromEntries(
+        Object.entries(init).filter(([key]) => !CLIENT_ONLY.has(key)),
+      );
+      let result: Awaited<ReturnType<Call>>;
       try {
-        return await call(path, {
-          ...init,
+        result = await call(path, {
+          ...callInit,
           signal: caller ? AbortSignal.any([caller, timeout]) : timeout,
           middleware: [
-            ...((init.middleware as Middleware[] | undefined) ?? []),
-            tagRequest,
+            ...((callInit.middleware as Middleware[] | undefined) ?? []),
+            track,
           ],
+          redirect: "error",
+          cache: "no-store",
         });
       } catch (error) {
-        throw new KnotumApiError(
-          operation,
-          reasonOf(error, timeout, caller),
-          requestId,
-          { cause: error },
-        );
+        if (timeout.aborted) throw fail("timeout", error);
+        if (caller?.aborted) throw fail("aborted", error);
+        if (at.phase === "response" && error instanceof SyntaxError) {
+          throw fail("off_contract", error);
+        }
+        if (at.phase !== "request") throw fail("network", error);
+        throw error; // failed before sending: a bug in the call, not the API's
       }
+
+      const { data, error, response } = result;
+      if (!response.ok && !ErrorEnvelope.safeParse(error).success) {
+        throw fail("off_contract");
+      }
+      if (response.ok && data === undefined && !BODILESS.has(response.status)) {
+        throw fail("off_contract");
+      }
+      return result;
     };
   }
   return wrapped as unknown as KnotumApiClient;
