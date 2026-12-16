@@ -8,7 +8,6 @@ import {
   eventRow,
   NO_LESSON_REASONS,
   type AssignOptions,
-  type CalendarEvent,
   type EventRow,
 } from "../model/event";
 
@@ -30,6 +29,8 @@ const Event = z.object({
   changed: z.boolean(),
   vanished: z.boolean(),
   lesson_id: z.nullable(z.string()),
+  student_name: z.nullable(z.string()),
+  minutes: z.nullable(z.number()),
   last_seen_at: z.string(),
 });
 
@@ -41,7 +42,6 @@ const StudentPage = page(
   z.object({ id: z.string(), display_name: z.string() }),
 );
 const SubjectPage = page(z.object({ title: z.string() }));
-const Lesson = z.object({ student_name: z.string() });
 
 /** A read the API refused: the region shows its error state, as for an answer off the contract. */
 class ReadFailed extends Error {
@@ -102,38 +102,6 @@ function readSubjects(api: KnotumApiClient) {
   );
 }
 
-/**
- * The student of each lesson the occurrences have, by lesson id: the event names none once it has one. A lesson
- * the API no longer finds (404) leaves its row without a name rather than the region without rows.
- */
-async function readStudentNames(
-  api: KnotumApiClient,
-  events: readonly CalendarEvent[],
-): Promise<Map<string, string>> {
-  const ids = [
-    ...new Set(
-      events.flatMap(({ lesson_id }) =>
-        lesson_id === null ? [] : [lesson_id],
-      ),
-    ),
-  ];
-  const names = await Promise.all(
-    ids.map(async (lesson_id) => {
-      const answer = api.GET("/api/v1/billing/lessons/{lesson_id}", {
-        params: { path: { lesson_id } },
-      });
-      if ((await answer).response.status === 404) return [];
-      const { student_name } = await read(
-        "GET /billing/lessons/{id}",
-        answer,
-        Lesson,
-      );
-      return [[lesson_id, student_name] as const];
-    }),
-  );
-  return new Map(names.flat());
-}
-
 export interface CalendarEventsView {
   /** How many occurrences the API lists: the region's count. */
   total: number;
@@ -143,7 +111,8 @@ export interface CalendarEventsView {
 }
 
 /**
- * The region's data: `GET /billing/calendar/events`, the student of each listed lesson, and, while an
+ * The region's data: `GET /billing/calendar/events` (with the student of each lesson and the appointment's
+ * minutes), and, while an
  * occurrence waits for an assignment, the students and subjects to assign it to. Any read that fails throws.
  */
 export async function readCalendarEvents(
@@ -157,19 +126,13 @@ export async function readCalendarEvents(
     EventPage,
   );
   const waiting = events.items.some(({ lesson_id }) => lesson_id === null);
-  const [names, students, subjects] = await Promise.all([
-    readStudentNames(api, events.items),
+  const [students, subjects] = await Promise.all([
     waiting ? readStudents(api) : [],
     waiting ? readSubjects(api) : [],
   ]);
   return {
     total: events.total,
-    rows: events.items.map((event) =>
-      eventRow(
-        event,
-        event.lesson_id === null ? undefined : names.get(event.lesson_id),
-      ),
-    ),
+    rows: events.items.map(eventRow),
     options: {
       students: students.map(({ id, display_name }) => ({
         id,

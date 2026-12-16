@@ -1,6 +1,6 @@
 import type { components } from "@knotum/api-client";
 import { calendarEvents as copy } from "@/content/calendar-events";
-import { formatBerlinDay, formatBerlinTime } from "@/lib/format";
+import { formatBerlinDay, formatBerlinTimeRange } from "@/lib/format";
 
 export type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 export type NoLessonReason = components["schemas"]["NoLessonReason"];
@@ -26,9 +26,11 @@ export interface EventRow {
   id: string;
   day: string;
   time: string;
-  /** The name after " mit " while the occurrence waits, else the student of its lesson. */
+  /** The student of its lesson, else the name after " mit " while the occurrence waits. */
   name: string | null;
   subject: string | null;
+  /** The appointment's length as the API measured it, the assign form's preset; null when no lesson can have it. */
+  minutes: number | null;
   marks: readonly Mark[];
   /** With a lesson only "Gesehen" (dismiss acknowledges); without one, assign or dismiss. */
   hasLesson: boolean;
@@ -49,6 +51,14 @@ export interface StudentOption {
 export interface AssignOptions {
   students: readonly StudentOption[];
   subjects: readonly string[];
+}
+
+export interface CalendarEventsView {
+  /** How many occurrences the API lists: the region's count. */
+  total: number;
+  rows: readonly EventRow[];
+  /** Read only while an occurrence waits for an assignment. */
+  options: AssignOptions;
 }
 
 /**
@@ -73,21 +83,22 @@ export function eventMarks(event: CalendarEvent): Mark[] {
 }
 
 /**
- * The row of an occurrence; `studentName` is the name of its lesson's student, when it has a lesson and its read
- * found it. No minutes: the site does not derive the billed duration from the appointment (AD-03).
+ * The row of an occurrence: names and minutes as the API sends them; the site computes neither. Without a readable
+ * time it throws, and the region shows its error state, never a blank.
  */
-export function eventRow(
-  event: CalendarEvent,
-  studentName: string | undefined,
-): EventRow {
-  const start = formatBerlinTime(event.starts_at) ?? "";
-  const end = formatBerlinTime(event.ends_at) ?? "";
+export function eventRow(event: CalendarEvent): EventRow {
+  const day = formatBerlinDay(event.starts_at);
+  const time = formatBerlinTimeRange(event.starts_at, event.ends_at);
+  if (day === undefined || time === undefined) {
+    throw new Error(`Calendar event ${event.id} has no readable time.`);
+  }
   return {
     id: event.id,
-    day: formatBerlinDay(event.starts_at) ?? "",
-    time: `${start}–${end}`,
-    name: event.title_name ?? studentName ?? null,
+    day,
+    time,
+    name: event.lesson_id !== null ? event.student_name : event.title_name,
     subject: event.title_subject,
+    minutes: event.minutes,
     marks: eventMarks(event),
     hasLesson: event.lesson_id !== null,
     aliasName:

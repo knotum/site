@@ -47,8 +47,8 @@ function AssignForm({
   );
   const [studentId, setStudentId] = useState("");
   const [subject, setSubject] = useState(row.subject ?? "");
-  // Empty: the site does not derive the billed minutes from the appointment (AD-03).
-  const [minutes, setMinutes] = useState("");
+  // The appointment's minutes as the API measured them, else empty: the site computes no length.
+  const [minutes, setMinutes] = useState(row.minutes?.toString() ?? "");
   const [alias, setAlias] = useState(false);
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
