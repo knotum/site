@@ -94,7 +94,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Tokens stay on the server.** No access token, refresh token or client secret in HTML, the RSC payload, a client
   component's props, a log line or browser storage. Only `modules/auth/server` and `@knotum/api-client`'s
   `service-token.ts` (both server-only) hold them. `requireSession()` returns a frozen `{ userId, partyId, roles }`;
-  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard.
+  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard, whose
+  presence the server checks at start. **Decided 2026-12-21 by the maintainer:** both stay until a replacement gives
+  the same protection.
 - **Every page, route handler and server action checks the session itself**, under `admin/` with the admin role.
   `proxy.ts` only redirects early, and a layout does not re-render on client navigation (Next's authentication guide,
   "Layouts and auth checks").
@@ -174,9 +176,13 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Store:** a `SessionStore` interface; v1 keeps sessions in process memory on `globalThis` under a `Symbol.for`
   key (Next bundles server code more than once); one replica. A restart ends every session (Q2).
 - **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`. In
-  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
-  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle; each
-  is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
+  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant` (a wrong
+  password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
+  count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
+  response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes at a
+  multiple of 500 ms after the start. That narrows what the extra `/auth/me` of a login without the role shows in the
+  answer's time; it does not remove it, and the API's own times stay the API's. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -202,8 +208,12 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons; on prefetch requests it skips the redirect,
-  not the CSP.
+  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
+  redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
+  header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
+  here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
+  The action's own `requireSession()` answers with the login. The header opens nothing, as every action that needs a
+  session and every page checks it itself.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -220,7 +230,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
 - **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
   injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
-  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  `cal-client.ts` (abort timeout, typed causes). A call of a session that ended meanwhile is not sent (`RequestNotSent`)
+  and redirects to `/login`; it never counts as a write that may have happened. The token endpoint is form-encoded and its errors use the API's
   envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
