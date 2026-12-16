@@ -17,7 +17,8 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
     region.getByRole("listitem").filter({ hasText: name });
   await expect(region.getByRole("listitem")).toHaveCount(6);
   await expect(count).toHaveText("6");
-  await expect(row("Lea Becker")).toContainText("Mo., 07.12.16:00–17:30");
+  await expect(row("Lea Becker")).toContainText("Mo., 07.12.");
+  await expect(row("Lea Becker")).toContainText("16:00–17:30");
   await expect(row("Elif Yılmaz")).toContainText("Abgesagt");
   await expect(row("Tim Hoffmann")).toContainText("Nicht mehr im Kalender");
   await expect(row("Mia Wagner")).toContainText("Im Kalender geändert");
