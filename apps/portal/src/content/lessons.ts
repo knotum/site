@@ -1,0 +1,34 @@
+/**
+ * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): ended lessons nobody confirmed,
+ * their marks, the three outcomes and a message per error code the writes meet (Error codes).
+ */
+export const notConfirmed = {
+  title: "Noch nicht bestätigt",
+  /** The count's name for screen readers; the count itself is the API's `total`. */
+  count: "{count} nicht bestätigt",
+  /** The duration chips of a row; the lesson's own minutes carry the unit. */
+  duration: "Dauer",
+  minutes: "{minutes} Min.",
+  outcome: "Ergebnis",
+  outcomes: {
+    held: "Gehalten",
+    lateCancellation: "Absage < 24 h",
+    notHeld: "Ausgefallen",
+  },
+  marks: {
+    /** A `cancelled` lesson the calendar import made from "Abgesagt". */
+    cancelled: "Abgesagt",
+    vanished: "Nicht mehr im Kalender",
+    changed: "Im Kalender geändert",
+  },
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_charged:
+      "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    validation_error: "Die API hat diese Angaben nicht angenommen.",
+  } as Readonly<Record<string, string>>,
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
+  uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+};

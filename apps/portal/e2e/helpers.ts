@@ -2,6 +2,9 @@ import { expect, type Page } from "@playwright/test";
 
 import type { StubAccount } from "@knotum/api-client/stub/fixtures";
 
+/** The port of the stub API Playwright starts beside the portal (`playwright.config.ts`). */
+export const STUB_PORT = 3102;
+
 /**
  * Collect console errors, uncaught exceptions and CSP violations of a page. A violation is read from the
  * `securitypolicyviolation` event, so a blocked script or style fails here even where the browser logs nothing.
