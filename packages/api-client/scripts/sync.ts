@@ -22,21 +22,45 @@ import {
   API_REPOSITORY,
   type ContractSource,
   contractFile,
+  generateSchema,
   parseSyncArgs,
   RELEASE_TAG,
+  schemaFile,
   sha256,
   sourceFile,
   SyncRefusal,
   type SyncTarget,
 } from "./contract.ts";
-import { generate } from "./generate.ts";
+
+/**
+ * The variables that point git at a repository: a hook's GIT_DIR would aim the
+ * temporary fetch at this checkout. Proxy and TLS settings stay.
+ */
+const REPOSITORY_VARIABLES = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_GRAFT_FILE",
+  "GIT_SHALLOW_FILE",
+  "GIT_PREFIX",
+]);
+const gitEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([name]) => !REPOSITORY_VARIABLES.has(name),
+  ),
+);
 
 const git = (args: string[], cwd?: string) =>
   execFileSync("git", args, {
     cwd,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    env: { ...gitEnv, GIT_TERMINAL_PROMPT: "0" },
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "inherit"],
+    timeout: 120_000,
   });
 
 /** `<sha>\t<ref>` lines of `git ls-remote` as ref -> commit; peeled tags win. */
@@ -78,7 +102,8 @@ function resolve(target: SyncTarget): { ref: string; label: string } {
 }
 
 function fetchContract(ref: string): { commit: string; contract: Buffer } {
-  const expected = lsRemote([], [ref]).get(ref);
+  // The peeled line names the commit of an annotated tag.
+  const expected = lsRemote([], [ref, `${ref}^{}`]).get(ref);
   if (!expected) {
     throw new SyncRefusal(`${API_REPOSITORY} has no ${ref}.`);
   }
@@ -106,7 +131,8 @@ async function sync(args: readonly string[]): Promise<void> {
   const target = parseSyncArgs(args);
   const { ref, label } = resolve(target);
   const { commit, contract } = fetchContract(ref);
-  JSON.parse(contract.toString("utf8")); // an unreadable contract fails here, before anything is written
+  // Generate first: a contract the generator rejects leaves every file as it was.
+  const schema = await generateSchema(contract.toString("utf8"));
 
   const digest = sha256(contract);
   const source: ContractSource =
@@ -115,7 +141,7 @@ async function sync(args: readonly string[]): Promise<void> {
       : { tag: label, commit, sha256: digest };
   writeFileSync(contractFile, contract);
   writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
-  await generate();
+  writeFileSync(schemaFile, schema);
 
   console.log(`[api-client] contract ${label} (${commit}), sha256 ${digest}`);
   if (target.kind === "unreleased") {

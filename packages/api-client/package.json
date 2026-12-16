@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./service-token": "./src/service-token.ts"
+    "./service-token": "./src/service-token.ts",
+    "./stub": "./stub/server.ts",
+    "./stub/fixtures": "./stub/fixtures.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.ts",

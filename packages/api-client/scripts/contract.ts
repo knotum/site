@@ -39,9 +39,13 @@ export function releaseProblems(
   contract: Uint8Array,
 ): string[] {
   const problems: string[] = [];
-  if (typeof source.tag !== "string" || !RELEASE_TAG.test(source.tag)) {
+  if (source.unreleased !== undefined || source.branch !== undefined) {
     problems.push(
-      `contract/source.json names no release tag${source.unreleased ? ` (synced from branch ${String(source.branch)}, unreleased)` : ""}: run \`sync <tag>\` once the API is released`,
+      `contract/source.json marks an unreleased contract (branch ${String(source.branch)}): run \`sync <tag>\` once the API is released`,
+    );
+  } else if (typeof source.tag !== "string" || !RELEASE_TAG.test(source.tag)) {
+    problems.push(
+      "contract/source.json names no release tag: vendor the contract with `sync <tag>`",
     );
   }
   if (source.sha256 !== sha256(contract)) {
