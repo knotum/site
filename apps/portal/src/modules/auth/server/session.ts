@@ -24,8 +24,8 @@ import {
   type RefreshResult,
 } from "./refresh";
 import {
-  sessionEnded,
   sessionStore,
+  touchSession,
   type StoredSession,
 } from "./session-store";
 
@@ -175,6 +175,12 @@ function renew(id: string, stored: StoredSession): Promise<boolean> {
         ? await refreshTokens(apiClient(config.url), config, stored)
         : { ok: false, reason: "failed", context: { cause: "client_changed" } };
     if (result.ok) {
+      // A logout while the refresh was under way: the rotated token belongs to no session any more.
+      if (sessionStore().get(id) !== stored) {
+        const { refreshToken } = result;
+        after(() => revoke(refreshToken, stored.clientId));
+        return false;
+      }
       stored.accessToken = result.accessToken;
       stored.accessExpiresAt = Date.now() + result.accessExpiresIn * 1000;
       stored.refreshToken = result.refreshToken;
@@ -207,12 +213,11 @@ export async function requireSession(): Promise<Session> {
   if (id === undefined || stored === undefined) redirect(routes.login);
 
   const now = Date.now();
-  if (sessionEnded(stored, now)) {
+  if (!touchSession(stored, now)) {
     sessionStore().delete(id);
     logAuth("session_expired", { userId: stored.userId });
     redirect(routes.login);
   }
-  stored.lastSeenAt = now;
   if (
     stored.accessExpiresAt - now <= REFRESH_BEFORE_MS &&
     !(await renew(id, stored))
