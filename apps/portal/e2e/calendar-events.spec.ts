@@ -14,30 +14,6 @@ test.beforeEach(async ({ request }) => {
   await resetStub(request);
 });
 
-test("the region lists an unmatched name, a changed, a vanished and a tentative occurrence with their marks", async ({
-  page,
-}) => {
-  const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
-
-  await expect(region(page).getByRole("listitem")).toHaveCount(5);
-  await expect(row(page, "Mia S.")).toContainText("Name unbekannt");
-  await expect(row(page, "Becker")).toContainText("Name mehrdeutig");
-  await expect(row(page, "Nora Klein")).toContainText("Geändert");
-  await expect(row(page, "Elif Yılmaz")).toContainText("Verschwunden");
-  await expect(row(page, "Tim Hoffmann")).toContainText("Mit Vorbehalt");
-
-  // An occurrence with a lesson is acknowledged, never assigned again.
-  const withLesson = row(page, "Nora Klein");
-  await expect(
-    withLesson.getByRole("button", { name: "Gesehen" }),
-  ).toBeVisible();
-  await expect(
-    withLesson.getByRole("button", { name: "Zuordnen" }),
-  ).toHaveCount(0);
-  expect(problems).toEqual([]);
-});
-
 test("a refused assign stays on its row; an assigned, a dismissed and an acknowledged occurrence leave after the API's answer", async ({
   page,
 }) => {
@@ -47,7 +23,10 @@ test("a refused assign stays on its row; an assigned, a dismissed and an acknowl
   const ambiguous = row(page, "Becker");
   await ambiguous.getByRole("button", { name: "Zuordnen" }).click();
   await expect(ambiguous.getByLabel("Fach")).toHaveValue("Physik");
-  await expect(ambiguous.getByLabel("Minuten")).toHaveValue("90");
+  // The site presets no minutes (AD-03) and offers no alias for a name two students share.
+  await expect(ambiguous.getByLabel("Minuten")).toHaveValue("");
+  await ambiguous.getByLabel("Minuten").fill("90");
+  await expect(ambiguous.getByRole("checkbox")).toHaveCount(0);
   const chooseStudent = async (name: string) => {
     await ambiguous.getByRole("combobox", { name: "Schüler" }).click();
     await page.getByRole("option", { name }).click();

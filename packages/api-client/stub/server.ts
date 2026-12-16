@@ -5,7 +5,8 @@
  * navigation footer's sync status, the calendar events with their assign and
  * dismiss, the lessons and the CRM's students and subjects; a screen slice adds
  * its routes here, typed against `paths`. Writes change the stub's own copy of
- * the fixtures; `POST /__stub/reset` restores it (for e2e runs that repeat).
+ * the fixtures; `POST /__stub/reset` restores it (for e2e runs that repeat),
+ * and `POST /__stub/fail-next` answers the next billing request with a 503.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -360,6 +361,8 @@ export function startStub({
   }
 
   let billing = billingState();
+  /** Set by `POST /__stub/fail-next`: the next billing request answers 503 and changes nothing. */
+  let failNext = false;
   const assignments: StubAssignment[] = [];
   const dismissals: string[] = [];
 
@@ -616,6 +619,10 @@ export function startStub({
   function route(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", "http://stub");
     const key = `${req.method} ${url.pathname}`;
+    if (failNext && url.pathname.startsWith("/api/v1/billing/")) {
+      failNext = false;
+      return fail(res, 503, "service_unavailable");
+    }
     switch (key) {
       case "POST /api/v1/auth/token":
         return handleToken(req, res);
@@ -636,6 +643,11 @@ export function startStub({
       // Not the API's: restores the fixtures, so a repeated e2e run starts from the same data.
       case "POST /__stub/reset":
         billing = billingState();
+        failNext = false;
+        return send(res, 204);
+      // Not the API's: a write whose outcome stays open, for the tests of that path.
+      case "POST /__stub/fail-next":
+        failNext = true;
         return send(res, 204);
     }
     for (const [pattern, handle] of parameterised) {
