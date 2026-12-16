@@ -21,8 +21,17 @@ test("no cookie and a forged cookie both land on /login", async ({
   await page.goto("/");
   await expect(page).toHaveURL("/login");
 
+  // A `__Host-` cookie is host-only, secure and on `/`, like the one the server sets.
   await context.addCookies([
-    { name: COOKIE, value: "A".repeat(43), url: baseURL!, secure: true },
+    {
+      name: COOKIE,
+      value: "A".repeat(43),
+      domain: new URL(baseURL!).hostname,
+      path: "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
   ]);
   await page.goto("/");
   await expect(page).toHaveURL("/login");
@@ -47,6 +56,11 @@ test("login, landing page with a dialog and logout: no token reaches the browser
     sameSite: "Lax",
     path: "/",
   });
+  // A cookie added the way the forged one is reaches the server: the session's own still opens `/`.
+  await context.clearCookies();
+  await context.addCookies([session!]);
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
 
   // The login refreshed the root layout: a dialog's injected style still carries the document's nonce.
   await page.getByRole("button", { name: "Stand anzeigen" }).click();
