@@ -1,5 +1,6 @@
 {
-  "tag": "v0.7.0",
-  "commit": "f96983698ac718ad2ac32b6368aae1ebc7e9ebd0",
-  "sha256": "a52d445f951308f3a97e0dc0834b79cba401b5147ed430e74bb668f9f42be41b"
+  "unreleased": true,
+  "branch": "feat/cw-1-tentative",
+  "commit": "3bd2f95053d824860c2f040dc1b10cc25862de36",
+  "sha256": "fc49c01366c715ddf8df588b7c4a7b69c962e29a7c4111e025dc3fdd8787ea69"
 }

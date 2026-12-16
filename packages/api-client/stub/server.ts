@@ -2,7 +2,7 @@
  * The synthetic knotum API for dev and e2e: a plain HTTP server that answers
  * the contract's operations from `fixtures.ts` (AD-20). It never talks to a
  * real API. So far it serves what the login needs (token, `/auth/me`,
- * revoke); a screen slice adds its routes here, typed against `paths`.
+ * revoke) and the navigation footer's sync status; a screen slice adds its routes here, typed against `paths`.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -24,6 +24,7 @@ import {
   stubAccounts,
   stubClient,
   stubLifetimes,
+  syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 
@@ -32,6 +33,9 @@ type TokenBody =
   paths["/api/v1/auth/token"]["post"]["responses"][200]["content"]["application/json"];
 type MeBody =
   paths["/api/v1/auth/me"]["get"]["responses"][200]["content"]["application/json"];
+
+type SyncStatusBody =
+  paths["/api/v1/billing/sync-status"]["get"]["responses"][200]["content"]["application/json"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
@@ -256,6 +260,16 @@ export function startStub({
     return send(res, 200, me);
   }
 
+  function handleSyncStatus(req: IncomingMessage, res: ServerResponse) {
+    const caller = bearer(req);
+    if (!caller) return fail(res, 401, "unauthorized");
+    if (!caller.account?.me.scopes.includes("billing:read")) {
+      return fail(res, 403, "forbidden");
+    }
+    const body: SyncStatusBody = syncStatus;
+    return send(res, 200, body);
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -287,7 +301,9 @@ export function startStub({
           ? handleMe(req, res)
           : route === "POST /api/v1/auth/revoke"
             ? handleRevoke(req, res)
-            : fail(res, 404, "not_found");
+            : route === "GET /api/v1/billing/sync-status"
+              ? handleSyncStatus(req, res)
+              : fail(res, 404, "not_found");
     Promise.resolve(handled).catch(() => {
       if (!res.headersSent) fail(res, 500, "internal_error");
       else res.destroy();

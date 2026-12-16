@@ -16,7 +16,7 @@ export const viewport: Viewport = siteViewport;
 
 /**
  * No `ThemeProvider` (AD-19): its inline script would need the CSP nonce, and
- * the light tokens sit on `:root`.
+ * the light tokens sit on `:root`. A page brings its own `<main>`: the admin's shell is one.
  */
 export default async function RootLayout({
   children,
@@ -30,9 +30,7 @@ export default async function RootLayout({
     <html lang="de" className={fontVariables}>
       <body className="flex min-h-dvh flex-col">
         {nonce && <StyleNonce nonce={nonce} />}
-        <main id="main" className="flex-1">
-          {children}
-        </main>
+        {children}
       </body>
     </html>
   );

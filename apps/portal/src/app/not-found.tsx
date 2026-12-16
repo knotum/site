@@ -10,15 +10,17 @@ export const metadata: Metadata = { title: notFoundPage.metadata.title };
 
 export default function NotFound() {
   return (
-    <StatusPage
-      eyebrow={notFoundPage.eyebrow}
-      title={notFoundPage.title}
-      lead={notFoundPage.lead}
-      actions={
-        <Button asChild variant="primary" size="lg">
-          <Link href={routes.home}>{notFoundPage.actions.home}</Link>
-        </Button>
-      }
-    />
+    <main id="main" className="flex-1">
+      <StatusPage
+        eyebrow={notFoundPage.eyebrow}
+        title={notFoundPage.title}
+        lead={notFoundPage.lead}
+        actions={
+          <Button asChild variant="primary" size="lg">
+            <Link href={routes.home}>{notFoundPage.actions.home}</Link>
+          </Button>
+        }
+      />
+    </main>
   );
 }
