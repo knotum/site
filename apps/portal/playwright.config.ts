@@ -2,9 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { stubClient } from "@knotum/api-client/stub/fixtures";
 
-import { stubPort } from "./e2e/helpers";
+import { STUB_PORT } from "./e2e/helpers";
 
 const port = 3101;
+/** The stub API of @knotum/api-client (AD-20): the portal under test never talks to a real one. */
+const stubPort = STUB_PORT;
 
 export default defineConfig({
   testDir: "e2e",

@@ -109,38 +109,155 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
 };
 
 type Party = components["schemas"]["PartyListItem"];
-type Subject = components["schemas"]["SubjectResponse"];
 type Lesson = components["schemas"]["LessonResponse"];
+type Subject = components["schemas"]["SubjectResponse"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
-
-const UPDATED = "2026-11-02T09:00:00+00:00";
 
 const student = (id: string, display_name: string): Party => ({
   id,
   type: "person",
   display_name,
   roles: ["student"],
-  updated_at: UPDATED,
+  updated_at: "2026-11-02T09:00:00+00:00",
 });
 
-/** The students of the CRM (`GET /crm/parties?role=student`), ordered by last name as the API orders them. */
+/** The students of the CRM (`GET /crm/parties?role=student`), which the lessons and the calendar name. */
 export const students = {
-  jonasBecker: student("00000000-0000-4000-8000-000000000201", "Jonas Becker"),
-  leaBecker: student("00000000-0000-4000-8000-000000000202", "Lea Becker"),
-  timHoffmann: student("00000000-0000-4000-8000-000000000203", "Tim Hoffmann"),
-  noraKlein: student("00000000-0000-4000-8000-000000000204", "Nora Klein"),
+  leaBecker: student("00000000-0000-4000-8000-000000000201", "Lea Becker"),
+  jonasBecker: student("00000000-0000-4000-8000-000000000202", "Jonas Becker"),
+  elifYilmaz: student("00000000-0000-4000-8000-000000000203", "Elif Yılmaz"),
+  timHoffmann: student("00000000-0000-4000-8000-000000000204", "Tim Hoffmann"),
+  miaWagner: student("00000000-0000-4000-8000-000000000205", "Mia Wagner"),
+  noahKlein: student("00000000-0000-4000-8000-000000000206", "Noah Klein"),
+  noraKlein: student("00000000-0000-4000-8000-000000000207", "Nora Klein"),
   miaSchneider: student(
-    "00000000-0000-4000-8000-000000000205",
+    "00000000-0000-4000-8000-000000000208",
     "Mia Schneider",
   ),
-  elifYilmaz: student("00000000-0000-4000-8000-000000000206", "Elif Yılmaz"),
 } as const;
+
+/** `GET /crm/parties?role=student`: ordered by last name, as the API orders them. */
+export const studentList: readonly Party[] = [
+  students.jonasBecker,
+  students.leaBecker,
+  students.timHoffmann,
+  students.noahKlein,
+  students.noraKlein,
+  students.miaSchneider,
+  students.miaWagner,
+  students.elifYilmaz,
+];
+
+/** The `student_id` and `student_name` of a lesson of `party`. */
+const of = (party: Party) => ({
+  student_id: party.id,
+  student_name: party.display_name,
+});
+
+/** A lesson as the import made it from its appointment: planned, nobody confirmed it, no payer stored yet. */
+function importedLesson(
+  lesson: Pick<
+    Lesson,
+    | "id"
+    | "student_id"
+    | "student_name"
+    | "subject"
+    | "starts_at"
+    | "minutes"
+    | "ends_at"
+  > &
+    Partial<Pick<Lesson, "status" | "calendar_state">>,
+): Lesson {
+  return {
+    status: "planned",
+    calendar_state: "in_calendar",
+    billable: false,
+    cancellation: null,
+    payer_id: null,
+    confirmed_at: null,
+    planned_starts_at: lesson.starts_at,
+    planned_minutes: lesson.minutes,
+    rate_cents_per_hour: null,
+    note: null,
+    created_at: "2026-11-30T05:00:00+00:00",
+    updated_at: "2026-11-30T05:00:00+00:00",
+    ...lesson,
+  };
+}
+
+/**
+ * The lesson the stub refuses every write to with `lesson_charged`, as the API does for a lesson an invoice
+ * charged meanwhile: the screen's API error.
+ */
+export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
+
+/**
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?ended=true&confirmed=false`), in the week before the
+ * fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import made
+ * `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused one.
+ * Each stub login gets its own copy, so a write in one session leaves the next login's list whole.
+ */
+export const notConfirmedLessons: readonly Lesson[] = [
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000301",
+    ...of(students.leaBecker),
+    subject: "Physik",
+    starts_at: "2026-12-07T15:00:00+00:00",
+    minutes: 90,
+    ends_at: "2026-12-07T16:30:00+00:00",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000302",
+    ...of(students.jonasBecker),
+    subject: "Mathe",
+    starts_at: "2026-12-08T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-08T14:00:00+00:00",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000303",
+    ...of(students.elifYilmaz),
+    subject: "Python",
+    starts_at: "2026-12-04T09:00:00+00:00",
+    minutes: 45,
+    ends_at: "2026-12-04T09:45:00+00:00",
+    status: "cancelled",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000304",
+    ...of(students.timHoffmann),
+    subject: "Physik",
+    starts_at: "2026-12-03T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-03T14:00:00+00:00",
+    calendar_state: "vanished",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000305",
+    ...of(students.miaWagner),
+    subject: "Deutsch",
+    starts_at: "2026-12-07T16:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-07T17:00:00+00:00",
+    calendar_state: "changed",
+  }),
+  importedLesson({
+    id: refusedLessonId,
+    ...of(students.noahKlein),
+    subject: "Englisch",
+    starts_at: "2026-12-01T14:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-01T15:00:00+00:00",
+  }),
+];
 
 /** `GET /crm/subjects`, ordered by title. */
 export const subjects: readonly Subject[] = [
-  { id: 1, title: "Mathe" },
-  { id: 2, title: "Physik" },
-  { id: 3, title: "Python" },
+  { id: 1, title: "Deutsch" },
+  { id: 2, title: "Englisch" },
+  { id: 3, title: "Mathe" },
+  { id: 4, title: "Physik" },
+  { id: 5, title: "Python" },
 ];
 
 /** Calendar names the import already maps to a student (`GET /billing/calendar/aliases`). */
@@ -148,38 +265,36 @@ export const calendarAliases: readonly { name: string; studentId: string }[] = [
   { name: "Nora", studentId: students.noraKlein.id },
 ];
 
-/** A lesson the maintainer already ticked as held: it is not in "Noch nicht bestätigt". */
-const heldLesson = (
+/** A lesson of the calendar region the maintainer already ticked as held: not in "Noch nicht bestätigt". */
+function heldLesson(
   id: string,
   party: Party,
   subject: string,
   starts_at: string,
   minutes: number,
   calendar_state: Lesson["calendar_state"],
-): Lesson => ({
-  id,
-  student_id: party.id,
-  student_name: party.display_name,
-  subject,
-  starts_at,
-  minutes,
-  ends_at: new Date(Date.parse(starts_at) + minutes * 60_000).toISOString(),
-  status: "held",
-  billable: true,
-  cancellation: null,
-  payer_id: null,
-  confirmed_at: "2026-12-07T20:00:00+00:00",
-  calendar_state,
-  planned_starts_at: calendar_state === "none" ? null : starts_at,
-  planned_minutes: calendar_state === "none" ? null : minutes,
-  rate_cents_per_hour: null,
-  note: null,
-  created_at: starts_at,
-  updated_at: "2026-12-07T20:00:00+00:00",
-});
+): Lesson {
+  return {
+    ...importedLesson({
+      id,
+      ...of(party),
+      subject,
+      starts_at,
+      minutes,
+      ends_at: new Date(Date.parse(starts_at) + minutes * 60_000).toISOString(),
+      status: "held",
+      calendar_state,
+    }),
+    billable: true,
+    confirmed_at: "2026-12-07T20:00:00+00:00",
+    ...(calendar_state === "none"
+      ? { planned_starts_at: null, planned_minutes: null }
+      : {}),
+  };
+}
 
-/** The stored lessons (`GET /billing/lessons`), by start; times in UTC, Berlin is UTC+1 in December. */
-export const lessons: readonly Lesson[] = [
+/** The lessons of the calendar region's occurrences, ids 04xx (L1's are 03xx); times in UTC. */
+export const calendarLessons: readonly Lesson[] = [
   heldLesson(
     "00000000-0000-4000-8000-000000000401",
     students.timHoffmann,
@@ -231,42 +346,42 @@ const occurrence = (
 
 /**
  * The calendar's occurrences the import could not turn into a lesson, or whose lesson's appointment changed
- * (`GET /billing/calendar/events`), by start.
+ * (`GET /billing/calendar/events`), by start; ids 05xx.
  */
 export const calendarEvents = {
   /** Tentative in the calendar after it had its lesson: flagged `changed`, the lesson stays. */
   tentative: occurrence({
-    id: "00000000-0000-4000-8000-000000000301",
+    id: "00000000-0000-4000-8000-000000000501",
     starts_at: "2026-12-01T13:00:00Z",
     ends_at: "2026-12-01T14:00:00Z",
     title_subject: "Physik",
     reason: "tentative",
     changed: true,
-    lesson_id: lessons[0]!.id,
+    lesson_id: calendarLessons[0]!.id,
   }),
   /** Gone from the calendar while its lesson stays. */
   vanished: occurrence({
-    id: "00000000-0000-4000-8000-000000000302",
+    id: "00000000-0000-4000-8000-000000000502",
     starts_at: "2026-12-02T09:00:00Z",
     ends_at: "2026-12-02T09:45:00Z",
     title_subject: "Python",
     changed: true,
     vanished: true,
-    lesson_id: lessons[1]!.id,
+    lesson_id: calendarLessons[1]!.id,
     last_seen_at: "2026-12-05T14:04:00+00:00",
   }),
   /** Moved in the calendar after its lesson was ticked. */
   changed: occurrence({
-    id: "00000000-0000-4000-8000-000000000303",
+    id: "00000000-0000-4000-8000-000000000503",
     starts_at: "2026-12-03T17:30:00Z",
     ends_at: "2026-12-03T18:30:00Z",
     title_subject: "Mathe",
     changed: true,
-    lesson_id: lessons[2]!.id,
+    lesson_id: calendarLessons[2]!.id,
   }),
   /** A family name two students share. */
   ambiguous: occurrence({
-    id: "00000000-0000-4000-8000-000000000304",
+    id: "00000000-0000-4000-8000-000000000504",
     starts_at: "2026-12-04T14:00:00Z",
     ends_at: "2026-12-04T15:30:00Z",
     title_subject: "Physik",
@@ -275,7 +390,7 @@ export const calendarEvents = {
   }),
   /** A name no student and no alias carries. */
   unmatched: occurrence({
-    id: "00000000-0000-4000-8000-000000000305",
+    id: "00000000-0000-4000-8000-000000000505",
     starts_at: "2026-12-07T15:00:00Z",
     ends_at: "2026-12-07T16:00:00Z",
     title_subject: "Mathe",

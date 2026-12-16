@@ -1,0 +1,54 @@
+import { expect, test } from "vitest";
+
+import { createKnotumApiClient } from "@knotum/api-client";
+import { notConfirmedLessons } from "@knotum/api-client/stub/fixtures";
+
+import { readNotConfirmed } from "./not-confirmed";
+
+/** The URLs the API was asked for. */
+const asked: URL[] = [];
+
+const read = (body: unknown) =>
+  readNotConfirmed(
+    createKnotumApiClient({
+      baseUrl: "http://api.test",
+      fetch: async (request) => {
+        asked.push(new URL(request.url));
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    }),
+  );
+
+test("the region asks for ended lessons nobody confirmed, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
+  const [, , cancelled, vanished] = notConfirmedLessons;
+  const list = await read({
+    items: [cancelled, vanished],
+    total: 7,
+    limit: 100,
+    offset: 0,
+  });
+
+  expect(asked.map(({ pathname, search }) => pathname + search)).toEqual([
+    "/api/v1/billing/lessons?ended=true&confirmed=false&limit=100",
+  ]);
+  expect(list.total).toBe(7);
+  expect(list.lessons).toEqual([
+    {
+      id: cancelled!.id,
+      day: "Fr., 04.12.",
+      time: "10:00–10:45",
+      studentName: "Elif Yılmaz",
+      subject: "Python",
+      minutes: 45,
+      marks: ["cancelled"],
+    },
+    expect.objectContaining({ day: "Do., 03.12.", marks: ["vanished"] }),
+  ]);
+});
+
+test("an answer off the contract is the region's error, never an empty list", async () => {
+  await expect(read({ items: [{ id: "x" }], total: 1 })).rejects.toThrow();
+});

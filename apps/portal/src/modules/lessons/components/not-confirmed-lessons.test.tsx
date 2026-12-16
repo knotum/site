@@ -1,0 +1,98 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import type { NotConfirmedLesson } from "../model/not-confirmed";
+
+const { sent, pending } = vi.hoisted(() => ({
+  /** The forms the row's action received. */
+  sent: [] as Record<string, FormDataEntryValue>[],
+  /** Set to hold the action's answer open, as a slow API would. */
+  pending: { current: undefined as Promise<void> | undefined },
+}));
+
+vi.mock("../server/actions", () => ({
+  confirmLesson: async (_previous: unknown, form: FormData) => {
+    sent.push(Object.fromEntries(form));
+    await pending.current;
+    return {};
+  },
+}));
+
+import { NotConfirmedLessons } from "./not-confirmed-lessons";
+
+beforeAll(() => {
+  // Radix sizes the hidden inputs it adds inside a form; jsdom has no observer.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  sent.length = 0;
+  pending.current = undefined;
+});
+
+const lesson: NotConfirmedLesson = {
+  id: "00000000-0000-4000-8000-000000000301",
+  day: "Mo., 07.12.",
+  time: "16:00–17:30",
+  studentName: "Lea Becker",
+  subject: "Physik",
+  minutes: 90,
+  marks: [],
+};
+const list = (minutes = lesson.minutes) => (
+  <NotConfirmedLessons total={1} lessons={[{ ...lesson, minutes }]} />
+);
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const checkedChip = () => screen.getByRole("radio", { checked: true });
+
+// One row per button: the outcome it sends, with the minutes the checked chip shows.
+test.each([
+  ['"Gehalten"', undefined, "Gehalten", "held", "90"],
+  ['"Gehalten" after the chip 45', "45", "Gehalten", "held", "45"],
+  ['"Absage < 24 h"', undefined, "Absage < 24 h", "late_cancellation", "90"],
+  ['"Ausgefallen"', undefined, "Ausgefallen", "not_held", "90"],
+])(
+  "a row's %s sends its own outcome and the minutes on screen",
+  async (_name, chip, button, outcome, minutes) => {
+    render(list());
+    if (chip) fireEvent.click(screen.getByRole("radio", { name: chip }));
+    expect(checkedChip().textContent).toContain(minutes);
+    press(button);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ lessonId: lesson.id, outcome, minutes });
+  },
+);
+
+test("after a re-read with other minutes, the chips and “Gehalten” follow the API's minutes", async () => {
+  const { rerender } = render(list(90));
+  fireEvent.click(screen.getByRole("radio", { name: "45" }));
+  rerender(list(60));
+  expect(checkedChip().textContent).toBe("60 Min.");
+  press("Gehalten");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ outcome: "held", minutes: "60" });
+});
+
+test("while a write runs, a second click sends nothing", async () => {
+  let answer = () => {};
+  pending.current = new Promise((resolve) => (answer = resolve));
+  render(list());
+  press("Gehalten");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  press("Ausgefallen");
+  await act(async () => answer());
+  expect(sent).toHaveLength(1);
+});

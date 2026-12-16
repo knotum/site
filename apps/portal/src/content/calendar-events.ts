@@ -55,6 +55,4 @@ export const calendarEvents = {
     /** Any code without a message of its own. */
     generic: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   },
-  failed: "Die Kalendertermine konnten nicht geladen werden.",
-  retry: "Erneut laden",
 } as const;

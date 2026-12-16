@@ -466,6 +466,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/billable-lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billable Lessons
+         * @description List the open lessons by start - billable, ended and not charged yet - each once, with its route: `invoice`,
+         *     or `manual` for a payer billed by hand. A lesson leaves the list when it is charged.
+         */
+        get: operations["billing_list_billable_lessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/calendar/aliases": {
         parameters: {
             query?: never;
@@ -655,7 +676,8 @@ export interface paths {
          * @description Change a lesson: tick it (`status: held`), switch `billable`, or correct its data.
          *
          *     Only the fields that are sent change; an empty body changes nothing. A `status` other than `planned`, or a
-         *     `billable`, confirms the lesson even when unchanged; `planned` takes the confirmation back.
+         *     `billable`, confirms the lesson even when unchanged; `planned` takes the confirmation back. A lesson charged on an
+         *     invoice cannot be changed until its invoice is discarded or cancelled.
          */
         patch: operations["billing_update_lesson"];
         trace?: never;
@@ -673,7 +695,14 @@ export interface paths {
          * @description Record a cancellation: who cancelled, when, through which channel and the reason given, with the status and
          *     `billable`, in one write. It confirms the lesson. `billable` is what is sent - a late cancellation or a no-show is
          *     never billable by itself. Recording the same cancellation again changes nothing; setting the status through
-         *     `PATCH` takes it back.
+         *     `PATCH` takes it back. A lesson charged on an invoice cannot be changed until its invoice is discarded or
+         *     cancelled.
+         *
+         *     A `cancelled` lesson whose appointment is in the lesson calendar gets the category `Abgesagt` there, shortly
+         *     after and keeping its other categories; no other cancellation writes to the calendar. Taking the cancellation
+         *     back leaves the category, which is removed in Outlook. Until then the calendar import flags a lesson set to
+         *     `held`, or set to `planned` with a note, its own rate or another start or length than its appointment; one set
+         *     back to `planned` as the import made it is not flagged.
          */
         put: operations["billing_record_cancellation"];
         post?: never;
@@ -717,7 +746,8 @@ export interface paths {
          * Resolve Lesson Payer
          * @description Resolve the payer of a billable lesson afresh and store it, replacing the payer it got when it became billable.
          *
-         *     A lesson that is not billable has no payer and stays as it is.
+         *     A lesson that is not billable has no payer and stays as it is. A lesson charged on an invoice keeps the payer it
+         *     was billed to.
          */
         post: operations["billing_resolve_lesson_payer"];
         delete?: never;
@@ -1591,6 +1621,121 @@ export interface components {
             /** Name */
             name?: string | null;
             status?: components["schemas"]["ApplicationClientStatus"] | null;
+        };
+        /**
+         * BillableLessonResponse
+         * @description An open lesson - billable, ended and not charged - with the way it is billed.
+         */
+        BillableLessonResponse: {
+            /**
+             * Billable
+             * @description Whether the lesson is billed: set by the tick, switched off on a `held` lesson as goodwill or on for a
+             *     `cancelled` one; never on a `planned` or `not_held` lesson.
+             */
+            billable: boolean;
+            /**
+             * @description `none` for a lesson added by hand; else its appointment: `in_calendar`, `changed` (the maintainer has to look)
+             *     or `vanished` (gone from the calendar while the lesson stays).
+             */
+            calendar_state: components["schemas"]["CalendarState"];
+            /**
+             * @description The recorded cancellation (`PUT /lessons/{lesson_id}/cancellation`); `null` when none is recorded. A status set
+             *     through `PATCH` clears it.
+             */
+            cancellation: components["schemas"]["LessonCancellation"] | null;
+            /**
+             * Confirmed At
+             * @description When a person first decided the lesson's outcome; `null` while nobody did, or after the lesson returned to
+             *     `planned`. An ended lesson without it is "not confirmed yet".
+             */
+            confirmed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the lesson was recorded.
+             */
+            created_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             * @description When the lesson ends: `starts_at` plus `minutes`, in UTC.
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the lesson.
+             */
+            id: string;
+            /**
+             * Minutes
+             * @description The billed duration, a multiple of 15.
+             */
+            minutes: number;
+            /**
+             * Note
+             * @description Free-text note.
+             */
+            note: string | null;
+            /**
+             * Payer Id
+             * @description ID of the payer stored when the lesson became billable; `null` on a lesson that is not billable - every
+             *     `planned` one included - and on a billable one whose student had several payers.
+             */
+            payer_id: string | null;
+            /**
+             * Planned Minutes
+             * @description The appointment's length in whole minutes as the import last saw it; `null` for a lesson added by hand.
+             */
+            planned_minutes: number | null;
+            /**
+             * Planned Starts At
+             * @description The appointment's start as the import last saw it, in UTC; `null` for a lesson added by hand.
+             */
+            planned_starts_at: string | null;
+            /**
+             * Rate Cents Per Hour
+             * @description The lesson's own rate in cents per hour, or `null` for the student's rate or the default.
+             */
+            rate_cents_per_hour: number | null;
+            /**
+             * @description `invoice`: on an invoice the knotum API creates in sevDesk; `manual`: its stored payer is billed by hand, so it
+             *     never reaches a draft.
+             */
+            route: components["schemas"]["LessonRoute"];
+            /**
+             * Starts At
+             * Format: date-time
+             * @description When the lesson starts, in UTC. Lessons are billed by its day in `Europe/Berlin`.
+             */
+            starts_at: string;
+            /**
+             * @description `planned` until the maintainer confirms it: `held` (the tick), `cancelled` (late or not attended) or
+             *     `not_held` (costs nothing).
+             */
+            status: components["schemas"]["LessonStatus"];
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the student's party.
+             */
+            student_id: string;
+            /**
+             * Student Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            student_name: string;
+            /**
+             * Subject
+             * @description The subject as a label (`Mathe`), as the calendar title names it.
+             */
+            subject: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description When the lesson last changed.
+             */
+            updated_at: string;
         };
         /** Body_auth_create_token */
         Body_auth_create_token: {
@@ -2573,6 +2718,12 @@ export interface components {
             updated_at: string;
         };
         /**
+         * LessonRoute
+         * @description How an open lesson is billed.
+         * @enum {string}
+         */
+        LessonRoute: "invoice" | "manual";
+        /**
          * LessonStatus
          * @enum {string}
          */
@@ -2816,6 +2967,29 @@ export interface components {
              * @description The items of this page, in the order of the list.
              */
             items: components["schemas"]["ApplicationClientResponse"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
+        /** Page[BillableLessonResponse] */
+        Page_BillableLessonResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["BillableLessonResponse"][];
             /**
              * Limit
              * @description The page size that was applied.
@@ -5695,6 +5869,74 @@ export interface operations {
             };
         };
     };
+    billing_list_billable_lessons: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BillableLessonResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_list_calendar_aliases: {
         parameters: {
             query?: {
@@ -6456,7 +6698,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The student already has a lesson at this start */
+            /** @description The student already has a lesson at this start / The lesson is charged on an invoice */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6521,6 +6763,15 @@ export interface operations {
             };
             /** @description Lesson not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lesson is charged on an invoice */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6675,6 +6926,15 @@ export interface operations {
             };
             /** @description Lesson not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lesson is charged on an invoice */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

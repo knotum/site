@@ -1,17 +1,9 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type { StubAccount } from "@knotum/api-client/stub/fixtures";
 
-/** The stub API of @knotum/api-client (AD-20): the portal under test never talks to a real one. */
-export const stubPort = 3102;
-
-/** Restores the stub's fixtures: a test that writes starts from them, also when the suite repeats. */
-export async function resetStub(request: APIRequestContext) {
-  const response = await request.post(
-    `http://127.0.0.1:${stubPort}/__stub/reset`,
-  );
-  expect(response.status()).toBe(204);
-}
+/** The port of the stub API Playwright starts beside the portal (`playwright.config.ts`). */
+export const STUB_PORT = 3102;
 
 /**
  * Collect console errors, uncaught exceptions and CSP violations of a page. A violation is read from the

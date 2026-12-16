@@ -1,6 +1,6 @@
 import type { components } from "@knotum/api-client";
 import { calendarEvents as copy } from "@/content/calendar-events";
-import { formatBerlinDay, formatBerlinTime } from "@/lib/format";
+import { formatBerlinDay, formatBerlinTimeRange } from "@/lib/format";
 
 export type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 export type NoLessonReason = components["schemas"]["NoLessonReason"];
@@ -80,12 +80,10 @@ export function eventRow(
   event: CalendarEvent,
   studentName: string | undefined,
 ): EventRow {
-  const start = formatBerlinTime(event.starts_at) ?? "";
-  const end = formatBerlinTime(event.ends_at) ?? "";
   return {
     id: event.id,
     day: formatBerlinDay(event.starts_at) ?? "",
-    time: `${start}–${end}`,
+    time: formatBerlinTimeRange(event.starts_at, event.ends_at) ?? "",
     name: event.title_name ?? studentName ?? null,
     subject: event.title_subject,
     marks: eventMarks(event),
