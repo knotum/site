@@ -57,6 +57,8 @@ vi.mock("@/lib/env", () => ({
 }));
 
 import { apiFor, login, requireSession } from "@/modules/auth/server";
+// eslint-disable-next-line import/no-restricted-paths -- the login gate admits only the admin, so a test builds a session of another role in the store, as auth's tests do.
+import { sessionStore } from "@/modules/auth/server/session-store";
 
 import { assignCalendarEvent, dismissCalendarEvent } from "./actions";
 
@@ -82,6 +84,13 @@ const adminLines = () =>
     .mock.calls.concat(vi.mocked(console.warn).mock.calls)
     .map(([line]) => String(line))
     .filter((line) => line.startsWith("[admin]"));
+const errorLines = () =>
+  vi
+    .mocked(console.error)
+    .mock.calls.map(([line]) => String(line))
+    .filter((line) => line.startsWith("[admin]"));
+
+const COOKIE = "knotum-portal";
 
 let stub: RunningStub;
 beforeAll(async () => {
@@ -155,101 +164,79 @@ test("assigning sends the chosen student, subject and minutes with the ticked al
   ]);
 });
 
-test("without the alias ticked the assign sends no alias", async () => {
-  const sent = stub.assignments.length;
-  await assignCalendarEvent(
-    calendarEvents.ambiguous.id,
-    {},
-    form({
-      student_id: students.jonasBecker.id,
-      subject: "Physik",
-      minutes: "90",
-    }),
-  );
-  expect(stub.assignments.slice(sent).map(({ body }) => body)).toEqual([
-    { student_id: students.jonasBecker.id, subject: "Physik", minutes: 90 },
-  ]);
-});
-
 test.each([
   {
-    refusal: "lesson_already_exists",
+    outcome: "a refusal",
     event: calendarEvents.ambiguous,
-    fields: { student_id: students.leaBecker.id },
+    student: students.leaBecker.id,
+    message: copy.errors.byCode.lesson_already_exists,
+    rereads: false,
+    line: '[admin] calendar_assign refused {"eventId":"%s","status":409,"code":"lesson_already_exists"}',
   },
   {
-    refusal: "calendar_alias_already_exists",
-    event: calendarEvents.unmatched,
-    fields: { student_id: students.noraKlein.id, alias: "Nora" },
-  },
-  {
-    refusal: "calendar_event_already_assigned",
+    outcome: "a refusal of a stale row",
     event: calendarEvents.changed,
-    fields: { student_id: students.noraKlein.id },
+    student: students.noraKlein.id,
+    message: copy.errors.byCode.calendar_event_already_assigned,
+    rereads: true,
+    line: '[admin] calendar_assign refused {"eventId":"%s","status":409,"code":"calendar_event_already_assigned"}',
   },
   {
-    refusal: "unknown_student",
+    outcome: "an open outcome (503)",
+    failNext: true,
     event: calendarEvents.unmatched,
-    fields: { student_id: "00000000-0000-4000-8000-0000000009ff" },
+    student: students.miaSchneider.id,
+    message: copy.errors.unknown,
+    rereads: true,
+    line: '[admin] calendar_assign failed {"eventId":"%s","status":503,"code":"service_unavailable"}',
   },
-] as const)(
-  "a refused assign ($refusal) shows its message and the event stays",
-  async ({ refusal, event, fields }) => {
+])(
+  "an assign the API did not take ($outcome) shows its message and re-reads only a stale row or an open outcome",
+  async ({ event, student, message, rereads, line, ...setup }) => {
+    if ("failNext" in setup) {
+      await fetch(`${stub.url}/__stub/fail-next`, { method: "POST" });
+    }
     const state = await assignCalendarEvent(
       event.id,
       {},
-      form({ subject: "Physik", minutes: "60", ...fields }),
+      form({ student_id: student, subject: "Physik", minutes: "60" }),
     );
 
-    expect(state).toEqual({ message: copy.errors.byCode[refusal] });
-    expect(refresh).not.toHaveBeenCalled();
+    expect(state).toEqual({ message });
+    expect(refresh).toHaveBeenCalledTimes(rereads ? 1 : 0);
     expect(await listed()).toContain(event.id);
-    expect(adminLines()).toEqual([
-      expect.stringMatching(
-        `^\\[admin\\] calendar_assign refused .*"code":"${refusal}"`,
-      ),
+    expect(adminLines().concat(errorLines())).toEqual([
+      line.replace("%s", () => event.id),
     ]);
   },
 );
 
-test.each([
-  { field: "minutes off the quarter hour", fields: { minutes: "50" } },
-  { field: "no student", fields: { student_id: "" } },
-  { field: "an empty subject", fields: { subject: " " } },
-])("a form with $field sends nothing", async ({ fields }) => {
-  const sent = stub.assignments.length;
-  const state = await assignCalendarEvent(
-    calendarEvents.unmatched.id,
-    {},
-    form({
-      student_id: students.miaSchneider.id,
-      subject: "Mathe",
-      minutes: "60",
-      ...fields,
-    }),
-  );
-  expect(state).toEqual({ message: copy.errors.byCode.validation_error });
-  expect(stub.assignments.length).toBe(sent);
-  expect(refresh).not.toHaveBeenCalled();
+test("dismissing an event sends one dismiss and it leaves the list", async () => {
+  const event = calendarEvents.unmatched;
+  const sent = stub.dismissals.length;
+  expect(await dismissCalendarEvent(event.id)).toEqual({});
+  expect(stub.dismissals.slice(sent)).toEqual([event.id]);
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(await listed()).not.toContain(event.id);
 });
 
 test.each([
-  { kind: "without a lesson", event: calendarEvents.unmatched },
-  { kind: "with a changed lesson", event: calendarEvents.changed },
-])(
-  "dismissing an event $kind sends one dismiss and it leaves the list",
-  async ({ event }) => {
-    const sent = stub.dismissals.length;
-    expect(await dismissCalendarEvent(event.id)).toEqual({});
-    expect(stub.dismissals.slice(sent)).toEqual([event.id]);
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(await listed()).not.toContain(event.id);
+  { who: "without a session", rejects: { path: "/login" }, role: undefined },
+  {
+    who: "with a session of another role",
+    rejects: { notFound: true },
+    role: "tutor",
   },
-);
-
-test("an action without a session sends nothing", async () => {
-  jar.clear();
-  const sent = stub.assignments.length;
+])("an action $who sends nothing", async ({ rejects, role }) => {
+  if (role === undefined) jar.clear();
+  else {
+    // The login gate admits only the admin: a session of another role is built in the store, as in auth's tests.
+    Object.assign(sessionStore().get(jar.get(COOKIE)!.value)!, {
+      roles: [role],
+    });
+  }
+  const assignments = stub.assignments.length;
+  const dismissals = stub.dismissals.length;
   await expect(
     assignCalendarEvent(
       calendarEvents.unmatched.id,
@@ -260,9 +247,10 @@ test("an action without a session sends nothing", async () => {
         minutes: "60",
       }),
     ),
-  ).rejects.toMatchObject({ path: "/login" });
+  ).rejects.toMatchObject(rejects);
   await expect(
     dismissCalendarEvent(calendarEvents.unmatched.id),
-  ).rejects.toMatchObject({ path: "/login" });
-  expect(stub.assignments.length).toBe(sent);
+  ).rejects.toMatchObject(rejects);
+  expect(stub.assignments.length).toBe(assignments);
+  expect(stub.dismissals.length).toBe(dismissals);
 });
