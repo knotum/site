@@ -462,16 +462,16 @@ logged.
   (`requireSession`, `apiFor(session)`), `server/actions.ts` (`login`, `logout`), `server/throttle.ts` (with
   `forgive()` added to `createRateLimiter` in `@knotum/server`), `server/log.ts`; the redirect in `proxy.ts`;
   `app/login/page.tsx`; `AGENTS.md` gains one sentence under "Data protection and secrets": the portal's real API
-  secret never goes into a checkout's env file (Q7). May land as S5a (store, login, logout) and S5b (refresh,
+  secret never goes into a checkout's env file (Q7). Lands as S5a (store, login, logout) and S5b (refresh,
   lifetime, throttle).
 - _Check:_ `/login` against the stub: wrong password, locked account, not configured, an account without the admin
   role, success, logout, the session gone after a restart.
 - _Tests:_ session, tokens, login gate, throttle, logs.
 - _Acceptance criteria:_
-  - [ ] Every answer of the token and `/auth/me` contract maps to one outcome (logic, table).
-  - [ ] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
+  - [x] Every answer of the token and `/auth/me` contract maps to one outcome (logic, table).
+  - [x] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
         or static asset (page layer, stub).
-  - [ ] The stub sees the revoke from the client that logged in.
+  - [x] The stub sees the revoke from the client that logged in.
   - [ ] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
         `forgive()` condition each fails a test.
 

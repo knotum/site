@@ -19,7 +19,12 @@ import type { AddressInfo } from "node:net";
 import { parseArgs } from "node:util";
 
 import type { components, paths } from "../src/schema.ts";
-import { stubAccounts, stubClient, stubLifetimes } from "./fixtures.ts";
+import {
+  serviceOnlyClient,
+  stubAccounts,
+  stubClient,
+  stubLifetimes,
+} from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
@@ -64,8 +69,34 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
     .end(JSON.stringify(body));
 }
 
-const fail = (res: ServerResponse, status: number, code: string) =>
-  send(res, status, { code, detail: `stub: ${code}` } satisfies ErrorBody);
+/** The token endpoint's error bodies, word for word as the API sends them (its `auth/errors.py`). */
+const TOKEN_ERROR_DETAILS: Record<string, string> = {
+  unauthorized_client: "Client may not use this grant",
+  invalid_scope: "Invalid requested scope",
+  invalid_grant: "Invalid credentials or refresh token",
+  unsupported_grant_type: "Unsupported grant_type",
+  invalid_client: "Invalid client credentials",
+  invalid_request: "A required parameter is missing",
+};
+
+function fail(res: ServerResponse, status: number, code: string): void {
+  const body: ErrorBody = {
+    code,
+    detail: TOKEN_ERROR_DETAILS[code] ?? `stub: ${code}`,
+  };
+  // The API asks for the client's credentials again, as RFC 6750 does for a bearer realm.
+  if (code === "invalid_client") res.setHeader("WWW-Authenticate", "Bearer");
+  send(res, status, body);
+}
+
+/** The stub's application clients and the grants each may use. */
+const CLIENTS = [
+  {
+    ...stubClient,
+    grants: ["client_credentials", "password", "refresh_token"],
+  },
+  { ...serviceOnlyClient, grants: ["client_credentials"] },
+];
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -148,28 +179,41 @@ export function startStub({
 
   async function handleToken(req: IncomingMessage, res: ServerResponse) {
     const form = new URLSearchParams(await readBody(req));
-    const client = tokenClient(req, form);
-    if (
-      !client ||
-      client.id !== stubClient.clientId ||
-      client.secret !== stubClient.clientSecret
-    ) {
-      return fail(res, 401, "invalid_client");
+    const credentials = tokenClient(req, form);
+    const client = CLIENTS.find(
+      (candidate) =>
+        candidate.clientId === credentials?.id &&
+        candidate.clientSecret === credentials.secret,
+    );
+    if (!client) return fail(res, 401, "invalid_client");
+    const grant = form.get("grant_type");
+    if (grant === null) return fail(res, 422, "invalid_request");
+    if (CLIENTS.every((known) => !known.grants.includes(grant))) {
+      return fail(res, 400, "unsupported_grant_type");
     }
-    switch (form.get("grant_type")) {
-      case null:
-        return fail(res, 422, "invalid_request");
+    if (!client.grants.includes(grant)) {
+      return fail(res, 400, "unauthorized_client");
+    }
+    switch (grant) {
       case "client_credentials":
-        return send(res, 200, issue(client.id, null));
+        return send(res, 200, issue(client.clientId, null));
       case "password": {
+        const username = form.get("username");
+        const password = form.get("password");
+        if (!username || !password) return fail(res, 422, "invalid_request");
         const account = stubAccounts.find(
           (candidate) =>
-            candidate.username === form.get("username") &&
-            candidate.password === form.get("password"),
+            candidate.username === username &&
+            candidate.password === password &&
+            !candidate.locked,
         );
-        return account
-          ? send(res, 200, openSession(client.id, account))
-          : fail(res, 400, "invalid_grant");
+        if (!account) return fail(res, 400, "invalid_grant");
+        // A scope the account does not hold is refused after the password, as in the API.
+        const requested = (form.get("scope") ?? "").split(" ").filter(Boolean);
+        if (requested.some((scope) => !account.me.scopes.includes(scope))) {
+          return fail(res, 400, "invalid_scope");
+        }
+        return send(res, 200, openSession(client.clientId, account));
       }
       case "refresh_token": {
         const presented = form.get("refresh_token") ?? "";
@@ -177,7 +221,7 @@ export function startStub({
         if (
           !session ||
           session.current !== presented ||
-          session.clientId !== client.id ||
+          session.clientId !== client.clientId ||
           secondsLeft(session) <= 0
         ) {
           return fail(res, 400, "invalid_grant");
@@ -187,10 +231,8 @@ export function startStub({
         session.replaced = presented;
         session.current = token("stub_rt");
         sessions.set(session.current, session);
-        return send(res, 200, issue(client.id, session.account, session));
+        return send(res, 200, issue(client.clientId, session.account, session));
       }
-      default:
-        return fail(res, 400, "unsupported_grant_type");
     }
   }
 
