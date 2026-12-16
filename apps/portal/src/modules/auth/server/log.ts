@@ -12,7 +12,12 @@ export type AuthOutcome =
   | "signed_in"
   | LoginFailure
   | "not_configured"
+  | "rate_limited"
   | "logged_out"
+  /** 24 hours idle, or the API session's end. */
+  | "session_expired"
+  /** A refresh the API refused or that failed, or a lost role. */
+  | "session_ended"
   | "revoke_failed";
 
 export const logAuth = createLogger<AuthOutcome>("auth", {
@@ -27,6 +32,9 @@ export const logAuth = createLogger<AuthOutcome>("auth", {
   api_error: "error",
   me_failed: "error",
   not_configured: "warn",
+  rate_limited: "warn",
   logged_out: "info",
+  session_expired: "info",
+  session_ended: "warn",
   revoke_failed: "warn",
 });

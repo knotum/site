@@ -31,19 +31,24 @@ export type LoginFailure =
   | "me_failed";
 
 /**
- * What a visitor sees for each failure. A login without the admin role looks like a wrong password; only a
- * client the API refuses, checked before the password, says "not available".
+ * What a visitor sees for each failure, and whether the throttle forgives the attempt. A login without the admin
+ * role looks like a wrong password; only a client the API refuses, checked before the password, says "not
+ * available". An attempt is forgiven only when the password was never checked: the API unreachable or off the
+ * contract, `invalid_client`, `unauthorized_client` (docs/specs/admin-app.md, Session, Throttle).
  */
-export const LOGIN_FAILURES: Record<LoginFailure, LoginMessage> = {
-  invalid_grant: "invalidCredentials",
-  invalid_scope: "invalidCredentials",
-  invalid_request: "invalidCredentials",
-  not_admin: "invalidCredentials",
-  invalid_client: "unavailable",
-  unauthorized_client: "unavailable",
-  unavailable: "failed",
-  api_error: "failed",
-  me_failed: "failed",
+export const LOGIN_FAILURES: Record<
+  LoginFailure,
+  { message: LoginMessage; forgive: boolean }
+> = {
+  invalid_grant: { message: "invalidCredentials", forgive: false },
+  invalid_scope: { message: "invalidCredentials", forgive: false },
+  invalid_request: { message: "invalidCredentials", forgive: false },
+  not_admin: { message: "invalidCredentials", forgive: false },
+  invalid_client: { message: "unavailable", forgive: true },
+  unauthorized_client: { message: "unavailable", forgive: true },
+  unavailable: { message: "failed", forgive: true },
+  api_error: { message: "failed", forgive: false },
+  me_failed: { message: "failed", forgive: false },
 };
 
 /** The tokens and the person of a login that passed the gate; the tokens never leave `modules/auth/server`. */
