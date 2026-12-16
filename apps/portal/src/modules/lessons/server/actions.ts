@@ -15,7 +15,8 @@ const ConfirmInput = z.union([
   z.object({
     lessonId: z.guid(),
     outcome: z.literal("held"),
-    minutes: z.int().check(z.positive()),
+    // The contract's minutes: a multiple of 15, above 0, at most a day.
+    minutes: z.int().check(z.positive(), z.multipleOf(15), z.lte(1440)),
   }),
   z.object({
     lessonId: z.guid(),
@@ -45,7 +46,9 @@ function write(api: ReturnType<typeof apiFor>, input: ConfirmInput) {
 /** The row's message for a write that did not confirm: by the API's code, never its `detail`. */
 function messageFor(outcome: Exclude<WriteOutcome, { result: "confirmed" }>) {
   if (outcome.result === "uncertain") return notConfirmed.uncertain;
-  return notConfirmed.errors[outcome.code] ?? notConfirmed.failed;
+  return Object.hasOwn(notConfirmed.errors, outcome.code)
+    ? notConfirmed.errors[outcome.code]!
+    : notConfirmed.failed;
 }
 
 /**
