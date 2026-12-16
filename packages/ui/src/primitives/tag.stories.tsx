@@ -7,7 +7,20 @@ const meta = {
   component: Tag,
   args: { children: "Sehr gefragt", tone: "accent" },
   argTypes: {
-    tone: { control: "select", options: ["accent", "inverse", "outline"] },
+    tone: {
+      control: "select",
+      options: [
+        "accent",
+        "inverse",
+        "outline",
+        "positive",
+        "caution",
+        "critical",
+        "info",
+        "neutral",
+      ],
+    },
+    struck: { control: "boolean" },
   },
 } satisfies Meta<typeof Tag>;
 
@@ -23,6 +36,23 @@ export const Variants: Story = {
       <Tag tone="accent">accent: Sehr gefragt</Tag>
       <Tag tone="inverse">inverse: Neu</Tag>
       <Tag tone="outline">outline: Oberstufe</Tag>
+    </div>
+  ),
+};
+
+/** The status tones, each on the page surface; `struck` goes with `neutral`. */
+export const StatusTones: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-3">
+      <Tag tone="positive">positive: Bezahlt</Tag>
+      <Tag tone="caution">caution: Teilbezahlt</Tag>
+      <Tag tone="critical">critical: Überfällig</Tag>
+      <Tag tone="info">info: Vorkasse</Tag>
+      <Tag tone="neutral">neutral: Entwurf</Tag>
+      <Tag tone="outline">outline: Offen</Tag>
+      <Tag tone="neutral" struck>
+        neutral, struck: Storniert
+      </Tag>
     </div>
   ),
 };

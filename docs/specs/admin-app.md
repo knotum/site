@@ -499,7 +499,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook, the tag story with every tone.
 - _Tests:_ none (token values and variants are configuration).
 - _Acceptance criteria:_
-  - [ ] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
+  - [x] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
 
 **U2 - Checkbox and segmented chips.** _(after U1)_
 
@@ -508,7 +508,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook: both stories, keyboard and pointer.
 - _Tests:_ none new (the checkbox is native; the existing choice widget tests cover the segmented variant).
 - _Acceptance criteria:_
-  - [ ] Existing `ChoiceChips` stories and widget tests pass unchanged.
+  - [x] Existing `ChoiceChips` stories and widget tests pass unchanged.
 
 **U3 - App shell, side navigation and tabs.** _(after U2)_
 
@@ -518,7 +518,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook at 1440 px, 1180 px and 800 px.
 - _Tests:_ component: the current side item and the current tab carry `aria-current="page"`.
 - _Acceptance criteria:_
-  - [ ] The navigation is one landmark with a name; the current page is marked.
+  - [x] The navigation is one landmark with a name; the current page is marked.
 
 **U4 - Table, pager, meter and search.** _(after U3)_
 
