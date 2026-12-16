@@ -23,6 +23,22 @@ async function collectProblems(page: Page) {
   return problems;
 }
 
+/** The spec's production policy (docs/specs/admin-app.md, Session, CSP), written out: the build must send exactly this. */
+const productionPolicy = (nonce: string) =>
+  [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+
 /** The nonce of a Content-Security-Policy, or undefined. */
 const nonceOf = (policy: string | undefined) =>
   policy?.match(/'nonce-([^']+)'/)?.[1];
@@ -48,9 +64,9 @@ test("every portal response is noindex, not frameable and carries the CSP with a
     expect(headers["x-robots-tag"], path).toBe("noindex, nofollow");
     expect(headers["x-frame-options"], path).toBe("DENY");
     const policy = headers["content-security-policy"];
-    expect(policy, path).toContain("frame-ancestors 'none'");
-    expect(policy, path).toContain("script-src 'self' 'nonce-");
-    nonces.add(nonceOf(policy));
+    const nonce = nonceOf(policy);
+    expect(policy, path).toBe(productionPolicy(nonce ?? "missing"));
+    nonces.add(nonce);
   }
   expect(nonces.size, "a new nonce per response").toBe(paths.length);
 });
