@@ -734,7 +734,7 @@ billing:write"` at the API, then a secret with `expires_at` (`POST /auth/clients
   refused.
 - _Tests:_ none.
 - _Acceptance criteria:_
-  - [ ] The PR lists every setting; nothing in it needs a secret in the repository.
+  - [x] The PR lists every setting; nothing in it needs a secret in the repository.
 
 **G2 - Parallel month.** _(after G1, L1, L2, L3, L5, L6, L7, L8, L9, L11's prepaid part, I3, L10, and the API's
 SF2-4, SF4-4, SF4-5 and `calendar-week.md`'s CW-1)_
