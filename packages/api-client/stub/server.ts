@@ -2,7 +2,8 @@
  * The synthetic knotum API for dev and e2e: a plain HTTP server that answers
  * the contract's operations from `fixtures.ts` (AD-20). It never talks to a
  * real API. So far it serves what the login needs (token, `/auth/me`,
- * revoke) and the navigation footer's sync status; a screen slice adds its routes here, typed against `paths`.
+ * revoke), the navigation footer's sync status and the not-confirmed lessons with the writes that confirm them
+ * (L1); a screen slice adds its routes here, typed against `paths`.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -20,6 +21,8 @@ import { parseArgs } from "node:util";
 
 import type { components, paths } from "../src/schema.ts";
 import {
+  notConfirmedLessons,
+  refusedLessonId,
   serviceOnlyClient,
   stubAccounts,
   stubClient,
@@ -36,6 +39,12 @@ type MeBody =
 
 type SyncStatusBody =
   paths["/api/v1/billing/sync-status"]["get"]["responses"][200]["content"]["application/json"];
+type Lesson = components["schemas"]["LessonResponse"];
+type LessonPage =
+  paths["/api/v1/billing/lessons"]["get"]["responses"][200]["content"]["application/json"];
+type LessonUpdate = components["schemas"]["LessonUpdateRequest"];
+type CancellationBody = components["schemas"]["CancellationRequest"];
+type LessonStatus = components["schemas"]["LessonStatus"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
@@ -45,6 +54,8 @@ interface Session {
   current: string;
   replaced?: string;
   endsAt: number;
+  /** The session's own copy of the lessons: a write changes them for this login only. */
+  lessons: Map<string, Lesson>;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -93,6 +104,16 @@ function fail(res: ServerResponse, status: number, code: string): void {
   send(res, status, body);
 }
 
+const LESSON_STATUSES: readonly LessonStatus[] = [
+  "planned",
+  "held",
+  "cancelled",
+  "not_held",
+];
+
+/** `/api/v1/billing/lessons/{id}` and its `/cancellation`. */
+const LESSON_WRITE = /^\/api\/v1\/billing\/lessons\/([^/]+)(\/cancellation)?$/;
+
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
   {
@@ -128,10 +149,10 @@ export function startStub({
   port = 0,
   host = "127.0.0.1",
 }: { port?: number; host?: string } = {}): Promise<RunningStub> {
-  /** access token -> who it speaks for (`null`: the application client itself). */
+  /** access token -> who it speaks for (`null`: the application client itself) and the login it belongs to. */
   const accessTokens = new Map<
     string,
-    { clientId: string; account: StubAccount | null }
+    { clientId: string; account: StubAccount | null; session?: Session }
   >();
   /** refresh token (current or replaced) -> its session */
   const sessions = new Map<string, Session>();
@@ -145,7 +166,7 @@ export function startStub({
     session?: Session,
   ): TokenBody {
     const accessToken = token("stub_at");
-    accessTokens.set(accessToken, { clientId, account });
+    accessTokens.set(accessToken, { clientId, account, session });
     return {
       access_token: accessToken,
       token_type: "bearer",
@@ -164,6 +185,12 @@ export function startStub({
       account,
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
+      lessons: new Map(
+        notConfirmedLessons.map((lesson) => [
+          lesson.id,
+          structuredClone(lesson),
+        ]),
+      ),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -270,6 +297,213 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /**
+   * The login session of a person's bearer token holding `scope`, or undefined after answering 401 or 403.
+   * The billing routes need a person's token: the application client has no lessons.
+   */
+  function personWith(
+    req: IncomingMessage,
+    res: ServerResponse,
+    scope: string,
+  ): Session | undefined {
+    const caller = bearer(req);
+    if (!caller) {
+      fail(res, 401, "unauthorized");
+      return undefined;
+    }
+    if (!caller.session || !caller.account?.me.scopes.includes(scope)) {
+      fail(res, 403, "forbidden");
+      return undefined;
+    }
+    return caller.session;
+  }
+
+  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `limit`, `offset`. */
+  function handleLessons(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const query = url.searchParams;
+    const flag = (name: string) =>
+      query.has(name) ? query.get(name) === "true" : undefined;
+    const ended = flag("ended");
+    const confirmed = flag("confirmed");
+    const limit = Number(query.get("limit") ?? 50);
+    const offset = Number(query.get("offset") ?? 0);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return fail(res, 422, "validation_error");
+    }
+    const now = Date.now();
+    const matching = [...session.lessons.values()]
+      .filter(
+        (lesson) =>
+          (ended === undefined ||
+            Date.parse(lesson.ends_at) <= now === ended) &&
+          (confirmed === undefined ||
+            (lesson.confirmed_at !== null) === confirmed),
+      )
+      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+    const body: LessonPage = {
+      items: matching.slice(offset, offset + limit),
+      total: matching.length,
+      limit,
+      offset,
+    };
+    return send(res, 200, body);
+  }
+
+  /**
+   * The lesson a write names, after the checks every write shares; undefined after answering. A body that is no
+   * JSON object is a `422`, as in the API.
+   */
+  async function lessonToWrite(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ): Promise<{ lesson: Lesson; body: Record<string, unknown> } | undefined> {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return undefined;
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = undefined;
+    }
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      fail(res, 422, "validation_error");
+      return undefined;
+    }
+    const lesson = session.lessons.get(lessonId);
+    if (!lesson) {
+      fail(res, 404, "lesson_not_found");
+      return undefined;
+    }
+    if (lessonId === refusedLessonId) {
+      fail(res, 409, "lesson_charged");
+      return undefined;
+    }
+    return { lesson, body: body as Record<string, unknown> };
+  }
+
+  /**
+   * `PATCH /billing/lessons/{id}` for the fields the screens send so far (`status`, `minutes`, `billable`); any
+   * other field is a `422` here, so a screen that sends more fails against the stub until a slice serves it.
+   */
+  async function handleLessonUpdate(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const target = await lessonToWrite(req, res, lessonId);
+    if (!target) return;
+    const { lesson } = target;
+    const body = target.body as LessonUpdate;
+    const served = new Set(["status", "minutes", "billable"]);
+    const { status, minutes, billable } = body;
+    if (
+      Object.keys(body).some((field) => !served.has(field)) ||
+      (status !== undefined && !LESSON_STATUSES.includes(status)) ||
+      (minutes !== undefined &&
+        !(
+          Number.isInteger(minutes) &&
+          minutes > 0 &&
+          minutes <= 1440 &&
+          minutes % 15 === 0
+        )) ||
+      (billable !== undefined && typeof billable !== "boolean")
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const nextStatus = status ?? lesson.status;
+    // A new status sets its default `billable`; one sent along wins.
+    const nextBillable =
+      billable ?? (status === undefined ? lesson.billable : status === "held");
+    if (
+      nextBillable &&
+      (nextStatus === "planned" || nextStatus === "not_held")
+    ) {
+      return fail(res, 422, "lesson_not_billable");
+    }
+    const now = new Date().toISOString();
+    if (status !== undefined && status !== lesson.status) {
+      lesson.cancellation = null;
+    }
+    lesson.status = nextStatus;
+    lesson.billable = nextBillable;
+    if (minutes !== undefined) {
+      lesson.minutes = minutes;
+      lesson.ends_at = new Date(
+        Date.parse(lesson.starts_at) + minutes * 60_000,
+      ).toISOString();
+    }
+    if (status === "planned") lesson.confirmed_at = null;
+    else if (status !== undefined || billable !== undefined) {
+      lesson.confirmed_at = now;
+    }
+    lesson.updated_at = now;
+    return send(res, 200, lesson);
+  }
+
+  /** `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel and `billable`. */
+  async function handleCancellation(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const target = await lessonToWrite(req, res, lessonId);
+    if (!target) return;
+    const { lesson } = target;
+    const body = target.body as CancellationBody;
+    const statuses: Record<string, readonly string[]> = {
+      family: ["cancelled", "not_held"],
+      maintainer: ["not_held"],
+      no_show: ["cancelled"],
+    };
+    const cancelledAt = body.cancelled_at ?? null;
+    if (
+      !statuses[body.kind]?.includes(body.status) ||
+      (body.billable !== undefined && typeof body.billable !== "boolean") ||
+      (body.billable === true && body.status !== "cancelled") ||
+      (body.reason != null && body.status !== "cancelled") ||
+      (body.kind === "maintainer" && cancelledAt === null) ||
+      (body.kind === "no_show" &&
+        (cancelledAt !== null || body.channel != null)) ||
+      (cancelledAt !== null && Number.isNaN(Date.parse(cancelledAt)))
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const minutesBefore =
+      cancelledAt === null
+        ? null
+        : Math.floor(
+            (Date.parse(lesson.starts_at) - Date.parse(cancelledAt)) / 60_000,
+          );
+    const notice =
+      minutesBefore === null ? null : minutesBefore < 1440 ? "late" : "in_time";
+    const now = new Date().toISOString();
+    lesson.status = body.status;
+    lesson.billable = body.billable ?? false;
+    lesson.cancellation = {
+      kind: body.kind,
+      cancelled_at:
+        cancelledAt === null ? null : new Date(cancelledAt).toISOString(),
+      channel: body.channel ?? null,
+      reason: body.reason ?? null,
+      minutes_before: minutesBefore,
+      notice,
+      suggest_billable:
+        body.kind === "no_show"
+          ? true
+          : body.kind === "maintainer"
+            ? false
+            : notice === null
+              ? null
+              : notice === "late",
+    };
+    lesson.confirmed_at = now;
+    lesson.updated_at = now;
+    return send(res, 200, lesson);
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -293,7 +527,9 @@ export function startStub({
   }
 
   const server = createServer((req, res) => {
-    const route = `${req.method} ${new URL(req.url ?? "/", "http://stub").pathname}`;
+    const url = new URL(req.url ?? "/", "http://stub");
+    const route = `${req.method} ${url.pathname}`;
+    const lessonWrite = LESSON_WRITE.exec(url.pathname);
     const handled =
       route === "POST /api/v1/auth/token"
         ? handleToken(req, res)
@@ -303,7 +539,13 @@ export function startStub({
             ? handleRevoke(req, res)
             : route === "GET /api/v1/billing/sync-status"
               ? handleSyncStatus(req, res)
-              : fail(res, 404, "not_found");
+              : route === "GET /api/v1/billing/lessons"
+                ? handleLessons(req, res, url)
+                : lessonWrite && req.method === "PATCH" && !lessonWrite[2]
+                  ? handleLessonUpdate(req, res, lessonWrite[1]!)
+                  : lessonWrite && req.method === "PUT" && lessonWrite[2]
+                    ? handleCancellation(req, res, lessonWrite[1]!)
+                    : fail(res, 404, "not_found");
     Promise.resolve(handled).catch(() => {
       if (!res.headersSent) fail(res, 500, "internal_error");
       else res.destroy();
