@@ -65,12 +65,14 @@ function SingleExample({
   disabled,
   variant,
   label = "In welchem Fach kann ich dir helfen?",
+  labelHidden,
 }: {
   initial?: string;
   options?: ChoiceOption[];
   disabled?: boolean;
   variant?: "chips" | "segmented";
   label?: string;
+  labelHidden?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   const [changes, setChanges] = useState(0);
@@ -78,6 +80,7 @@ function SingleExample({
     <Frame value={value} changes={changes}>
       <ChoiceChips
         label={label}
+        labelHidden={labelHidden}
         variant={variant}
         required
         disabled={disabled}
@@ -169,6 +172,19 @@ export const Segmented: Story = {
     <SingleExample
       variant="segmented"
       label="Dauer"
+      initial="60"
+      options={durations}
+    />
+  ),
+};
+
+// In a row of a list, where the row names the chips: the label is for screen readers only.
+export const SegmentedLabelHidden: Story = {
+  render: () => (
+    <SingleExample
+      variant="segmented"
+      label="Dauer"
+      labelHidden
       initial="60"
       options={durations}
     />

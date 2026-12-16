@@ -11,8 +11,13 @@ import {
 } from "./radio-group";
 
 type ChoiceChipsProps = {
-  /** The visible label above the chips; it names the group. */
+  /** The label above the chips; it names the group. */
   label: string;
+  /**
+   * Keeps the label for screen readers only, where the context names the chips already (a duration in a dense
+   * row of a list).
+   */
+  labelHidden?: boolean;
   options: ChoiceOption[];
   /**
    * Announced as required on single choice; ARIA has no required state for a
@@ -109,14 +114,20 @@ function ChipContent({
  * order they were pressed.
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
-  const { label, options, required, disabled, className } = props;
+  const { label, labelHidden, options, required, disabled, className } =
+    props;
   const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
   const groupClass = groupVariants[variant];
 
   return (
     <div className={className}>
-      <p id={labelId} className="mb-1.5 text-small font-semibold text-ink">
+      <p
+        id={labelId}
+        className={
+          labelHidden ? "sr-only" : "mb-1.5 text-small font-semibold text-ink"
+        }
+      >
         {label}
       </p>
       {props.multiple ? (
