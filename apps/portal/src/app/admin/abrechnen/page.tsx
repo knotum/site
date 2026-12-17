@@ -3,24 +3,50 @@ import type { Metadata } from "next";
 import { Heading } from "@knotum/ui/typography/heading";
 import { billingPage } from "@/content/admin";
 import { requireSession } from "@/modules/auth/server";
+import {
+  BlockSummaryLine,
+  DeferredBlocksRegion,
+  ReadyAsideRegion,
+  ReadyBlocksRegion,
+  type BillingSearchParams,
+} from "@/modules/billing/server";
 import { CalendarEventsRegion } from "@/modules/calendar/server";
 import { AddLessonAction, NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
 
-/** A2 Abrechnen (docs/specs/admin-app.md, A2): its header with "Termin eintragen", then its regions. */
-export default async function BillingPage() {
+/**
+ * A2 Abrechnen (docs/specs/admin-app.md, A2): the header with the summary's numbers and "Termin eintragen", then
+ * its regions in the mockup's order beside the aside, each reading its own data.
+ */
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: BillingSearchParams;
+}) {
   const session = await requireSession({ role: "admin" });
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Heading as="h1" size="h4">
-          {billingPage.title}
-        </Heading>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <Heading as="h1" size="h4">
+            {billingPage.title}
+          </Heading>
+          <BlockSummaryLine session={session} />
+        </div>
         <AddLessonAction session={session} />
       </div>
-      <CalendarEventsRegion session={session} />
-      <NotConfirmedRegion session={session} />
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <CalendarEventsRegion session={session} />
+          <NotConfirmedRegion session={session} />
+          <ReadyBlocksRegion session={session} searchParams={searchParams} />
+          <DeferredBlocksRegion session={session} searchParams={searchParams} />
+        </div>
+        <aside aria-label={billingPage.aside} className="xl:w-72 xl:shrink-0">
+          <ReadyAsideRegion session={session} />
+        </aside>
+      </div>
     </>
   );
 }

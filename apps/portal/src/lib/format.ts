@@ -141,3 +141,20 @@ export function berlinTimestamp(day: string, time: string): string | undefined {
   const absolute = Math.abs(offset);
   return `${day}T${time}:00${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
 }
+
+/** A calendar day is no instant: it is formatted in UTC, so no time zone moves it to its neighbour. */
+const calendarDay = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+});
+
+/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
+export function formatCalendarDay(day: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const date = parseTimestamp(`${day}T00:00:00Z`);
+  return date && date.toISOString().startsWith(day)
+    ? calendarDay.format(date)
+    : undefined;
+}
