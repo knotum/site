@@ -202,18 +202,12 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
   };
 }
 
-/**
- * One page of the blocks in `state` (`GET /billing/billable-payers`, 50 a page, in the API's order), each with its
- * rows: the page's lesson ids are read by id, so a block without a payer and a payer's two blocks hold exactly
- * their own lessons. A deferred block shows no rows (A2), so `withRows` is false for it. A refusal or an answer off
- * the contract throws, and the region shows its error state, never a default.
- */
-export async function readBlocks(
+/** One page of the blocks in `state`, as the API lists them. */
+async function readBlockList(
   api: KnotumApiClient,
   state: BlockState,
   page: number,
-  { withRows }: { withRows: boolean },
-): Promise<BlockPage> {
+) {
   const path = "/api/v1/billing/billable-payers";
   const { data, error, response } = await api.GET(path, {
     params: {
@@ -225,7 +219,28 @@ export async function readBlocks(
     },
   });
   if (error) throw failed(path, response.status, error.code);
-  const list = BlockList.parse(data);
+  return BlockList.parse(data);
+}
+
+/**
+ * One page of the blocks in `state` (`GET /billing/billable-payers`, 50 a page, in the API's order), each with its
+ * rows: the page's lesson ids are read by id, so a block without a payer and a payer's two blocks hold exactly
+ * their own lessons. A page past the last one (an old address, a list that shrank) shows the last one. A deferred
+ * block shows no rows (A2), so `withRows` is false for it. A refusal or an answer off the contract throws, and the
+ * region shows its error state, never a default.
+ */
+export async function readBlocks(
+  api: KnotumApiClient,
+  state: BlockState,
+  requested: number,
+  { withRows }: { withRows: boolean },
+): Promise<BlockPage> {
+  let page = requested;
+  let list = await readBlockList(api, state, page);
+  if (list.items.length === 0 && list.total > 0 && page > 1) {
+    page = Math.ceil(list.total / BLOCKS_PER_PAGE);
+    list = await readBlockList(api, state, page);
+  }
   const rows = withRows
     ? await readRows(
         api,
