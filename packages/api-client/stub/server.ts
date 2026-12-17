@@ -829,7 +829,15 @@ export function startStub({
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];
-      if (id !== undefined) return handle(req, res, decodeURIComponent(id));
+      if (id === undefined) continue;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(id);
+      } catch {
+        // A malformed percent-escape names no resource.
+        return fail(res, 404, "not_found");
+      }
+      return handle(req, res, decoded);
     }
     return fail(res, 404, "not_found");
   }
