@@ -66,10 +66,12 @@ function berlinOffsetMinutes(instant: number): number {
   return (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * A wall-clock time in Berlin as the API takes a start: `berlinTimestamp("2026-12-08", "15:30")` is
- * `"2026-12-08T15:30:00+01:00"`. Undefined for a malformed day or time and for a time Berlin skips when its clocks go
- * forward, which would be a start nobody entered.
+ * `"2026-12-08T15:30:00+01:00"`. Undefined for a malformed day or time, and for a wall time Berlin's clocks skip
+ * in spring or pass twice in autumn: either would be a start nobody can tell apart, so none is guessed.
  */
 export function berlinTimestamp(day: string, time: string): string | undefined {
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -92,15 +94,17 @@ export function berlinTimestamp(day: string, time: string): string | undefined {
   ) {
     return undefined;
   }
-  // The offset in force at that wall time: guess with the offset at the wall time read as UTC, then confirm.
-  let offset = berlinOffsetMinutes(wall);
-  offset = berlinOffsetMinutes(wall - offset * 60_000);
-  if (berlinOffsetMinutes(wall - offset * 60_000) !== offset) return undefined;
-  // A wall time in the spring gap maps to an instant whose Berlin clock reads otherwise.
-  const instant = wall - offset * 60_000;
-  if (formatBerlinTime(new Date(instant).toISOString()) !== time) {
-    return undefined;
-  }
+  // The offsets around that day; each one that maps the wall time to an instant Berlin reads back as it is a
+  // reading of it. A normal time has exactly one, a skipped time none, a doubled time two.
+  const offsets = new Set([
+    berlinOffsetMinutes(wall - DAY_MS),
+    berlinOffsetMinutes(wall + DAY_MS),
+  ]);
+  const readings = [...offsets].filter(
+    (offset) => berlinOffsetMinutes(wall - offset * 60_000) === offset,
+  );
+  if (readings.length !== 1) return undefined;
+  const offset = readings[0]!;
   const sign = offset < 0 ? "-" : "+";
   const pad = (value: number) => String(value).padStart(2, "0");
   const absolute = Math.abs(offset);

@@ -46,14 +46,13 @@ export function rateCents(typed: string): number | null | undefined {
 /** Student, start and minutes as the API takes them, the own rate only when one is typed. */
 function lessonCore(input: QuoteInput): QuoteBody | InputProblem {
   const studentId = StudentId.safeParse(input.studentId);
-  const minutes = Minutes.safeParse(Number(input.minutes));
+  // Digits only: `Number()` would also read "1e2" or "0x3C" as minutes.
+  const typedMinutes = input.minutes.trim();
+  const minutes = Minutes.safeParse(
+    /^\d+$/.test(typedMinutes) ? Number(typedMinutes) : Number.NaN,
+  );
   const startsAt = berlinTimestamp(input.date, input.time);
-  if (
-    !studentId.success ||
-    input.minutes.trim() === "" ||
-    !minutes.success ||
-    startsAt === undefined
-  ) {
+  if (!studentId.success || !minutes.success || startsAt === undefined) {
     return "invalid";
   }
   const rate = rateCents(input.rate);
