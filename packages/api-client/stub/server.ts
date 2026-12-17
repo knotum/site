@@ -546,7 +546,10 @@ export function startStub({
       confirmed_at: null,
       calendar_state: "in_calendar",
       planned_starts_at: event.starts_at,
-      planned_minutes: event.minutes,
+      // The appointment's length in whole minutes, also where `minutes` is null (an all-day entry).
+      planned_minutes: Math.round(
+        (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60_000,
+      ),
       rate_cents_per_hour: stubRate,
       rate_source: "default",
       own_rate_cents_per_hour: null,
@@ -560,8 +563,10 @@ export function startStub({
     };
     session.lessons.set(lesson.id, lesson);
     if (body.alias) session.aliases.push(body.alias);
+    // With a lesson the occurrence names its student, never the title's name.
     event.lesson_id = lesson.id;
     event.student_name = party.display_name;
+    event.title_name = null;
     storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
