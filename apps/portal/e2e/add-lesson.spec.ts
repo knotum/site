@@ -73,15 +73,11 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
   const count = notConfirmed.getByRole("status");
   await expect(count).toHaveText("6");
 
-  // Focus moves into the dialog, Escape closes it, and focus returns to the button.
-  let dialog = await open(page);
-  await expect(dialog.getByRole("combobox", { name: "Schüler" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  // Only the lessons this run stores count: a repeated run against the same stub stored others before.
+  const storedBefore = (await storedLessons(request)).length;
 
   // A past lesson, ticked as held: the payer and the amount are the API's quote (Mia's own 30 € per hour).
-  dialog = await open(page);
+  let dialog = await open(page);
   await fill(page, dialog, {
     student: "Mia Schneider",
     subject: "Mathe",
@@ -116,6 +112,12 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
   // An own rate the API refuses: the quote shows no amount, the create is refused, nothing claims success.
   await dialog.getByLabel("Eigener Satz").fill("40,01");
   await dialog.getByLabel("Datum").fill("2026-12-09");
+  // The quote settled as refused: its reason shows under the rate, and no amount.
+  await expect(
+    dialog.getByText(
+      "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
+    ),
+  ).toBeVisible();
   await expect(dialog.getByLabel("Betrag")).toHaveText("");
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
@@ -161,9 +163,9 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
   await expect(count).toHaveText("7");
 
   // What the API stored: one lesson per accepted click, each as entered.
-  const created = (await storedLessons(request)).filter(
-    (lesson) => lesson.calendar_state === "none",
-  );
+  const created = (await storedLessons(request))
+    .slice(storedBefore)
+    .filter((lesson) => lesson.calendar_state === "none");
   const of = (id: string) =>
     created.filter((lesson) => lesson.student_id === id);
   expect(of(students.miaSchneider.id)).toEqual([

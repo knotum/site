@@ -108,26 +108,46 @@ async function openAndFill() {
 const submit = (dialog: HTMLElement) =>
   fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
 
-// The create sends what the dialog shows: `held` only while the box is ticked (it starts ticked).
+// The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
+// only while the box is ticked (it starts ticked).
 test.each([
   { tick: undefined, held: "on" },
   { tick: false, held: undefined },
 ])(
-  "“Eintragen” sends the fields on screen, held $held",
+  "the quote and “Eintragen” send the fields on screen, held $held",
   async ({ tick, held }) => {
     const dialog = await openAndFill();
+    fireEvent.change(
+      within(dialog).getByLabelText(copy.rate, { exact: false }),
+      {
+        target: { value: "40,5" },
+      },
+    );
+    fireEvent.change(
+      within(dialog).getByLabelText(copy.otherDuration, { exact: false }),
+      { target: { value: "75" } },
+    );
     const box = within(dialog).getByRole("checkbox", { name: copy.held });
     expect(box).toHaveProperty("checked", true);
     if (tick === false) fireEvent.click(box);
+    await waitFor(() =>
+      expect(quotes.at(-1)).toEqual({
+        studentId: STUDENT,
+        date: "2026-12-08",
+        time: "15:30",
+        minutes: "75",
+        rate: "40,5",
+      }),
+    );
     submit(dialog);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({
       student_id: STUDENT,
       subject: "Physik",
-      minutes: "60",
+      minutes: "75",
       date: "2026-12-08",
       time: "15:30",
-      rate: "",
+      rate: "40,5",
       note: "",
       ...(held ? { held } : {}),
     });
