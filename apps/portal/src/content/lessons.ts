@@ -32,3 +32,48 @@ export const notConfirmed = {
   /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
 };
+
+/**
+ * The dialog "Termin eintragen" (A4, docs/specs/admin-app.md, "A4 and B4" and L3): its fields and a message per
+ * error code the create and the quote meet (Error codes).
+ */
+export const addLesson = {
+  open: "Termin eintragen",
+  title: "Termin eintragen",
+  close: "Schließen",
+  student: "Schüler",
+  studentPlaceholder: "Schüler wählen",
+  payer: "Rechnung an",
+  /** `ambiguous` from the API's payer read: several parties pay for the student. */
+  payerAmbiguous: "Mehrere Zahler",
+  subject: "Fach",
+  date: "Datum",
+  time: "Beginn",
+  duration: "Dauer",
+  /** The chosen chip carries the unit, as in the mockup. */
+  minutes: "{minutes} Min.",
+  otherDuration: "Andere Dauer",
+  otherDurationHint: "Min.",
+  rate: "Eigener Satz",
+  rateHint: "€ pro Stunde, optional",
+  amount: "Betrag",
+  note: "Notiz",
+  held: "Als gehalten abhaken",
+  cancel: "Abbrechen",
+  submit: "Eintragen",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
+    rate_not_quarter_hour:
+      "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
+    unknown_student: "Diesen Schüler gibt es nicht.",
+    validation_error: "Die API hat diese Angaben nicht angenommen.",
+  } as Readonly<Record<string, string>>,
+  /** The form misses a field or holds one the site cannot send; nothing was sent. */
+  invalid: "Bitte Schüler, Fach, Datum, Beginn und Dauer angeben.",
+  invalidRate: "Den eigenen Satz bitte in Euro angeben, etwa 40 oder 40,50.",
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the lesson may exist, so the page was read again. */
+  uncertain:
+    "Ob der Termin eingetragen wurde, ist offen. Die Seite ist neu geladen.",
+};

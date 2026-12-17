@@ -13,7 +13,14 @@ const LEVELS: Record<WriteResult, LogLevel> = {
   uncertain: "error",
 };
 
-type LessonWriteLine = `${LessonOutcome} ${WriteResult}` | "invalid_input";
+/** The module's writes: a not-confirmed row's three outcomes (L1) and A4's create (L3). */
+const OPERATIONS = [...LESSON_OUTCOMES, "lesson_create"] as const;
+type Operation = LessonOutcome | "lesson_create";
+
+type LessonWriteLine =
+  | `${Operation} ${WriteResult}`
+  | "invalid_input"
+  | "lesson_create invalid_input";
 
 /**
  * One `[admin] <operation> <outcome>` line per lesson write (docs/specs/admin-app.md, Rules of the arc): the
@@ -21,12 +28,13 @@ type LessonWriteLine = `${LessonOutcome} ${WriteResult}` | "invalid_input";
  */
 export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   ...(Object.fromEntries(
-    LESSON_OUTCOMES.flatMap((outcome) =>
+    OPERATIONS.flatMap((operation) =>
       Object.entries(LEVELS).map(([result, level]) => [
-        `${outcome} ${result}`,
+        `${operation} ${result}`,
         level,
       ]),
     ),
-  ) as Record<`${LessonOutcome} ${WriteResult}`, LogLevel>),
+  ) as Record<`${Operation} ${WriteResult}`, LogLevel>),
   invalid_input: "warn",
+  "lesson_create invalid_input": "warn",
 });
