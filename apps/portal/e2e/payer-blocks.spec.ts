@@ -1,0 +1,71 @@
+import { expect, test, type Locator } from "@playwright/test";
+
+import { adminAccount } from "@knotum/api-client/stub/fixtures";
+
+import { collectProblems, logIn } from "./helpers";
+
+/** The amounts of a block's rows, in order. */
+const amounts = (block: Locator) =>
+  block.getByRole("row").getByRole("cell").filter({ hasText: "€" });
+
+// L4's check against the stub's blocks (docs/specs/admin-app.md, L4): read-only, the same for every login.
+test("A2 shows each payer's block with the API's sum and marks, the blocked ones after the ready ones, and the deferred ones apart", async ({
+  page,
+}) => {
+  const problems = await collectProblems(page);
+  await logIn(page, adminAccount);
+
+  await expect(page.getByText("2 bereit")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(
+    "2 bereit · 165,00 € · 1 zurückgestellt",
+  );
+  await expect(
+    page.getByRole("region", { name: "Bereit zum Abrechnen" }),
+  ).toContainText(/165,00\s€\s*2 Rechnungen/);
+
+  const ready = page.getByRole("region", { name: "Bereit", exact: true });
+  await expect(ready.getByRole("heading", { level: 3 })).toHaveText([
+    "Katrin Becker",
+    "Elif Yılmaz",
+    "Landratsamt Musterkreis",
+    "Petra Schulz",
+    "Sandra Schneider",
+    "Nora Klein",
+  ]);
+
+  // A family with two children: its rows come to 100,00 €, the API's sum is 105,00 € on purpose.
+  const family = ready.getByRole("region", { name: "Katrin Becker" });
+  await expect(family).toContainText("Jonas Becker, Lea Becker");
+  await expect(family).toContainText("Zahler geändert");
+  await expect(amounts(family)).toHaveText(["40,00 €", "60,00 €"]);
+  await expect(family).toContainText("Summe 105,00 €");
+  await expect(family).not.toContainText("100,00 €");
+
+  // A self-paying student, a BuT payer, a prepaid family and a payer without a sevDesk contact.
+  await expect(
+    ready.getByRole("region", { name: "Elif Yılmaz" }),
+  ).toContainText("Summe 60,00 €");
+  const but = ready.getByRole("region", { name: "Landratsamt Musterkreis" });
+  await expect(but.getByRole("list", { name: "Hinweise" })).toHaveText(
+    /BuT\s*Zurückgestellt bis Do\., 31\.12\.\s*Wird von Hand abgerechnet/,
+  );
+  await expect(
+    ready.getByRole("region", { name: "Petra Schulz" }),
+  ).toContainText("Vorkasse");
+  const noContact = ready.getByRole("region", { name: "Sandra Schneider" });
+  await expect(noContact).toContainText("Kein sevDesk-Kontakt");
+  await expect(noContact).toContainText("Absage < 24 h");
+
+  // A lesson without a payer: its own block under its student.
+  const noPayer = ready.getByRole("region", { name: "Nora Klein" });
+  await expect(noPayer).toContainText("Kein Zahler hinterlegt");
+  await expect(noPayer).toContainText("90 Min.geplant 60 Min.");
+
+  const deferred = page.getByRole("region", { name: "Zurückgestellt" });
+  const wagner = deferred.getByRole("region", { name: "Thomas Wagner" });
+  await expect(wagner).toContainText("2 Termine · Summe 80,00 €");
+  await expect(wagner).toContainText("bis Fr., 11.12.");
+  await expect(wagner.getByRole("table")).toHaveCount(0);
+
+  expect(problems).toEqual([]);
+});
