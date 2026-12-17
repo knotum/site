@@ -475,8 +475,12 @@ export interface paths {
         };
         /**
          * List Billable Lessons
-         * @description List the open lessons by start - billable, ended and not charged yet - each once, with its route: `invoice`,
-         *     or `manual` for a payer billed by hand. A lesson leaves the list when it is charged.
+         * @description List the open lessons by start - billable, ended and not charged yet - each once, with its stored payer and
+         *     its name, its route (`invoice`, or `manual` for a payer billed by hand) and its price as the invoice preview
+         *     would freeze it now. A lesson leaves the list when it is charged. Calls no sevDesk.
+         *
+         *     `lesson_id`, repeated, reads the rows of a block: the open lessons among the ids, also of a block without a
+         *     payer; more than 100 ids are a `422`.
          */
         get: operations["billing_list_billable_lessons"];
         put?: never;
@@ -629,6 +633,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invoice
+         * @description Preview the invoice for lessons of one payer: the positions with their frozen rates, the texts, the dates, the
+         *     total and a fingerprint - or every blocker at once, with no invoice. Warnings block nothing. Stores nothing.
+         *
+         *     Only a selection without a blocker reads sevDesk, for the parts' names. Lessons of more than one stored payer are
+         *     `mixed_payers`; an id without a lesson `lesson_not_found`. A sevDesk read that fails, or answers what the preview
+         *     cannot use - a configured part sevDesk does not list - is `sevdesk_unavailable`; a configuration that is refused
+         *     - no token, the account not confirmed - is `sevdesk_refused`.
+         */
+        post: operations["billing_preview_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/lessons": {
         parameters: {
             query?: never;
@@ -638,7 +668,8 @@ export interface paths {
         };
         /**
          * List Lessons
-         * @description List lessons by start. `from` and `to` are days in `Europe/Berlin`, both included.
+         * @description List lessons by start, each priced at the time of the request. `from` and `to` are days in `Europe/Berlin`,
+         *     both included.
          */
         get: operations["billing_list_lessons"];
         put?: never;
@@ -654,6 +685,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/lessons/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quote Lesson
+         * @description What a lesson would have, were it added now: its rate with its source, its amount, the payer as the CRM
+         *     resolves it now and its route - through the rules of the lesson reads and the invoice preview. Stores nothing
+         *     and calls no sevDesk. The amount is shown, never sent back: an own rate is the only override.
+         */
+        post: operations["billing_quote_lesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/lessons/{lesson_id}": {
         parameters: {
             query?: never;
@@ -663,7 +716,7 @@ export interface paths {
         };
         /**
          * Get Lesson
-         * @description Read a lesson.
+         * @description Read a lesson, with the price, the route and the active charge it has at the time of the request.
          */
         get: operations["billing_get_lesson"];
         put?: never;
@@ -723,8 +776,8 @@ export interface paths {
         put?: never;
         /**
          * Preview Cancellation
-         * @description What a cancellation would show before it is saved: `minutes_before` and the 24-hour suggestion. Stores
-         *     nothing.
+         * @description What a cancellation would show before it is saved: the lesson's amount, `minutes_before` and the 24-hour
+         *     suggestion. Stores nothing.
          */
         post: operations["billing_preview_cancellation"];
         delete?: never;
@@ -896,6 +949,28 @@ export interface paths {
          * @description Remove the rate of that day; the rate before it then holds on. A charge keeps the rate it was priced with.
          */
         delete: operations["billing_delete_rate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subjects
+         * @description List the subject labels that have a sevDesk part (`SEVDESK__PART_IDS`), alphabetically: a lesson with one of
+         *     them never meets `subject_without_part`. Reads the configuration only - in `SEVDESK__MODE=fake` without
+         *     `SEVDESK__PART_IDS`, the fake's labels, as the invoice preview takes them.
+         */
+        get: operations["billing_list_subjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1623,119 +1698,15 @@ export interface components {
             status?: components["schemas"]["ApplicationClientStatus"] | null;
         };
         /**
-         * BillableLessonResponse
-         * @description An open lesson - billable, ended and not charged - with the way it is billed.
+         * BillableSubject
+         * @description A subject label a lesson can bill: one that has a sevDesk part.
          */
-        BillableLessonResponse: {
+        BillableSubject: {
             /**
-             * Billable
-             * @description Whether the lesson is billed: set by the tick, switched off on a `held` lesson as goodwill or on for a
-             *     `cancelled` one; never on a `planned` or `not_held` lesson.
+             * Label
+             * @description The label, as a lesson's `subject` takes it (`Mathe`).
              */
-            billable: boolean;
-            /**
-             * @description `none` for a lesson added by hand; else its appointment: `in_calendar`, `changed` (the maintainer has to look)
-             *     or `vanished` (gone from the calendar while the lesson stays).
-             */
-            calendar_state: components["schemas"]["CalendarState"];
-            /**
-             * @description The recorded cancellation (`PUT /lessons/{lesson_id}/cancellation`); `null` when none is recorded. A status set
-             *     through `PATCH` clears it.
-             */
-            cancellation: components["schemas"]["LessonCancellation"] | null;
-            /**
-             * Confirmed At
-             * @description When a person first decided the lesson's outcome; `null` while nobody did, or after the lesson returned to
-             *     `planned`. An ended lesson without it is "not confirmed yet".
-             */
-            confirmed_at: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             * @description When the lesson was recorded.
-             */
-            created_at: string;
-            /**
-             * Ends At
-             * Format: date-time
-             * @description When the lesson ends: `starts_at` plus `minutes`, in UTC.
-             */
-            ends_at: string;
-            /**
-             * Id
-             * Format: uuid
-             * @description ID of the lesson.
-             */
-            id: string;
-            /**
-             * Minutes
-             * @description The billed duration, a multiple of 15.
-             */
-            minutes: number;
-            /**
-             * Note
-             * @description Free-text note.
-             */
-            note: string | null;
-            /**
-             * Payer Id
-             * @description ID of the payer stored when the lesson became billable; `null` on a lesson that is not billable - every
-             *     `planned` one included - and on a billable one whose student had several payers.
-             */
-            payer_id: string | null;
-            /**
-             * Planned Minutes
-             * @description The appointment's length in whole minutes as the import last saw it; `null` for a lesson added by hand.
-             */
-            planned_minutes: number | null;
-            /**
-             * Planned Starts At
-             * @description The appointment's start as the import last saw it, in UTC; `null` for a lesson added by hand.
-             */
-            planned_starts_at: string | null;
-            /**
-             * Rate Cents Per Hour
-             * @description The lesson's own rate in cents per hour, or `null` for the student's rate or the default.
-             */
-            rate_cents_per_hour: number | null;
-            /**
-             * @description `invoice`: on an invoice the knotum API creates in sevDesk; `manual`: its stored payer is billed by hand, so it
-             *     never reaches a draft.
-             */
-            route: components["schemas"]["LessonRoute"];
-            /**
-             * Starts At
-             * Format: date-time
-             * @description When the lesson starts, in UTC. Lessons are billed by its day in `Europe/Berlin`.
-             */
-            starts_at: string;
-            /**
-             * @description `planned` until the maintainer confirms it: `held` (the tick), `cancelled` (late or not attended) or
-             *     `not_held` (costs nothing).
-             */
-            status: components["schemas"]["LessonStatus"];
-            /**
-             * Student Id
-             * Format: uuid
-             * @description ID of the student's party.
-             */
-            student_id: string;
-            /**
-             * Student Name
-             * @description The student's display name, as the CRM shows it.
-             */
-            student_name: string;
-            /**
-             * Subject
-             * @description The subject as a label (`Mathe`), as the calendar title names it.
-             */
-            subject: string;
-            /**
-             * Updated At
-             * Format: date-time
-             * @description When the lesson last changed.
-             */
-            updated_at: string;
+            label: string;
         };
         /** Body_auth_create_token */
         Body_auth_create_token: {
@@ -1902,6 +1873,14 @@ export interface components {
              */
             lesson_id: string | null;
             /**
+             * Minutes
+             * @description The appointment's length as last seen, in minutes, as the import measures a lesson's: a multiple of 15 from
+             *     15 to 1440. `null` for an all-day entry, and for a length no lesson can have - not a multiple of 15, not
+             *     positive, longer than 1440 minutes, or a start or end off the whole minute (the reason `duration` for a lesson
+             *     title). It is the appointment's, not the lesson's: a lesson may have been corrected since.
+             */
+            minutes: number | null;
+            /**
              * @description Why the rules give no lesson, as last seen - for an occurrence with a lesson too (an assigned one keeps the
              *     reason it waited for); `null` while the rules give a lesson, or when its student has a lesson at that start
              *     already.
@@ -1913,6 +1892,12 @@ export interface components {
              * @description When the appointment starts, in UTC, as last seen.
              */
             starts_at: string;
+            /**
+             * Student Name
+             * @description The display name of the lesson's student - first and last name, as the CRM shows it - for an occurrence with a
+             *     lesson; `null` without one. Never the name from the title: that is `title_name`.
+             */
+            student_name: string | null;
             /**
              * Title Name
              * @description The name after ` mit `, as written, while the occurrence waits for an assignment; `null` otherwise.
@@ -2080,6 +2065,11 @@ export interface components {
          * @description What a cancellation would show before it is saved. Nothing is stored.
          */
         CancellationPreview: {
+            /**
+             * Amount Cents
+             * @description What the lesson costs if it is billed, in cents: its `amount_cents` as a lesson read shows it now.
+             */
+            amount_cents: number;
             /**
              * Minutes Before
              * @description Whole minutes from `cancelled_at` to the start, negative after it; `null` without a time.
@@ -2462,6 +2452,57 @@ export interface components {
          */
         HealthStatus: "ok" | "unhealthy" | "error";
         /**
+         * InvoicePreviewRequest
+         * @description Body of `POST /invoices/preview`: the lessons of one payer for one invoice - a block's `lesson_ids`, or some
+         *     of them.
+         */
+        InvoicePreviewRequest: {
+            /**
+             * Lesson Ids
+             * @description IDs of the lessons, each once, at most 100.
+             */
+            lesson_ids: string[];
+        };
+        /**
+         * InvoicePreviewResponse
+         * @description What the selection would make: the planned invoice and its fingerprint, or every blocker at once.
+         */
+        InvoicePreviewResponse: {
+            /**
+             * Blockers
+             * @description Every blocker, in the order of the closed list; empty when the invoice can be created.
+             */
+            blockers: components["schemas"]["PreviewBlockerItem"][];
+            /**
+             * Fingerprint
+             * @description What the create compares to refuse an outdated preview: it changes with the payer, its sevDesk contact, any
+             *     rate, duration, part name, text or date of the invoice. `null` while a blocker is reported.
+             */
+            fingerprint: string | null;
+            /** @description The planned invoice; `null` while a blocker is reported. */
+            invoice: components["schemas"]["PlannedInvoiceResponse"] | null;
+            /**
+             * Lesson Ids
+             * @description IDs of the selection, by start: what a create sends with the fingerprint.
+             */
+            lesson_ids: string[];
+            /**
+             * Payer Id
+             * @description ID of the lessons' stored payer, the invoice's recipient; `null` when no lesson has one.
+             */
+            payer_id: string | null;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it; `null` without a payer.
+             */
+            payer_name: string | null;
+            /**
+             * Warnings
+             * @description Every warning; a warning blocks nothing.
+             */
+            warnings: components["schemas"]["PreviewWarningItem"][];
+        };
+        /**
          * InvoiceRefreshStatus
          * @description The invoice refresh's state: `null` times until the scheduled refresh runs.
          */
@@ -2548,7 +2589,8 @@ export interface components {
             /**
              * Rate Cents Per Hour
              * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it for the student's rate or the
-             *     default.
+             *     default. A read's `rate_cents_per_hour` is the resolved price and is never sent here; a read's
+             *     `own_rate_cents_per_hour` is this value.
              */
             rate_cents_per_hour?: number | null;
             /**
@@ -2608,10 +2650,83 @@ export interface components {
             student_id: string;
         };
         /**
+         * LessonQuote
+         * @description What a lesson would have, were it added now. Nothing is stored; the amount is never sent back - an own rate is
+         *     the only override.
+         */
+        LessonQuote: {
+            /**
+             * Amount Cents
+             * @description The amount in cents: `minutes // 15 * (rate_cents_per_hour // 4)`, as the invoice preview would freeze it.
+             */
+            amount_cents: number;
+            /**
+             * Payer Id
+             * @description ID of the student's payer as the CRM resolves it now: the one party that pays for the student, else the
+             *     student; `null` when several parties do.
+             */
+            payer_id: string | null;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it; `null` without a payer.
+             */
+            payer_name: string | null;
+            /**
+             * Rate Cents Per Hour
+             * @description The rate in cents per hour: the own rate sent, else the student's rate valid on the Berlin day of `starts_at`,
+             *     else the default.
+             */
+            rate_cents_per_hour: number;
+            /** @description Where the rate comes from: `lesson` (the own rate sent), `student` or `default`. */
+            rate_source: components["schemas"]["RateSource"];
+            /** @description How the lesson would be billed: `invoice`, or `manual` when the payer is billed by hand. */
+            route: components["schemas"]["LessonRoute"];
+        };
+        /**
+         * LessonQuoteRequest
+         * @description Body of `POST /lessons/quote`: a lesson not yet added.
+         */
+        LessonQuoteRequest: {
+            /**
+             * Minutes
+             * @description The duration, a multiple of 15.
+             * @example 60
+             */
+            minutes: number;
+            /**
+             * Rate Cents Per Hour
+             * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it for the student's rate or the
+             *     default. For a lesson that exists, send its read's `own_rate_cents_per_hour`, never its resolved
+             *     `rate_cents_per_hour`.
+             */
+            rate_cents_per_hour?: number | null;
+            /**
+             * Starts At
+             * Format: date-time
+             * @description When the lesson would start, with its UTC offset (`Z` or `+01:00`), on a whole minute: its Berlin day picks
+             *     the student's rate.
+             * @example 2026-11-02T16:00:00+01:00
+             */
+            starts_at: string;
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of a party holding the student role.
+             */
+            student_id: string;
+        };
+        /**
          * LessonResponse
          * @description One appointment of one student.
          */
         LessonResponse: {
+            /**
+             * Amount Cents
+             * @description What the lesson costs at that rate, in cents: `minutes // 15 * (rate_cents_per_hour // 4)`. With an active
+             *     charge, the amount frozen on it; else the amount the invoice preview would freeze now. Shown on every lesson,
+             *     billable or not.
+             */
+            amount_cents: number;
             /**
              * Billable
              * @description Whether the lesson is billed: set by the tick, switched off on a `held` lesson as goodwill or on for a
@@ -2653,6 +2768,11 @@ export interface components {
              */
             id: string;
             /**
+             * Invoice Id
+             * @description ID of the invoice the lesson's active charge is on; `null` while it has no active charge.
+             */
+            invoice_id: string | null;
+            /**
              * Minutes
              * @description The billed duration, a multiple of 15.
              */
@@ -2663,11 +2783,23 @@ export interface components {
              */
             note: string | null;
             /**
+             * Own Rate Cents Per Hour
+             * @description The lesson's own rate in cents per hour, or `null` when it has none and takes the student's rate or the default.
+             *     This is what `rate_cents_per_hour` of `POST /lessons` and `PATCH /lessons/{lesson_id}` sets: seed an own-rate
+             *     input from it.
+             */
+            own_rate_cents_per_hour: number | null;
+            /**
              * Payer Id
              * @description ID of the payer stored when the lesson became billable; `null` on a lesson that is not billable - every
              *     `planned` one included - and on a billable one whose student had several payers.
              */
             payer_id: string | null;
+            /**
+             * Payer Name
+             * @description The stored payer's display name, as the CRM shows it; `null` without a stored payer.
+             */
+            payer_name: string | null;
             /**
              * Planned Minutes
              * @description The appointment's length in whole minutes as the import last saw it; `null` for a lesson added by hand.
@@ -2679,10 +2811,29 @@ export interface components {
              */
             planned_starts_at: string | null;
             /**
-             * Rate Cents Per Hour
-             * @description The lesson's own rate in cents per hour, or `null` for the student's rate or the default.
+             * Prepaid Account Id
+             * @description ID of the credit account the lesson's active charge settles to; `null` without one - always, until credit
+             *     accounts exist.
              */
-            rate_cents_per_hour: number | null;
+            prepaid_account_id: string | null;
+            /**
+             * Rate Cents Per Hour
+             * @description The rate the lesson is priced at, in cents per hour - a price to show, never to send back as the
+             *     `rate_cents_per_hour` of a write, which sets an own rate (see `own_rate_cents_per_hour`). With an active charge,
+             *     the rate frozen on it; else its own rate, its student's rate valid on its Berlin day, or the default, as the
+             *     invoice preview resolves it now.
+             */
+            rate_cents_per_hour: number;
+            /**
+             * @description Where the rate comes from: `lesson` (its own rate), `student` (the student's rate valid on the lesson's Berlin
+             *     day) or `default`.
+             */
+            rate_source: components["schemas"]["RateSource"];
+            /**
+             * @description How the lesson is billed, by its stored payer: `invoice` (on an invoice the knotum API creates in sevDesk; also
+             *     a lesson without a stored payer), or `manual` (the payer is billed by hand, so it never reaches a draft).
+             */
+            route: components["schemas"]["LessonRoute"];
             /**
              * Starts At
              * Format: date-time
@@ -2719,7 +2870,7 @@ export interface components {
         };
         /**
          * LessonRoute
-         * @description How an open lesson is billed.
+         * @description How a lesson is billed.
          * @enum {string}
          */
         LessonRoute: "invoice" | "manual";
@@ -2759,7 +2910,8 @@ export interface components {
             /**
              * Rate Cents Per Hour
              * @description The lesson's own rate in cents per hour, divisible by 4; `null` falls back to the student's rate or the
-             *     default.
+             *     default. A read's `rate_cents_per_hour` is the resolved price and must not be sent back here - it would freeze the
+             *     price as an own rate; seed this field from the read's `own_rate_cents_per_hour`.
              */
             rate_cents_per_hour?: number | null;
             /**
@@ -2983,13 +3135,13 @@ export interface components {
              */
             total: number;
         };
-        /** Page[BillableLessonResponse] */
-        Page_BillableLessonResponse_: {
+        /** Page[BillableSubject] */
+        Page_BillableSubject_: {
             /**
              * Items
              * @description The items of this page, in the order of the list.
              */
-            items: components["schemas"]["BillableLessonResponse"][];
+            items: components["schemas"]["BillableSubject"][];
             /**
              * Limit
              * @description The page size that was applied.
@@ -3450,10 +3602,169 @@ export interface components {
             lastname?: string;
         };
         /**
+         * PlannedInvoiceResponse
+         * @description The invoice a create would send, texts as sevDesk receives them: sevDesk fills its `[%...%]` placeholders
+         *     when it renders.
+         */
+        PlannedInvoiceResponse: {
+            /**
+             * Delivery From
+             * Format: date
+             * @description The first lesson's Berlin day.
+             */
+            delivery_from: string;
+            /**
+             * Delivery Until
+             * @description The last lesson's Berlin day; `null` when every lesson falls on `delivery_from`.
+             */
+            delivery_until: string | null;
+            /**
+             * Foot Text
+             * @description The text below the positions: the payment request with due date and invoice number, as HTML.
+             */
+            foot_text: string;
+            /**
+             * Head Text
+             * @description The text above the positions: the salutation and the thanks, as HTML.
+             */
+            head_text: string;
+            /**
+             * Header
+             * @description The document title.
+             */
+            header: string;
+            /**
+             * Invoice Date
+             * Format: date
+             * @description The Berlin day of the preview: a create on another day plans another invoice.
+             */
+            invoice_date: string;
+            /**
+             * Positions
+             * @description One per lesson, by start.
+             */
+            positions: components["schemas"]["PlannedPositionResponse"][];
+            /**
+             * Tax Text
+             * @description The section 19 line sevDesk requires with tax rule 11.
+             */
+            tax_text: string;
+            /**
+             * Time To Pay Days
+             * @description The payment term in days.
+             */
+            time_to_pay_days: number;
+            /**
+             * Total Cents
+             * @description The sum of the positions' amounts, in cents.
+             */
+            total_cents: number;
+        };
+        /**
+         * PlannedPositionResponse
+         * @description One lesson's position as it would be sent, its rate frozen.
+         */
+        PlannedPositionResponse: {
+            /**
+             * Amount Cents
+             * @description The position's amount in cents: `minutes // 15 * (rate_cents_per_hour // 4)`.
+             */
+            amount_cents: number;
+            /**
+             * Description
+             * @description The position's text: the lesson's Berlin day and time, with the child's first name when the invoice holds
+             *     several children.
+             */
+            description: string;
+            /**
+             * Lesson Id
+             * Format: uuid
+             * @description ID of the lesson.
+             */
+            lesson_id: string;
+            /**
+             * Minutes
+             * @description The billed duration.
+             */
+            minutes: number;
+            /**
+             * Part Name
+             * @description The position's name: the sevDesk part's name for the subject, as sevDesk holds it now.
+             */
+            part_name: string;
+            /**
+             * Quantity
+             * @description Hours as an exact decimal string (`1`, `0.75`, `1.5`): `minutes` / 60.
+             */
+            quantity: string;
+            /**
+             * Rate Cents Per Hour
+             * @description The rate frozen on the position, in cents per hour.
+             */
+            rate_cents_per_hour: number;
+            /**
+             * @description Where the rate comes from: `lesson` (its own rate), `student` (the student's rate valid on the lesson's Berlin
+             *     day) or `default`.
+             */
+            rate_source: components["schemas"]["RateSource"];
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the lesson's student.
+             */
+            student_id: string;
+        };
+        /**
          * PreferredMeetingTool
          * @enum {string}
          */
         PreferredMeetingTool: "discord" | "in_person" | "microsoft_teams" | "phone";
+        /**
+         * PreviewBlocker
+         * @description The closed list of what stops a selection from becoming an invoice; reported all at once, in this order.
+         * @enum {string}
+         */
+        PreviewBlocker: "lesson_not_open" | "lesson_not_ended" | "payer_ambiguous" | "payer_missing" | "no_sevdesk_contact" | "manual_payer" | "prepaid_payer" | "subject_without_part";
+        /**
+         * PreviewBlockerItem
+         * @description A blocker of the closed list, with the lessons it concerns.
+         */
+        PreviewBlockerItem: {
+            /**
+             * @description `lesson_not_open` (not billable, or charged already), `lesson_not_ended`, `payer_ambiguous` (the student has
+             *     several payers in the CRM), `payer_missing` (billable without a stored payer: `resolve-payer`),
+             *     `no_sevdesk_contact`, `manual_payer` (billed by hand), `prepaid_payer` (a credit account's lesson; from SFP-1a) or
+             *     `subject_without_part` (no sevDesk part for the subject).
+             */
+            code: components["schemas"]["PreviewBlocker"];
+            /**
+             * Lesson Ids
+             * @description IDs of the lessons of the selection it concerns, by start.
+             */
+            lesson_ids: string[];
+        };
+        /**
+         * PreviewWarning
+         * @description The closed list of what the maintainer should see before creating; a warning blocks nothing.
+         * @enum {string}
+         */
+        PreviewWarning: "payer_changed";
+        /**
+         * PreviewWarningItem
+         * @description A warning of the closed list, with the lessons it concerns; it blocks nothing.
+         */
+        PreviewWarningItem: {
+            /**
+             * @description `payer_changed`: the payer stored on the lesson is not the one the CRM resolves now. Creating keeps the stored
+             *     payer; `POST /lessons/{lesson_id}/resolve-payer` takes the CRM's, and a new preview shows it.
+             */
+            code: components["schemas"]["PreviewWarning"];
+            /**
+             * Lesson Ids
+             * @description IDs of the lessons of the selection it concerns, by start.
+             */
+            lesson_ids: string[];
+        };
         /**
          * RatePutRequest
          * @description Body of `PUT /students/{party_id}/rates/{valid_from}`: the whole rate of that day.
@@ -3513,6 +3824,12 @@ export interface components {
              */
             valid_from: string;
         };
+        /**
+         * RateSource
+         * @description Where a lesson's rate comes from (billing spec, "Pricing, charges and invoices": ``resolve_rate``).
+         * @enum {string}
+         */
+        RateSource: "default" | "student" | "lesson";
         /**
          * RefreshTokenRevokeRequest
          * @description Body of `POST /revoke`: the refresh token of the session to end.
@@ -5876,6 +6193,10 @@ export interface operations {
                 limit?: number;
                 /** @description Number of items to skip before the first returned item. */
                 offset?: number;
+                /** @description Only open lessons whose stored payer is this party. */
+                payer_id?: string | null;
+                /** @description Only the open lessons among these, at most 100; repeat the parameter for each id. With `limit` set to their number, one call reads the rows of a block's `lesson_ids` - also of a block without a payer. */
+                lesson_id?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -5889,7 +6210,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_BillableLessonResponse_"];
+                    "application/json": components["schemas"]["Page_LessonResponse_"];
                 };
             };
             /** @description Missing or invalid bearer token */
@@ -6427,6 +6748,75 @@ export interface operations {
             };
         };
     };
+    billing_preview_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoicePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePreviewResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lessons belong to more than one payer */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_list_lessons: {
         parameters: {
             query?: {
@@ -6553,6 +6943,57 @@ export interface operations {
             };
             /** @description The student already has a lesson at this start */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_quote_lesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonQuote"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7627,6 +8068,74 @@ export interface operations {
             };
             /** @description Party not found / Rate not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_list_subjects: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BillableSubject_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

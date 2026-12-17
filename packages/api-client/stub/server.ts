@@ -1,16 +1,22 @@
 /**
  * The synthetic knotum API for dev and e2e: a plain HTTP server that answers
  * the contract's operations from `fixtures.ts` (AD-20). It never talks to a
- * real API. So far it serves what the login needs (token, `/auth/me`,
- * revoke), the navigation footer's sync status and the not-confirmed lessons with the writes that confirm them
- * (L1); a screen slice adds its routes here, typed against `paths`.
+ * real API. It serves what the login needs (token, `/auth/me`, revoke), the
+ * navigation footer's sync status, the not-confirmed lessons with the writes
+ * that confirm them (L1), the calendar events with their assign and dismiss
+ * (L10), the CRM's students and billing's subject labels; a screen slice adds
+ * its routes here, typed against `paths`. Each login works on its own copy of the
+ * lessons, events and aliases, so parallel e2e specs never see each other's
+ * writes.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
  * prints the three `KNOTUM_API_*` values to run the portal against it.
- * Playwright starts it in-process with `startStub()`.
+ * Playwright runs this file as its own `webServer` process
+ * (`apps/portal/playwright.config.ts`); the logic tests start it in-process
+ * with `startStub()`.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
@@ -21,12 +27,19 @@ import { parseArgs } from "node:util";
 
 import type { components, paths } from "../src/schema.ts";
 import {
+  calendarAliases,
+  calendarEvents,
+  calendarLessons,
+  billableSubjects,
   notConfirmedLessons,
   refusedLessonId,
+  stubAmount,
+  stubRate,
   serviceOnlyClient,
   stubAccounts,
   stubClient,
   stubLifetimes,
+  studentList,
   syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
@@ -45,6 +58,8 @@ type LessonPage =
 type LessonUpdate = components["schemas"]["LessonUpdateRequest"];
 type CancellationBody = components["schemas"]["CancellationRequest"];
 type LessonStatus = components["schemas"]["LessonStatus"];
+type CalendarEvent = components["schemas"]["CalendarEventResponse"];
+type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
@@ -56,6 +71,11 @@ interface Session {
   endsAt: number;
   /** The session's own copy of the lessons: a write changes them for this login only. */
   lessons: Map<string, Lesson>;
+  /** Its own copy of the calendar's occurrences, as the assigns and dismisses left them. */
+  events: CalendarEvent[];
+  /** Occurrences without a lesson a dismiss took off the list. */
+  dismissed: Set<string>;
+  aliases: string[];
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -68,6 +88,14 @@ export interface RunningStub {
   /** `http://127.0.0.1:<port>`, the value for `KNOTUM_API_URL`. */
   url: string;
   revocations: readonly StubRevocation[];
+  assignments: readonly StubAssignment[];
+  /** The occurrences a dismiss reached, in order. */
+  dismissals: readonly string[];
+  /**
+   * Answers the next assign or dismiss of `eventId` with a 503 and changes nothing: a write whose outcome stays
+   * open, for the tests of that path.
+   */
+  failNextWrite(eventId: string): void;
   close(): Promise<void>;
 }
 
@@ -111,8 +139,87 @@ const LESSON_STATUSES: readonly LessonStatus[] = [
   "not_held",
 ];
 
-/** `/api/v1/billing/lessons/{id}` and its `/cancellation`. */
-const LESSON_WRITE = /^\/api\/v1\/billing\/lessons\/([^/]+)(\/cancellation)?$/;
+/** An assign the stub received: the occurrence and the body as sent, refused or not. */
+export interface StubAssignment {
+  eventId: string;
+  body: unknown;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `limit` and `offset` of a list request, with the API's bounds; undefined when one is off them. */
+function pageOf(query: URLSearchParams) {
+  const limit = Number(query.get("limit") ?? 50);
+  const offset = Number(query.get("offset") ?? 0);
+  return Number.isInteger(limit) &&
+    limit >= 1 &&
+    limit <= 100 &&
+    Number.isInteger(offset) &&
+    offset >= 0
+    ? { limit, offset }
+    : undefined;
+}
+
+function page<T>(
+  items: readonly T[],
+  { limit, offset }: { limit: number; offset: number },
+) {
+  return {
+    items: items.slice(offset, offset + limit),
+    total: items.length,
+    limit,
+    offset,
+  };
+}
+
+const byStart = (a: { starts_at: string }, b: { starts_at: string }) =>
+  Date.parse(a.starts_at) - Date.parse(b.starts_at);
+
+/** A boolean query filter: `true`, `false`, or absent (undefined); anything else is null. */
+function flag(
+  query: URLSearchParams,
+  name: string,
+): boolean | undefined | null {
+  const value = query.get(name);
+  if (value === null) return undefined;
+  return value === "true" ? true : value === "false" ? false : null;
+}
+
+/** The assign's body as the contract describes it, or undefined. */
+function assignBody(raw: string): AssignBody | undefined {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (typeof body !== "object" || body === null) return undefined;
+  const { student_id, subject, minutes, alias } = body as Record<
+    string,
+    unknown
+  >;
+  const valid =
+    typeof student_id === "string" &&
+    UUID.test(student_id) &&
+    typeof subject === "string" &&
+    subject.trim().length >= 1 &&
+    subject.trim().length <= 100 &&
+    Number.isInteger(minutes) &&
+    (minutes as number) > 0 &&
+    (minutes as number) <= 1440 &&
+    (minutes as number) % 15 === 0 &&
+    (alias === undefined ||
+      alias === null ||
+      (typeof alias === "string" && alias.length >= 1 && alias.length <= 200));
+  return valid
+    ? {
+        student_id,
+        subject: subject.trim(),
+        minutes: minutes as number,
+        alias: (alias as string | null | undefined) ?? null,
+      }
+    : undefined;
+}
 
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
@@ -161,6 +268,10 @@ export function startStub({
   const revocations: StubRevocation[] = [];
   /** Each lesson as a write stored it, in the order of the writes, across all logins. */
   const storedLessons: Lesson[] = [];
+  const assignments: StubAssignment[] = [];
+  const dismissals: string[] = [];
+  /** Occurrences whose next write answers 503 (`failNextWrite`). */
+  const failing = new Set<string>();
 
   /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
   function stored(res: ServerResponse, lesson: Lesson) {
@@ -194,11 +305,14 @@ export function startStub({
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
-        notConfirmedLessons.map((lesson) => [
+        [...notConfirmedLessons, ...calendarLessons].map((lesson) => [
           lesson.id,
           structuredClone(lesson),
         ]),
       ),
+      events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
+      dismissed: new Set(),
+      aliases: calendarAliases.map(({ name }) => name),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -331,13 +445,10 @@ export function startStub({
     const session = personWith(req, res, "billing:read");
     if (!session) return;
     const query = url.searchParams;
-    const flag = (name: string) =>
-      query.has(name) ? query.get(name) === "true" : undefined;
-    const ended = flag("ended");
-    const confirmed = flag("confirmed");
-    const limit = Number(query.get("limit") ?? 50);
-    const offset = Number(query.get("offset") ?? 0);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    const bounds = pageOf(query);
+    const ended = flag(query, "ended");
+    const confirmed = flag(query, "confirmed");
+    if (!bounds || ended === null || confirmed === null) {
       return fail(res, 422, "validation_error");
     }
     const now = Date.now();
@@ -349,14 +460,158 @@ export function startStub({
           (confirmed === undefined ||
             (lesson.confirmed_at !== null) === confirmed),
       )
-      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-    const body: LessonPage = {
-      items: matching.slice(offset, offset + limit),
-      total: matching.length,
-      limit,
-      offset,
-    };
+      .sort(byStart);
+    const body: LessonPage = page(matching, bounds);
     return send(res, 200, body);
+  }
+
+  /** Waits for an assignment, or is flagged `changed` and not acknowledged since. */
+  const listed = (session: Session, event: CalendarEvent) =>
+    (event.lesson_id === null && !session.dismissed.has(event.id)) ||
+    event.changed;
+
+  function handleCalendarEvents(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const bounds = pageOf(url.searchParams);
+    if (!bounds) return fail(res, 422, "validation_error");
+    const items = session.events
+      .filter((event) => listed(session, event))
+      .sort(byStart);
+    return send(res, 200, page(items, bounds));
+  }
+
+  async function handleAssign(
+    req: IncomingMessage,
+    res: ServerResponse,
+    eventId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    const raw = await readBody(req);
+    if (failing.delete(eventId)) return fail(res, 503, "service_unavailable");
+    let sent: unknown;
+    try {
+      sent = JSON.parse(raw);
+    } catch {
+      sent = raw;
+    }
+    assignments.push({ eventId, body: sent });
+    const event = session.events.find((candidate) => candidate.id === eventId);
+    if (!event) return fail(res, 404, "calendar_event_not_found");
+    const body = assignBody(raw);
+    if (!body) return fail(res, 422, "validation_error");
+    const party = studentList.find(
+      (candidate) => candidate.id === body.student_id,
+    );
+    if (!party) return fail(res, 422, "unknown_student");
+    if (event.lesson_id !== null) {
+      return fail(res, 409, "calendar_event_already_assigned");
+    }
+    if (new Date(event.starts_at).getUTCSeconds() !== 0) {
+      return fail(res, 422, "calendar_event_not_assignable");
+    }
+    if (
+      [...session.lessons.values()].some(
+        (lesson) =>
+          lesson.student_id === party.id &&
+          Date.parse(lesson.starts_at) === Date.parse(event.starts_at),
+      )
+    ) {
+      return fail(res, 409, "lesson_already_exists");
+    }
+    if (body.alias && session.aliases.includes(body.alias)) {
+      return fail(res, 409, "calendar_alias_already_exists");
+    }
+
+    const now = new Date().toISOString();
+    // The lesson joins the login's own lessons, which "Noch nicht bestätigt" reads.
+    const lesson: Lesson = {
+      id: randomUUID(),
+      student_id: party.id,
+      student_name: party.display_name,
+      subject: body.subject,
+      starts_at: event.starts_at,
+      minutes: body.minutes,
+      ends_at: new Date(
+        Date.parse(event.starts_at) + body.minutes * 60_000,
+      ).toISOString(),
+      status: event.cancelled ? "cancelled" : "planned",
+      billable: false,
+      cancellation: null,
+      payer_id: null,
+      payer_name: null,
+      confirmed_at: null,
+      calendar_state: "in_calendar",
+      planned_starts_at: event.starts_at,
+      // The appointment's length in whole minutes, also where `minutes` is null (an all-day entry).
+      planned_minutes: Math.round(
+        (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60_000,
+      ),
+      rate_cents_per_hour: stubRate,
+      rate_source: "default",
+      own_rate_cents_per_hour: null,
+      amount_cents: stubAmount(body.minutes),
+      route: "invoice",
+      invoice_id: null,
+      prepaid_account_id: null,
+      note: null,
+      created_at: now,
+      updated_at: now,
+    };
+    session.lessons.set(lesson.id, lesson);
+    if (body.alias) session.aliases.push(body.alias);
+    // With a lesson the occurrence names its student, never the title's name.
+    event.lesson_id = lesson.id;
+    event.student_name = party.display_name;
+    event.title_name = null;
+    storedLessons.push(structuredClone(lesson));
+    res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
+    return send(res, 201, lesson);
+  }
+
+  function handleDismiss(
+    req: IncomingMessage,
+    res: ServerResponse,
+    eventId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    if (failing.delete(eventId)) return fail(res, 503, "service_unavailable");
+    dismissals.push(eventId);
+    const event = session.events.find((candidate) => candidate.id === eventId);
+    if (!event) return fail(res, 404, "calendar_event_not_found");
+    if (event.lesson_id === null) session.dismissed.add(event.id);
+    // With a lesson, the occurrence as last seen is acknowledged.
+    else event.changed = false;
+    return send(res, 204);
+  }
+
+  function handleParties(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (!personWith(req, res, "crm:read")) return;
+    const query = url.searchParams;
+    const bounds = pageOf(query);
+    if (!bounds) return fail(res, 422, "validation_error");
+    const role = query.get("role");
+    const type = query.get("type");
+    const items = studentList.filter(
+      (party) =>
+        (role === null || (party.roles as string[]).includes(role)) &&
+        (type === null || party.type === type),
+    );
+    return send(res, 200, page(items, bounds));
+  }
+
+  /** `GET /billing/subjects`: the labels a lesson can bill. */
+  function handleSubjects(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (!personWith(req, res, "billing:read")) return;
+    const bounds = pageOf(url.searchParams);
+    if (!bounds) return fail(res, 422, "validation_error");
+    return send(res, 200, page(billableSubjects, bounds));
   }
 
   /**
@@ -439,6 +694,7 @@ export function startStub({
     lesson.billable = nextBillable;
     if (minutes !== undefined) {
       lesson.minutes = minutes;
+      lesson.amount_cents = stubAmount(minutes);
       lesson.ends_at = new Date(
         Date.parse(lesson.starts_at) + minutes * 60_000,
       ).toISOString();
@@ -534,29 +790,67 @@ export function startStub({
     return send(res, 204);
   }
 
-  const server = createServer((req, res) => {
+  /** The routes with a path parameter: `METHOD /path/{id}/rest` -> its handler. */
+  const parameterised: [
+    RegExp,
+    (req: IncomingMessage, res: ServerResponse, id: string) => unknown,
+  ][] = [
+    [
+      /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/assign$/,
+      handleAssign,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/dismiss$/,
+      handleDismiss,
+    ],
+    [/^PATCH \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLessonUpdate],
+    [
+      /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
+      handleCancellation,
+    ],
+  ];
+
+  function route(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", "http://stub");
-    const route = `${req.method} ${url.pathname}`;
-    const lessonWrite = LESSON_WRITE.exec(url.pathname);
-    const handled =
-      route === "POST /api/v1/auth/token"
-        ? handleToken(req, res)
-        : route === "GET /api/v1/auth/me"
-          ? handleMe(req, res)
-          : route === "POST /api/v1/auth/revoke"
-            ? handleRevoke(req, res)
-            : route === "GET /api/v1/billing/sync-status"
-              ? handleSyncStatus(req, res)
-              : route === "GET /api/v1/billing/lessons"
-                ? handleLessons(req, res, url)
-                : lessonWrite && req.method === "PATCH" && !lessonWrite[2]
-                  ? handleLessonUpdate(req, res, lessonWrite[1]!)
-                  : lessonWrite && req.method === "PUT" && lessonWrite[2]
-                    ? handleCancellation(req, res, lessonWrite[1]!)
-                    : // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
-                      route === "GET /__stub/stored-lessons"
-                      ? send(res, 200, storedLessons)
-                      : fail(res, 404, "not_found");
+    const key = `${req.method} ${url.pathname}`;
+    switch (key) {
+      case "POST /api/v1/auth/token":
+        return handleToken(req, res);
+      case "GET /api/v1/auth/me":
+        return handleMe(req, res);
+      case "POST /api/v1/auth/revoke":
+        return handleRevoke(req, res);
+      case "GET /api/v1/billing/sync-status":
+        return handleSyncStatus(req, res);
+      case "GET /api/v1/billing/lessons":
+        return handleLessons(req, res, url);
+      case "GET /api/v1/billing/calendar/events":
+        return handleCalendarEvents(req, res, url);
+      case "GET /api/v1/crm/parties":
+        return handleParties(req, res, url);
+      case "GET /api/v1/billing/subjects":
+        return handleSubjects(req, res, url);
+      // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
+      case "GET /__stub/stored-lessons":
+        return send(res, 200, storedLessons);
+    }
+    for (const [pattern, handle] of parameterised) {
+      const id = pattern.exec(key)?.[1];
+      if (id === undefined) continue;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(id);
+      } catch {
+        // A malformed percent-escape names no resource.
+        return fail(res, 404, "not_found");
+      }
+      return handle(req, res, decoded);
+    }
+    return fail(res, 404, "not_found");
+  }
+
+  const server = createServer((req, res) => {
+    const handled = route(req, res);
     Promise.resolve(handled).catch(() => {
       if (!res.headersSent) fail(res, 500, "internal_error");
       else res.destroy();
@@ -570,6 +864,11 @@ export function startStub({
       resolve({
         url: `http://${host}:${bound}`,
         revocations,
+        assignments,
+        dismissals,
+        failNextWrite: (eventId) => {
+          failing.add(eventId);
+        },
         close: () =>
           new Promise((done, failed) =>
             server.close((error) => (error ? failed(error) : done())),
