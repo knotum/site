@@ -80,7 +80,7 @@ export function eventRow(event: CalendarEvent): EventRow {
     id: event.id,
     day: formatBerlinDay(event.starts_at) ?? "",
     time: formatBerlinTimeRange(event.starts_at, event.ends_at) ?? "",
-    name: event.student_name ?? event.title_name,
+    name: event.lesson_id !== null ? event.student_name : event.title_name,
     subject: event.title_subject,
     minutes: event.minutes,
     marks: eventMarks(event),

@@ -4,15 +4,17 @@
  * real API. It serves what the login needs (token, `/auth/me`, revoke), the
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
- * (L10), and the CRM's students and subjects; a screen slice adds its routes
- * here, typed against `paths`. Each login works on its own copy of the
+ * (L10), the CRM's students and billing's subject labels; a screen slice adds
+ * its routes here, typed against `paths`. Each login works on its own copy of the
  * lessons, events and aliases, so parallel e2e specs never see each other's
  * writes.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
  * prints the three `KNOTUM_API_*` values to run the portal against it.
- * Playwright starts it in-process with `startStub()`.
+ * Playwright runs this file as its own `webServer` process
+ * (`apps/portal/playwright.config.ts`); the logic tests start it in-process
+ * with `startStub()`.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -28,6 +30,7 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  billableSubjects,
   notConfirmedLessons,
   refusedLessonId,
   stubAmount,
@@ -37,7 +40,6 @@ import {
   stubClient,
   stubLifetimes,
   studentList,
-  subjects,
   syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
@@ -549,7 +551,10 @@ export function startStub({
       confirmed_at: null,
       calendar_state: "in_calendar",
       planned_starts_at: event.starts_at,
-      planned_minutes: event.minutes,
+      // The appointment's length in whole minutes, also where `minutes` is null (an all-day entry).
+      planned_minutes: Math.round(
+        (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60_000,
+      ),
       rate_cents_per_hour: stubRate,
       rate_source: "default",
       own_rate_cents_per_hour: null,
@@ -563,8 +568,10 @@ export function startStub({
     };
     session.lessons.set(lesson.id, lesson);
     if (body.alias) session.aliases.push(body.alias);
+    // With a lesson the occurrence names its student, never the title's name.
     event.lesson_id = lesson.id;
     event.student_name = party.display_name;
+    event.title_name = null;
     storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
@@ -602,11 +609,12 @@ export function startStub({
     return send(res, 200, page(items, bounds));
   }
 
+  /** `GET /billing/subjects`: the labels a lesson can bill. */
   function handleSubjects(req: IncomingMessage, res: ServerResponse, url: URL) {
-    if (!personWith(req, res, "crm:read")) return;
+    if (!personWith(req, res, "billing:read")) return;
     const bounds = pageOf(url.searchParams);
     if (!bounds) return fail(res, 422, "validation_error");
-    return send(res, 200, page(subjects, bounds));
+    return send(res, 200, page(billableSubjects, bounds));
   }
 
   /**
@@ -1008,7 +1016,7 @@ export function startStub({
         return handleCalendarEvents(req, res, url);
       case "GET /api/v1/crm/parties":
         return handleParties(req, res, url);
-      case "GET /api/v1/crm/subjects":
+      case "GET /api/v1/billing/subjects":
         return handleSubjects(req, res, url);
       case "POST /api/v1/billing/lessons":
         return handleLessonCreate(req, res);
@@ -1020,7 +1028,15 @@ export function startStub({
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];
-      if (id !== undefined) return handle(req, res, decodeURIComponent(id));
+      if (id === undefined) continue;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(id);
+      } catch {
+        // A malformed percent-escape names no resource.
+        return fail(res, 404, "not_found");
+      }
+      return handle(req, res, decoded);
     }
     return fail(res, 404, "not_found");
   }
