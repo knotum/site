@@ -110,7 +110,7 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
 
 type Party = components["schemas"]["PartyListItem"];
 type Lesson = components["schemas"]["LessonResponse"];
-type Subject = components["schemas"]["SubjectResponse"];
+type BillableSubject = components["schemas"]["BillableSubject"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 
 const student = (id: string, display_name: string): Party => ({
@@ -265,13 +265,16 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
 ];
 
-/** `GET /crm/subjects`, ordered by title. */
-export const subjects: readonly Subject[] = [
-  { id: 1, title: "Deutsch" },
-  { id: 2, title: "Englisch" },
-  { id: 3, title: "Mathe" },
-  { id: 4, title: "Physik" },
-  { id: 5, title: "Python" },
+/**
+ * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
+ * meets `subject_without_part` at the invoice preview.
+ */
+export const billableSubjects: readonly BillableSubject[] = [
+  { label: "Deutsch" },
+  { label: "Englisch" },
+  { label: "Mathe" },
+  { label: "Physik" },
+  { label: "Python" },
 ];
 
 /** Calendar names the import already maps to a student (`GET /billing/calendar/aliases`). */

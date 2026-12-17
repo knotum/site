@@ -41,7 +41,7 @@ const EventPage = page(Event);
 const StudentPage = page(
   z.object({ id: z.string(), display_name: z.string() }),
 );
-const SubjectPage = page(z.object({ title: z.string() }));
+const SubjectPage = page(z.object({ label: z.string() }));
 
 /** A read the API refused: the region shows its error state, as for an answer off the contract. */
 class ReadFailed extends Error {
@@ -93,9 +93,9 @@ function readStudents(api: KnotumApiClient) {
 
 function readSubjects(api: KnotumApiClient) {
   return readAll(
-    "GET /crm/subjects",
+    "GET /billing/subjects",
     (offset) =>
-      api.GET("/api/v1/crm/subjects", {
+      api.GET("/api/v1/billing/subjects", {
         params: { query: { limit: 100, offset } },
       }),
     SubjectPage,
@@ -112,8 +112,8 @@ export interface CalendarEventsView {
 
 /**
  * The region's data: `GET /billing/calendar/events` (with the student of each lesson and the appointment's
- * minutes), and, while an
- * occurrence waits for an assignment, the students and subjects to assign it to. Any read that fails throws.
+ * minutes), and, while an occurrence waits for an assignment, the students to assign it to (`GET /crm/parties`)
+ * and the subject labels a lesson can bill (`GET /billing/subjects`). Any read that fails throws.
  */
 export async function readCalendarEvents(
   api: KnotumApiClient,
@@ -138,7 +138,7 @@ export async function readCalendarEvents(
         id,
         name: display_name,
       })),
-      subjects: subjects.map(({ title }) => title),
+      subjects: subjects.map(({ label }) => label),
     },
   };
 }

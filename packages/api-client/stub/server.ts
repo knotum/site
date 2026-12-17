@@ -4,8 +4,8 @@
  * real API. It serves what the login needs (token, `/auth/me`, revoke), the
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
- * (L10), and the CRM's students and subjects; a screen slice adds its routes
- * here, typed against `paths`. Each login works on its own copy of the
+ * (L10), the CRM's students and billing's subject labels; a screen slice adds
+ * its routes here, typed against `paths`. Each login works on its own copy of the
  * lessons, events and aliases, so parallel e2e specs never see each other's
  * writes.
  *
@@ -28,6 +28,7 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  billableSubjects,
   notConfirmedLessons,
   refusedLessonId,
   stubAmount,
@@ -37,7 +38,6 @@ import {
   stubClient,
   stubLifetimes,
   studentList,
-  subjects,
   syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
@@ -599,11 +599,12 @@ export function startStub({
     return send(res, 200, page(items, bounds));
   }
 
+  /** `GET /billing/subjects`: the labels a lesson can bill. */
   function handleSubjects(req: IncomingMessage, res: ServerResponse, url: URL) {
-    if (!personWith(req, res, "crm:read")) return;
+    if (!personWith(req, res, "billing:read")) return;
     const bounds = pageOf(url.searchParams);
     if (!bounds) return fail(res, 422, "validation_error");
-    return send(res, 200, page(subjects, bounds));
+    return send(res, 200, page(billableSubjects, bounds));
   }
 
   /**
@@ -820,7 +821,7 @@ export function startStub({
         return handleCalendarEvents(req, res, url);
       case "GET /api/v1/crm/parties":
         return handleParties(req, res, url);
-      case "GET /api/v1/crm/subjects":
+      case "GET /api/v1/billing/subjects":
         return handleSubjects(req, res, url);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
