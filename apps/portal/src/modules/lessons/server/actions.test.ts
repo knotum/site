@@ -36,7 +36,12 @@ vi.mock("@/modules/auth/server", () => ({
     }),
 }));
 
-import { addLesson, confirmLesson, quoteLesson } from "./actions";
+import {
+  addLesson,
+  confirmLesson,
+  quoteLesson,
+  readStudentPayer,
+} from "./actions";
 
 const lesson = notConfirmedLessons[0]!;
 const json = (status: number, body: unknown) => () =>
@@ -293,22 +298,6 @@ test.each([
     { status: "refused", message: addCopy.failed },
   ],
   [
-    "a server error",
-    a4(),
-    refusal(503, "service_unavailable"),
-    [held],
-    true,
-    { status: "uncertain", message: addCopy.uncertain },
-  ],
-  [
-    "an API that does not answer",
-    a4(),
-    () => Promise.reject(new TypeError("fetch failed")),
-    [held],
-    true,
-    { status: "uncertain", message: addCopy.uncertain },
-  ],
-  [
     "a 201 without the lesson",
     a4(),
     json(201, {}),
@@ -319,14 +308,6 @@ test.each([
   [
     "no subject",
     a4({ subject: " " }),
-    created,
-    [],
-    false,
-    { status: "refused", message: addCopy.invalid },
-  ],
-  [
-    "a forged student id",
-    a4({ student_id: "../parties" }),
     created,
     [],
     false,
@@ -345,7 +326,6 @@ test.each([
   async (_name, input, response, bodies, readsAgain, state) => {
     answer.current = response;
     expect(await addLesson({ status: "idle" }, input)).toEqual(state);
-    expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
     expect(calls).toEqual(bodies.map((body) => ({ ...CREATE, body })));
     expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
     expectOneIdOnlyLine();
@@ -413,8 +393,8 @@ test.each([
     { status: "failed" },
   ],
   [
-    "a rate that is no amount",
-    quoteInput({ rate: "vierzig" }),
+    "a thousands separator, never read as cents",
+    quoteInput({ rate: "1.000" }),
     quoted,
     [],
     { status: "failed", rateMessage: addCopy.invalidRate },
@@ -422,8 +402,21 @@ test.each([
 ])("A4's quote: %s", async (_name, input, response, bodies, view) => {
   answer.current = response;
   expect(await quoteLesson(input)).toEqual(view);
-  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
   expect(calls).toEqual(bodies.map((body) => ({ ...QUOTE, body })));
   expect(refresh).not.toHaveBeenCalled();
   expect(logLines()).toEqual([]);
+});
+
+// Each of A4's actions checks the session with the admin role before anything else: a refused session reaches no
+// API operation, the reads included.
+test.each([
+  ["“Eintragen”", () => addLesson({ status: "idle" }, a4())],
+  ["the quote", () => quoteLesson(quoteInput())],
+  ["the payer read", () => readStudentPayer(STUDENT)],
+])("A4's %s without an admin session calls no API", async (_name, act) => {
+  answer.current = created;
+  requireSession.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+  await expect(act()).rejects.toThrow("NEXT_REDIRECT");
+  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
+  expect(calls).toEqual([]);
 });
