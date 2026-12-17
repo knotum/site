@@ -19,7 +19,7 @@ const json = (body: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
-/** An API that answers the blocks with `blocks` and each rows read with the fixtures' lessons it names. */
+/** An API that answers a page of blocks with `blocks` and each rows read with the lessons it names. */
 const apiWith = (blocks: readonly Block[], total = blocks.length) =>
   createKnotumApiClient({
     baseUrl: "http://api.test",
@@ -27,7 +27,10 @@ const apiWith = (blocks: readonly Block[], total = blocks.length) =>
       const url = new URL(request.url);
       asked.push(decodeURIComponent(url.pathname + url.search));
       if (url.pathname.endsWith("/billable-payers")) {
-        return json({ items: blocks, total, limit: 50, offset: 0 });
+        const offset = Number(url.searchParams.get("offset"));
+        // A page past the last one is empty, as in the API.
+        const items = offset < total ? blocks : [];
+        return json({ items, total, limit: 50, offset });
       }
       const ids = url.searchParams.getAll("lesson_id");
       const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -100,14 +103,22 @@ test("the rows are read by lesson id, at most 100 a call with the limit set to t
   expect(page.blocks.map((block) => block.rows.length)).toEqual([130, 20]);
 });
 
-test("a deferred block reads no rows", async () => {
+test("a deferred block reads no rows, and a page past the last shows the last", async () => {
   asked.length = 0;
-  await readBlocks(apiWith([payerBlocks.deferred]), "deferred", 1, {
-    withRows: false,
-  });
+  const page = await readBlocks(
+    apiWith([payerBlocks.deferred]),
+    "deferred",
+    3,
+    {
+      withRows: false,
+    },
+  );
   expect(asked).toEqual([
+    "/api/v1/billing/billable-payers?state=deferred&limit=50&offset=100",
     "/api/v1/billing/billable-payers?state=deferred&limit=50&offset=0",
   ]);
+  expect(page).toMatchObject({ page: 1, total: 1 });
+  expect(page.blocks[0]!.rows).toEqual([]);
 });
 
 test("a block with a code off the contract is the region's error, never a block without its mark", async () => {
