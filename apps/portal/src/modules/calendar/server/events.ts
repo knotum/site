@@ -3,6 +3,7 @@ import "server-only";
 import * as z from "zod/mini";
 
 import type { KnotumApiClient } from "@knotum/api-client";
+import { pageOf, readAllPages, readOne } from "@/lib/read-pages";
 
 import {
   eventRow,
@@ -12,9 +13,6 @@ import {
 
 /** The region shows the first 100 occurrences, the API's largest page; its count is the read's `total`. */
 const EVENTS_LIMIT = 100;
-/** Students and subjects are read in full, page by page, up to this many pages. */
-const MAX_PAGES = 20;
-
 const Reason = z.enum(NO_LESSON_REASONS);
 
 const Event = z.object({
@@ -33,52 +31,12 @@ const Event = z.object({
   last_seen_at: z.string(),
 });
 
-const page = <T extends z.core.SomeType>(item: T) =>
-  z.object({ items: z.array(item), total: z.number() });
-
-const EventPage = page(Event);
-const StudentPage = page(
-  z.object({ id: z.string(), display_name: z.string() }),
-);
-const SubjectPage = page(z.object({ label: z.string() }));
-
-/** A read the API refused: the region shows its error state, as for an answer off the contract. */
-class ReadFailed extends Error {
-  override name = "ReadFailed";
-}
-
-/** The body of a read, or a throw: an error answer or a body off the contract is never a default. */
-async function read<T>(
-  operation: string,
-  call: Promise<{ data?: unknown; response: Response }>,
-  schema: z.ZodMiniType<T>,
-): Promise<T> {
-  const { data, response } = await call;
-  if (!response.ok) {
-    throw new ReadFailed(`${operation} answered ${response.status}`);
-  }
-  return schema.parse(data);
-}
-
-/** Every item of a paged read, one page of 100 after the other. */
-async function readAll<T>(
-  operation: string,
-  fetchPage: (
-    offset: number,
-  ) => Promise<{ data?: unknown; response: Response }>,
-  schema: z.ZodMiniType<{ items: T[]; total: number }>,
-): Promise<T[]> {
-  const items: T[] = [];
-  for (let pages = 0; pages < MAX_PAGES; pages += 1) {
-    const result = await read(operation, fetchPage(items.length), schema);
-    items.push(...result.items);
-    if (result.items.length === 0 || items.length >= result.total) return items;
-  }
-  return items;
-}
+const EventPage = pageOf(Event);
+const Student = z.object({ id: z.string(), display_name: z.string() });
+const Subject = z.object({ label: z.string() });
 
 function readStudents(api: KnotumApiClient) {
-  return readAll(
+  return readAllPages(
     "GET /crm/parties",
     (offset) =>
       api.GET("/api/v1/crm/parties", {
@@ -86,18 +44,18 @@ function readStudents(api: KnotumApiClient) {
           query: { role: "student", type: "person", limit: 100, offset },
         },
       }),
-    StudentPage,
+    Student,
   );
 }
 
 function readSubjects(api: KnotumApiClient) {
-  return readAll(
+  return readAllPages(
     "GET /billing/subjects",
     (offset) =>
       api.GET("/api/v1/billing/subjects", {
         params: { query: { limit: 100, offset } },
       }),
-    SubjectPage,
+    Subject,
   );
 }
 
@@ -109,7 +67,7 @@ function readSubjects(api: KnotumApiClient) {
 export async function readCalendarEvents(
   api: KnotumApiClient,
 ): Promise<CalendarEventsView> {
-  const events = await read(
+  const events = await readOne(
     "GET /billing/calendar/events",
     api.GET("/api/v1/billing/calendar/events", {
       params: { query: { limit: EVENTS_LIMIT } },

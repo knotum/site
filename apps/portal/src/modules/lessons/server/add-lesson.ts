@@ -9,6 +9,7 @@ import {
 } from "@knotum/api-client";
 import { addLesson as copy } from "@/content/lessons";
 import { berlinTimestamp } from "@/lib/format";
+import { readAllPages } from "@/lib/read-pages";
 
 import type {
   AddLessonOptions,
@@ -26,7 +27,7 @@ export type InputProblem = "invalid" | "invalid_rate";
 const StudentId = z.guid();
 // The contract's minutes: a multiple of 15, above 0, at most a day.
 const Minutes = z.int().check(z.positive(), z.multipleOf(15), z.lte(1440));
-const Subject = z.string().check(z.minLength(1), z.maxLength(100));
+const SubjectLabel = z.string().check(z.minLength(1), z.maxLength(100));
 const Note = z.string().check(z.maxLength(2000));
 
 /**
@@ -87,7 +88,7 @@ export function createRequest(form: FormData): CreateBody | InputProblem {
     rate: field(form, "rate"),
   });
   if (typeof core === "string") return core;
-  const subject = Subject.safeParse(field(form, "subject").trim());
+  const subject = SubjectLabel.safeParse(field(form, "subject").trim());
   const note = Note.safeParse(field(form, "note").trim());
   if (!subject.success || !note.success) return "invalid";
   return {
@@ -157,37 +158,8 @@ export async function readPayer(
   }
 }
 
-/** Students and subjects are read in full, page by page, up to this many pages of 100. */
-const MAX_PAGES = 20;
-const PAGE = 100;
-
-const pageOf = <T extends z.core.SomeType>(item: T) =>
-  z.object({ items: z.array(item), total: z.int() });
-const StudentPage = pageOf(
-  z.object({ id: z.string(), display_name: z.string() }),
-);
-const SubjectPage = pageOf(z.object({ label: z.string() }));
-
-/** Every item of a paged read; a refusal or a page off the contract throws to the region's boundary. */
-async function readAll<T>(
-  operation: string,
-  fetchPage: (
-    offset: number,
-  ) => Promise<{ data?: unknown; response: Response }>,
-  schema: z.ZodMiniType<{ items: T[]; total: number }>,
-): Promise<T[]> {
-  const items: T[] = [];
-  for (let pages = 0; pages < MAX_PAGES; pages += 1) {
-    const { data, response } = await fetchPage(items.length);
-    if (!response.ok) {
-      throw new Error(`${operation} answered ${response.status}.`);
-    }
-    const page = schema.parse(data);
-    items.push(...page.items);
-    if (page.items.length === 0 || items.length >= page.total) break;
-  }
-  return items;
-}
+const Student = z.object({ id: z.string(), display_name: z.string() });
+const BillableSubject = z.object({ label: z.string() });
 
 /**
  * What A4 offers: the students of the CRM (`GET /crm/parties?role=student&type=person`), by full name in the
@@ -197,23 +169,23 @@ export async function readAddLessonOptions(
   api: KnotumApiClient,
 ): Promise<AddLessonOptions> {
   const [students, subjects] = await Promise.all([
-    readAll(
+    readAllPages(
       "GET /crm/parties",
       (offset) =>
         api.GET("/api/v1/crm/parties", {
           params: {
-            query: { role: "student", type: "person", limit: PAGE, offset },
+            query: { role: "student", type: "person", limit: 100, offset },
           },
         }),
-      StudentPage,
+      Student,
     ),
-    readAll(
+    readAllPages(
       "GET /billing/subjects",
       (offset) =>
         api.GET("/api/v1/billing/subjects", {
-          params: { query: { limit: PAGE, offset } },
+          params: { query: { limit: 100, offset } },
         }),
-      SubjectPage,
+      BillableSubject,
     ),
   ]);
   return {
