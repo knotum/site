@@ -13,6 +13,7 @@ test.each([
     "2026-10-25T01:59:00+02:00",
   ],
   ["a time in the spring gap", "2027-03-28", "02:30", undefined],
+  ["a time the autumn clocks pass twice", "2026-10-25", "02:30", undefined],
   ["a day that does not exist", "2026-02-30", "10:00", undefined],
   ["a time that is no time", "2026-12-08", "25:00", undefined],
   ["an empty field", "", "15:30", undefined],
