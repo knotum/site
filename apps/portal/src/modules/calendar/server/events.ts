@@ -30,7 +30,7 @@ const Event = z.object({
   vanished: z.boolean(),
   lesson_id: z.nullable(z.string()),
   student_name: z.nullable(z.string()),
-  minutes: z.nullable(z.number()),
+  minutes: z.nullable(z.int()),
   last_seen_at: z.string(),
 });
 
