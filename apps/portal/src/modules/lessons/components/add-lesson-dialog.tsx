@@ -100,11 +100,14 @@ function AddLessonForm({
   options,
   onCreated,
   onCancel,
+  onPendingChange,
 }: {
   titleId: string;
   options: AddLessonOptions;
   onCreated: () => void;
   onCancel: () => void;
+  /** Tells the dialog while a create runs, so it stays open until the answer. */
+  onPendingChange: (pending: boolean) => void;
 }) {
   const [state, submit, pending] = useActionState<AddLessonState, FormData>(
     addLesson,
@@ -126,14 +129,25 @@ function AddLessonForm({
   const quoted = typeof quote === "object" && quote.status === "quoted";
 
   const id = useId();
-  const formRef = useRef<HTMLFormElement>(null);
-  /** Set from the submit until the create answered: a second submit in between is dropped. */
+  const studentRef = useRef<HTMLDivElement>(null);
+  /**
+   * Set from the submit until the create answered. `pending` turns true only on React's next render; the ref
+   * also drops a submit that arrives before it (two submits in one task). Belt and braces, as a second create
+   * would be a second lesson.
+   */
   const inFlight = useRef(false);
 
-  // Opening the dialog moves focus to its first field, the student.
+  // Opening the dialog moves focus to its first field, the student. Focusing it while the form mounts keeps it
+  // there: Radix moves focus into the dialog only when it is not inside already.
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>("button")?.focus();
+    studentRef.current
+      ?.querySelector<HTMLElement>('[role="combobox"]')
+      ?.focus();
   }, []);
+
+  useEffect(() => {
+    onPendingChange(pending);
+  }, [pending, onPendingChange]);
 
   useEffect(() => {
     if (!pending) inFlight.current = false;
@@ -145,7 +159,6 @@ function AddLessonForm({
 
   return (
     <form
-      ref={formRef}
       action={submit}
       aria-labelledby={titleId}
       onSubmit={(event) => {
@@ -161,18 +174,20 @@ function AddLessonForm({
       <input type="hidden" name="subject" value={subject} />
       <input type="hidden" name="minutes" value={minutes} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label={copy.student}
-          value={studentId}
-          onChange={setStudentId}
-          options={[
-            { value: "", label: copy.studentPlaceholder },
-            ...options.students.map(({ id: value, name }) => ({
-              value,
-              label: name,
-            })),
-          ]}
-        />
+        <div ref={studentRef}>
+          <Select
+            label={copy.student}
+            value={studentId}
+            onChange={setStudentId}
+            options={[
+              { value: "", label: copy.studentPlaceholder },
+              ...options.students.map(({ id: value, name }) => ({
+                value,
+                label: name,
+              })),
+            ]}
+          />
+        </div>
         <div>
           <Text
             as="p"
@@ -333,14 +348,21 @@ function AddLessonForm({
 /**
  * "Termin eintragen" on A2 (docs/specs/admin-app.md, AD-16 and L3) and its dialog A4. Focus moves to the first
  * field when it opens and back to this button when it closes, by "Abbrechen", Escape or a created lesson; each
- * opening starts an empty form.
+ * opening starts an empty form. While a create runs, the dialog does not close.
  */
 export function AddLessonDialog(options: AddLessonOptions) {
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const close = useCallback(() => setOpen(false), []);
+  /** While a create runs, closing is ignored: its answer, created or not, shows in the dialog. */
+  const creating = useRef(false);
+  const close = useCallback(() => {
+    if (!creating.current) setOpen(false);
+  }, []);
+  const trackCreate = useCallback((pending: boolean) => {
+    creating.current = pending;
+  }, []);
 
   return (
     <>
@@ -376,6 +398,7 @@ export function AddLessonDialog(options: AddLessonOptions) {
           options={options}
           onCreated={close}
           onCancel={close}
+          onPendingChange={trackCreate}
         />
       </Dialog>
     </>
