@@ -38,3 +38,30 @@ export function formatBerlinTimeRange(
   const to = formatBerlinTime(end);
   return from && to && `${from}–${to}`;
 }
+
+const euros = new Intl.NumberFormat("de-DE", {
+  style: "currency",
+  currency: "EUR",
+});
+
+/** An amount the API sent in cents, as "30,00 €": display only, never a sum (docs/specs/admin-app.md, AD-03). */
+export function formatCents(cents: number): string {
+  return euros.format(cents / 100);
+}
+
+/** A calendar day is no instant: it is formatted in UTC, so no time zone moves it to its neighbour. */
+const calendarDay = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+});
+
+/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
+export function formatCalendarDay(day: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const date = parseTimestamp(`${day}T00:00:00Z`);
+  return date && date.toISOString().startsWith(day)
+    ? calendarDay.format(date)
+    : undefined;
+}

@@ -681,10 +681,7 @@ export const payerBlocks = {
   /** A family with two children; one lesson's payer changed in the CRM since it was stored. */
   family: block({
     ...blockPayers.katrinBecker,
-    students: [
-      studentOf(students.jonasBecker),
-      studentOf(students.leaBecker),
-    ],
+    students: [studentOf(students.jonasBecker), studentOf(students.leaBecker)],
     lesson_ids: lessonIds("711", "712"),
     total_cents: 10500,
     next_lesson_on: "2026-12-09",
