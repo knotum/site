@@ -577,8 +577,7 @@ others come with its amendment (knotum/api #326).
 - _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one, a duplicate start, a refusal.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [x] One create per click; a refusal is shown and nothing claims success (`e2e/add-lesson.spec.ts`; its browser
-        run is CI's, the sandbox has no Playwright browser).
+  - [x] One create per click; a refusal is shown and nothing claims success (`e2e/add-lesson.spec.ts`).
 
 **L4 - Payer blocks.** _(after S6, U1 and the API's SF5-5 and SF5-6)_
 
