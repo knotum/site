@@ -1,6 +1,6 @@
 {
   "unreleased": true,
-  "branch": "feat/sf4-6-calendar-minutes",
-  "commit": "55057731f72bcf90ac4e308508e8eb61dd962a02",
-  "sha256": "3c25df3ab7f6562a2ab90e9bf4ffed5f4a36de851816decadf4504cbafabb095"
+  "branch": "feat/sf5-6-payer-blocks",
+  "commit": "bdfd3c1fb761558699cfcbef873cd823de51cde9",
+  "sha256": "47853869549ca02e851c482071454b4629c09634c8b3a1e719f38b18908e8a2a"
 }
