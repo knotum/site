@@ -176,7 +176,7 @@ test.each([
   { status: "refused" as const, message: copy.errors.lesson_already_exists! },
   { status: "uncertain" as const, message: copy.uncertain },
 ])(
-  "a $status create keeps the dialog open with its message, and nothing claims success",
+  "a create answered $status keeps the dialog open with its message, and nothing claims success",
   async (state) => {
     answer.current = state;
     const dialog = await openAndFill();
