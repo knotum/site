@@ -12,7 +12,9 @@
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
  * prints the three `KNOTUM_API_*` values to run the portal against it.
- * Playwright starts it in-process with `startStub()`.
+ * Playwright runs this file as its own `webServer` process
+ * (`apps/portal/playwright.config.ts`); the logic tests start it in-process
+ * with `startStub()`.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import {
