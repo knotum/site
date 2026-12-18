@@ -80,8 +80,7 @@ settings do not belong in `compose.yml`. That only Cloudflare reaches the server
 Traefik configuration (Authenticated Origin Pulls as the default TLS option, for every host; see
 #303), not this repo.
 
-The platform's one flow, documented in knotum/api:
-[`release-flow.md`](https://github.com/knotum/api/blob/main/docs/specs/release-flow.md)
-(the why), [rolling back](https://github.com/knotum/api#rolling-back), and
-[`knotum/workflows`](https://github.com/knotum/workflows) (the
-deploy).
+See the [shared release contract](https://github.com/knotum/workflows/blob/main/docs/specs/release-flow.md)
+and [deployment inputs](https://github.com/knotum/workflows#calling-deployyml).
+The [API rollback example](https://github.com/knotum/api#rolling-back) includes API-specific migration steps.
+Check the target service's compose file and storage compatibility before restoring a release.
