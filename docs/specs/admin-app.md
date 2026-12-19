@@ -646,7 +646,10 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   turns up a blocker meanwhile.
 - _Tests:_ create invoice.
 - _Acceptance criteria:_
-  - [ ] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named.
+  - [x] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named
+        (evidence: `modules/billing/server/blocks.test.ts`, `modules/billing/model/create-all.test.ts`,
+        `modules/billing/components/create-all.test.tsx`; `e2e/create-all.spec.ts` has not run in a browser yet).
+        The send per invoice waits for I4.
 
 **L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; hours after its SFP-2c, M20; the top-up's
 upper bound after its M28)_
