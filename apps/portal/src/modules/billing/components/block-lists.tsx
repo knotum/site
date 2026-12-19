@@ -12,7 +12,7 @@ import {
 } from "../model/blocks";
 import { blockTitle, PayerBlockCard } from "./payer-block";
 
-/** The heading of "Bereit": where focus goes when a check closes after its block left (L5). */
+/** The heading of "Bereit": where focus goes when a check closes, or a deferral ends, after its block left (L5, L7). */
 export const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
 
@@ -44,7 +44,8 @@ function BlockPager({
 /**
  * "Bereit" (docs/specs/admin-app.md, A2): the `ready` blocks, then the `blocked` ones, each list in the API's order
  * and paged by itself. Always rendered: with no block in either state it says that nothing is ready. A ready block
- * gets `readyActions`' buttons ("Rechnung erstellen", L5); a blocked block offers none.
+ * gets `readyActions`' buttons ("Zurückstellen", L7; "Rechnung erstellen", L5), a blocked one `blockedActions`'
+ * ("Zurückstellen" when it has a payer).
  */
 export function ReadyBlocks({
   ready,
@@ -52,12 +53,14 @@ export function ReadyBlocks({
   readyHref,
   blockedHref,
   readyActions,
+  blockedActions,
 }: {
   ready: BlockPage;
   blocked: BlockPage;
   readyHref: PageHref;
   blockedHref: PageHref;
   readyActions?: (block: PayerBlock) => React.ReactNode;
+  blockedActions?: (block: PayerBlock) => React.ReactNode;
 }) {
   return (
     <section aria-labelledby={READY_HEADING_ID} className="flex flex-col gap-3">
@@ -78,7 +81,11 @@ export function ReadyBlocks({
       ))}
       <BlockPager list={ready} href={readyHref} label={copy.ready.readyPager} />
       {blocked.blocks.map((block) => (
-        <PayerBlockCard key={block.lessonIds[0]} block={block} />
+        <PayerBlockCard
+          key={block.lessonIds[0]}
+          block={block}
+          actions={blockedActions?.(block)}
+        />
       ))}
       <BlockPager
         list={blocked}
@@ -89,7 +96,13 @@ export function ReadyBlocks({
   );
 }
 
-function DeferredBlock({ block }: { block: PayerBlock }) {
+function DeferredBlock({
+  block,
+  actions,
+}: {
+  block: PayerBlock;
+  actions?: React.ReactNode;
+}) {
   const headingId = `block-${block.lessonIds[0]}`;
   return (
     <Card asChild surface="flat">
@@ -107,11 +120,14 @@ function DeferredBlock({ block }: { block: PayerBlock }) {
             {formatCents(block.totalCents)}
           </Text>
         </div>
-        {block.deferredUntil === null ? null : (
-          <Text size="small" tone="muted" className="tabular-nums">
-            {copy.block.deferredUntil.replace("{date}", block.deferredUntil)}
-          </Text>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {block.deferredUntil === null ? null : (
+            <Text size="small" tone="muted" className="tabular-nums">
+              {copy.block.deferredUntil.replace("{date}", block.deferredUntil)}
+            </Text>
+          )}
+          {actions}
+        </div>
       </section>
     </Card>
   );
@@ -119,14 +135,16 @@ function DeferredBlock({ block }: { block: PayerBlock }) {
 
 /**
  * "Zurückgestellt" (A2): the `deferred` blocks with their payer, lesson count, sum and the deferral's day, all the
- * API's. Not rendered without one. "Jetzt abrechnen" is L7's.
+ * API's, and `actions`' button ("Jetzt abrechnen", L7). Not rendered without one.
  */
 export function DeferredBlocks({
   deferred,
   href,
+  actions,
 }: {
   deferred: BlockPage;
   href: PageHref;
+  actions?: (block: PayerBlock) => React.ReactNode;
 }) {
   if (deferred.total === 0) return null;
   return (
@@ -138,7 +156,11 @@ export function DeferredBlocks({
         {copy.deferred.title}
       </Heading>
       {deferred.blocks.map((block) => (
-        <DeferredBlock key={block.lessonIds[0]} block={block} />
+        <DeferredBlock
+          key={block.lessonIds[0]}
+          block={block}
+          actions={actions?.(block)}
+        />
       ))}
       <BlockPager list={deferred} href={href} label={copy.deferred.pager} />
     </section>

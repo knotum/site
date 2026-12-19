@@ -54,6 +54,11 @@ export type PayerBlock = Readonly<{
   totalCents: number;
   /** The payer's deferral, as "Do., 31.12."; null without one. */
   deferredUntil: string | null;
+  /**
+   * The API's `until_next_lesson` ("2026-12-10"): the day "Nächster Termin" defers to, sent as is (L7, A-B20);
+   * null without a next lesson or a payer.
+   */
+  untilNextLesson: string | null;
   blockers: readonly Mark<BlockerCode>[];
   warnings: readonly Mark<WarningCode>[];
   /** The rows of `lessonIds` the API still lists as open; a deferred block reads none. */

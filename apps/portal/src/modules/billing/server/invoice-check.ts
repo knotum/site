@@ -140,11 +140,11 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
  * One API answer: its status, its body and the error's code, or no answer the site can read. The code goes into
  * log lines, so it is bounded (`loggable`).
  */
-type Answer =
+export type Answer =
   | { answered: true; status: number; data: unknown; code?: string }
   | { answered: false; cause: string; requestId: string };
 
-async function ask(
+export async function ask(
   call: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
 ): Promise<Answer> {
   try {

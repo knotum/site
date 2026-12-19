@@ -118,12 +118,43 @@ const calendarDay = new Intl.DateTimeFormat("de-DE", {
   day: "2-digit",
   month: "2-digit",
 });
+const calendarDayWithYear = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
 
-/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
-export function formatCalendarDay(day: string): string | undefined {
+/**
+ * A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. Given `today`
+ * ("2026-12-08"), a day in another year shows its year, "Mi., 12.01.2072", so two years never read alike.
+ */
+export function formatCalendarDay(
+  day: string,
+  today?: string,
+): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
   const date = parseTimestamp(`${day}T00:00:00Z`);
-  return date && date.toISOString().startsWith(day)
-    ? calendarDay.format(date)
-    : undefined;
+  if (!date || !date.toISOString().startsWith(day)) return undefined;
+  return today !== undefined && today.slice(0, 4) !== day.slice(0, 4)
+    ? calendarDayWithYear.format(date)
+    : calendarDay.format(date);
+}
+
+const berlinDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * The calendar day in Berlin at an instant of the server's clock, "2026-12-08": the "today" the API checks a
+ * deferral's `until` against (`DeferralPutRequest`), never the browser's.
+ */
+export function berlinToday(now = Date.now()): string {
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    berlinDate.formatToParts(now).find((item) => item.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
