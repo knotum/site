@@ -126,9 +126,11 @@ export function listedBlocks(state: InvoiceCheckState): PayerBlock[] {
 export const openLessons = (state: InvoiceCheckState): Lesson[] =>
   billableLessons.filter((lesson) => !state.charged.has(lesson.id));
 
-/** `GET /billing/billable-payers/summary` for one login: the fixture's numbers, less what its creates charged. */
-export function summaryFor(state: InvoiceCheckState) {
-  const blocks = listedBlocks(state);
+/**
+ * `GET /billing/billable-payers/summary` for one login, from the blocks it lists: the fixture's numbers, less what
+ * its creates charged and as its deferrals moved them.
+ */
+export function summaryFor(blocks: PayerBlock[]) {
   const of = (blockState: PayerBlock["state"]) =>
     blocks.filter((block) => block.state === blockState);
   const total = (list: PayerBlock[]) =>

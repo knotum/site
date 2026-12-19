@@ -5,11 +5,12 @@
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), the invoice check
- * and create (L5, `invoice-check.ts`), the CRM's students and billing's subject
- * labels; a screen slice adds its routes here, typed against `paths`. Each
- * login works on its own copy of the lessons, events and aliases, so parallel
- * e2e specs never see each other's writes; the payer blocks are fixtures every
- * login shares, less the lessons its own creates charged.
+ * and create (L5, `invoice-check.ts`), the deferral (L7, `deferral.ts`), the
+ * CRM's students and billing's subject labels; a screen slice adds its routes
+ * here, typed against `paths`. Each login works on its own copy of the lessons,
+ * events and aliases, so parallel e2e specs never see each other's writes; the
+ * payer blocks are fixtures every login shares, less the lessons its own creates
+ * charged and as its own deferrals moved them.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -59,6 +60,14 @@ import {
   type InvoiceCheckState,
   type StubAnswer,
 } from "./invoice-check.ts";
+import {
+  DEFERRAL_OUTCOMES,
+  deleteDeferral,
+  newDeferralState,
+  putDeferral,
+  withDeferrals,
+  type DeferralState,
+} from "./deferral.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 type TokenBody =
@@ -99,6 +108,8 @@ interface Session {
   aliases: string[];
   /** What its invoice creates charged and its payers resolved anew (L5). */
   invoiceCheck: InvoiceCheckState;
+  /** The deferrals it put or released (L7). */
+  deferrals: DeferralState;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -343,6 +354,7 @@ export function startStub({
       dismissed: new Set(),
       aliases: calendarAliases.map(({ name }) => name),
       invoiceCheck: newInvoiceCheckState(),
+      deferrals: newDeferralState(),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -495,9 +507,13 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /** The blocks one login lists: the fixtures, less what its creates charged, as its deferrals moved them (L7). */
+  const blocksOf = (session: Session) =>
+    withDeferrals(listedBlocks(session.invoiceCheck), session.deferrals);
+
   /**
-   * `GET /billing/billable-payers` (L4): the blocks in the API's order, filtered by `state`, a page at a time. The
-   * blocks are fixed fixtures, the same for every login: L4 only reads them.
+   * `GET /billing/billable-payers` (L4): the blocks in the API's order, filtered by `state`, a page at a time; the
+   * fixtures, as this login's creates and deferrals changed them.
    */
   function handlePayerBlocks(
     req: IncomingMessage,
@@ -511,7 +527,7 @@ export function startStub({
     if (!bounds || (state !== null && !BLOCK_STATES.includes(state))) {
       return fail(res, 422, "validation_error");
     }
-    const blocks = listedBlocks(session.invoiceCheck).filter(
+    const blocks = blocksOf(session).filter(
       (block) => state === null || block.state === state,
     );
     const body: PayerBlockPage = page(blocks, bounds);
@@ -521,7 +537,7 @@ export function startStub({
   function handlePayerBlockSummary(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
-    return send(res, 200, summaryFor(session.invoiceCheck));
+    return send(res, 200, summaryFor(blocksOf(session)));
   }
 
   /**
@@ -1153,6 +1169,46 @@ export function startStub({
     return send(res, 204);
   }
 
+  /** `PUT /billing/parties/{id}/deferral` (L7's "Zurückstellen"), for this login only. */
+  async function handleDeferralPut(
+    req: IncomingMessage,
+    res: ServerResponse,
+    partyId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    return answer(
+      res,
+      putDeferral(session.deferrals, partyId, await jsonBody(req)),
+    );
+  }
+
+  /** `DELETE /billing/parties/{id}/deferral` (L7's "Jetzt abrechnen"), for this login only. */
+  function handleDeferralDelete(
+    req: IncomingMessage,
+    res: ServerResponse,
+    partyId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    return answer(res, deleteDeferral(session.deferrals, partyId));
+  }
+
+  /** Not in the contract: the outcome the next deferral write of one login answers with (`stubLogin`). */
+  async function handleDeferralOutcome(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    const body = (await jsonBody(req)) as { next?: unknown } | null;
+    const next = DEFERRAL_OUTCOMES.find((known) => known === body?.next);
+    if (!next) return fail(res, 422, "validation_error");
+    session.deferrals.next = next;
+    return send(res, 204);
+  }
+
   /** Not in the contract: every invoice create one login sent, refused or not (`stubLogin`). */
   function handleInvoiceCreates(
     req: IncomingMessage,
@@ -1209,6 +1265,11 @@ export function startStub({
       /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/resolve-payer$/,
       handleResolvePayer,
     ],
+    [/^PUT \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/, handleDeferralPut],
+    [
+      /^DELETE \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/,
+      handleDeferralDelete,
+    ],
   ];
 
   function route(req: IncomingMessage, res: ServerResponse) {
@@ -1252,6 +1313,8 @@ export function startStub({
         return handleInvoiceCreates(req, res, url);
       case "POST /__stub/invoice-outcome":
         return handleInvoiceOutcome(req, res, url);
+      case "POST /__stub/deferral-outcome":
+        return handleDeferralOutcome(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];
