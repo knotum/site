@@ -1102,14 +1102,39 @@ export function startStub({
   }
 
   /**
-   * Not in the contract: the outcome the next invoice preview or create of the bearer's login answers with. Per
-   * login, so tests running in parallel (`--repeat-each`) never switch each other's outcome.
+   * The login a stub-only invoice route acts on: the bearer's, or with `?login=<username>` that account's newest
+   * live login, for the maintainer's check by hand (the portal's token never leaves its server). Undefined after
+   * answering 401, 403 or 404. The stub holds synthetic logins and no secret, so a username is key enough.
+   */
+  function stubLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Session | undefined {
+    const username = url.searchParams.get("login");
+    if (username === null) return personWith(req, res, "billing:read");
+    const now = Date.now();
+    let newest: Session | undefined;
+    for (const session of new Set(sessions.values())) {
+      if (session.account.username !== username || session.endsAt <= now) {
+        continue;
+      }
+      if (!newest || session.endsAt > newest.endsAt) newest = session;
+    }
+    if (!newest) fail(res, 404, "login_not_found");
+    return newest;
+  }
+
+  /**
+   * Not in the contract: the outcome the next invoice preview or create of one login answers with (`stubLogin`).
+   * Per login, so tests running in parallel (`--repeat-each`) never switch each other's outcome.
    */
   async function handleInvoiceOutcome(
     req: IncomingMessage,
     res: ServerResponse,
+    url: URL,
   ) {
-    const session = personWith(req, res, "billing:read");
+    const session = stubLogin(req, res, url);
     if (!session) return;
     const body = (await jsonBody(req)) as {
       preview?: unknown;
@@ -1128,9 +1153,13 @@ export function startStub({
     return send(res, 204);
   }
 
-  /** Not in the contract: every invoice create the bearer's login sent, refused or not. */
-  function handleInvoiceCreates(req: IncomingMessage, res: ServerResponse) {
-    const session = personWith(req, res, "billing:read");
+  /** Not in the contract: every invoice create one login sent, refused or not (`stubLogin`). */
+  function handleInvoiceCreates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
     if (!session) return;
     return send(res, 200, session.invoiceCheck.creates);
   }
@@ -1220,9 +1249,9 @@ export function startStub({
       case "GET /__stub/stored-lessons":
         return send(res, 200, storedLessons);
       case "GET /__stub/invoice-creates":
-        return handleInvoiceCreates(req, res);
+        return handleInvoiceCreates(req, res, url);
       case "POST /__stub/invoice-outcome":
-        return handleInvoiceOutcome(req, res);
+        return handleInvoiceOutcome(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];
