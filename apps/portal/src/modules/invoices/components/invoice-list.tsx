@@ -1,0 +1,197 @@
+import { Pager } from "@knotum/ui/data/pager";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@knotum/ui/data/table";
+import { Card } from "@knotum/ui/primitives/card";
+import { TextLink } from "@knotum/ui/primitives/link";
+import { Tag } from "@knotum/ui/primitives/tag";
+import { Text } from "@knotum/ui/typography/text";
+import { invoices as copy } from "@/content/invoices";
+import { formatCents } from "@/lib/format";
+
+import { invoiceHref, pageHref, type InvoiceAddress } from "../model/address";
+import {
+  INVOICES_PER_PAGE,
+  UNKNOWN_CODE,
+  type DisplayState,
+  type InvoicePage,
+  type InvoiceRow,
+  type Mark,
+} from "../model/invoices";
+
+type TagProps = React.ComponentProps<typeof Tag>;
+
+/** The status tones of A3 (U1): each display state's chip; a state without a label is neutral. */
+const STATE_TONES = {
+  paid: { tone: "positive" },
+  partly_paid: { tone: "caution" },
+  needs_check: { tone: "caution" },
+  pending: { tone: "caution" },
+  unknown: { tone: "caution" },
+  overdue: { tone: "critical" },
+  failed: { tone: "critical" },
+  open: { tone: "outline" },
+  draft: { tone: "neutral" },
+  cancelled: { tone: "neutral", struck: true },
+  discarded: { tone: "neutral", struck: true },
+} as const satisfies Record<DisplayState, Pick<TagProps, "tone" | "struck">>;
+
+/** The chip of an invoice's display state, as the API sent it. */
+export function StateTag({ state }: { state: Mark<DisplayState> }) {
+  if (state === UNKNOWN_CODE) {
+    return <Tag tone="neutral">{copy.unknownCode}</Tag>;
+  }
+  return <Tag {...STATE_TONES[state]}>{copy.states[state]}</Tag>;
+}
+
+/** The state chip and the API's flags beside it. */
+function StatusCell({ row }: { row: InvoiceRow }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      <StateTag state={row.state} />
+      {row.flags.length > 0 ? (
+        <ul aria-label={copy.marks.label} className="flex flex-wrap gap-1">
+          {row.flags.map((flag) => (
+            <li key={flag}>
+              <Tag tone="caution">{copy.marks[flag]}</Tag>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** The recipient and a mark of its kind: "Vorkasse" for a top-up. */
+function RecipientCell({ row }: { row: InvoiceRow }) {
+  const kind =
+    row.kind === UNKNOWN_CODE ? copy.unknownCode : copy.kinds[row.kind];
+  return (
+    <TableCell>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-semibold" title={row.payerName}>
+          {row.payerName}
+        </span>
+        {kind === null ? null : (
+          <>
+            {" "}
+            <Tag tone="info" className="shrink-0">
+              {kind}
+            </Tag>
+          </>
+        )}
+      </div>
+    </TableCell>
+  );
+}
+
+/** The columns left to right: width and alignment. */
+const COLUMNS = [
+  ["status", "xl", "start"],
+  ["number", "md", "start"],
+  ["date", "lg", "start"],
+  ["recipient", "fill", "start"],
+  ["lessons", "sm", "end"],
+  ["due", "lg", "start"],
+  ["amount", "lg", "end"],
+] as const satisfies readonly (readonly [
+  keyof typeof copy.columns,
+  React.ComponentProps<typeof Table>["columns"][number],
+  "start" | "end",
+])[];
+
+function InvoiceTableRow({
+  row,
+  address,
+}: {
+  row: InvoiceRow;
+  address: InvoiceAddress;
+}) {
+  return (
+    <TableRow current={row.id === address.invoice}>
+      <TableCell>
+        <StatusCell row={row} />
+      </TableCell>
+      <TableCell numeric className="font-semibold">
+        <TextLink
+          variant="underline"
+          href={invoiceHref(address, row.id)}
+          aria-label={row.number === null ? copy.noNumber : undefined}
+        >
+          {row.number ?? "–"}
+        </TextLink>
+      </TableCell>
+      <TableCell numeric>{row.date}</TableCell>
+      <RecipientCell row={row} />
+      <TableCell numeric align="end">
+        {row.topupMinutes === null
+          ? row.lessonCount
+          : copy.minutes.replace("{minutes}", String(row.topupMinutes))}
+      </TableCell>
+      <TableCell numeric>{row.due ?? "–"}</TableCell>
+      <TableCell numeric align="end" className="font-semibold">
+        {formatCents(row.totalCents)}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/**
+ * A3's list (docs/specs/admin-app.md, A3 and I1): one page of the tab's view with its rows as the API sent them,
+ * newest first, and the pager at the bottom, which reads the API's `total`. The number links to the invoice's
+ * detail (`?rechnung=`, I2); its row is `aria-current`.
+ */
+export function InvoiceList({
+  list,
+  address,
+}: {
+  list: InvoicePage;
+  address: InvoiceAddress;
+}) {
+  return (
+    <Card asChild surface="flat" className="overflow-hidden">
+      <section aria-label={copy.list.title}>
+        {list.total === 0 ? (
+          <Text size="small" tone="muted" className="px-5 py-4">
+            {address.q === undefined ? copy.list.empty : copy.list.noHits}
+          </Text>
+        ) : (
+          <>
+            <Table
+              label={copy.list.title}
+              columns={COLUMNS.map(([, width]) => width)}
+            >
+              <TableHead>
+                <TableRow>
+                  {COLUMNS.map(([name, , align]) => (
+                    <TableHeader key={name} align={align}>
+                      {copy.columns[name]}
+                    </TableHeader>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {list.rows.map((row) => (
+                  <InvoiceTableRow key={row.id} row={row} address={address} />
+                ))}
+              </TableBody>
+            </Table>
+            <Pager
+              page={list.page}
+              pageSize={INVOICES_PER_PAGE}
+              total={list.total}
+              href={pageHref(address)}
+              labels={copy.pager}
+              className="border-t border-line"
+            />
+          </>
+        )}
+      </section>
+    </Card>
+  );
+}

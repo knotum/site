@@ -119,11 +119,28 @@ const calendarDay = new Intl.DateTimeFormat("de-DE", {
   month: "2-digit",
 });
 
-/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
-export function formatCalendarDay(day: string): string | undefined {
+/** A day the API sent as a date ("2026-12-11") at midnight UTC; undefined when it is not one. */
+function parseCalendarDay(day: string): Date | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
   const date = parseTimestamp(`${day}T00:00:00Z`);
-  return date && date.toISOString().startsWith(day)
-    ? calendarDay.format(date)
-    : undefined;
+  return date && date.toISOString().startsWith(day) ? date : undefined;
+}
+
+/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
+export function formatCalendarDay(day: string): string | undefined {
+  const date = parseCalendarDay(day);
+  return date && calendarDay.format(date);
+}
+
+const calendarDate = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/** A day the API sent as a date ("2026-12-07"), as "07.12.2026"; undefined when it is not one. */
+export function formatCalendarDate(day: string): string | undefined {
+  const date = parseCalendarDay(day);
+  return date && calendarDate.format(date);
 }
