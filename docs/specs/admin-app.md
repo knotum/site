@@ -590,7 +590,8 @@ others come with its amendment (knotum/api #326).
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [x] The fixture's block sum differs from the sum of its rows on purpose, and the screen shows the fixture's sum
-        (`modules/billing/components/block-lists.test.tsx`; the page's run, `e2e/payer-blocks.spec.ts`, is CI's).
+        (evidence: `modules/billing/components/block-lists.test.tsx`; `e2e/payer-blocks.spec.ts` has not run in a
+        browser yet).
 
 **L5 - Check and create.** _(after L4 and the API's preview and create, SF5-4 and SF6-1)_
 

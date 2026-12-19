@@ -29,17 +29,23 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
     "Elif Yılmaz",
     "Landratsamt Musterkreis",
     "Petra Schulz",
+    "Katrin Becker",
     "Sandra Schneider",
     "Nora Klein",
   ]);
 
   // A family with two children: its rows come to 100,00 €, the API's sum is 105,00 € on purpose.
-  const family = ready.getByRole("region", { name: "Katrin Becker" });
+  const beckers = ready.getByRole("region", { name: "Katrin Becker" });
+  const family = beckers.first();
+  const familyManual = beckers.nth(1);
   await expect(family).toContainText("Jonas Becker, Lea Becker");
   await expect(family).toContainText("Zahler geändert");
   await expect(amounts(family)).toHaveText(["40,00 €", "60,00 €"]);
   await expect(family).toContainText("Summe 105,00 €");
   await expect(family).not.toContainText("100,00 €");
+  // The same payer's second block, on route manual: only its own lesson.
+  await expect(familyManual).toContainText("BuT");
+  await expect(amounts(familyManual)).toHaveText(["40,00 €"]);
 
   // A self-paying student, a BuT payer, a prepaid family and a payer without a sevDesk contact.
   await expect(

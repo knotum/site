@@ -547,6 +547,18 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     blockPayers.katrinBecker,
   ),
+  // The same payer on its other route: a second block of the payer and the student (A-B19).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000713",
+      subject: "Mathe",
+      starts_at: "2026-12-03T14:00:00Z",
+      minutes: 60,
+      route: "manual",
+    },
+    students.jonasBecker,
+    blockPayers.katrinBecker,
+  ),
   openLesson(
     {
       id: "00000000-0000-4000-8000-000000000772",
@@ -688,6 +700,18 @@ export const payerBlocks = {
     until_next_lesson: "2026-12-09",
     warnings: [{ code: "payer_changed", lesson_ids: lessonIds("712") }],
   }),
+  /** The family's payer once more, on route `manual`: one payer's second block, for the same child. */
+  familyManual: block({
+    ...blockPayers.katrinBecker,
+    route: "manual",
+    students: [studentOf(students.jonasBecker)],
+    lesson_ids: lessonIds("713"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-09",
+    until_next_lesson: "2026-12-09",
+    state: "blocked",
+    blockers: [{ code: "manual_payer", lesson_ids: lessonIds("713") }],
+  }),
   /** A payer without a sevDesk contact: blocked. */
   noContact: block({
     ...blockPayers.sandraSchneider,
@@ -725,6 +749,6 @@ export const payerBlockSummary: PayerBlockSummary = {
   ready_total_cents: 16500,
   deferred_count: 1,
   deferred_total_cents: 8000,
-  blocked_count: 4,
+  blocked_count: 5,
   unconfirmed_count: notConfirmedLessons.length,
 };
