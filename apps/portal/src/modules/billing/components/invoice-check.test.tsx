@@ -19,19 +19,26 @@ import type {
 
 const copy = billing.check;
 
-const { previews, creates, resolves, answer, pending } = vi.hoisted(() => ({
-  /** The lessons each preview was asked for. */
-  previews: [] as unknown[],
-  /** The check ids each create was sent with. */
-  creates: [] as unknown[],
-  resolves: [] as unknown[],
-  answer: {
-    preview: [] as CheckView[],
-    create: { status: "open" } as CreateView,
-    resolve: { status: "resolved" } as ResolveView,
-  },
-  /** Set to hold the create's answer open, as a slow API would. */
-  pending: { current: undefined as Promise<void> | undefined },
+const { previews, creates, resolves, answer, pending, routerRefresh } =
+  vi.hoisted(() => ({
+    /** The lessons each preview was asked for. */
+    previews: [] as unknown[],
+    /** The check ids each create was sent with. */
+    creates: [] as unknown[],
+    resolves: [] as unknown[],
+    answer: {
+      preview: [] as CheckView[],
+      /** `lost`: the action's answer never arrives, as when a proxy cuts a slow create. */
+      create: { status: "open" } as CreateView | "lost",
+      resolve: { status: "resolved" } as ResolveView,
+    },
+    /** Set to hold the create's answer open, as a slow API would. */
+    pending: { current: undefined as Promise<void> | undefined },
+    routerRefresh: vi.fn(),
+  }));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: routerRefresh }),
 }));
 
 vi.mock("../server/actions", () => ({
@@ -45,6 +52,7 @@ vi.mock("../server/actions", () => ({
   createInvoice: async (checkId: unknown) => {
     creates.push(checkId);
     await pending.current;
+    if (answer.create === "lost") throw new TypeError("Failed to fetch");
     return answer.create;
   },
   resolveCheckPayers: async (checkId: unknown) => {
@@ -73,6 +81,7 @@ afterEach(() => {
   answer.create = { status: "open" };
   answer.resolve = { status: "resolved" };
   pending.current = undefined;
+  routerRefresh.mockClear();
 });
 
 const position = (lessonId: string, amountCents: number) => ({
@@ -164,40 +173,55 @@ test("a blocked preview names its blockers and offers no create", async () => {
 });
 
 // Each outcome in its own words, one create each and no second create offered; only `created` says a draft exists,
-// and the dry run shows the planned draft as one.
+// and the dry run shows the planned draft as one. The server reads the page again on an answer; on a lost answer
+// the browser does, so "Die Seite ist neu geladen" holds.
 test.each([
   {
+    name: "created",
     outcome: { status: "created", invoiceId: "inv-1", drift: false },
     text: copy.created,
     link: true,
   },
   {
+    name: "unknown",
     outcome: { status: "unknown", invoiceId: "inv-1" },
     text: copy.unknown,
     link: true,
   },
-  { outcome: { status: "failed" }, text: copy.failed, link: false },
+  { name: "failed", outcome: { status: "failed" }, text: copy.failed },
   {
+    name: "dryRun",
     outcome: { status: "dryRun", invoice: INVOICE },
     text: copy.dryRun,
-    link: false,
   },
   {
+    name: "refused",
     outcome: { status: "refused", message: copy.errors.mixed_payers! },
     text: copy.errors.mixed_payers!,
-    link: false,
   },
-  { outcome: { status: "open" }, text: copy.open, link: false },
-] as { outcome: CreateView; text: string; link: boolean }[])(
-  "a create answered $outcome.status says so and offers no second create",
-  async ({ outcome, text, link }) => {
+  { name: "open", outcome: { status: "open" }, text: copy.open },
+  {
+    name: "nothing, its answer lost,",
+    outcome: "lost",
+    text: copy.open,
+    readsAgain: true,
+  },
+] as {
+  name: string;
+  outcome: CreateView | "lost";
+  text: string;
+  link?: boolean;
+  readsAgain?: boolean;
+}[])(
+  "a create answered $name says so and offers no second create",
+  async ({ outcome, text, link = false, readsAgain = false }) => {
     answer.create = outcome;
     const dialog = await openCheck();
     fireEvent.click(createButton(dialog)!);
     await waitFor(() => expect(dialog.textContent).toContain(text));
     expect(creates).toEqual(["check-1"]);
     expect(createButton(dialog)).toBeNull();
-    if (outcome.status !== "created") {
+    if (outcome === "lost" || outcome.status !== "created") {
       expect(dialog.textContent).not.toContain(copy.created);
     }
     const toInvoices = within(dialog).queryByRole("link", {
@@ -206,6 +230,7 @@ test.each([
     expect(toInvoices?.getAttribute("href") ?? null).toBe(
       link ? "/admin/rechnungen?rechnung=inv-1" : null,
     );
+    expect(routerRefresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
   },
 );
 

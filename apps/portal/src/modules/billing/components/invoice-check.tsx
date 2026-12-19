@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   createContext,
   use,
@@ -251,19 +252,24 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
 
 /**
  * The check of one ready block (docs/specs/admin-app.md, AD-14 and L5): the API's preview of its lessons, then one
- * create per click. While a create or "Neu ermitteln" runs, a further click is ignored and the button says so
+ * create per click. While a create or "Neu ermitteln" runs, a further click is ignored and the buttons say so
  * (`aria-disabled`, still focusable), and the dialog does not close. An outdated preview reloads the check and
- * sends nothing; no outcome is ever retried from here.
+ * sends nothing; no outcome is ever retried from here. What the check says while it loads, creates or reloads goes
+ * into one live region that stays mounted, so it is announced; when a reload takes the focused button away, focus
+ * moves to the element `anchorId` names.
  */
 function InvoiceCheck({
   target,
+  anchorId,
   onClose,
   onBusyChange,
 }: {
   target: CheckTarget;
+  anchorId: string;
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
 }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ step: "loading" });
   const [loads, setLoads] = useState(0);
   /**
@@ -271,18 +277,23 @@ function InvoiceCheck({
    * the ref also drops a click that arrives before it. A second create would be a second invoice.
    */
   const inFlight = useRef(false);
+  /** The check the dialog shows: a reload drops it on the server. */
+  const shownCheck = useRef<string | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
   const outcomeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let current = true;
-    previewInvoice(target.lessonIds).then(
-      (view) =>
-        current &&
+    previewInvoice(target.lessonIds, shownCheck.current).then(
+      (view) => {
+        if (!current) return;
+        shownCheck.current = "checkId" in view ? view.checkId : undefined;
         setPhase((previous) => ({
           step: "check",
           view,
           note: previous.step === "loading" ? previous.note : undefined,
-        })),
+        }));
+      },
       () =>
         current &&
         setPhase({
@@ -301,6 +312,10 @@ function InvoiceCheck({
   }, [phase.step]);
 
   const reload = (note?: string) => {
+    // The focused button leaves with the check: focus stays in the dialog, on its title.
+    if (root.current?.contains(document.activeElement)) {
+      document.getElementById(anchorId)?.focus();
+    }
     setPhase({ step: "loading", note });
     setLoads((count) => count + 1);
   };
@@ -328,7 +343,9 @@ function InvoiceCheck({
       try {
         outcome = await createInvoice(view.checkId);
       } catch {
-        // The action's answer was lost on the way: a draft may exist.
+        // The action's answer was lost on the way (a proxy's cut, a dropped connection): a draft may exist. The
+        // page is read again, as the server does on an open answer, and nothing is retried.
+        router.refresh();
         outcome = { status: "open" };
       }
       if (outcome.status === "outdated") reload(copy.outdated);
@@ -343,21 +360,65 @@ function InvoiceCheck({
         if (resolved.status === "refused") note = resolved.message;
         if (resolved.status === "open") note = copy.resolveOpen;
       } catch {
+        // The answer was lost: a payer may be stored anew, so the page is read again with the check.
+        router.refresh();
         note = copy.resolveOpen;
       }
       reload(note);
     });
 
-  if (phase.step === "loading") {
-    return (
-      <div className="flex flex-col gap-3">
-        {phase.note ? <Message tone="status">{phase.note}</Message> : null}
-        <Text role="status" size="small" tone="muted">
-          {copy.loading}
-        </Text>
+  const note =
+    phase.step === "loading" || phase.step === "check" ? phase.note : undefined;
+  const progress =
+    phase.step === "loading"
+      ? copy.loading
+      : phase.step === "busy" && phase.action === "create"
+        ? copy.creating
+        : undefined;
+
+  return (
+    <div ref={root}>
+      <div role="status">
+        {note ? (
+          <Text size="small" tone="inherit" className="mb-3 font-semibold">
+            {note}
+          </Text>
+        ) : null}
+        {progress ? (
+          <Text size="small" tone="muted" className="mb-3">
+            {progress}
+          </Text>
+        ) : null}
       </div>
-    );
-  }
+      <CheckBody
+        phase={phase}
+        outcomeRef={outcomeRef}
+        onClose={onClose}
+        onRetry={() => reload()}
+        onCreate={create}
+        onResolve={resolve}
+      />
+    </div>
+  );
+}
+
+/** What the check shows below its live region, by phase. */
+function CheckBody({
+  phase,
+  outcomeRef,
+  onClose,
+  onRetry,
+  onCreate,
+  onResolve,
+}: {
+  phase: Phase;
+  outcomeRef: RefObject<HTMLDivElement | null>;
+  onClose: () => void;
+  onRetry: () => void;
+  onCreate: (view: ShownView) => void;
+  onResolve: (view: ShownView) => void;
+}) {
+  if (phase.step === "loading") return null;
 
   if (phase.step === "done") {
     return (
@@ -388,12 +449,7 @@ function InvoiceCheck({
             {copy.close}
           </Button>
           {view.retry ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => reload()}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
               {copy.retry}
             </Button>
           ) : null}
@@ -402,12 +458,9 @@ function InvoiceCheck({
     );
   }
 
-  const busy = phase.step === "busy" ? phase.action : undefined;
+  const busy = phase.step === "busy" || undefined;
   return (
     <div className="flex flex-col gap-4">
-      {phase.step === "check" && phase.note ? (
-        <Message tone="status">{phase.note}</Message>
-      ) : null}
       {view.payerName === null ? null : (
         <Text size="small" className="font-semibold">
           {copy.payer.replace("{payer}", view.payerName)}
@@ -421,9 +474,9 @@ function InvoiceCheck({
               type="button"
               variant="outline"
               size="sm"
-              aria-disabled={busy !== undefined || undefined}
+              aria-disabled={busy}
               className="aria-disabled:opacity-60"
-              onClick={() => resolve(view)}
+              onClick={() => onResolve(view)}
             >
               {copy.resolvePayer}
             </Button>
@@ -433,13 +486,15 @@ function InvoiceCheck({
       {view.status === "ready" ? (
         <PlannedInvoiceView invoice={view.invoice} />
       ) : null}
-      {busy === "create" ? (
-        <Text role="status" size="small" tone="muted">
-          {copy.creating}
-        </Text>
-      ) : null}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-disabled={busy}
+          className="aria-disabled:opacity-60"
+          onClick={onClose}
+        >
           {view.status === "ready" ? copy.cancel : copy.close}
         </Button>
         {view.status === "ready" ? (
@@ -447,9 +502,9 @@ function InvoiceCheck({
             type="button"
             variant="secondary"
             size="sm"
-            aria-disabled={busy !== undefined || undefined}
+            aria-disabled={busy}
             className="aria-disabled:opacity-60"
-            onClick={() => create(view)}
+            onClick={() => onCreate(view)}
           >
             {copy.create.replace("{sum}", formatCents(view.invoice.totalCents))}
           </Button>
@@ -482,7 +537,9 @@ export function InvoiceCheckProvider({
     target?: CheckTarget;
   }>({ open: false, opening: 0 });
   const trigger = useRef<HTMLElement | null>(null);
+  /** The ref closes nothing while a create runs, at once; the state marks the X as busy. */
   const busy = useRef(false);
+  const [running, setRunning] = useState(false);
   const titleId = useId();
 
   const openCheck = useCallback<OpenCheck>((target, element) => {
@@ -496,8 +553,9 @@ export function InvoiceCheckProvider({
   const close = useCallback(() => {
     if (!busy.current) setState((previous) => ({ ...previous, open: false }));
   }, []);
-  const trackBusy = useCallback((running: boolean) => {
-    busy.current = running;
+  const trackBusy = useCallback((now: boolean) => {
+    busy.current = now;
+    setRunning(now);
   }, []);
   const fallback = useMemo(
     () => ({
@@ -520,10 +578,22 @@ export function InvoiceCheckProvider({
         className="max-h-dvh max-w-3xl overflow-y-auto"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <Heading as="h2" size="title" id={titleId}>
+          <Heading
+            as="h2"
+            size="title"
+            id={titleId}
+            tabIndex={-1}
+            className="outline-none"
+          >
             {copy.title}
           </Heading>
-          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+          <IconButton
+            size="sm"
+            aria-label={copy.close}
+            aria-disabled={running || undefined}
+            className="aria-disabled:opacity-60"
+            onClick={close}
+          >
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>
@@ -531,6 +601,7 @@ export function InvoiceCheckProvider({
           <InvoiceCheck
             key={state.opening}
             target={state.target}
+            anchorId={titleId}
             onClose={close}
             onBusyChange={trackBusy}
           />
