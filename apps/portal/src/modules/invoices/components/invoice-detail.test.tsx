@@ -39,6 +39,7 @@ const invoice: Invoice = {
   hoursTotal: null,
   positions: [position(2500), position(2500)],
   history: [{ event: "partly_paid", when: null, paidCents: 6000 }],
+  recordings: [],
 };
 
 test("every amount in the aside is the API's, never added up or taken off", () => {
