@@ -1,0 +1,149 @@
+import "server-only";
+
+import { cache, Suspense } from "react";
+
+import { RegionBoundary } from "@/components/layout/region-boundary";
+import { invoices as copy } from "@/content/invoices";
+import { apiFor, type Session } from "@/modules/auth/server";
+
+import { InvoiceSearch, InvoiceTabs } from "../components/filters";
+import { InvoiceList } from "../components/invoice-list";
+import {
+  InvoiceSummaryLine,
+  OpenInvoices,
+  RefreshLine,
+} from "../components/summary";
+import { addressOf } from "../model/address";
+import {
+  readInvoices,
+  readInvoiceSummary,
+  readOverdueInvoices,
+} from "./invoices";
+
+/** A3's search parameters, as the page receives them. */
+export type InvoicesSearchParams = Promise<
+  Record<string, string | string[] | undefined>
+>;
+
+/** The summary feeds the header, the tabs and A2's box: one read per request. */
+const summaryOf = cache((session: Session) =>
+  readInvoiceSummary(apiFor(session)),
+);
+
+async function HeaderRead({ session }: { session: Session }) {
+  const summary = await summaryOf(session);
+  return (
+    <>
+      <InvoiceSummaryLine summary={summary} />
+      <RefreshLine summary={summary} />
+    </>
+  );
+}
+
+/** The header's numbers and refresh time, from the summary; a failed read takes only this line down. */
+export function InvoicesHeader({ session }: { session: Session }) {
+  return (
+    <RegionBoundary title={copy.header.title}>
+      <Suspense fallback={null}>
+        <HeaderRead session={session} />
+      </Suspense>
+    </RegionBoundary>
+  );
+}
+
+async function FiltersRead({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  const [summary, address] = await Promise.all([
+    summaryOf(session),
+    searchParams.then(addressOf),
+  ]);
+  return <InvoiceTabs summary={summary} address={address} />;
+}
+
+async function SearchRead({
+  searchParams,
+}: {
+  searchParams: InvoicesSearchParams;
+}) {
+  return <InvoiceSearch address={addressOf(await searchParams)} />;
+}
+
+/**
+ * A3's tabs with the API's counts, and the search, which reads nothing and so stays when the counts fail.
+ */
+export function InvoiceFilters({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <RegionBoundary title={copy.tabs.label}>
+        <Suspense fallback={null}>
+          <FiltersRead session={session} searchParams={searchParams} />
+        </Suspense>
+      </RegionBoundary>
+      <Suspense fallback={null}>
+        <SearchRead searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function ListRead({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  const address = addressOf(await searchParams);
+  const list = await readInvoices(apiFor(session), address);
+  return <InvoiceList list={list} address={{ ...address, page: list.page }} />;
+}
+
+/**
+ * A3's list (docs/specs/admin-app.md, I1), self-contained: one page of the tab's view, behind its own error
+ * boundary and `Suspense`, so a failed read takes only this region down.
+ */
+export function InvoiceListRegion({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  return (
+    <RegionBoundary title={copy.list.title}>
+      <Suspense fallback={null}>
+        <ListRead session={session} searchParams={searchParams} />
+      </Suspense>
+    </RegionBoundary>
+  );
+}
+
+async function OpenInvoicesRead({ session }: { session: Session }) {
+  const [summary, overdue] = await Promise.all([
+    summaryOf(session),
+    readOverdueInvoices(apiFor(session)),
+  ]);
+  return <OpenInvoices summary={summary} overdue={overdue} />;
+}
+
+/** A2's box of open invoices (A2, Aside), self-contained like every region. */
+export function OpenInvoicesRegion({ session }: { session: Session }) {
+  return (
+    <RegionBoundary title={copy.aside.title}>
+      <Suspense fallback={null}>
+        <OpenInvoicesRead session={session} />
+      </Suspense>
+    </RegionBoundary>
+  );
+}
