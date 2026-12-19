@@ -73,8 +73,52 @@ export const invoices = {
     sevdeskMissing: "Fehlt in sevDesk",
     sevdeskAmountDiffers: "Betrag geändert",
   },
-  /** A state or kind the API sent that has no label here (Error codes). */
+  /** A state, kind or history event the API sent that has no label here (Error codes). */
   unknownCode: "Unbekannt",
+  /** The aside beside the list (`?rechnung=`, I2): one invoice as `GET /billing/invoices/{id}` sends it. */
+  detail: {
+    /** The aside's name, also in its error state. */
+    label: "Rechnungsdetails",
+    close: "Schließen",
+    /** By the API's error `code`, never its `detail`: an invoice the API does not know. */
+    missing: {
+      invoice_not_found: "Diese Rechnung gibt es nicht.",
+    },
+    /** The amount box's label, by the API's `display_state` and due day. */
+    dueOn: "Fällig am {date}",
+    overdueSince: "Fällig seit {date}",
+    amount: "Betrag",
+    /** sevDesk's sum, shown while the API marks a difference (`drift`, `sevdesk_amount_differs`). */
+    sevdeskTotal: "In sevDesk",
+    paid: "Bezahlt",
+    open: "Noch offen",
+    /** The positions' heading, by the invoice's kind. */
+    positions: {
+      lessons: "Termine",
+      topup: "Positionen",
+    },
+    /** A position whose charge stopped counting (the invoice failed, was discarded or cancelled). */
+    voided: "entfällt",
+    minutes: billing.minutes,
+    /** The history the API stores, by its `event`; an amount paid follows the label. */
+    history: "Verlauf",
+    events: {
+      created: "Erstellt",
+      sent: "Versendet",
+      partly_paid: "Teilzahlung",
+      paid: "Bezahlt",
+      overdue: "Fällig, nicht bezahlt",
+      cancelled: "Storniert",
+      discarded: "Verworfen",
+    },
+    /** A top-up's use from its account's statement. */
+    usage: {
+      title: "Vorkasse",
+      hours: "{left} von {total} Stunden übrig",
+      lessons: "Verrechnete Termine",
+    },
+    sevdesk: "In sevDesk öffnen",
+  },
   pager: { ...billing.pager, navigation: "Seiten der Rechnungen" },
   /** A2's box of open invoices (A2, Aside). */
   aside: {

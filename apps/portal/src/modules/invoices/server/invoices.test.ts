@@ -1,14 +1,21 @@
 import { expect, test, vi } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
-import { invoiceCases } from "@knotum/api-client/stub/fixtures";
+import {
+  invoiceCases,
+  invoiceDetails,
+  topupAccount,
+  topupStatement,
+} from "@knotum/api-client/stub/fixtures";
 
 import { addressOf } from "../model/address";
 import { UNKNOWN_CODE } from "../model/invoices";
 import {
+  readInvoiceDetail,
   readInvoices,
   readInvoiceSummary,
   readOverdueInvoices,
+  readTopupUsage,
 } from "./invoices";
 
 type Invoice = (typeof invoiceCases)[keyof typeof invoiceCases];
@@ -180,3 +187,169 @@ test("a state or kind without a label shows the generic mark and is logged once"
     '[admin] unknown_code {"field":"display_state","code":"something_new"}',
   ]);
 });
+
+/** An API that answers each path it knows with its status and body, any other with a 404 `not_found`. */
+const apiAnswering = (answers: Record<string, [number, unknown]>) =>
+  createKnotumApiClient({
+    baseUrl: "http://api.test",
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      asked.push(pathname);
+      const [status, body] = answers[pathname] ?? [
+        404,
+        { code: "not_found", detail: "Not found" },
+      ];
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+
+const detailOf = (invoice: Invoice) => invoiceDetails.get(invoice.id)!;
+const detailPath = (invoice: Invoice) => `${LIST}/${invoice.id}`;
+
+// The aside shows the API's number, amounts, positions and history as sent (I2): a draft no number, even one
+// sevDesk gave it; sevDesk's link only in a state that offers it (A3, Actions per state).
+test.each([
+  [
+    "a draft with sevDesk's provisional number",
+    invoiceCases.draftWithDrift,
+    {
+      state: "draft",
+      number: null,
+      flags: ["drift"],
+      totalCents: 3000,
+      sevdeskTotalCents: 3500,
+      paidCents: null,
+      openCents: null,
+      sevdeskId: "90003",
+    },
+  ],
+  [
+    "an overdue invoice after a part payment",
+    invoiceCases.overduePartlyPaid,
+    {
+      number: "RE-2008",
+      due: "07.12.2026",
+      totalCents: 9000,
+      paidCents: 3000,
+      openCents: 6000,
+      history: [
+        { event: "created", when: "Di., 24.11., 18:00", paidCents: null },
+        { event: "sent", when: "Di., 24.11., 19:00", paidCents: null },
+        { event: "partly_paid", when: null, paidCents: 3000 },
+        { event: "overdue", when: "Mo., 07.12.", paidCents: null },
+      ],
+    },
+  ],
+  [
+    "an unknown invoice",
+    invoiceCases.unknown,
+    { state: "unknown", number: null, sevdeskId: null, paidCents: null },
+  ],
+  [
+    "a top-up",
+    invoiceCases.topup,
+    {
+      kind: "topup",
+      prepaidAccountId: invoiceCases.topup.prepaid_account_id,
+      hoursTotal: "10",
+      positions: [
+        {
+          description: "Vorkasse Ben Schulz Mathe",
+          studentName: "Ben Schulz",
+          subject: "Mathe",
+          minutes: 600,
+          amountCents: 40000,
+          voided: false,
+        },
+      ],
+    },
+  ],
+])("the aside shows %s as the API sent it", async (_name, invoice, shown) => {
+  const read = await readInvoiceDetail(
+    apiAnswering({ [detailPath(invoice)]: [200, detailOf(invoice)] }),
+    invoice.id,
+  );
+  expect(read).toEqual({ invoice: expect.objectContaining(shown) });
+});
+
+// An invoice the API does not know, or an id of another form, is the not-found state by its code (Error codes).
+test.each([
+  ["an id the API does not know", invoiceCases.open.id, 1],
+  ["an id of another form", "RE-2001", 0],
+])("%s shows the not-found state", async (_name, id, requests) => {
+  asked.length = 0;
+  const read = await readInvoiceDetail(
+    apiAnswering({
+      [`${LIST}/${invoiceCases.open.id}`]: [
+        404,
+        { code: "invoice_not_found", detail: "Invoice not found" },
+      ],
+    }),
+    id,
+  );
+  expect(read).toEqual({ missing: "invoice_not_found" });
+  expect(asked).toHaveLength(requests);
+});
+
+test("any other refusal of the detail is the aside's error state", async () => {
+  await expect(
+    readInvoiceDetail(
+      apiAnswering({
+        [detailPath(invoiceCases.open)]: [
+          403,
+          { code: "forbidden", detail: "Not enough permissions" },
+        ],
+      }),
+      invoiceCases.open.id,
+    ),
+  ).rejects.toThrow("403 forbidden");
+});
+
+// A top-up's use is its section of the statement; the hours only while it is the account's current top-up (Q16).
+test.each([
+  [
+    "the current top-up",
+    topupStatement,
+    { left: "7", total: "10", leftText: "7", totalText: "10" },
+    2,
+  ],
+  [
+    "an earlier top-up",
+    {
+      ...topupStatement,
+      sections: [...topupStatement.sections, topupStatement.sections[0]!],
+    },
+    null,
+    1,
+  ],
+])(
+  "%s shows its lessons and hours as the API sent them",
+  async (_name, statement, hours, requests) => {
+    asked.length = 0;
+    const accountPath = `/api/v1/billing/prepaid-accounts/${topupAccount.id}`;
+    const usage = await readTopupUsage(
+      apiAnswering({
+        [`${accountPath}/statement`]: [200, statement],
+        [accountPath]: [200, topupAccount],
+      }),
+      {
+        id: invoiceCases.topup.id,
+        prepaidAccountId: topupAccount.id,
+        hoursTotal: "10",
+      },
+    );
+    expect(usage?.hours).toEqual(hours);
+    expect(usage?.lessons.map((lesson) => lesson.amountCents)).toEqual([
+      -4000, -4000, -4000,
+    ]);
+    expect(usage?.lessons[0]).toMatchObject({
+      day: "Fr., 27.11.",
+      studentName: "Ben Schulz",
+      minutes: 60,
+    });
+    expect(asked).toHaveLength(requests);
+  },
+);
