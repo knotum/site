@@ -9,9 +9,14 @@ import { apiFor, type Session } from "@/modules/auth/server";
 
 import {
   DeferredBlocks,
+  READY_HEADING_ID,
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
+import {
+  CreateInvoiceButton,
+  InvoiceCheckProvider,
+} from "../components/invoice-check";
 import { ReadyAside, SummaryLine } from "../components/summary";
 import { PAGE_PARAMS, pageFromParam, type BlockState } from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
@@ -97,18 +102,29 @@ async function ReadyBlocksRead({
     readBlocks(api, "blocked", pages.blocked, { withRows: true }),
   ]);
   return (
-    <ReadyBlocks
-      ready={ready}
-      blocked={blocked}
-      readyHref={href("ready")}
-      blockedHref={href("blocked")}
-    />
+    <InvoiceCheckProvider fallbackFocusId={READY_HEADING_ID}>
+      <ReadyBlocks
+        ready={ready}
+        blocked={blocked}
+        readyHref={href("ready")}
+        blockedHref={href("blocked")}
+        readyActions={(block) => (
+          <CreateInvoiceButton
+            target={{
+              lessonIds: block.lessonIds,
+              totalCents: block.totalCents,
+            }}
+          />
+        )}
+      />
+    </InvoiceCheckProvider>
   );
 }
 
 /**
  * "Bereit" of A2 (docs/specs/admin-app.md, L4), self-contained: the ready and the blocked blocks with their rows,
- * behind its own error boundary and `Suspense`, so a failed read takes only this region down.
+ * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each ready block opens
+ * the check (L5), whose dialog sits above the list, so a create's outcome stays while its block leaves.
  */
 export function ReadyBlocksRegion({
   session,
