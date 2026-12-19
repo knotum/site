@@ -4,8 +4,11 @@
  */
 import type { invoices } from "@/content/invoices";
 
-/** A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. */
-export const UNKNOWN_CODE = "unknown";
+/**
+ * A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. Not
+ * `"unknown"`, which is one of the API's display states; no API code is a "?".
+ */
+export const UNKNOWN_CODE = "?";
 export type Mark<Code extends string> = Code | typeof UNKNOWN_CODE;
 
 /** The API's `display_state`: a key of the state labels in `content/`, which the server checks against the contract. */

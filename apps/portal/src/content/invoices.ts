@@ -50,7 +50,7 @@ export const invoices = {
   /** The API's `display_state` of an invoice. */
   states: {
     pending: "Wird erstellt",
-    unknown: "Unklar",
+    unknown: "Wird geprüft",
     failed: "Fehlgeschlagen",
     draft: "Entwurf",
     cancelled: "Storniert",

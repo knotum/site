@@ -59,7 +59,7 @@ const VIEWS = {
 /** Codes already logged as unknown: one line per code and process, not one per render. */
 const loggedUnknown = new Set<string>();
 
-/** `code` when it has a label, else `"unknown"`, logged once with the field it came in. */
+/** `code` when it has a label, else the generic mark, logged once with the field it came in. */
 function known<Code extends string>(
   codes: readonly Code[],
   field: "display_state" | "kind",
