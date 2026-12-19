@@ -1,0 +1,206 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { editLesson as copy } from "@/content/lessons";
+
+import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
+import type { NotConfirmedLesson } from "../model/not-confirmed";
+
+const { saves, quotes, resolves, answer } = vi.hoisted(() => ({
+  /** Each "Speichern": the lesson the popover opened with, and its form. */
+  saves: [] as { start: unknown; form: Record<string, FormDataEntryValue> }[],
+  /** The inputs each quote was asked for. */
+  quotes: [] as unknown[],
+  /** The lessons "Neu ermitteln" was sent for. */
+  resolves: [] as FormDataEntryValue[],
+  answer: { current: { status: "saved" } as EditLessonState },
+}));
+
+vi.mock("../server/actions", () => ({
+  editLesson: async (start: unknown, _previous: unknown, form: FormData) => {
+    saves.push({ start, form: Object.fromEntries(form) });
+    return answer.current;
+  },
+  // 31,25 € is no product of the minutes and any rate on screen: an amount the popover worked out would differ.
+  quoteLesson: async (input: unknown) => {
+    quotes.push(input);
+    return { status: "quoted", amountCents: 3125, payerName: null };
+  },
+  resolveLessonPayer: async (_previous: unknown, form: FormData) => {
+    resolves.push(form.get("lessonId")!);
+    return { status: "resolved" };
+  },
+  confirmLesson: async () => ({}),
+}));
+
+import { EditLessonPopover } from "./edit-lesson-popover";
+import { NotConfirmedLessons } from "./not-confirmed-lessons";
+
+beforeAll(() => {
+  // jsdom lacks the layout API Radix's positioning calls.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  saves.length = 0;
+  quotes.length = 0;
+  resolves.length = 0;
+  answer.current = { status: "saved" };
+});
+
+const lesson: EditableLesson = {
+  id: "00000000-0000-4000-8000-000000000761",
+  studentId: "00000000-0000-4000-8000-000000000207",
+  studentName: "Nora Klein",
+  planned: "Mo., 07.12. 18:00–19:00",
+  date: "2026-12-07",
+  time: "18:00",
+  minutes: 90,
+  rate: "",
+  note: "",
+  amountCents: 6000,
+  charged: false,
+};
+
+/** Renders a row's trigger and opens its popover. */
+async function open(
+  props: { lesson?: EditableLesson; resolvePayer?: boolean } = {},
+) {
+  render(
+    <EditLessonPopover lesson={props.lesson ?? lesson} {...props}>
+      Nora Klein
+    </EditLessonPopover>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+  return screen.findByRole("dialog", { name: copy.title });
+}
+
+const amountOf = (popover: HTMLElement) =>
+  within(popover).getByLabelText(copy.amount).textContent;
+
+test("“Betrag” is the lesson's API amount, and the quote's for an unsaved change of the inputs it depends on", async () => {
+  const popover = await open();
+  expect(amountOf(popover)).toBe("60,00\u00a0€");
+  expect(within(popover).getByLabelText(copy.end).textContent).toBe("19:30");
+
+  // A note changes no amount: no quote.
+  fireEvent.change(within(popover).getByLabelText(copy.note), {
+    target: { value: "Länger gemacht" },
+  });
+  expect(amountOf(popover)).toBe("60,00\u00a0€");
+
+  fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
+  // Until its own quote came, a changed input shows no amount.
+  expect(amountOf(popover)).toBe("");
+  await waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
+  expect(quotes).toEqual([
+    {
+      studentId: lesson.studentId,
+      date: "2026-12-07",
+      time: "18:00",
+      minutes: "60",
+      rate: "",
+    },
+  ]);
+  expect(within(popover).getByLabelText(copy.end).textContent).toBe("19:00");
+});
+
+test("“Speichern” sends the inputs on screen with the lesson as it opened, and a save closes the popover", async () => {
+  const popover = await open();
+  fireEvent.change(
+    within(popover).getByLabelText(copy.otherDuration, { exact: false }),
+    { target: { value: "75" } },
+  );
+  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0]).toEqual({
+    start: {
+      lessonId: lesson.id,
+      date: "2026-12-07",
+      time: "18:00",
+      minutes: "90",
+      rate: "",
+      note: "",
+    },
+    form: {
+      minutes: "75",
+      date: "2026-12-07",
+      time: "18:00",
+      rate: "",
+      note: "",
+    },
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
+  );
+});
+
+test("a refused save keeps the popover open with its message, and nothing claims success", async () => {
+  answer.current = {
+    status: "refused",
+    message: copy.errors.lesson_charged!,
+  };
+  const popover = await open();
+  fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
+  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
+  expect((await within(popover).findByRole("alert")).textContent).toBe(
+    copy.errors.lesson_charged,
+  );
+  expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
+});
+
+test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
+  const popover = await open({ lesson: { ...lesson, charged: true } });
+  expect(within(popover).queryByRole("button", { name: copy.submit })).toBe(
+    null,
+  );
+  expect(within(popover).getByLabelText(copy.date)).toHaveProperty(
+    "readOnly",
+    true,
+  );
+  expect(within(popover).getByRole("radio", { name: "60" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(popover.textContent).toContain(copy.charged);
+  expect(amountOf(popover)).toBe("60,00\u00a0€");
+  expect(quotes).toEqual([]);
+});
+
+test("“Neu ermitteln” is offered on a row of a block without a payer and sends its lesson, never on a not-confirmed row", async () => {
+  const popover = await open({ resolvePayer: true });
+  fireEvent.click(
+    within(popover).getByRole("button", { name: copy.resolvePayer }),
+  );
+  await waitFor(() => expect(resolves).toEqual([lesson.id]));
+  cleanup();
+
+  const row: NotConfirmedLesson = {
+    id: lesson.id,
+    day: "Mo., 07.12.",
+    time: "18:00–19:30",
+    studentName: "Nora Klein",
+    subject: "Mathe",
+    minutes: 90,
+    marks: [],
+    edit: lesson,
+  };
+  render(<NotConfirmedLessons total={1} lessons={[row]} />);
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(copy.open) }));
+  const fromRow = await screen.findByRole("dialog", { name: copy.title });
+  expect(
+    within(fromRow).queryByRole("button", { name: copy.resolvePayer }),
+  ).toBe(null);
+});

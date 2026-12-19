@@ -4,6 +4,7 @@
  * (AD-03).
  */
 import type { billing } from "@/content/billing";
+import type { EditableLesson } from "@/modules/lessons";
 
 /** A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. */
 export const UNKNOWN_CODE = "unknown";
@@ -36,6 +37,8 @@ export type BlockRow = Readonly<{
   cancellation: RowCancellation | null;
   /** The API's `amount_cents`. */
   amountCents: number;
+  /** The lesson as its popover edits it (L2). */
+  edit: EditableLesson;
 }>;
 
 /** One block: one payer's open lessons on one route, or the lessons of one student without a stored payer. */

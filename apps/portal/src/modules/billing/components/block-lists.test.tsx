@@ -17,6 +17,19 @@ const row = (id: string, studentName: string, amountCents: number) => ({
   plannedMinutes: null,
   cancellation: null,
   amountCents,
+  edit: {
+    id,
+    studentId: "00000000-0000-4000-8000-000000000202",
+    studentName,
+    planned: "Di., 01.12. 14:00–15:00",
+    date: "2026-12-01",
+    time: "14:00",
+    minutes: 60,
+    rate: "",
+    note: "",
+    amountCents,
+    charged: false,
+  },
 });
 
 /** The fixture's family: its rows come to 100,00 €, the API's sum is 105,00 € on purpose. */
