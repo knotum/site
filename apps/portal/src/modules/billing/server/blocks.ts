@@ -5,7 +5,7 @@ import * as z from "zod/mini";
 import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
-import { pageOf, readOne } from "@/lib/read-pages";
+import { pageOf, readAllPages, readOne } from "@/lib/read-pages";
 import {
   berlinToday,
   formatBerlinDay,
@@ -26,6 +26,7 @@ import {
   type PayerBlock,
   type WarningCode,
 } from "../model/blocks";
+import type { RunBlock } from "../model/create-all";
 import { logBlocks } from "./log";
 
 type Schemas = components["schemas"];
@@ -298,4 +299,59 @@ export async function readBlocks(
     page,
     blocks: list.items.map((block) => toBlock(block, rows, today)),
   };
+}
+
+/**
+ * Every block in state `ready` (`GET /billing/billable-payers?state=ready`, page after page): what "Alle erstellen"
+ * previews and creates (L8). A block the API lists in another state is left out, never offered; a block that shares
+ * a lesson with one listed before (the list moved between two pages) is listed once, so no block is created twice
+ * in one run. A refusal or an answer off the contract throws.
+ */
+export async function readReadyBlocks(
+  api: KnotumApiClient,
+): Promise<RunBlock[]> {
+  const path = "/api/v1/billing/billable-payers";
+  const blocks = await readAllPages(
+    `GET ${path}`,
+    (offset) =>
+      api.GET(path, {
+        params: {
+          query: { state: "ready", limit: BLOCKS_PER_PAGE, offset },
+        },
+      }),
+    Block,
+  );
+  const listed = new Set<string>();
+  return blocks.flatMap((block) => {
+    if (
+      block.state !== "ready" ||
+      block.lesson_ids.some((id) => listed.has(id))
+    ) {
+      return [];
+    }
+    for (const id of block.lesson_ids) listed.add(id);
+    return [
+      {
+        key: block.lesson_ids[0]!,
+        title:
+          block.payer_name ??
+          block.students.map((student) => student.name).join(", "),
+        lessonIds: block.lesson_ids,
+      },
+    ];
+  });
+}
+
+const InvoiceSummary = z.object({ sending_enabled: z.boolean() });
+
+/**
+ * Whether the API sends invoices (`GET /billing/invoices/summary`'s `sending_enabled`): the labels of "Alle
+ * erstellen" follow it (AD-04). A refusal or an answer off the contract throws, so no label is guessed.
+ */
+export async function readSendingEnabled(
+  api: KnotumApiClient,
+): Promise<boolean> {
+  const path = "/api/v1/billing/invoices/summary";
+  const summary = await readOne(`GET ${path}`, api.GET(path), InvoiceSummary);
+  return summary.sending_enabled;
 }
