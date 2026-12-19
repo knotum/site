@@ -1,4 +1,4 @@
-/** The pages of the admin. Placeholders until their slices land (docs/specs/admin-app.md, A2 and A3). */
+/** The pages of the admin (docs/specs/admin-app.md, A2 and A3). */
 export const billingPage = {
   metadata: { title: "Abrechnen" },
   title: "Abrechnen",
