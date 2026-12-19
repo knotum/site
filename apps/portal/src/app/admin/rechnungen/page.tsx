@@ -4,6 +4,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { invoicesPage } from "@/content/admin";
 import { requireSession } from "@/modules/auth/server";
 import {
+  InvoiceDetailRegion,
   InvoiceFilters,
   InvoiceListRegion,
   InvoicesHeader,
@@ -13,8 +14,9 @@ import {
 export const metadata: Metadata = invoicesPage.metadata;
 
 /**
- * A3 Rechnungen (docs/specs/admin-app.md, A3 and I1): the header with the summary's numbers, the tabs and the
- * search, then the list, each reading its own data. The detail (`?rechnung=`) is I2's.
+ * A3 Rechnungen (docs/specs/admin-app.md, A3, I1 and I2): the header with the summary's numbers, the tabs and the
+ * search, then the list and beside it the detail of the invoice `?rechnung=` names (below 1024 px after the
+ * list), each reading its own data.
  */
 export default async function InvoicesPage({
   searchParams,
@@ -31,7 +33,12 @@ export default async function InvoicesPage({
         <InvoicesHeader session={session} />
       </div>
       <InvoiceFilters session={session} searchParams={searchParams} />
-      <InvoiceListRegion session={session} searchParams={searchParams} />
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          <InvoiceListRegion session={session} searchParams={searchParams} />
+        </div>
+        <InvoiceDetailRegion session={session} searchParams={searchParams} />
+      </div>
     </>
   );
 }

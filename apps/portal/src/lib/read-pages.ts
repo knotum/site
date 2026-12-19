@@ -5,6 +5,12 @@ import * as z from "zod/mini";
 /** A read the API refused: the region shows its error state, as for an answer off the contract. */
 export class ReadFailed extends Error {
   override name = "ReadFailed";
+  /** The API's error `code`, when its body names one: a screen may answer a refusal it expects by it. */
+  readonly code: string | undefined;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 /** One answer of the API client: the body or the error body, and the response it came with. */
@@ -26,6 +32,7 @@ export async function readOne<T>(
     const code = z.safeParse(z.object({ code: z.string() }), error);
     throw new ReadFailed(
       `${operation} answered ${response.status}${code.success ? ` ${code.data.code}` : ""}`,
+      code.success ? code.data.code : undefined,
     );
   }
   return schema.parse(data);

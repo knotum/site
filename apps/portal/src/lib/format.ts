@@ -97,6 +97,17 @@ export function formatCents(cents: number): string {
   return euros.format(cents / 100);
 }
 
+const hours = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+
+/**
+ * Hours the API sent as an exact decimal string ("1.25", "-0.75"), as "1,25": display only, never a sum
+ * (AD-03); undefined when it is not one.
+ */
+export function formatHours(decimal: string): string | undefined {
+  if (!/^-?\d+(\.\d{1,2})?$/.test(decimal)) return undefined;
+  return hours.format(Number(decimal));
+}
+
 const berlinOffset = new Intl.DateTimeFormat("en-US", {
   timeZone: "Europe/Berlin",
   timeZoneName: "longOffset",
