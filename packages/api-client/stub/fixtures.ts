@@ -470,6 +470,15 @@ export const benSchulz = student(
   "Ben Schulz",
 );
 
+/**
+ * A student of the blocks the CRM's student list does not name, who pays for himself: his block is ready, but its
+ * preview turns up a blocker (`previewBlockers`), as when a subject lost its sevDesk part since the block was read.
+ */
+export const paulNeumann = student(
+  "00000000-0000-4000-8000-000000000210",
+  "Paul Neumann",
+);
+
 type Payer = (typeof payers)[keyof typeof payers];
 
 /**
@@ -510,6 +519,7 @@ const blockPayers = {
   thomasWagner: payerOf(payers.thomasWagner),
   /** A student who pays for herself: her party is her own payer. */
   elifYilmaz: payerOf(students.elifYilmaz),
+  paulNeumann: payerOf(paulNeumann),
 } as const;
 
 /**
@@ -678,6 +688,16 @@ export const billableLessons: readonly Lesson[] = [
     students.elifYilmaz,
     blockPayers.elifYilmaz,
   ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000781",
+      subject: "Latein",
+      starts_at: "2026-12-08T10:00:00Z",
+      minutes: 60,
+    },
+    paulNeumann,
+    blockPayers.paulNeumann,
+  ),
 ];
 
 const lessonIds = (...suffixes: string[]) =>
@@ -790,6 +810,13 @@ export const payerBlocks = {
     next_lesson_on: "2026-12-11",
     until_next_lesson: "2026-12-11",
   }),
+  /** A third ready block, whose preview turns up a blocker the block does not show (`previewBlockers`; L8). */
+  latin: block({
+    ...blockPayers.paulNeumann,
+    students: [studentOf(paulNeumann)],
+    lesson_ids: lessonIds("781"),
+    total_cents: 4000,
+  }),
   /** A lesson without a stored payer: its own block under its student, never deferrable. */
   noPayer: block({
     students: [studentOf(students.noraKlein)],
@@ -801,10 +828,17 @@ export const payerBlocks = {
   }),
 } as const;
 
+/**
+ * The blockers the preview finds that no block shows: a ready block turning up a blocker since it was read (L8's
+ * check). The stub's preview adds them to the blocks' own.
+ */
+export const previewBlockers: readonly components["schemas"]["PreviewBlockerItem"][] =
+  [{ code: "subject_without_part", lesson_ids: lessonIds("781") }];
+
 /** `GET /billing/billable-payers/summary`: the numbers of `payerBlocks`; counts count blocks, except the lessons. */
 export const payerBlockSummary: PayerBlockSummary = {
-  ready_count: 2,
-  ready_total_cents: 16500,
+  ready_count: 3,
+  ready_total_cents: 20500,
   deferred_count: 1,
   deferred_total_cents: 8000,
   blocked_count: 5,

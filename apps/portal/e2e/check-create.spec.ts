@@ -30,7 +30,7 @@ test("a clean draft: the check shows the planned invoice, a double click creates
 }) => {
   const problems = await collectProblems(page);
   await logIn(page, adminAccount);
-  await expect(page.getByRole("main")).toContainText("2 bereit · 165,00 €");
+  await expect(page.getByRole("main")).toContainText("3 bereit · 205,00 €");
 
   const trigger = ready(page)
     .getByRole("region", { name: "Elif Yılmaz" })
@@ -62,7 +62,7 @@ test("a clean draft: the check shows the planned invoice, a double click creates
   await expect(
     ready(page).getByRole("region", { name: "Elif Yılmaz" }),
   ).toHaveCount(0);
-  await expect(page.getByRole("main")).toContainText("1 bereit · 105,00 €");
+  await expect(page.getByRole("main")).toContainText("2 bereit · 145,00 €");
   await expect(dialog.getByText("Der Entwurf liegt in sevDesk.")).toBeVisible();
   await dialog.getByRole("button", { name: "Schließen" }).last().click();
   await expect(

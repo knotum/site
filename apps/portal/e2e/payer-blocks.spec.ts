@@ -15,18 +15,19 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   const problems = await collectProblems(page);
   await logIn(page, adminAccount);
 
-  await expect(page.getByText("2 bereit")).toBeVisible();
+  await expect(page.getByText("3 bereit")).toBeVisible();
   await expect(page.getByRole("main")).toContainText(
-    "2 bereit · 165,00 € · 1 zurückgestellt",
+    "3 bereit · 205,00 € · 1 zurückgestellt",
   );
   await expect(
     page.getByRole("region", { name: "Bereit zum Abrechnen" }),
-  ).toContainText(/165,00\s€\s*2 Rechnungen/);
+  ).toContainText(/205,00\s€\s*3 Rechnungen/);
 
   const ready = page.getByRole("region", { name: "Bereit", exact: true });
   await expect(ready.getByRole("heading", { level: 3 })).toHaveText([
     "Katrin Becker",
     "Elif Yılmaz",
+    "Paul Neumann",
     "Landratsamt Musterkreis",
     "Petra Schulz",
     "Katrin Becker",

@@ -13,7 +13,12 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import type { components } from "../src/schema.ts";
-import { billableLessons, payerBlocks, payerBlockSummary } from "./fixtures.ts";
+import {
+  billableLessons,
+  payerBlocks,
+  payerBlockSummary,
+  previewBlockers,
+} from "./fixtures.ts";
 
 type Schemas = components["schemas"];
 type Lesson = Schemas["LessonResponse"];
@@ -218,8 +223,9 @@ function plan(
 /**
  * The preview of a selection (`POST /billing/invoices/preview`), or the API's refusal: an unknown id is
  * `lesson_not_found`, lessons of two stored payers `mixed_payers`. Blockers and warnings come from the blocks the
- * lessons belong to; a lesson this login charged is `lesson_not_open`. The total of a selection that is exactly a
- * block is the block's `total_cents`, which differs from its positions on purpose for the Becker family, as in L4.
+ * lessons belong to, and those only the preview finds (`previewBlockers`); a lesson this login charged is
+ * `lesson_not_open`. The total of a selection that is exactly a block is the block's `total_cents`, which differs
+ * from its positions on purpose for the Becker family, as in L4.
  */
 function previewOf(
   state: InvoiceCheckState,
@@ -252,10 +258,11 @@ function previewOf(
     }
   };
   block("lesson_not_open", selected([...state.charged]));
-  for (const fixture of Object.values(payerBlocks)) {
-    for (const blocker of fixture.blockers) {
-      block(blocker.code, selected(blocker.lesson_ids));
-    }
+  for (const blocker of [
+    ...Object.values(payerBlocks).flatMap((fixture) => fixture.blockers),
+    ...previewBlockers,
+  ]) {
+    block(blocker.code, selected(blocker.lesson_ids));
   }
   if (forced === "blocker") {
     block("subject_without_part", selected(ids));
