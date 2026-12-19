@@ -11,6 +11,7 @@ import {
   type BillingSearchParams,
 } from "@/modules/billing/server";
 import { CalendarEventsRegion } from "@/modules/calendar/server";
+import { OpenInvoicesRegion } from "@/modules/invoices/server";
 import { AddLessonAction, NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
@@ -43,8 +44,12 @@ export default async function BillingPage({
           <ReadyBlocksRegion session={session} searchParams={searchParams} />
           <DeferredBlocksRegion session={session} searchParams={searchParams} />
         </div>
-        <aside aria-label={billingPage.aside} className="xl:w-72 xl:shrink-0">
+        <aside
+          aria-label={billingPage.aside}
+          className="flex flex-col gap-5 xl:w-72 xl:shrink-0"
+        >
           <ReadyAsideRegion session={session} />
+          <OpenInvoicesRegion session={session} />
         </aside>
       </div>
     </>
