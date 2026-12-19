@@ -810,3 +810,224 @@ export const payerBlockSummary: PayerBlockSummary = {
   blocked_count: 5,
   unconfirmed_count: notConfirmedLessons.length,
 };
+
+type Invoice = components["schemas"]["InvoiceResponse"];
+
+/** An invoice's id: 0000000100nn and up, apart from every other fixture's. */
+const invoiceId = (n: number) =>
+  `00000000-0000-4000-8000-${String(10000 + n).padStart(12, "0")}`;
+
+/** A payer whose name outruns the recipient column (I1's check); the CRM's name of a BuT authority. */
+export const longNamedPayer = {
+  id: "00000000-0000-4000-8000-000000000690",
+  display_name:
+    "Landratsamt Musterkreis, Amt für Soziales, Bildung und Teilhabe, Abteilung Lernförderung",
+} as const;
+
+/** An issued invoice of lessons, unpaid and not due yet; `fields` make it what a case needs. */
+function invoice(
+  n: number,
+  payer: { id: string; display_name: string },
+  fields: Partial<Invoice> & Pick<Invoice, "invoice_date">,
+): Invoice {
+  return {
+    id: invoiceId(n),
+    state: "issued",
+    display_state: "open",
+    payer_id: payer.id,
+    payer_name: payer.display_name,
+    sevdesk_invoice_id: String(90000 + n),
+    sevdesk_number: `RE-${2000 + n}`,
+    kind: "lessons",
+    prepaid_account_id: null,
+    delivery_from: fields.invoice_date,
+    delivery_until: null,
+    lesson_count: 2,
+    topup_minutes: null,
+    hours_total: null,
+    total_cents: 8000,
+    sevdesk_total_cents: 8000,
+    drift: false,
+    sevdesk_amount_differs: false,
+    unpaid_over_14_days: false,
+    sevdesk_missing: false,
+    paid_cents: 0,
+    open_cents: 8000,
+    due_on: null,
+    created_at: `${fields.invoice_date}T17:00:00+00:00`,
+    ...fields,
+  };
+}
+
+/** Not yet issued: no number, nothing paid or open as sevDesk reports it. */
+const unissued = {
+  sevdesk_invoice_id: null,
+  sevdesk_number: null,
+  sevdesk_total_cents: null,
+  paid_cents: null,
+  open_cents: null,
+  due_on: null,
+} as const;
+
+/**
+ * One invoice of each display state the list can show (I1's check), each the API's own: a top-up, the flags, a
+ * part payment and a recipient too long for its column. The views count them as `GET /billing/invoices` selects.
+ */
+export const invoiceCases = {
+  open: invoice(1, payers.katrinBecker, {
+    invoice_date: "2026-12-07",
+    due_on: "2026-12-21",
+    total_cents: 10500,
+    open_cents: 10500,
+  }),
+  draft: invoice(2, payers.evaKlein, {
+    ...unissued,
+    state: "created",
+    display_state: "draft",
+    invoice_date: "2026-12-08",
+    total_cents: 6000,
+  }),
+  draftWithDrift: invoice(3, payers.sandraSchneider, {
+    ...unissued,
+    state: "created",
+    display_state: "draft",
+    invoice_date: "2026-12-08",
+    sevdesk_invoice_id: "90003",
+    total_cents: 3000,
+    sevdesk_total_cents: 3500,
+    drift: true,
+  }),
+  pending: invoice(4, payers.thomasWagner, {
+    ...unissued,
+    state: "pending",
+    display_state: "pending",
+    invoice_date: "2026-12-08",
+  }),
+  unknown: invoice(5, payers.janKlein, {
+    ...unissued,
+    state: "unknown",
+    display_state: "unknown",
+    invoice_date: "2026-12-08",
+  }),
+  failed: invoice(6, students.elifYilmaz, {
+    ...unissued,
+    state: "failed",
+    display_state: "failed",
+    invoice_date: "2026-12-07",
+  }),
+  overdue: invoice(7, payers.thomasWagner, {
+    display_state: "overdue",
+    invoice_date: "2026-11-20",
+    due_on: "2026-12-04",
+    total_cents: 6000,
+    open_cents: 6000,
+  }),
+  /** Overdue after a part payment: the open amount is what is left. */
+  overduePartlyPaid: invoice(8, payers.sandraSchneider, {
+    display_state: "overdue",
+    invoice_date: "2026-11-24",
+    due_on: "2026-12-07",
+    lesson_count: 3,
+    total_cents: 9000,
+    paid_cents: 3000,
+    open_cents: 6000,
+  }),
+  partlyPaid: invoice(9, payers.janKlein, {
+    display_state: "partly_paid",
+    invoice_date: "2026-11-26",
+    due_on: "2026-12-10",
+    lesson_count: 3,
+    total_cents: 9000,
+    paid_cents: 6000,
+    open_cents: 3000,
+  }),
+  longRecipient: invoice(10, longNamedPayer, {
+    invoice_date: "2026-11-27",
+    due_on: "2026-12-27",
+    lesson_count: 4,
+    total_cents: 16000,
+    open_cents: 16000,
+  }),
+  needsCheck: invoice(11, payers.evaKlein, {
+    display_state: "needs_check",
+    invoice_date: "2026-11-25",
+    due_on: "2026-12-09",
+    open_cents: null,
+  }),
+  /** A top-up whose credit differs from sevDesk's sum. */
+  topup: invoice(12, payers.petraSchulz, {
+    kind: "topup",
+    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
+    invoice_date: "2026-11-25",
+    due_on: "2026-12-09",
+    lesson_count: 0,
+    topup_minutes: 600,
+    hours_total: "10",
+    total_cents: 40000,
+    sevdesk_total_cents: 38000,
+    sevdesk_amount_differs: true,
+    open_cents: 38000,
+  }),
+  /** Issued, then deleted in sevDesk. */
+  sevdeskMissing: invoice(13, payers.katrinBecker, {
+    invoice_date: "2026-11-23",
+    due_on: "2026-12-07",
+    sevdesk_missing: true,
+    display_state: "needs_check",
+    open_cents: null,
+  }),
+  paid: invoice(14, students.elifYilmaz, {
+    display_state: "paid",
+    invoice_date: "2026-11-23",
+    due_on: "2026-12-07",
+    total_cents: 5250,
+    sevdesk_total_cents: 5250,
+    paid_cents: 5250,
+    open_cents: 0,
+  }),
+  cancelled: invoice(15, payers.katrinBecker, {
+    state: "cancelled",
+    display_state: "cancelled",
+    invoice_date: "2026-11-18",
+    due_on: "2026-12-02",
+    open_cents: null,
+  }),
+  discarded: invoice(16, payers.evaKlein, {
+    ...unissued,
+    state: "discarded",
+    display_state: "discarded",
+    invoice_date: "2026-11-17",
+  }),
+} as const;
+
+/** The payers of the paid invoices, in turn. */
+const paidPayers = [
+  payers.sandraSchneider,
+  payers.katrinBecker,
+  payers.janKlein,
+  payers.thomasWagner,
+  payers.petraSchulz,
+  students.elifYilmaz,
+] as const;
+
+/** 300 paid invoices before the cases, one a day back from 2026-11-16: with the cases, seven pages of 50. */
+const paidInvoices: readonly Invoice[] = Array.from({ length: 300 }, (_, i) => {
+  const date = new Date(Date.UTC(2026, 10, 16 - i)).toISOString().slice(0, 10);
+  return invoice(100 + i, paidPayers[i % paidPayers.length]!, {
+    display_state: "paid",
+    invoice_date: date,
+    due_on: new Date(Date.UTC(2026, 10, 30 - i)).toISOString().slice(0, 10),
+    sevdesk_number: `RE-${1800 - i}`,
+    paid_cents: 8000,
+    open_cents: 0,
+  });
+});
+
+/** `GET /billing/invoices`: every invoice the API created, in no order; the stub orders and selects them. */
+export const invoiceList: readonly Invoice[] = [
+  ...Object.values(invoiceCases),
+  ...paidInvoices,
+];
+
+/** When the stub's invoice refresh last succeeded: 09:00 in Berlin. */
+export const invoiceRefreshSucceededAt = "2026-12-08T08:00:00+00:00";
