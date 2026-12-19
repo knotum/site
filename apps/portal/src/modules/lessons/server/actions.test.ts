@@ -138,6 +138,14 @@ test.each([
     notConfirmed.errors.lesson_charged,
   ],
   [
+    '"Gehalten" on a lesson that starts in more than 30 minutes',
+    row("held"),
+    refusal(422, "lesson_not_started"),
+    [{ ...PATCH, body: { status: "held", minutes: 45 } }],
+    false,
+    notConfirmed.errors.lesson_not_started,
+  ],
+  [
     '"Ausgefallen" on a lesson settled to a closed credit account',
     row("not_held"),
     refusal(409, "prepaid_account_closed"),

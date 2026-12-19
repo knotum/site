@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
 import { notConfirmedLessons } from "@knotum/api-client/stub/fixtures";
@@ -22,8 +22,14 @@ const read = (body: unknown) =>
     }),
   );
 
-test("the region asks for ended lessons nobody confirmed, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
+afterEach(() => vi.useRealTimers());
+
+test("the region asks for the lessons nobody confirmed from 30 minutes before their start, by this server's clock, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
   const [, , cancelled, vanished] = notConfirmedLessons;
+  vi.useFakeTimers({
+    now: Date.parse("2026-12-08T13:10:00.250Z"),
+    toFake: ["Date"],
+  });
   const list = await read({
     items: [cancelled, vanished],
     total: 7,
@@ -32,7 +38,7 @@ test("the region asks for ended lessons nobody confirmed, counts the API's total
   });
 
   expect(asked.map(({ pathname, search }) => pathname + search)).toEqual([
-    "/api/v1/billing/lessons?ended=true&confirmed=false&limit=100",
+    "/api/v1/billing/lessons?starts_before=2026-12-08T13%3A40%3A00.250Z&confirmed=false&limit=100",
   ]);
   expect(list.total).toBe(7);
   expect(list.lessons).toEqual([

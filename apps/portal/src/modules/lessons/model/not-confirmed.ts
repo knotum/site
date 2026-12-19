@@ -6,7 +6,7 @@
 /** A mark from the API's state: a cancellation the calendar import made, an appointment that vanished or changed. */
 export type NotConfirmedMark = "cancelled" | "vanished" | "changed";
 
-/** One ended lesson nobody confirmed yet. */
+/** One lesson nobody confirmed yet, from 30 minutes before its start. */
 export type NotConfirmedLesson = Readonly<{
   id: string;
   /** "Mo., 07.12." in Berlin */
