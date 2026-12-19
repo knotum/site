@@ -6,8 +6,9 @@
  *
  * The outcomes that need sevDesk or a race (a blocker turning up, a failed or unknown draft, the dry run, an
  * outdated preview, a server error) are reached through `POST /__stub/invoice-outcome`, a stub-only switch that
- * answers the login's next preview or create with the outcome named; it takes the login's bearer token, so copies
- * of a test running in parallel never switch each other's outcome. Synthetic data only.
+ * answers the login's next preview or create with the outcome named. It takes the login's bearer token, or
+ * `?login=<username>` for the check by hand; per login, copies of a test running in parallel never switch each
+ * other's outcome. Synthetic data only.
  */
 import { createHash, randomUUID } from "node:crypto";
 
