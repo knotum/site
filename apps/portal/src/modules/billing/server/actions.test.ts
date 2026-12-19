@@ -464,9 +464,9 @@ const DEFERRAL = {
 };
 const PUT = { ...DEFERRAL, method: "PUT", body: { until: "2026-12-13" } };
 const DELETE = { ...DEFERRAL, method: "DELETE", body: undefined };
-const deferral = (until: string) =>
+const deferral = (until: string, partyId = PARTY) =>
   json(200, {
-    party_id: PARTY,
+    party_id: partyId,
     until,
     created_at: "2026-12-08T14:05:00Z",
     updated_at: "2026-12-08T14:05:00Z",
@@ -499,6 +499,24 @@ test.each([
     1,
     shows("open", deferCopy.open),
     "deferral_put uncertain",
+  ],
+  [
+    "deferred, the API naming another party",
+    defer,
+    deferral("2026-12-13", OTHER),
+    [PUT],
+    1,
+    shows("open", deferCopy.open),
+    "deferral_put uncertain",
+  ],
+  [
+    "a forged party",
+    () => deferBlock("../invoices", "2026-12-13"),
+    noContent,
+    [],
+    0,
+    shows("refused", deferCopy.failed),
+    "deferral_put invalid_input",
   ],
   [
     "a day already reached",

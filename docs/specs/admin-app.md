@@ -635,10 +635,8 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
 - _Check:_ defer each way, then "Jetzt abrechnen"; a reload on another device keeps the deferral.
 - _Tests:_ lesson writes (the deferral row).
 - _Acceptance criteria:_
-  - [x] The until-date is the API's, not the browser's: "Nächster Termin" sends `until_next_lesson` as read, the
-        week's and the month's end come from the Berlin day on the server, and "Zurückgestellt" shows the API's
-        `deferred_until` (evidence: `modules/billing/server/deferral.test.ts`,
-        `modules/billing/components/deferral.test.tsx`; `e2e/deferral.spec.ts` has not run in a browser yet).
+  - [x] The until-date is the API's, not the browser's (evidence: `modules/billing/server/deferral.test.ts`,
+        `modules/billing/components/deferral.test.tsx`; `e2e/deferral.spec.ts` has not run anywhere yet).
 
 **L8 - Create all.** _(after L5)_
 

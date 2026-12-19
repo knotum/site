@@ -144,21 +144,34 @@ test("the popover focuses its first choice, a double click defers once, a refusa
   expect(screen.getByRole("alert").textContent).toContain(
     copy.errors.party_not_found!,
   );
+  // Closed and opened again, the popover does not announce the old refusal.
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: copy.button }));
+  expect(screen.getByRole("alert").textContent).toBe("");
 });
 
-// After the write: once its block left, focus moves to "Bereit"; an answer lost on the way reads the page again
-// and says it is open; a refusal shows beside the button. Two clicks before the answer send one write.
+// After the write: a confirmed or open write may move the block, and once it left focus moves to "Bereit"; an
+// answer lost on the way reads the page again; a refusal moves nothing and shows its message. Two clicks before
+// the answer send one write.
+const open = (message: string) => ({ status: "open", message });
 test.each([
   ["a deferral confirmed", "defer", { status: "done" }, undefined],
   ["a deferral whose answer was lost", "defer", "lost", copy.open],
+  ["a deferral answered open", "defer", open(copy.open), copy.open],
   ["“Jetzt abrechnen” confirmed", "release", { status: "done" }, undefined],
+  [
+    "“Jetzt abrechnen” answered open",
+    "release",
+    open(copy.releaseOpen),
+    copy.releaseOpen,
+  ],
   [
     "“Jetzt abrechnen” refused",
     "release",
     { status: "refused", message: copy.errors.party_not_found! },
     copy.errors.party_not_found,
   ],
-])("%s", async (_name, write, view, message) => {
+])("%s", async (name, write, view, message) => {
   answer.current = view;
   let leave: () => void;
   if (write === "defer") {
@@ -178,12 +191,11 @@ test.each([
   await waitFor(() => expect(sent).toHaveLength(1));
   if (message === undefined) {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    leave();
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "Bereit" }),
-    );
   } else {
     expect((await screen.findByRole("alert")).textContent).toContain(message);
   }
   expect(routerRefresh).toHaveBeenCalledTimes(view === "lost" ? 1 : 0);
+  leave();
+  const bereit = screen.getByRole("heading", { name: "Bereit" });
+  expect(document.activeElement === bereit).toBe(!name.endsWith("refused"));
 });

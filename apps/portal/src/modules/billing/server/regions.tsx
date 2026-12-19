@@ -4,6 +4,7 @@ import { cache, Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { billing as copy } from "@/content/billing";
+import { berlinToday } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { apiFor, type Session } from "@/modules/auth/server";
 
@@ -26,7 +27,7 @@ import {
   type PayerBlock,
 } from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
-import { berlinToday, deferralOffer } from "./deferral";
+import { deferralOffer } from "./deferral";
 
 /** A2's search parameters, as the page receives them. */
 export type BillingSearchParams = Promise<

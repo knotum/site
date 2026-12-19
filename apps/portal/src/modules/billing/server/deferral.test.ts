@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 
 import type { PayerBlock } from "../model/blocks";
-import { berlinToday, deferralOffer } from "./deferral";
+import { berlinToday } from "@/lib/format";
+
+import { deferralOffer } from "./deferral";
 
 const PARTY = "00000000-0000-4000-8000-000000000602";
 /** A day nothing on the site could compute: "Nächster Termin" must send it as the API sent it. */
@@ -98,8 +100,23 @@ test.each([
   expect(offered(instant, fields)).toEqual({ options, earliest });
 });
 
-test("a block without a payer offers no deferral", () => {
-  expect(
-    offered("2026-12-08T14:05:00Z", { payerId: null, untilNextLesson: null }),
-  ).toBeNull();
+// The deferral is the payer's and holds only its invoice block: no other block offers one.
+test.each([
+  ["without a payer", { payerId: null, untilNextLesson: null }],
+  ["on route manual (BuT)", { route: "manual", state: "blocked" }],
+  ["on route prepaid", { route: "prepaid", state: "blocked" }],
+] as const)("a block %s offers no deferral", (_name, fields) => {
+  expect(offered("2026-12-08T14:05:00Z", fields)).toBeNull();
+});
+
+test("a choice's day outside this year shows its year", () => {
+  const offer = deferralOffer(
+    block({ untilNextLesson: "2072-01-12" }),
+    "2026-12-29",
+  );
+  expect(offer?.options.map(({ day }) => day)).toEqual([
+    "Di., 12.01.2072",
+    "So., 03.01.2027",
+    "Do., 31.12.",
+  ]);
 });

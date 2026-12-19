@@ -13,23 +13,6 @@ import type {
 } from "../model/deferral";
 import { ask } from "./invoice-check";
 
-const berlinDate = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Berlin",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/**
- * The calendar day in Berlin at an instant of the server's clock, "2026-12-08": the "today" the API checks a
- * deferral's `until` against (`DeferralPutRequest`), never the browser's.
- */
-export function berlinToday(now = Date.now()): string {
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    berlinDate.formatToParts(now).find((item) => item.type === type)!.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
 /** A calendar day as midnight UTC: days are counted on it, so no time zone or clock change shifts one. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 const asUtc = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -52,15 +35,17 @@ function endOfMonth(day: string): string {
 
 /**
  * What "Zurückstellen" offers on `block` when today is `today` in Berlin (docs/specs/admin-app.md, L7, A-B20):
- * nothing on a block without a payer; "Nächster Termin" with the block's `until_next_lesson` exactly as the API
- * sent it, which the API never refuses on the day it was read, and only while it is not `null`; the week's and
- * the month's end only when that day is after today, as the API refuses any other (`deferral_not_after_today`).
+ * nothing on a block without a payer, and nothing off route `invoice`: the deferral is the payer's and holds only
+ * its invoice block, so one put from a `manual` or `prepaid` block would defer the payer's invoice block unseen.
+ * "Nächster Termin" with the block's `until_next_lesson` exactly as the API sent it, which the API never refuses on
+ * the day it was read, and only while it is not `null`; the week's and the month's end only when that day is after
+ * today, as the API refuses any other (`deferral_not_after_today`). A day outside today's year shows its year.
  */
 export function deferralOffer(
   block: PayerBlock,
   today: string,
 ): DeferralOffer | null {
-  if (block.payerId === null) return null;
+  if (block.payerId === null || block.route !== "invoice") return null;
   const candidates: [DeferralChoice, string | null][] = [
     ["nextLesson", block.untilNextLesson],
     ["endOfWeek", after(today, endOfWeek(today))],
@@ -71,7 +56,7 @@ export function deferralOffer(
     options: candidates.flatMap(([choice, until]): DeferralOption[] =>
       until === null
         ? []
-        : [{ choice, until, day: formatCalendarDay(until) ?? until }],
+        : [{ choice, until, day: formatCalendarDay(until, today) ?? until }],
     ),
     earliest: addDays(today, 1),
   };
