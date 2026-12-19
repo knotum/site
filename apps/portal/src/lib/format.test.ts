@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { berlinTimestamp, formatCalendarDay, formatCents } from "./format";
+import {
+  berlinTimestamp,
+  formatCalendarDate,
+  formatCalendarDay,
+  formatCents,
+} from "./format";
 
 // A start the dialog sends is the Berlin wall time with the offset in force that day; one Berlin skips is none.
 test.each([
@@ -27,4 +32,5 @@ test("an amount in cents shows as euros, as the API sent it", () => {
 
 test("a day the API sent as a date shows as that day, whatever the time zone", () => {
   expect(formatCalendarDay("2026-12-31")).toBe("Do., 31.12.");
+  expect(formatCalendarDate("2026-12-31")).toBe("31.12.2026");
 });
