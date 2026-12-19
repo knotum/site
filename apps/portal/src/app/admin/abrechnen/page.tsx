@@ -12,6 +12,7 @@ import {
   type BillingSearchParams,
 } from "@/modules/billing/server";
 import { CalendarEventsRegion } from "@/modules/calendar/server";
+import { OpenInvoicesRegion } from "@/modules/invoices/server";
 import {
   ConfirmOutcomeProvider,
   NOT_CONFIRMED_HEADING_ID,
@@ -60,8 +61,12 @@ export default async function BillingPage({
           </ConfirmOutcomeProvider>
           <DeferredBlocksRegion session={session} searchParams={searchParams} />
         </div>
-        <aside aria-label={billingPage.aside} className="xl:w-72 xl:shrink-0">
+        <aside
+          aria-label={billingPage.aside}
+          className="flex flex-col gap-5 xl:w-72 xl:shrink-0"
+        >
           <ReadyAsideRegion session={session} />
+          <OpenInvoicesRegion session={session} />
         </aside>
       </div>
     </>
