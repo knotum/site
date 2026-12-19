@@ -138,6 +138,14 @@ test.each([
     notConfirmed.errors.lesson_charged,
   ],
   [
+    '"Gehalten" on a lesson that starts in more than 30 minutes',
+    row("held"),
+    refusal(422, "lesson_not_started"),
+    [{ ...PATCH, body: { status: "held", minutes: 45 } }],
+    false,
+    notConfirmed.errors.lesson_not_started,
+  ],
+  [
     '"Ausgefallen" on a lesson that is gone',
     row("not_held"),
     refusal(404, "lesson_not_found"),
@@ -288,6 +296,14 @@ test.each([
     [{ ...held, rate_cents_per_hour: 4001 }],
     false,
     { status: "refused", message: addCopy.errors.rate_not_quarter_hour },
+  ],
+  [
+    "ticked on a lesson that starts in more than 30 minutes",
+    a4(),
+    refusal(422, "lesson_not_started"),
+    [held],
+    false,
+    { status: "refused", message: addCopy.errors.lesson_not_started },
   ],
   [
     "a code without a message",

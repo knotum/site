@@ -71,7 +71,7 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
     name: "Noch nicht bestätigt",
   });
   const count = notConfirmed.getByRole("status");
-  await expect(count).toHaveText("6");
+  await expect(count).toHaveText("7");
 
   // Only the lessons this run stores count: a repeated run against the same stub stored others before.
   const storedBefore = (await storedLessons(request)).length;
@@ -144,9 +144,9 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
   await expect(
     notConfirmed.getByRole("listitem").filter({ hasText: "Nora Klein" }),
   ).toContainText("17:00–17:45");
-  await expect(count).toHaveText("7");
+  await expect(count).toHaveText("8");
 
-  // A future lesson, left planned: nothing to confirm yet.
+  // A future lesson: ticked, the API refuses it as not started; left planned, it is added, with nothing to confirm yet.
   dialog = await open(page);
   await fill(page, dialog, {
     student: "Lea Becker",
@@ -155,12 +155,16 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
     time: "16:00",
     minutes: "90",
   });
+  await dialog.getByRole("button", { name: "Eintragen" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Der Termin beginnt erst in mehr als 30 Minuten. Als gehalten abhaken geht ab 30 Minuten vor Beginn.",
+  );
   await dialog
     .getByRole("checkbox", { name: "Als gehalten abhaken" })
     .uncheck();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(count).toHaveText("7");
+  await expect(count).toHaveText("8");
 
   // What the API stored: one lesson per accepted click, each as entered.
   const created = (await storedLessons(request))

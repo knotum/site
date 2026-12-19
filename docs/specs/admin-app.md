@@ -243,7 +243,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 | Region                                | Data (from the API)                                                                                                                                                                                                                                                                                                                              | Actions                                                                                                                                                                                                                                                                                        |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                                                                          | "Termin eintragen" (A4)                                                                                                                                                                                                                                                                        |
-| Noch nicht bestätigt                  | count (the read's `total`); ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)                                                | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16); the row's day, time and name, as one button ("Termin bearbeiten"), open the popover (L2, Q9); the row itself is no button, as it holds the chips and the outcome buttons |
+| Noch nicht bestätigt                  | count (the read's `total`); lessons nobody confirmed, from 30 min before their start (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)    | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16); the row's day, time and name, as one button ("Termin bearbeiten"), open the popover (L2, Q9); the row itself is no button, as it holds the chips and the outcome buttons |
 | Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                                                                    | row opens the popover; "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block                                                                                                                                                                           |
 | Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                                                                        | "Jetzt abrechnen" ends the deferral                                                                                                                                                                                                                                                            |
 | Vorkasse bald aufgebraucht            | family (`payer_name`), balance (`balance_cents`) and top-up size (`default_topup_cents`) of each account from `GET /billing/prepaid-accounts?low_credit=true` (A-B21; an account with a top-up pending is not flagged and leaves the card); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16) | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                                                                                                                                                                                           |
@@ -366,9 +366,9 @@ unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or chang
 ### Error codes
 
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
-`lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
+`lesson_not_found`, `lesson_not_started`, `validation_error`); the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`, and from the create's contract
-`validation_error`); B4 (`lesson_charged`, and the
+`lesson_not_started` and `validation_error`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
@@ -543,12 +543,15 @@ others come with its amendment (knotum/api #326).
 
 **L1 - Not confirmed.** _(after S6, U2 and the API release carrying SF2-4 and SF2-5; SF4-5 for the vanished mark)_
 
-- _Technique:_ `modules/lessons`: ended lessons nobody confirmed, `GET /billing/lessons?ended=true&confirmed=false`
-  (SF2-4; the read's `total` is the region's count): past `planned` lessons and the `cancelled` ones the import made
-  from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`) and the one click
-  "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions.
+- _Technique:_ `modules/lessons`: lessons nobody confirmed, from 30 minutes before their start, as the API holds a
+  lesson only from then (knotum/api SF2-8, approved by the maintainer):
+  `GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false` (SF2-4; "now" is the server's clock at the
+  read, sent as an exact instant; the read's `total` is the region's count): `planned` lessons and the `cancelled`
+  ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
+  and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
+  `lesson_not_started` is shown on the row.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
-  imported cancellation, a vanished appointment, an API error.
+  imported cancellation, a vanished appointment, a lesson that starts in 20 minutes, an API error.
 - _Tests:_ lesson writes, cancellation.
 - _Acceptance criteria:_
   - [x] "Gehalten" sends one `PATCH` with `status` and `minutes` only; the row leaves only after the API confirmed.
@@ -571,10 +574,11 @@ others come with its amendment (knotum/api #326).
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5)_
 
-- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on; students from the
-  CRM, the payer from `GET /billing/students/{id}/payer`, subjects from `GET /billing/subjects`, "Betrag" from the
-  quote.
-- _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one, a duplicate start, a refusal.
+- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on (more than 30
+  minutes before its start the API refuses `held` as `lesson_not_started`, knotum/api SF2-8); students from the CRM,
+  the payer from `GET /billing/students/{id}/payer`, subjects from `GET /billing/subjects`, "Betrag" from the quote.
+- _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one ticked (`lesson_not_started`) and unticked, a
+  duplicate start, a refusal.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
   - [x] One create per click; a refusal is shown and nothing claims success (`e2e/add-lesson.spec.ts`).
