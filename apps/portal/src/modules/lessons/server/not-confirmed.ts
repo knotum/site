@@ -28,6 +28,12 @@ type Lesson = z.infer<typeof Lesson>;
 /** The most rows the region asks for, the API's page limit; its count is the API's `total` either way. */
 const LIMIT = 100;
 
+/**
+ * How long before its start the API takes a lesson as held (knotum/api SF2-8). The API keeps the rule; the site
+ * only asks for the lessons that already fall in it.
+ */
+const HELD_WINDOW_MS = 30 * 60_000;
+
 function marksOf(lesson: Lesson): NotConfirmedMark[] {
   const marks: NotConfirmedMark[] = [];
   if (lesson.status === "cancelled") marks.push("cancelled");
@@ -54,15 +60,23 @@ function toRow(lesson: Lesson): NotConfirmedLesson {
 }
 
 /**
- * Ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`, docs/specs/admin-app.md, L1):
- * past `planned` lessons and the `cancelled` ones the import made from "Abgesagt", in the API's order. A refusal or
- * an answer off the contract throws, and the region shows its error state, never a default.
+ * Lessons nobody confirmed that can be ticked (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`,
+ * docs/specs/admin-app.md, L1): `planned` lessons from 30 minutes before their start and the `cancelled` ones the
+ * import made from "Abgesagt", in the API's order. "Now" is this server's clock at the read, sent as an exact
+ * instant in UTC (`Z`, as the contract asks). A refusal or an answer off the contract throws, and the region shows
+ * its error state, never a default.
  */
 export async function readNotConfirmed(
   api: KnotumApiClient,
 ): Promise<NotConfirmedList> {
   const { data, error, response } = await api.GET("/api/v1/billing/lessons", {
-    params: { query: { ended: true, confirmed: false, limit: LIMIT } },
+    params: {
+      query: {
+        starts_before: new Date(Date.now() + HELD_WINDOW_MS).toISOString(),
+        confirmed: false,
+        limit: LIMIT,
+      },
+    },
   });
   if (error) {
     throw new Error(

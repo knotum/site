@@ -45,6 +45,7 @@ import {
   stubLifetimes,
   studentList,
   syncStatus,
+  upcomingLesson,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 import { studentPayers, studentRates } from "./fixtures.ts";
@@ -201,6 +202,24 @@ function flag(
   return value === "true" ? true : value === "false" ? false : null;
 }
 
+/** A date-time query parameter as epoch ms: undefined when absent, null when it is no instant with an offset. */
+function instant(
+  query: URLSearchParams,
+  name: string,
+): number | undefined | null {
+  const value = query.get(name);
+  if (value === null) return undefined;
+  const at = Date.parse(value);
+  return /(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(at) ? at : null;
+}
+
+/** How long before its start the API takes a lesson as held (knotum/api SF2-8). */
+const HELD_WINDOW_MS = 30 * 60_000;
+
+/** Whether a lesson starting then is too far ahead to be held now: the API's `lesson_not_started`. */
+const notStarted = (startsAt: string) =>
+  Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
+
 /** The assign's body as the contract describes it, or undefined. */
 function assignBody(raw: string): AssignBody | undefined {
   let body: unknown;
@@ -321,10 +340,11 @@ export function startStub({
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
-        [...notConfirmedLessons, ...calendarLessons].map((lesson) => [
-          lesson.id,
-          structuredClone(lesson),
-        ]),
+        [
+          ...notConfirmedLessons,
+          upcomingLesson(Date.now()),
+          ...calendarLessons,
+        ].map((lesson) => [lesson.id, structuredClone(lesson)]),
       ),
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
@@ -456,7 +476,10 @@ export function startStub({
     return caller.session;
   }
 
-  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `limit`, `offset`. */
+  /**
+   * `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `starts_before` (the boundary
+   * included), `limit`, `offset`.
+   */
   function handleLessons(req: IncomingMessage, res: ServerResponse, url: URL) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
@@ -464,7 +487,13 @@ export function startStub({
     const bounds = pageOf(query);
     const ended = flag(query, "ended");
     const confirmed = flag(query, "confirmed");
-    if (!bounds || ended === null || confirmed === null) {
+    const startsBefore = instant(query, "starts_before");
+    if (
+      !bounds ||
+      ended === null ||
+      confirmed === null ||
+      startsBefore === null
+    ) {
       return fail(res, 422, "validation_error");
     }
     const now = Date.now();
@@ -474,7 +503,9 @@ export function startStub({
           (ended === undefined ||
             Date.parse(lesson.ends_at) <= now === ended) &&
           (confirmed === undefined ||
-            (lesson.confirmed_at !== null) === confirmed),
+            (lesson.confirmed_at !== null) === confirmed) &&
+          (startsBefore === undefined ||
+            Date.parse(lesson.starts_at) <= startsBefore),
       )
       .sort(byStart);
     const body: LessonPage = page(matching, bounds);
@@ -761,6 +792,9 @@ export function startStub({
     ) {
       return fail(res, 422, "lesson_not_billable");
     }
+    if (nextStatus === "held" && notStarted(lesson.starts_at)) {
+      return fail(res, 422, "lesson_not_started");
+    }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
       lesson.cancellation = null;
@@ -942,7 +976,8 @@ export function startStub({
   /**
    * `POST /billing/lessons`: a lesson added by hand, `planned`, or with `status` `held` ticked at once (billable,
    * its payer stored, confirmed). It joins the login's own lessons; a second one of the student at the same start
-   * is `lesson_already_exists`.
+   * is `lesson_already_exists`; `held` on one that starts more than 30 minutes ahead is `lesson_not_started`, checked
+   * first, as in the API.
    */
   async function handleLessonCreate(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:write");
@@ -959,6 +994,9 @@ export function startStub({
       (status !== "planned" && status !== "held")
     ) {
       return fail(res, 422, "validation_error");
+    }
+    if (status === "held" && notStarted(fields.startsAt)) {
+      return fail(res, 422, "lesson_not_started");
     }
     if (
       [...session.lessons.values()].some(
