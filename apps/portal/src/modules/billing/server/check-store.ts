@@ -21,6 +21,9 @@ export type StoredCheck = Readonly<{
 /** A check older than this is gone: the preview it showed may say something else now. */
 const LIFETIME_MS = 30 * 60_000;
 
+/** The most checks the store holds; a new one drops the oldest. A `Map` keeps them in the order they were kept. */
+const MAX_CHECKS = 200;
+
 type Entry = StoredCheck & { storedAt: number };
 
 /** Next bundles server code more than once (actions, pages): one store per process, on `globalThis`, like the sessions. */
@@ -34,11 +37,18 @@ function checks(): Map<string, Entry> {
   return holder[STORE];
 }
 
-/** Keeps a preview's check and returns its id: 32 random bytes, base64url. Old checks go on the way. */
+/**
+ * Keeps a preview's check and returns its id: 32 random bytes, base64url. Expired checks go on the way, and the
+ * oldest while the store is full.
+ */
 export function keepCheck(check: StoredCheck, now = Date.now()): string {
   const store = checks();
   for (const [id, entry] of store) {
     if (now - entry.storedAt >= LIFETIME_MS) store.delete(id);
+  }
+  for (const id of store.keys()) {
+    if (store.size < MAX_CHECKS) break;
+    store.delete(id);
   }
   const id = randomBytes(32).toString("base64url");
   store.set(id, { ...check, storedAt: now });

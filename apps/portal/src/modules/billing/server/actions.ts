@@ -21,10 +21,15 @@ const LessonIds = z.array(z.guid()).check(
 /**
  * The check of a ready block (docs/specs/admin-app.md, AD-14 and L5): the API's preview of the block's lessons, a
  * read that stores nothing, so no refresh. The server keeps the lessons the preview listed and its fingerprint for
- * the create; the browser gets only the check's id.
+ * the create; the browser gets only the check's id. A check the dialog reloads drops the one it showed before.
  */
-export async function previewInvoice(lessonIds: unknown): Promise<CheckView> {
+export async function previewInvoice(
+  lessonIds: unknown,
+  previousCheckId?: unknown,
+): Promise<CheckView> {
   const session = await requireSession({ role: "admin" });
+  // Taken and dropped: this person's check only, and a create of it now finds none.
+  if (previousCheckId !== undefined) takeCheck(previousCheckId, session.userId);
   const ids = LessonIds.safeParse(lessonIds);
   if (!ids.success) {
     logCheck("invoice_preview invalid_input", {});

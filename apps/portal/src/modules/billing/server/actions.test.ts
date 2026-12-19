@@ -215,6 +215,17 @@ test.each([
     { status: "failed", message: copy.previewFailed, retry: true },
     "invoice_preview uncertain",
   ],
+  [
+    "a ready answer whose positions are other lessons than its own",
+    preview({
+      invoice: {
+        ...planned,
+        positions: [position(JONAS, 4000), position(OTHER, 6000)],
+      },
+    }),
+    { status: "failed", message: copy.previewFailed, retry: true },
+    "invoice_preview uncertain",
+  ],
 ])("the check's preview: %s", async (_name, answer, view, line) => {
   answers.push(answer);
   expect(await previewInvoice([LEA, JONAS])).toMatchObject(view);
@@ -307,17 +318,24 @@ test.each([
     "refused",
   ],
   [
+    "a lesson gone meanwhile",
+    refusal(404, "lesson_not_found"),
+    { status: "refused", message: copy.errors.lesson_not_found },
+    true,
+    "refused",
+  ],
+  [
     "a blocker turned up",
     refusal(422, "invoice_blocked"),
     { status: "refused", message: copy.errors.invoice_blocked },
-    false,
+    true,
     "refused",
   ],
   [
     "lessons of two payers",
     refusal(422, "mixed_payers"),
     { status: "refused", message: copy.errors.mixed_payers },
-    false,
+    true,
     "refused",
   ],
   [
@@ -381,6 +399,19 @@ test.each([
     [PREVIEW.path],
   ],
   ["a check id nobody kept", () => createInvoice("forged"), [PREVIEW.path]],
+  [
+    "a check older than 30 minutes",
+    async (checkId: string) => {
+      const later = Date.now() + 30 * 60_000;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+      try {
+        return await createInvoice(checkId);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+    [PREVIEW.path],
+  ],
 ])(
   "a create of %s sends nothing and reloads the check",
   async (_name, act, paths) => {
