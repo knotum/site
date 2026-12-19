@@ -66,6 +66,99 @@ export type InvoiceSummary = Readonly<{
   refreshedAt: string | null;
 }>;
 
+/** An entry of an invoice's history: a key of the event labels in `content/`, which the server checks too. */
+export type InvoiceEvent = keyof typeof invoices.detail.events;
+
+/** A position of an invoice as the API froze it: a lesson, or a top-up's child and subject. */
+export type InvoicePosition = Readonly<{
+  /** The position's text as sent: a lesson's day and time, a top-up's text. */
+  description: string;
+  studentName: string;
+  subject: string;
+  /** The minutes charged, or bought on a top-up. */
+  minutes: number;
+  /** The API's `amount_cents`. */
+  amountCents: number;
+  /** The charge stopped counting: the invoice failed, was discarded or cancelled. */
+  voided: boolean;
+}>;
+
+/** An entry of the history the API stores. */
+export type InvoiceHistoryEntry = Readonly<{
+  event: Mark<InvoiceEvent>;
+  /** "Mo., 07.12., 18:04" for an instant, "Mo., 07.12." for a day; null when the API names neither. */
+  when: string | null;
+  /** What sevDesk reports paid, on a part payment and a payment; null on any other entry. */
+  paidCents: number | null;
+}>;
+
+/** One invoice as the aside shows it (`GET /billing/invoices/{id}`): its row's fields and what only the detail has. */
+export type InvoiceDetail = InvoiceRow &
+  Readonly<{
+    /** The sum sevDesk last reported; null until read. */
+    sevdeskTotalCents: number | null;
+    /** What sevDesk last reported paid; null until a refresh read it. */
+    paidCents: number | null;
+    /** sevDesk's id for "In sevDesk öffnen"; null without one and in a state the link has no place in (A3). */
+    sevdeskId: string | null;
+    /** A top-up's credit account, whose statement shows its use; null for any other invoice. */
+    prepaidAccountId: string | null;
+    /** A top-up's hours as the API sent them, an exact decimal ("10"); null for any other invoice. */
+    hoursTotal: string | null;
+    positions: readonly InvoicePosition[];
+    history: readonly InvoiceHistoryEntry[];
+  }>;
+
+/** The detail's read: the invoice, or the API's error code for an invoice it does not know. */
+export type InvoiceDetailRead =
+  | Readonly<{ invoice: InvoiceDetail }>
+  | Readonly<{ missing: keyof typeof invoices.detail.missing }>;
+
+/** A lesson charged against a top-up's credit, from its account's statement. */
+export type CreditLesson = Readonly<{
+  id: string;
+  /** "Fr., 27.11." */
+  day: string;
+  studentName: string | null;
+  subject: string | null;
+  minutes: number | null;
+  /** The statement's `amount_cents`, signed as the API sent it (a charge is negative). */
+  amountCents: number;
+}>;
+
+/** A top-up's use (SFP-1c): the lessons of its section of the statement and, for the current one, the hours. */
+export type TopupUsage = Readonly<{
+  lessons: readonly CreditLesson[];
+  /**
+   * The account's `hours_left` of the top-up's `hours_total`, each as the API sent it and formatted ("7", "10");
+   * null unless the top-up is the account's current one and the API sends both (Q16).
+   */
+  hours: Readonly<{
+    left: string;
+    total: string;
+    leftText: string;
+    totalText: string;
+  }> | null;
+}>;
+
+/**
+ * The states whose actions include "In sevDesk öffnen" (A3, Actions per state): the link is shown only there,
+ * and only with sevDesk's id.
+ */
+export const SEVDESK_LINK_STATES: readonly DisplayState[] = [
+  "draft",
+  "open",
+  "overdue",
+  "partly_paid",
+  "needs_check",
+  "paid",
+  "cancelled",
+];
+
+/** An invoice in sevDesk's web app, by sevDesk's id (`sevdesk_invoice_id`). */
+export const sevdeskInvoiceUrl = (id: string) =>
+  `https://my.sevdesk.de/fi/detail/type/RE/id/${encodeURIComponent(id)}`;
+
 /** Invoices a page holds (I1). */
 export const INVOICES_PER_PAGE = 50;
 

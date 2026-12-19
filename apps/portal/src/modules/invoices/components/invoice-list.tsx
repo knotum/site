@@ -54,45 +54,57 @@ export function StateTag({ state }: { state: Mark<DisplayState> }) {
   return <Tag {...STATE_TONES[state]}>{copy.states[state]}</Tag>;
 }
 
+/** The flags the API set on an invoice, each a mark; nothing without one. */
+export function InvoiceMarks({ flags }: { flags: InvoiceRow["flags"] }) {
+  if (flags.length === 0) return null;
+  return (
+    <ul aria-label={copy.marks.label} className="flex flex-wrap gap-1">
+      {flags.map((flag) => (
+        <li key={flag}>
+          <Tag tone="caution">{copy.marks[flag]}</Tag>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The state chip and the API's flags beside it. */
 function StatusCell({ row }: { row: InvoiceRow }) {
   return (
     <div className="flex flex-wrap gap-1">
       <StateTag state={row.state} />
-      {row.flags.length > 0 ? (
-        <ul aria-label={copy.marks.label} className="flex flex-wrap gap-1">
-          {row.flags.map((flag) => (
-            <li key={flag}>
-              <Tag tone="caution">{copy.marks[flag]}</Tag>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <InvoiceMarks flags={row.flags} />
     </div>
   );
 }
 
-/** The recipient and a mark of its kind: "Vorkasse" for a top-up. */
-function RecipientCell({ row }: { row: InvoiceRow }) {
+/** The mark of an invoice's kind: "Vorkasse" for a top-up, nothing for lessons. */
+export function KindTag({ kind }: { kind: InvoiceRow["kind"] }) {
   // A kind without a label is the generic mark, neutral like an unknown state.
-  const kind =
-    row.kind === UNKNOWN_CODE
+  const mark =
+    kind === UNKNOWN_CODE
       ? { label: copy.unknownCode, tone: "neutral" as const }
-      : { label: copy.kinds[row.kind], tone: "info" as const };
+      : { label: copy.kinds[kind], tone: "info" as const };
+  if (mark.label === null) return null;
+  return (
+    <>
+      {" "}
+      <Tag tone={mark.tone} className="shrink-0">
+        {mark.label}
+      </Tag>
+    </>
+  );
+}
+
+/** The recipient and a mark of its kind. */
+function RecipientCell({ row }: { row: InvoiceRow }) {
   return (
     <TableCell>
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-semibold" title={row.payerName}>
           {row.payerName}
         </span>
-        {kind.label === null ? null : (
-          <>
-            {" "}
-            <Tag tone={kind.tone} className="shrink-0">
-              {kind.label}
-            </Tag>
-          </>
-        )}
+        <KindTag kind={row.kind} />
       </div>
     </TableCell>
   );
