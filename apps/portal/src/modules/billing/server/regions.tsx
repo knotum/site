@@ -9,9 +9,14 @@ import { apiFor, type Session } from "@/modules/auth/server";
 
 import {
   DeferredBlocks,
+  READY_HEADING_ID,
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
+import {
+  CreateInvoiceButton,
+  InvoiceCheckProvider,
+} from "../components/invoice-check";
 import { ReadyAside, SummaryLine } from "../components/summary";
 import { PAGE_PARAMS, pageFromParam, type BlockState } from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
@@ -102,13 +107,23 @@ async function ReadyBlocksRead({
       blocked={blocked}
       readyHref={href("ready")}
       blockedHref={href("blocked")}
+      readyActions={(block) => (
+        <CreateInvoiceButton
+          target={{
+            lessonIds: block.lessonIds,
+            totalCents: block.totalCents,
+          }}
+        />
+      )}
     />
   );
 }
 
 /**
  * "Bereit" of A2 (docs/specs/admin-app.md, L4), self-contained: the ready and the blocked blocks with their rows,
- * behind its own error boundary and `Suspense`, so a failed read takes only this region down.
+ * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each ready block opens
+ * the check (L5), whose dialog sits above the region's boundary: a create's outcome stays while its block leaves,
+ * and also when reading "Bereit" again fails.
  */
 export function ReadyBlocksRegion({
   session,
@@ -118,11 +133,13 @@ export function ReadyBlocksRegion({
   searchParams: BillingSearchParams;
 }) {
   return (
-    <RegionBoundary title={copy.ready.title}>
-      <Suspense fallback={null}>
-        <ReadyBlocksRead session={session} searchParams={searchParams} />
-      </Suspense>
-    </RegionBoundary>
+    <InvoiceCheckProvider fallbackFocusId={READY_HEADING_ID}>
+      <RegionBoundary title={copy.ready.title}>
+        <Suspense fallback={null}>
+          <ReadyBlocksRead session={session} searchParams={searchParams} />
+        </Suspense>
+      </RegionBoundary>
+    </InvoiceCheckProvider>
   );
 }
 

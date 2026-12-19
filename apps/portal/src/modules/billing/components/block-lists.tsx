@@ -12,7 +12,8 @@ import {
 } from "../model/blocks";
 import { blockTitle, PayerBlockCard } from "./payer-block";
 
-const READY_HEADING_ID = "ready-blocks-heading";
+/** The heading of "Bereit": where focus goes when a check closes after its block left (L5). */
+export const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
 
 /** The address of a list's page; the page keeps the other lists' pages. */
@@ -42,22 +43,25 @@ function BlockPager({
 
 /**
  * "Bereit" (docs/specs/admin-app.md, A2): the `ready` blocks, then the `blocked` ones, each list in the API's order
- * and paged by itself. Always rendered: with no block in either state it says that nothing is ready.
+ * and paged by itself. Always rendered: with no block in either state it says that nothing is ready. A ready block
+ * gets `readyActions`' buttons ("Rechnung erstellen", L5); a blocked block offers none.
  */
 export function ReadyBlocks({
   ready,
   blocked,
   readyHref,
   blockedHref,
+  readyActions,
 }: {
   ready: BlockPage;
   blocked: BlockPage;
   readyHref: PageHref;
   blockedHref: PageHref;
+  readyActions?: (block: PayerBlock) => React.ReactNode;
 }) {
   return (
     <section aria-labelledby={READY_HEADING_ID} className="flex flex-col gap-3">
-      <Heading as="h2" size="title" id={READY_HEADING_ID}>
+      <Heading as="h2" size="title" id={READY_HEADING_ID} tabIndex={-1}>
         {copy.ready.title}
       </Heading>
       {ready.total === 0 && blocked.total === 0 ? (
@@ -66,7 +70,11 @@ export function ReadyBlocks({
         </Text>
       ) : null}
       {ready.blocks.map((block) => (
-        <PayerBlockCard key={block.lessonIds[0]} block={block} />
+        <PayerBlockCard
+          key={block.lessonIds[0]}
+          block={block}
+          actions={readyActions?.(block)}
+        />
       ))}
       <BlockPager list={ready} href={readyHref} label={copy.ready.readyPager} />
       {blocked.blocks.map((block) => (

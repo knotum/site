@@ -4,11 +4,12 @@
  * real API. It serves what the login needs (token, `/auth/me`, revoke), the
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
- * (L10), the payer blocks with their summary and rows (L4), the CRM's students
- * and billing's subject labels; a screen slice adds its routes here, typed
- * against `paths`. Each login works on its own copy of the lessons, events and
- * aliases, so parallel e2e specs never see each other's writes; the payer
- * blocks are read-only fixtures every login shares.
+ * (L10), the payer blocks with their summary and rows (L4), the invoice check
+ * and create (L5, `invoice-check.ts`), the CRM's students and billing's subject
+ * labels; a screen slice adds its routes here, typed against `paths`. Each
+ * login works on its own copy of the lessons, events and aliases, so parallel
+ * e2e specs never see each other's writes; the payer blocks are fixtures every
+ * login shares, less the lessons its own creates charged.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -31,11 +32,8 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
-  billableLessons,
   billableSubjects,
   notConfirmedLessons,
-  payerBlocks,
-  payerBlockSummary,
   refusedLessonId,
   stubAmount,
   stubRate,
@@ -48,6 +46,19 @@ import {
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 import { studentPayers, studentRates } from "./fixtures.ts";
+import {
+  CREATE_OUTCOMES,
+  createInvoice,
+  listedBlocks,
+  newInvoiceCheckState,
+  openLessons,
+  PREVIEW_OUTCOMES,
+  previewInvoice,
+  resolvePayer,
+  summaryFor,
+  type InvoiceCheckState,
+  type StubAnswer,
+} from "./invoice-check.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 type TokenBody =
@@ -86,6 +97,8 @@ interface Session {
   /** Occurrences without a lesson a dismiss took off the list. */
   dismissed: Set<string>;
   aliases: string[];
+  /** What its invoice creates charged and its payers resolved anew (L5). */
+  invoiceCheck: InvoiceCheckState;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -329,6 +342,7 @@ export function startStub({
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
       aliases: calendarAliases.map(({ name }) => name),
+      invoiceCheck: newInvoiceCheckState(),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -490,13 +504,14 @@ export function startStub({
     res: ServerResponse,
     url: URL,
   ) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const bounds = pageOf(url.searchParams);
     const state = url.searchParams.get("state");
     if (!bounds || (state !== null && !BLOCK_STATES.includes(state))) {
       return fail(res, 422, "validation_error");
     }
-    const blocks = Object.values(payerBlocks).filter(
+    const blocks = listedBlocks(session.invoiceCheck).filter(
       (block) => state === null || block.state === state,
     );
     const body: PayerBlockPage = page(blocks, bounds);
@@ -504,8 +519,9 @@ export function startStub({
   }
 
   function handlePayerBlockSummary(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
-    return send(res, 200, payerBlockSummary);
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    return send(res, 200, summaryFor(session.invoiceCheck));
   }
 
   /**
@@ -518,7 +534,8 @@ export function startStub({
     res: ServerResponse,
     url: URL,
   ) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const query = url.searchParams;
     const bounds = pageOf(query);
     const ids = query.getAll("lesson_id");
@@ -531,7 +548,7 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const matching = billableLessons.filter(
+    const matching = openLessons(session.invoiceCheck).filter(
       (lesson) =>
         (ids.length === 0 || ids.includes(lesson.id)) &&
         (payerId === null || lesson.payer_id === payerId),
@@ -1027,6 +1044,126 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /** The JSON body of a request, or `undefined` when it is none. */
+  async function jsonBody(req: IncomingMessage): Promise<unknown> {
+    try {
+      return JSON.parse(await readBody(req)) as unknown;
+    } catch {
+      return undefined;
+    }
+  }
+
+  const answer = (res: ServerResponse, { status, body }: StubAnswer) =>
+    send(res, status, body);
+
+  /** `POST /billing/invoices/preview` (L5): a read under `billing:read` that stores nothing. */
+  async function handleInvoicePreview(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const forced = session.invoiceCheck.next.preview;
+    delete session.invoiceCheck.next.preview;
+    return answer(
+      res,
+      previewInvoice(session.invoiceCheck, await jsonBody(req), forced),
+    );
+  }
+
+  /** `POST /billing/invoices` (L5): the draft of a preview, recorded for the login's `GET /__stub/invoice-creates`. */
+  async function handleInvoiceCreate(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    const body = await jsonBody(req);
+    session.invoiceCheck.creates.push(body);
+    const forced = session.invoiceCheck.next.create;
+    delete session.invoiceCheck.next.create;
+    const created = createInvoice(session.invoiceCheck, body, forced);
+    if (created.status === 201) {
+      const { id } = created.body as { id: string };
+      res.setHeader("Location", `/api/v1/billing/invoices/${id}`);
+    }
+    return answer(res, created);
+  }
+
+  /** `POST /billing/lessons/{id}/resolve-payer` (L5's "Neu ermitteln"). */
+  function handleResolvePayer(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    return answer(res, resolvePayer(session.invoiceCheck, lessonId));
+  }
+
+  /**
+   * The login a stub-only invoice route acts on: the bearer's, or with `?login=<username>` that account's newest
+   * live login, for the maintainer's check by hand (the portal's token never leaves its server). Undefined after
+   * answering 401, 403 or 404. The stub holds synthetic logins and no secret, so a username is key enough.
+   */
+  function stubLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Session | undefined {
+    const username = url.searchParams.get("login");
+    if (username === null) return personWith(req, res, "billing:read");
+    const now = Date.now();
+    let newest: Session | undefined;
+    for (const session of new Set(sessions.values())) {
+      if (session.account.username !== username || session.endsAt <= now) {
+        continue;
+      }
+      if (!newest || session.endsAt > newest.endsAt) newest = session;
+    }
+    if (!newest) fail(res, 404, "login_not_found");
+    return newest;
+  }
+
+  /**
+   * Not in the contract: the outcome the next invoice preview or create of one login answers with (`stubLogin`).
+   * Per login, so tests running in parallel (`--repeat-each`) never switch each other's outcome.
+   */
+  async function handleInvoiceOutcome(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    const body = (await jsonBody(req)) as {
+      preview?: unknown;
+      create?: unknown;
+    } | null;
+    const preview = PREVIEW_OUTCOMES.find((known) => known === body?.preview);
+    const create = CREATE_OUTCOMES.find((known) => known === body?.create);
+    if (
+      (body?.preview !== undefined && !preview) ||
+      (body?.create !== undefined && !create)
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    if (preview) session.invoiceCheck.next.preview = preview;
+    if (create) session.invoiceCheck.next.create = create;
+    return send(res, 204);
+  }
+
+  /** Not in the contract: every invoice create one login sent, refused or not (`stubLogin`). */
+  function handleInvoiceCreates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    return send(res, 200, session.invoiceCheck.creates);
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -1068,6 +1205,10 @@ export function startStub({
       handleCancellation,
     ],
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
+    [
+      /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/resolve-payer$/,
+      handleResolvePayer,
+    ],
   ];
 
   function route(req: IncomingMessage, res: ServerResponse) {
@@ -1100,9 +1241,17 @@ export function startStub({
         return handleLessonCreate(req, res);
       case "POST /api/v1/billing/lessons/quote":
         return handleLessonQuote(req, res);
+      case "POST /api/v1/billing/invoices/preview":
+        return handleInvoicePreview(req, res);
+      case "POST /api/v1/billing/invoices":
+        return handleInvoiceCreate(req, res);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
         return send(res, 200, storedLessons);
+      case "GET /__stub/invoice-creates":
+        return handleInvoiceCreates(req, res, url);
+      case "POST /__stub/invoice-outcome":
+        return handleInvoiceOutcome(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];

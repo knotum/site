@@ -603,9 +603,11 @@ others come with its amendment (knotum/api #326).
   `failed`, `unknown`, `mixed_payers`, the API's dry run, a double click.
 - _Tests:_ create invoice, money display.
 - _Acceptance criteria:_
-  - [ ] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
-        the double-click guard each fails a test.
-  - [ ] `preview_outdated` reloads the check and sends no create.
+  - [x] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
+        the double-click guard each fails a test (evidence: `modules/billing/server/actions.test.ts`,
+        `modules/billing/components/invoice-check.test.tsx`; `e2e/check-create.spec.ts` has not run in a browser
+        yet).
+  - [x] `preview_outdated` reloads the check and sends no create (`invoice-check.test.tsx`).
 
 **L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion after
 the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_

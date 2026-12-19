@@ -9,3 +9,34 @@ import { createLogger } from "@knotum/server/log";
 export const logBlocks = createLogger<"unknown_code">("admin", {
   unknown_code: "warn",
 });
+
+/** A line of the check: what happened to a preview, a create or a "Neu ermitteln". */
+type CheckLine =
+  | `invoice_preview ${"ready" | "blocked" | "refused" | "uncertain" | "invalid_input"}`
+  | `invoice_create ${"created" | "unknown" | "failed" | "dry_run" | "outdated" | "refused" | "uncertain" | "no_check"}`
+  | `resolve_payer ${"confirmed" | "refused" | "uncertain" | "no_check"}`;
+
+/**
+ * The check's lines (docs/specs/admin-app.md, Rules of the arc, and L5): one `[admin]` line per preview, per
+ * create and per "Neu ermitteln" call, with the lesson ids, the invoice's id and state, the API's status and codes,
+ * or the failure's cause and request id; no name, text or amount.
+ */
+export const logCheck = createLogger<CheckLine>("admin", {
+  "invoice_preview ready": "info",
+  "invoice_preview blocked": "info",
+  "invoice_preview refused": "warn",
+  "invoice_preview uncertain": "error",
+  "invoice_preview invalid_input": "warn",
+  "invoice_create created": "info",
+  "invoice_create dry_run": "info",
+  "invoice_create unknown": "error",
+  "invoice_create failed": "error",
+  "invoice_create outdated": "warn",
+  "invoice_create refused": "warn",
+  "invoice_create uncertain": "error",
+  "invoice_create no_check": "warn",
+  "resolve_payer confirmed": "info",
+  "resolve_payer refused": "warn",
+  "resolve_payer uncertain": "error",
+  "resolve_payer no_check": "warn",
+});

@@ -1,0 +1,465 @@
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { createKnotumApiClient } from "@knotum/api-client";
+import { billing } from "@/content/billing";
+
+const { calls, answers, refresh, requireSession } = vi.hoisted(() => ({
+  /** Every request the API received: method, path and body. */
+  calls: [] as { method: string; path: string; body: unknown }[],
+  /** The API's answers, one per request, in order. */
+  answers: [] as (() => Response | Promise<Response>)[],
+  refresh: vi.fn(),
+  requireSession: vi.fn(async () => ({
+    userId: "admin",
+    partyId: null,
+    roles: ["admin"],
+  })),
+}));
+
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("@/modules/auth/server", () => ({
+  requireSession,
+  apiFor: () =>
+    createKnotumApiClient({
+      baseUrl: "http://api.test",
+      fetch: async (request) => {
+        const text = await request.text();
+        calls.push({
+          method: request.method,
+          path: new URL(request.url).pathname,
+          body: text === "" ? undefined : JSON.parse(text),
+        });
+        const next = answers.shift();
+        if (!next) throw new Error("No answer left for this request.");
+        return next();
+      },
+    }),
+}));
+
+import { createInvoice, previewInvoice, resolveCheckPayers } from "./actions";
+
+const copy = billing.check;
+const id = (suffix: string) => `00000000-0000-4000-8000-000000000${suffix}`;
+/** The Becker family's block: the API lists its lessons by start, whatever order they were asked in. */
+const JONAS = id("711");
+const LEA = id("712");
+const OTHER = id("731");
+const FINGERPRINT = "0f".repeat(32);
+
+const json = (status: number, body: unknown) => () =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+const refusal = (status: number, code: string) =>
+  json(status, { code, detail: "never shown" });
+const unreachable = () => Promise.reject(new TypeError("fetch failed"));
+
+const position = (lessonId: string, amountCents: number) => ({
+  lesson_id: lessonId,
+  student_id: id("201"),
+  part_name: "Nachhilfe Mathe",
+  description: "01.12.2026, 14:00 Uhr",
+  minutes: 60,
+  quantity: "1",
+  rate_cents_per_hour: 4000,
+  rate_source: "default",
+  amount_cents: amountCents,
+});
+/** The planned invoice: its positions come to 100,00 €, the API's total is 105,00 € on purpose. */
+const planned = {
+  invoice_date: "2026-12-08",
+  delivery_from: "2026-12-01",
+  delivery_until: "2026-12-02",
+  header: "Rechnung Nr. [%RECHNUNGSNUMMER%]",
+  head_text: "<p>Hallo Katrin Becker,</p><p>Nachhilfe &amp; Termine:</p>",
+  foot_text: "<p>Bitte überweisen.</p>",
+  tax_text: "Gemäß § 19 UStG keine Umsatzsteuer.",
+  time_to_pay_days: 14,
+  positions: [position(JONAS, 4000), position(LEA, 6000)],
+  total_cents: 10500,
+};
+const preview = (fields: Record<string, unknown> = {}) =>
+  json(200, {
+    lesson_ids: [JONAS, LEA],
+    payer_id: id("602"),
+    payer_name: "Katrin Becker",
+    blockers: [],
+    warnings: [{ code: "payer_changed", lesson_ids: [LEA] }],
+    invoice: planned,
+    fingerprint: FINGERPRINT,
+    ...fields,
+  });
+const blocked = preview({
+  blockers: [{ code: "no_sevdesk_contact", lesson_ids: [JONAS, LEA] }],
+  warnings: [],
+  invoice: null,
+  fingerprint: null,
+});
+const invoice = (state: string, drift = false) =>
+  json(201, {
+    id: id("901"),
+    state,
+    drift,
+    payer_id: id("602"),
+    payer_name: "Katrin Becker",
+    total_cents: 10500,
+  });
+
+const PREVIEW = { method: "POST", path: "/api/v1/billing/invoices/preview" };
+const CREATE = { method: "POST", path: "/api/v1/billing/invoices" };
+
+/** The `[admin]` lines the actions logged, every level. */
+const logLines = () =>
+  [console.info, console.warn, console.error].flatMap((log) =>
+    vi.mocked(log).mock.calls.map(([line]) => String(line)),
+  );
+
+/** Each line names its operation and outcome, and its context holds ids, status and codes only. */
+function expectIdOnlyLines(outcomes: string[]) {
+  const lines = logLines();
+  expect(lines.map((line) => /^\[admin\] (\w+ \w+) /.exec(line)?.[1])).toEqual(
+    outcomes,
+  );
+  for (const line of lines) {
+    const context = JSON.parse(line.replace(/^\[admin\] \w+ \w+ /, ""));
+    expect(
+      Object.keys(context as object).every((key) =>
+        [
+          "lessonIds",
+          "lessonId",
+          "invoiceId",
+          "state",
+          "drift",
+          "status",
+          "code",
+          "blockers",
+          "warnings",
+          "cause",
+          "requestId",
+        ].includes(key),
+      ),
+    ).toBe(true);
+  }
+}
+
+/** A preview of the family's block, asked in another order than the API lists it; its check's id. */
+async function checked(answer = preview()) {
+  answers.push(answer);
+  const view = await previewInvoice([LEA, JONAS]);
+  return "checkId" in view ? view.checkId : "";
+}
+
+beforeEach(() => {
+  calls.length = 0;
+  answers.length = 0;
+  refresh.mockClear();
+  requireSession.mockClear();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+// The preview is a read: one request with the block's lessons, never a refresh; one line each.
+test.each([
+  [
+    "the planned invoice with the API's total, texts as plain text",
+    preview(),
+    {
+      status: "ready",
+      payerName: "Katrin Becker",
+      warnings: ["payer_changed"],
+      invoice: expect.objectContaining({
+        invoiceDate: "Di., 08.12.",
+        deliveryFrom: "Di., 01.12.",
+        deliveryUntil: "Mi., 02.12.",
+        headText: "Hallo Katrin Becker,\nNachhilfe & Termine:",
+        totalCents: 10500,
+      }),
+    },
+    "invoice_preview ready",
+  ],
+  [
+    "every blocker, and nothing to create",
+    blocked,
+    { status: "blocked", blockers: ["no_sevdesk_contact"], warnings: [] },
+    "invoice_preview blocked",
+  ],
+  [
+    "lessons of two payers",
+    refusal(422, "mixed_payers"),
+    { status: "failed", message: copy.errors.mixed_payers, retry: false },
+    "invoice_preview refused",
+  ],
+  [
+    "sevDesk out of reach",
+    refusal(502, "sevdesk_unavailable"),
+    { status: "failed", message: copy.errors.sevdesk_unavailable, retry: true },
+    "invoice_preview uncertain",
+  ],
+  [
+    "an API that does not answer",
+    unreachable,
+    { status: "failed", message: copy.previewFailed, retry: true },
+    "invoice_preview uncertain",
+  ],
+  [
+    "an answer for other lessons than asked",
+    preview({
+      lesson_ids: [JONAS, OTHER],
+      invoice: {
+        ...planned,
+        positions: [position(JONAS, 4000), position(OTHER, 6000)],
+      },
+    }),
+    { status: "failed", message: copy.previewFailed, retry: true },
+    "invoice_preview uncertain",
+  ],
+  [
+    "a ready answer whose positions are other lessons than its own",
+    preview({
+      invoice: {
+        ...planned,
+        positions: [position(JONAS, 4000), position(OTHER, 6000)],
+      },
+    }),
+    { status: "failed", message: copy.previewFailed, retry: true },
+    "invoice_preview uncertain",
+  ],
+])("the check's preview: %s", async (_name, answer, view, line) => {
+  answers.push(answer);
+  expect(await previewInvoice([LEA, JONAS])).toMatchObject(view);
+  expect(calls).toEqual([{ ...PREVIEW, body: { lesson_ids: [LEA, JONAS] } }]);
+  expect(refresh).not.toHaveBeenCalled();
+  expectIdOnlyLines([line]);
+});
+
+test("a preview of lessons that are no block's ids asks nothing", async () => {
+  expect(await previewInvoice([JONAS, JONAS])).toMatchObject({
+    status: "failed",
+    retry: false,
+  });
+  expect(await previewInvoice(["../invoices"])).toMatchObject({
+    status: "failed",
+  });
+  expect(calls).toEqual([]);
+});
+
+// AD-15: what the create sends is the preview's, kept on the server: its lessons as it listed them (by start, not
+// as asked) and its fingerprint. Dropping or adding a lesson, or dropping the fingerprint, fails here.
+test("the create sends exactly the lessons the preview listed, with its fingerprint", async () => {
+  const checkId = await checked();
+  answers.push(invoice("created"));
+  await createInvoice(checkId);
+  expect(calls.slice(1)).toEqual([
+    { ...CREATE, body: { lesson_ids: [JONAS, LEA], fingerprint: FINGERPRINT } },
+  ]);
+});
+
+// One create per check and answer: what the check shows, whether the page is read again, the one line. Only
+// `created` holds a draft; an answer that leaves it open is never retried.
+test.each([
+  [
+    "a draft in sevDesk",
+    invoice("created"),
+    { status: "created", invoiceId: id("901"), drift: false },
+    true,
+    "created",
+  ],
+  [
+    "a draft whose sum sevDesk reports otherwise",
+    invoice("created", true),
+    { status: "created", invoiceId: id("901"), drift: true },
+    true,
+    "created",
+  ],
+  [
+    "sevDesk's outcome not proven",
+    invoice("unknown"),
+    { status: "unknown", invoiceId: id("901") },
+    true,
+    "unknown",
+  ],
+  [
+    "sevDesk refused the draft",
+    invoice("failed"),
+    { status: "failed" },
+    true,
+    "failed",
+  ],
+  [
+    "the API's dry run",
+    json(200, {
+      lesson_ids: [JONAS, LEA],
+      payer_id: id("602"),
+      invoice: planned,
+      fingerprint: FINGERPRINT,
+      request: { method: "POST", url: "https://sevdesk.invalid", body: {} },
+    }),
+    {
+      status: "dryRun",
+      invoice: expect.objectContaining({ totalCents: 10500 }),
+    },
+    false,
+    "dry_run",
+  ],
+  [
+    "an outdated preview",
+    refusal(409, "preview_outdated"),
+    { status: "outdated" },
+    true,
+    "outdated",
+  ],
+  [
+    "a lesson charged meanwhile",
+    refusal(409, "lesson_charged"),
+    { status: "refused", message: copy.errors.lesson_charged },
+    true,
+    "refused",
+  ],
+  [
+    "a lesson gone meanwhile",
+    refusal(404, "lesson_not_found"),
+    { status: "refused", message: copy.errors.lesson_not_found },
+    true,
+    "refused",
+  ],
+  [
+    "a blocker turned up",
+    refusal(422, "invoice_blocked"),
+    { status: "refused", message: copy.errors.invoice_blocked },
+    true,
+    "refused",
+  ],
+  [
+    "lessons of two payers",
+    refusal(422, "mixed_payers"),
+    { status: "refused", message: copy.errors.mixed_payers },
+    true,
+    "refused",
+  ],
+  [
+    "sevDesk refused before anything was stored",
+    refusal(502, "sevdesk_refused"),
+    { status: "refused", message: copy.errors.sevdesk_refused },
+    false,
+    "refused",
+  ],
+  [
+    "a server error",
+    refusal(500, "internal_error"),
+    { status: "open" },
+    true,
+    "uncertain",
+  ],
+  [
+    "an API that does not answer",
+    unreachable,
+    { status: "open" },
+    true,
+    "uncertain",
+  ],
+  [
+    "a 201 without the invoice",
+    json(201, {}),
+    { status: "open" },
+    true,
+    "uncertain",
+  ],
+])("the create: %s", async (_name, answer, view, readsAgain, outcome) => {
+  const checkId = await checked();
+  answers.push(answer);
+  expect(await createInvoice(checkId)).toEqual(view);
+  expect(calls.map(({ path }) => path)).toEqual([PREVIEW.path, CREATE.path]);
+  expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
+  expectIdOnlyLines(["invoice_preview ready", `invoice_create ${outcome}`]);
+});
+
+// The server's half of "one create per click": a check is taken once, and only by the person who previewed it.
+test.each([
+  [
+    "the same check a second time",
+    async (checkId: string) => {
+      answers.push(invoice("created"));
+      await createInvoice(checkId);
+      return createInvoice(checkId);
+    },
+    [PREVIEW.path, CREATE.path],
+  ],
+  [
+    "another person's check",
+    (checkId: string) => {
+      requireSession.mockResolvedValueOnce({
+        userId: "someone-else",
+        partyId: null,
+        roles: ["admin"],
+      });
+      return createInvoice(checkId);
+    },
+    [PREVIEW.path],
+  ],
+  ["a check id nobody kept", () => createInvoice("forged"), [PREVIEW.path]],
+  [
+    "a check older than 30 minutes",
+    async (checkId: string) => {
+      const later = Date.now() + 30 * 60_000;
+      const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+      try {
+        return await createInvoice(checkId);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+    [PREVIEW.path],
+  ],
+])(
+  "a create of %s sends nothing and reloads the check",
+  async (_name, act, paths) => {
+    const checkId = await checked();
+    expect(await act(checkId)).toEqual({ status: "outdated" });
+    expect(calls.map(({ path }) => path)).toEqual(paths);
+  },
+);
+
+test("a blocked preview creates nothing", async () => {
+  const checkId = await checked(blocked);
+  expect(await createInvoice(checkId)).toEqual({ status: "outdated" });
+  expect(calls.map(({ path }) => path)).toEqual([PREVIEW.path]);
+});
+
+// "Neu ermitteln" asks the CRM anew for the lessons of the preview's `payer_changed`, then the page is read again.
+test.each([
+  ["resolved", json(200, {}), { status: "resolved" }, "confirmed"],
+  [
+    "refused",
+    refusal(409, "lesson_charged"),
+    { status: "refused", message: copy.errors.lesson_charged },
+    "refused",
+  ],
+])("“Neu ermitteln”: %s", async (_name, answer, view, outcome) => {
+  const checkId = await checked();
+  answers.push(answer);
+  expect(await resolveCheckPayers(checkId)).toEqual(view);
+  expect(calls.slice(1)).toEqual([
+    {
+      method: "POST",
+      path: `/api/v1/billing/lessons/${LEA}/resolve-payer`,
+      body: undefined,
+    },
+  ]);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expectIdOnlyLines(["invoice_preview ready", `resolve_payer ${outcome}`]);
+});
+
+// Each action checks the session with the admin role before anything else: a refused session reaches no API.
+test.each([
+  ["the preview", () => previewInvoice([JONAS, LEA])],
+  ["the create", () => createInvoice("any")],
+  ["“Neu ermitteln”", () => resolveCheckPayers("any")],
+])("the check's %s without an admin session calls no API", async (_n, act) => {
+  answers.push(preview());
+  requireSession.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+  await expect(act()).rejects.toThrow("NEXT_REDIRECT");
+  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
+  expect(calls).toEqual([]);
+});
