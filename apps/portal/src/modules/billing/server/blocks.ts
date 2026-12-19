@@ -5,6 +5,7 @@ import * as z from "zod/mini";
 import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
+import { pageOf, readOne } from "@/lib/read-pages";
 import {
   formatBerlinDay,
   formatBerlinTimeRange,
@@ -94,7 +95,7 @@ const Block = z.object({
   blockers: z.array(z.object({ code: z.string() })),
   warnings: z.array(z.object({ code: z.string() })),
 });
-const BlockList = z.object({ items: z.array(Block), total: z.int() });
+const BlockList = pageOf(Block);
 type Block = z.infer<typeof Block>;
 
 const Summary = z.object({
@@ -118,15 +119,11 @@ const Lesson = z.object({
   ),
   amount_cents: z.int(),
 });
-const LessonList = z.object({ items: z.array(Lesson) });
+const LessonList = pageOf(Lesson);
 type Lesson = z.infer<typeof Lesson>;
 
 /** The most `lesson_id`s one read of the rows takes (A-B19); more are a `422`. */
 export const LESSON_IDS_PER_READ = 100;
-
-function failed(operation: string, status: number, code: string): Error {
-  return new Error(`GET ${operation} answered ${status} ${code}.`);
-}
 
 /**
  * The numbers of the header and the aside (`GET /billing/billable-payers/summary`): counts of blocks, and the
@@ -136,9 +133,7 @@ export async function readBlockSummary(
   api: KnotumApiClient,
 ): Promise<BlockSummary> {
   const path = "/api/v1/billing/billable-payers/summary";
-  const { data, error, response } = await api.GET(path);
-  if (error) throw failed(path, response.status, error.code);
-  const summary = Summary.parse(data);
+  const summary = await readOne(`GET ${path}`, api.GET(path), Summary);
   return {
     readyCount: summary.ready_count,
     readyTotalCents: summary.ready_total_cents,
@@ -193,11 +188,14 @@ async function readRows(
   const path = "/api/v1/billing/billable-lessons";
   const lists = await Promise.all(
     batches.map(async (ids) => {
-      const { data, error, response } = await api.GET(path, {
-        params: { query: { lesson_id: ids, limit: ids.length } },
-      });
-      if (error) throw failed(path, response.status, error.code);
-      return LessonList.parse(data).items;
+      const list = await readOne(
+        `GET ${path}`,
+        api.GET(path, {
+          params: { query: { lesson_id: ids, limit: ids.length } },
+        }),
+        LessonList,
+      );
+      return list.items;
     }),
   );
   return new Map(
@@ -241,23 +239,21 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
 }
 
 /** One page of the blocks in `state`, as the API lists them. */
-async function readBlockList(
-  api: KnotumApiClient,
-  state: BlockState,
-  page: number,
-) {
+function readBlockList(api: KnotumApiClient, state: BlockState, page: number) {
   const path = "/api/v1/billing/billable-payers";
-  const { data, error, response } = await api.GET(path, {
-    params: {
-      query: {
-        state,
-        limit: BLOCKS_PER_PAGE,
-        offset: (page - 1) * BLOCKS_PER_PAGE,
+  return readOne(
+    `GET ${path}`,
+    api.GET(path, {
+      params: {
+        query: {
+          state,
+          limit: BLOCKS_PER_PAGE,
+          offset: (page - 1) * BLOCKS_PER_PAGE,
+        },
       },
-    },
-  });
-  if (error) throw failed(path, response.status, error.code);
-  return BlockList.parse(data);
+    }),
+    BlockList,
+  );
 }
 
 /**
