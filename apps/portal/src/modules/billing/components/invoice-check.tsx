@@ -51,7 +51,7 @@ const copy = billing.check;
 /** A check the API previewed: one that can create, or one with blockers. */
 type ShownView = Extract<CheckView, { status: "ready" | "blocked" }>;
 /** A create's outcome the check shows; `outdated` reloads the check instead. */
-export type Outcome = Exclude<CreateView, { status: "outdated" }>;
+type Outcome = Exclude<CreateView, { status: "outdated" }>;
 
 /**
  * Where the check stands: the preview loading; the preview shown, or its failure; a create or "Neu ermitteln"
@@ -203,17 +203,22 @@ export function CheckMarks({
   );
 }
 
-/** A message the check announces: `alert` for what went wrong, `status` for the rest. */
+/**
+ * A message the check announces: `alert` for what went wrong, `status` for the rest. `live` false shows it in the
+ * same words without a live region of its own, where one region already announces (L8's run).
+ */
 export function Message({
   tone,
+  live = true,
   children,
 }: {
   tone: "alert" | "status";
+  live?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Text
-      role={tone}
+      role={live ? tone : undefined}
       size="small"
       tone="inherit"
       className={
@@ -228,22 +233,28 @@ export function Message({
 }
 
 /**
- * What a create ended with, in its own words; only `created` says a draft exists. `plan` false leaves out the dry
- * run's planned draft where its preview already shows it (L8).
+ * What a create ended with, in its own words; only `created` says a draft exists, and the dry run shows the draft
+ * it planned. `live` as for `Message`.
  */
 export function OutcomeView({
   outcome,
-  plan = true,
+  live = true,
 }: {
   outcome: Outcome;
-  plan?: boolean;
+  live?: boolean;
 }) {
   switch (outcome.status) {
     case "created":
       return (
         <>
-          <Message tone="status">{copy.created}</Message>
-          {outcome.drift ? <Message tone="alert">{copy.drift}</Message> : null}
+          <Message tone="status" live={live}>
+            {copy.created}
+          </Message>
+          {outcome.drift ? (
+            <Message tone="alert" live={live}>
+              {copy.drift}
+            </Message>
+          ) : null}
           <TextLink href={invoiceHref(outcome.invoiceId)}>
             {copy.toInvoices}
           </TextLink>
@@ -252,28 +263,44 @@ export function OutcomeView({
     case "unknown":
       return (
         <>
-          <Message tone="status">{copy.unknown}</Message>
+          <Message tone="status" live={live}>
+            {copy.unknown}
+          </Message>
           <TextLink href={invoiceHref(outcome.invoiceId)}>
             {copy.toInvoices}
           </TextLink>
         </>
       );
     case "failed":
-      return <Message tone="alert">{copy.failed}</Message>;
+      return (
+        <Message tone="alert" live={live}>
+          {copy.failed}
+        </Message>
+      );
     case "dryRun":
       return (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Tag tone="info">{copy.dryRunMark}</Tag>
-            <Message tone="status">{copy.dryRun}</Message>
+            <Message tone="status" live={live}>
+              {copy.dryRun}
+            </Message>
           </div>
-          {plan ? <PlannedInvoiceView invoice={outcome.invoice} /> : null}
+          <PlannedInvoiceView invoice={outcome.invoice} />
         </>
       );
     case "refused":
-      return <Message tone="alert">{outcome.message}</Message>;
+      return (
+        <Message tone="alert" live={live}>
+          {outcome.message}
+        </Message>
+      );
     case "open":
-      return <Message tone="alert">{copy.open}</Message>;
+      return (
+        <Message tone="alert" live={live}>
+          {copy.open}
+        </Message>
+      );
   }
 }
 

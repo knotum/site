@@ -341,17 +341,3 @@ export async function readReadyBlocks(
     ];
   });
 }
-
-const InvoiceSummary = z.object({ sending_enabled: z.boolean() });
-
-/**
- * Whether the API sends invoices (`GET /billing/invoices/summary`'s `sending_enabled`): the labels of "Alle
- * erstellen" follow it (AD-04). A refusal or an answer off the contract throws, so no label is guessed.
- */
-export async function readSendingEnabled(
-  api: KnotumApiClient,
-): Promise<boolean> {
-  const path = "/api/v1/billing/invoices/summary";
-  const summary = await readOne(`GET ${path}`, api.GET(path), InvoiceSummary);
-  return summary.sending_enabled;
-}

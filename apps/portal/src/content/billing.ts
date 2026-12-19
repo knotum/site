@@ -151,12 +151,11 @@ export const billing = {
   },
   /**
    * "Alle erstellen" in the aside (docs/specs/admin-app.md, L8): one check of every ready block, each with its own
-   * preview, then one create per block in order, each block's outcome in the check's words (`check`). The labels
-   * follow the API's `sending_enabled` (AD-04).
+   * preview, then one create per block in order, each block's outcome in the check's words (`check`). It creates
+   * drafts only; labels after the API's `sending_enabled` (AD-04) come with the send (I4).
    */
   createAll: {
     button: "Alle erstellen",
-    buttonSending: "Alle erstellen & versenden",
     title: "Alle Rechnungen prüfen",
     /** The run's blocks, as a list. */
     blocks: "Bereite Blöcke",
@@ -167,7 +166,6 @@ export const billing = {
       `Vorschau ${count} von ${total} wird geladen …`,
     waiting: "Wartet auf die Vorschau",
     confirm: "Entwürfe erstellen",
-    confirmSending: "Erstellen & versenden",
     creating: (count: number, total: number) =>
       `Entwurf ${count} von ${total} wird erstellt …`,
     /** A block whose preview shows a blocker or failed: it is named and left out of the run. */
@@ -177,10 +175,16 @@ export const billing = {
       "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
     /** Not created: the run stopped at an open outcome before this block. */
     notRun: "Nicht erstellt: Der Lauf wurde vorher angehalten.",
-    done: "Fertig.",
-    /** An `unknown` or open outcome stops the run: sevDesk may be slow or down. */
-    stopped:
-      "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+    /**
+     * How the run ended: every outcome settled; an `unknown` or open outcome on its last block; or one before others,
+     * which stops the run, as sevDesk may be slow or down.
+     */
+    ended: {
+      settled: "Fertig.",
+      open: "Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat.",
+      stopped:
+        "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+    },
   },
   /**
    * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2

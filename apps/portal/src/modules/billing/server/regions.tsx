@@ -27,7 +27,7 @@ import {
   type BlockState,
   type PayerBlock,
 } from "../model/blocks";
-import { readBlocks, readBlockSummary, readSendingEnabled } from "./blocks";
+import { readBlocks, readBlockSummary } from "./blocks";
 import { deferralOffer } from "./deferral";
 
 /** A2's search parameters, as the page receives them. */
@@ -83,23 +83,18 @@ export function BlockSummaryLine({ session }: { session: Session }) {
 }
 
 async function ReadyAsideRead({ session }: { session: Session }) {
-  const [summary, sending] = await Promise.all([
-    summaryOf(session),
-    readSendingEnabled(apiFor(session)),
-  ]);
+  const summary = await summaryOf(session);
   return (
     <ReadyAside
       summary={summary}
-      actions={
-        summary.readyCount > 0 ? <CreateAllButton sending={sending} /> : null
-      }
+      actions={summary.readyCount > 0 ? <CreateAllButton /> : null}
     />
   );
 }
 
 /**
  * The aside's ready sum and count (A2), self-contained like every region, with "Alle erstellen" while a block is
- * ready (L8), labelled after the API's `sending_enabled` (AD-04). The run's dialog sits above the region's
+ * ready (L8), which creates drafts only until the send (I4). The run's dialog sits above the region's
  * boundary: its outcomes stay while the created blocks leave, and also when reading the aside again fails.
  */
 export function ReadyAsideRegion({ session }: { session: Session }) {

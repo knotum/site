@@ -32,18 +32,20 @@ export const stopsRun = (result: CreateView) =>
 
 /**
  * The creates of a run, one per block in the order given and each at most once, never retried: `create` sends the
- * block's check. After an outcome that stops the run, every later block is `notRun` and sends nothing.
+ * block's check. After an outcome that stops the run, every later block is `notRun` and sends nothing; so is every
+ * block once `shouldContinue` says no (the run's dialog left the page, so nobody would see its outcome).
  */
 export async function* createInOrder(
   checks: readonly Readonly<{ key: string; checkId: string }>[],
   create: (checkId: string) => Promise<CreateView>,
+  shouldContinue: () => boolean = () => true,
 ): AsyncGenerator<Readonly<{ key: string; result: RunResult }>> {
   const sent = new Set<string>();
   let stopped = false;
   for (const { key, checkId } of checks) {
     if (sent.has(key)) continue;
     sent.add(key);
-    if (stopped) {
+    if (stopped || !shouldContinue()) {
       yield { key, result: { status: "notRun" } };
       continue;
     }

@@ -56,7 +56,8 @@ type Entry = Readonly<{
 
 /**
  * Where the run stands: the ready blocks being read, or their read failed; the previews loading one by one; every
- * preview shown; the creates running one by one; the run over, or stopped at an open outcome.
+ * preview shown; the creates running one by one, or an outdated block's check reloading between them; the run
+ * over: all settled, an open outcome on its last block, or stopped at one before others.
  */
 type Phase =
   | Readonly<{ step: "listing" }>
@@ -64,7 +65,8 @@ type Phase =
   | Readonly<{ step: "previewing"; count: number; total: number }>
   | Readonly<{ step: "check" }>
   | Readonly<{ step: "running"; count: number; total: number }>
-  | Readonly<{ step: "done"; stopped: boolean }>;
+  | Readonly<{ step: "reloading" }>
+  | Readonly<{ step: "done"; ended: "settled" | "open" | "stopped" }>;
 
 /** The entries with `change` on the block `key`. */
 const changed =
@@ -90,7 +92,9 @@ async function previewOf(lessonIds: readonly string[]): Promise<CheckView> {
 function EntryCheck({ check }: { check: CheckView }) {
   if (check.status === "failed") {
     return (
-      <Message tone="alert">{`${copy.skipped}: ${check.message}`}</Message>
+      <Message tone="alert" live={false}>
+        {`${copy.skipped}: ${check.message}`}
+      </Message>
     );
   }
   return (
@@ -127,14 +131,18 @@ function EntryView({ entry }: { entry: Entry }) {
             <EntryCheck check={check} />
           )
         ) : result.status === "notRun" ? (
-          <Message tone="status">{copy.notRun}</Message>
+          <Message tone="status" live={false}>
+            {copy.notRun}
+          </Message>
         ) : result.status === "outdated" ? (
           <>
-            <Message tone="alert">{copy.outdated}</Message>
+            <Message tone="alert" live={false}>
+              {copy.outdated}
+            </Message>
             {reloaded === undefined ? null : <EntryCheck check={reloaded} />}
           </>
         ) : (
-          <OutcomeView outcome={result} plan={false} />
+          <OutcomeView outcome={result} live={false} />
         )}
       </section>
     </Card>
@@ -147,15 +155,14 @@ function EntryView({ entry }: { entry: Entry }) {
  * Confirming creates each previewed block once, in order, through its own check, and shows each outcome in the
  * check's words. An outdated preview reloads that block's check and creates nothing for it; an `unknown` or open
  * outcome stops the run. While it runs, a further click is ignored and the dialog does not close; afterwards the
- * page is read again. Progress goes into one live region that stays mounted; when the run ends, focus moves to its
- * result, as the buttons that held it leave.
+ * page is read again. Should the dialog leave the page meanwhile (back, a swipe), no further create is sent. Progress
+ * goes into one live region that stays mounted, the blocks' messages into none of their own; when the run ends,
+ * focus moves to its result, as the buttons that held it leave.
  */
 function CreateAllCheck({
-  sending,
   onClose,
   onBusyChange,
 }: {
-  sending: boolean;
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
 }) {
@@ -168,7 +175,16 @@ function CreateAllCheck({
    * ref also drops a click that arrives before it. A second run would send each create again.
    */
   const inFlight = useRef(false);
+  /** False once the dialog left the page: the run sends no further create. */
+  const alive = useRef(true);
   const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -226,15 +242,22 @@ function CreateAllCheck({
         ? [{ key: block.key, checkId: check.checkId, block }]
         : [],
     );
-    let stopped = false;
+    let open = false;
+    let notRun = false;
     let count = 0;
     setPhase({ step: "running", count: 1, total: ready.length });
     try {
-      for await (const { key, result } of createInOrder(ready, createOne)) {
+      for await (const { key, result } of createInOrder(
+        ready,
+        createOne,
+        () => alive.current,
+      )) {
         count += 1;
-        if (result.status !== "notRun" && stopsRun(result)) stopped = true;
+        if (result.status === "notRun") notRun = true;
+        else if (stopsRun(result)) open = true;
         setEntries(changed(key, { result }));
-        if (result.status === "outdated") {
+        if (result.status === "outdated" && alive.current) {
+          setPhase({ step: "reloading" });
           const block = ready.find((entry) => entry.key === key)!.block;
           const reloaded = await previewOf(block.lessonIds);
           setEntries(changed(key, { reloaded }));
@@ -246,8 +269,11 @@ function CreateAllCheck({
     } finally {
       inFlight.current = false;
       onBusyChange(false);
-      setPhase({ step: "done", stopped });
-      router.refresh();
+      setPhase({
+        step: "done",
+        ended: open ? (notRun ? "stopped" : "open") : "settled",
+      });
+      if (alive.current) router.refresh();
     }
   }
 
@@ -258,12 +284,15 @@ function CreateAllCheck({
         ? copy.previewing(phase.count, phase.total)
         : phase.step === "running"
           ? copy.creating(phase.count, phase.total)
-          : undefined;
+          : phase.step === "reloading"
+            ? billing.check.loading
+            : undefined;
   const canCreate =
     phase.step !== "done" &&
     entries.some(({ check }) => check?.status === "ready");
-  const busy = phase.step === "running" || undefined;
-  const confirmable = phase.step === "check" || phase.step === "running";
+  const busy =
+    phase.step === "running" || phase.step === "reloading" || undefined;
+  const confirmable = phase.step === "check" || busy;
 
   return (
     <div className="flex flex-col gap-4">
@@ -276,8 +305,11 @@ function CreateAllCheck({
       </div>
       {phase.step === "done" ? (
         <div ref={resultRef} tabIndex={-1} className="outline-none">
-          <Message tone={phase.stopped ? "alert" : "status"}>
-            {phase.stopped ? copy.stopped : copy.done}
+          <Message
+            tone={phase.ended === "settled" ? "status" : "alert"}
+            live={false}
+          >
+            {copy.ended[phase.ended]}
           </Message>
         </div>
       ) : null}
@@ -307,7 +339,7 @@ function CreateAllCheck({
           className="aria-disabled:opacity-60"
           onClick={onClose}
         >
-          {confirmable && canCreate
+          {phase.step === "check" && canCreate
             ? billing.check.cancel
             : billing.check.close}
         </Button>
@@ -333,7 +365,7 @@ function CreateAllCheck({
             className="aria-disabled:opacity-60"
             onClick={() => void run()}
           >
-            {sending ? copy.confirmSending : copy.confirm}
+            {copy.confirm}
           </Button>
         ) : null}
       </div>
@@ -341,7 +373,7 @@ function CreateAllCheck({
   );
 }
 
-type OpenRun = (sending: boolean, trigger: HTMLElement) => void;
+type OpenRun = (trigger: HTMLElement) => void;
 
 const RunOpener = createContext<OpenRun | null>(null);
 
@@ -359,11 +391,10 @@ export function CreateAllProvider({
   fallbackFocusId: string;
   children: React.ReactNode;
 }) {
-  const [state, setState] = useState<{
-    open: boolean;
-    opening: number;
-    sending: boolean;
-  }>({ open: false, opening: 0, sending: false });
+  const [state, setState] = useState<{ open: boolean; opening: number }>({
+    open: false,
+    opening: 0,
+  });
   const trigger = useRef<HTMLElement | null>(null);
   /** Set at once on opening: a second click before the dialog renders starts no second run. */
   const isOpen = useRef(false);
@@ -372,15 +403,11 @@ export function CreateAllProvider({
   const [running, setRunning] = useState(false);
   const titleId = useId();
 
-  const openRun = useCallback<OpenRun>((sending, element) => {
+  const openRun = useCallback<OpenRun>((element) => {
     if (isOpen.current) return;
     isOpen.current = true;
     trigger.current = element;
-    setState((previous) => ({
-      open: true,
-      opening: previous.opening + 1,
-      sending,
-    }));
+    setState((previous) => ({ open: true, opening: previous.opening + 1 }));
   }, []);
   const close = useCallback(() => {
     if (busy.current) return;
@@ -434,7 +461,6 @@ export function CreateAllProvider({
         {state.opening === 0 ? null : (
           <CreateAllCheck
             key={state.opening}
-            sending={state.sending}
             onClose={close}
             onBusyChange={trackBusy}
           />
@@ -444,8 +470,11 @@ export function CreateAllProvider({
   );
 }
 
-/** "Alle erstellen" in the aside (A2): opens the run; labelled after the API's `sending_enabled` (AD-04). */
-export function CreateAllButton({ sending }: { sending: boolean }) {
+/**
+ * "Alle erstellen" in the aside (A2): opens the run. It creates drafts only and says so, like L5's check; the label
+ * after the API's `sending_enabled` (AD-04) comes with the send itself (I4).
+ */
+export function CreateAllButton() {
   const openRun = use(RunOpener);
   if (openRun === null) {
     throw new Error("CreateAllButton needs a CreateAllProvider.");
@@ -457,9 +486,9 @@ export function CreateAllButton({ sending }: { sending: boolean }) {
       size="sm"
       aria-haspopup="dialog"
       className="mt-3"
-      onClick={(event) => openRun(sending, event.currentTarget)}
+      onClick={(event) => openRun(event.currentTarget)}
     >
-      {sending ? copy.buttonSending : copy.button}
+      {copy.button}
     </Button>
   );
 }

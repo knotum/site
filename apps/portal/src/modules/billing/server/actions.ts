@@ -4,8 +4,10 @@ import { refresh } from "next/cache";
 import * as z from "zod/mini";
 
 import { KnotumApiError } from "@knotum/api-client";
+import { loggable } from "@knotum/server/log";
 
 import { billing } from "@/content/billing";
+import { ReadFailed } from "@/lib/read-pages";
 import { apiFor, requireSession } from "@/modules/auth/server";
 
 import type { CheckView, CreateView, ResolveView } from "../model/check";
@@ -109,6 +111,21 @@ export async function resolveCheckPayers(
 }
 
 /**
+ * The context of a failed read of the ready blocks: the API's cause and request id; a refusal's operation, status
+ * and code (`ReadFailed`, bounded); or an answer off the contract. Anything else is no read failure and throws.
+ */
+function readFailure(error: unknown): Record<string, unknown> {
+  if (error instanceof KnotumApiError) {
+    return { cause: error.reason, requestId: error.requestId };
+  }
+  if (error instanceof ReadFailed) {
+    return { cause: "refused", read: loggable(error.message) };
+  }
+  if (error instanceof z.core.$ZodError) return { cause: "off_contract" };
+  throw error;
+}
+
+/**
  * The start of "Alle erstellen" (docs/specs/admin-app.md, L8): every block in state `ready`, as the server reads
  * it now, never as the browser saw it; blocked and deferred blocks are not offered. The browser then asks each
  * block's own preview (`previewInvoice`) and creates each through its own check (`createInvoice`), in order. A read
@@ -122,17 +139,7 @@ export async function listReadyBlocks(): Promise<RunList> {
       blocks: await readReadyBlocks(apiFor(session)),
     };
   } catch (error) {
-    logCheck("invoice_run_list uncertain", {
-      cause:
-        error instanceof KnotumApiError
-          ? error.reason
-          : error instanceof Error
-            ? error.name
-            : "unknown",
-      ...(error instanceof KnotumApiError
-        ? { requestId: error.requestId }
-        : {}),
-    });
+    logCheck("invoice_run_list uncertain", readFailure(error));
     return { status: "failed" };
   }
 }

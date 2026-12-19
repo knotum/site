@@ -1072,29 +1072,6 @@ export function startStub({
   const answer = (res: ServerResponse, { status, body }: StubAnswer) =>
     send(res, status, body);
 
-  /**
-   * `GET /billing/invoices/summary`: the stub sends no invoices, so `sending_enabled` is false and "Alle erstellen"
-   * reads as creating drafts (L8, AD-04). The counts and the open sum stay empty until the invoice list (I1).
-   */
-  function handleInvoiceSummary(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
-    const body: components["schemas"]["InvoiceSummaryResponse"] = {
-      counts: {
-        all: 0,
-        draft: 0,
-        open: 0,
-        overdue: 0,
-        paid: 0,
-        cancelled: 0,
-        attention: 0,
-      },
-      open_cents: 0,
-      refresh_succeeded_at: null,
-      sending_enabled: false,
-    };
-    return send(res, 200, body);
-  }
-
   /** `POST /billing/invoices/preview` (L5): a read under `billing:read` that stores nothing. */
   async function handleInvoicePreview(
     req: IncomingMessage,
@@ -1325,8 +1302,6 @@ export function startStub({
         return handleLessonCreate(req, res);
       case "POST /api/v1/billing/lessons/quote":
         return handleLessonQuote(req, res);
-      case "GET /api/v1/billing/invoices/summary":
-        return handleInvoiceSummary(req, res);
       case "POST /api/v1/billing/invoices/preview":
         return handleInvoicePreview(req, res);
       case "POST /api/v1/billing/invoices":

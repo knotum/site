@@ -106,7 +106,7 @@ const ready = (checkId: string): CheckView => ({
  * Opens the run over four ready blocks: a and d preview ready, b's preview turns up a blocker meanwhile, c's
  * preview fails. Waits until every preview is shown.
  */
-async function openRun({ sending = false } = {}) {
+async function openRun() {
   answer.preview = {
     a: [ready("check-a")],
     b: [
@@ -121,21 +121,17 @@ async function openRun({ sending = false } = {}) {
     c: [{ status: "failed", message: "Vorschau kaputt", retry: true }],
     d: [ready("check-d")],
   };
-  render(
+  const view = render(
     <CreateAllProvider fallbackFocusId="ready">
-      <CreateAllButton sending={sending} />
+      <CreateAllButton />
     </CreateAllProvider>,
   );
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: sending ? copy.buttonSending : copy.button,
-    }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: copy.button }));
   const dialog = await screen.findByRole("dialog", { name: copy.title });
   const confirm = await within(dialog).findByRole("button", {
-    name: sending ? copy.confirmSending : copy.confirm,
+    name: copy.confirm,
   });
-  return { dialog, confirm };
+  return { dialog, confirm, unmount: view.unmount };
 }
 
 const block = (dialog: HTMLElement, title: string) =>
@@ -146,7 +142,7 @@ test("each ready block is created once, in order; a block whose preview turns up
   expect(previews).toEqual([["a"], ["b"], ["c"], ["d"]]);
   fireEvent.click(confirm);
 
-  const result = await within(dialog).findByText(copy.done);
+  const result = await within(dialog).findByText(copy.ended.settled);
   expect(creates).toEqual(["check-a", "check-d"]);
   for (const title of ["Familie A", "Familie D"]) {
     expect(block(dialog, title).textContent).toContain(billing.check.created);
@@ -168,7 +164,7 @@ test("each ready block is created once, in order; a block whose preview turns up
 test("a double click starts one run; while it creates, the progress is announced and the dialog stays", async () => {
   let release = () => {};
   pending.current = new Promise((resolve) => (release = resolve));
-  const { dialog, confirm } = await openRun({ sending: true });
+  const { dialog, confirm } = await openRun();
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   await waitFor(() =>
@@ -178,12 +174,14 @@ test("a double click starts one run; while it creates, the progress is announced
     copy.creating(1, 2),
   );
   fireEvent.click(confirm);
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: billing.check.cancel }),
-  );
+  for (const close of within(dialog).getAllByRole("button", {
+    name: billing.check.close,
+  })) {
+    fireEvent.click(close);
+  }
   expect(screen.queryByRole("dialog")).not.toBeNull();
   release();
-  await within(dialog).findByText(copy.done);
+  await within(dialog).findByText(copy.ended.settled);
   expect(creates).toEqual(["check-a", "check-d"]);
 });
 
@@ -192,26 +190,32 @@ test("an outdated preview reloads that block's check and creates nothing more fo
   const { dialog, confirm } = await openRun();
   answer.preview.a = [ready("check-a2")];
   fireEvent.click(confirm);
-  await within(dialog).findByText(copy.done);
+  await within(dialog).findByText(copy.ended.settled);
   expect(previews.filter(([id]) => id === "a")).toHaveLength(2);
   expect(creates).toEqual(["check-a", "check-d"]);
   expect(block(dialog, "Familie A").textContent).toContain(copy.outdated);
 });
 
-// An outcome that leaves it open whether sevDesk holds a draft stops the run (Decide, L8); a lost answer is one, and
-// the browser reads the page again for it.
-test.each([
-  ["unknown", { status: "unknown", invoiceId: "inv-a" } as const, 1],
-  ["lost on the way", "lost" as const, 2],
-])(
-  "a create answered %s stops the run, and later blocks are not created",
-  async (_name, outcome, reads) => {
-    answer.create = { "check-a": outcome };
-    const { dialog, confirm } = await openRun();
-    fireEvent.click(confirm);
-    await within(dialog).findByText(copy.stopped);
-    expect(creates).toEqual(["check-a"]);
-    expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
-    expect(routerRefresh).toHaveBeenCalledTimes(reads);
-  },
-);
+// A lost answer leaves it open whether sevDesk holds a draft: it stops the run (Decide, L8), and the browser reads
+// the page again for it. The stop rule's other rows are the model's (`create-all.test.ts`).
+test("a create whose answer is lost stops the run, and later blocks are not created", async () => {
+  answer.create = { "check-a": "lost" };
+  const { dialog, confirm } = await openRun();
+  fireEvent.click(confirm);
+  await within(dialog).findByText(copy.ended.stopped);
+  expect(creates).toEqual(["check-a"]);
+  expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
+  expect(routerRefresh).toHaveBeenCalledTimes(2);
+});
+
+test("leaving the page mid-run sends no further create", async () => {
+  let release = () => {};
+  pending.current = new Promise((resolve) => (release = resolve));
+  const { confirm, unmount } = await openRun();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(creates).toEqual(["check-a"]));
+  unmount();
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(creates).toEqual(["check-a"]);
+});
