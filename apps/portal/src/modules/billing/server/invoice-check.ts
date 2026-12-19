@@ -3,6 +3,7 @@ import "server-only";
 import * as z from "zod/mini";
 
 import { KnotumApiError, type KnotumApiClient } from "@knotum/api-client";
+import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
 import { formatCalendarDay } from "@/lib/format";
 
@@ -135,7 +136,10 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   new Set(a).size === a.length &&
   a.every((id) => b.includes(id));
 
-/** One API answer: its status, its body and the error's code, or no answer the site can read. */
+/**
+ * One API answer: its status, its body and the error's code, or no answer the site can read. The code goes into
+ * log lines, so it is bounded (`loggable`).
+ */
 type Answer =
   | { answered: true; status: number; data: unknown; code?: string }
   | { answered: false; cause: string; requestId: string };
@@ -145,7 +149,9 @@ async function ask(
 ): Promise<Answer> {
   try {
     const { data, error, response } = await call();
-    const code = z.safeParse(z.object({ code: z.string() }), error).data?.code;
+    const code = loggable(
+      z.safeParse(z.object({ code: z.string() }), error).data?.code,
+    );
     return { answered: true, status: response.status, data, code };
   } catch (error) {
     if (!(error instanceof KnotumApiError)) throw error;
@@ -248,8 +254,8 @@ export async function previewCheck(
       .filter((id) => body.lesson_ids.includes(id)),
   });
   const codes = {
-    blockers: body.blockers.map((blocker) => blocker.code),
-    warnings: body.warnings.map((warning) => warning.code),
+    blockers: body.blockers.map((blocker) => loggable(blocker.code)),
+    warnings: body.warnings.map((warning) => loggable(warning.code)),
   };
   if (ready && invoice !== undefined) {
     return {
@@ -292,6 +298,14 @@ const REFUSED_BEFORE_STORING = new Set([
   "sevdesk_refused",
 ]);
 
+/** The refusals that mean the block changed since the page was read: a lesson gone, charged, or blocked. */
+const STALE_BLOCK = new Set([
+  "lesson_not_found",
+  "lesson_charged",
+  "mixed_payers",
+  "invoice_blocked",
+]);
+
 /**
  * The draft of a check (`POST /billing/invoices`, SF6-1): exactly the lessons the preview listed, with its
  * fingerprint (AD-14, AD-15). Only `created` holds a draft in sevDesk. A timeout, a server error or an answer off
@@ -327,7 +341,10 @@ export async function createDraft(
   if (status === 201) {
     const stored = Stored.safeParse(data).data;
     if (!stored) return open({ status, cause: "off_contract" });
-    const invoice = { invoiceId: stored.id, state: stored.state };
+    const invoice = {
+      invoiceId: loggable(stored.id),
+      state: loggable(stored.state),
+    };
     switch (stored.state) {
       case "created":
         return {
@@ -390,8 +407,8 @@ export async function createDraft(
   ) {
     return {
       view: { status: "refused", message: messageFor(code) },
-      // A lesson charged meanwhile: the block on the page is out of date.
-      refresh: code === "lesson_charged",
+      // A refusal that says the block on the page is out of date: it is read again.
+      refresh: code !== undefined && STALE_BLOCK.has(code),
       outcome: "refused",
       context: { ...context, status, code },
     };
