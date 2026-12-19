@@ -28,7 +28,7 @@ export const notConfirmed = {
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
     /** "Gehalten" on a lesson that starts more than 30 minutes ahead, e.g. one moved ahead meanwhile (SF2-8). */
     lesson_not_started:
-      "Der Termin beginnt erst in mehr als 30 Minuten. Als gehalten abhaken geht ab 30 Minuten vor Beginn.",
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
@@ -69,7 +69,7 @@ export const addLesson = {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
     /** "Als gehalten abhaken" on a lesson that starts more than 30 minutes ahead (SF2-8). */
     lesson_not_started:
-      "Der Termin beginnt erst in mehr als 30 Minuten. Als gehalten abhaken geht ab 30 Minuten vor Beginn.",
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
     rate_not_quarter_hour:
       "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
     unknown_student: "Diesen Schüler gibt es nicht.",

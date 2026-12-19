@@ -157,7 +157,7 @@ test("add a lesson: a past one ticked, a past one not, a future one, a duplicate
   });
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "Der Termin beginnt erst in mehr als 30 Minuten. Als gehalten abhaken geht ab 30 Minuten vor Beginn.",
+    "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
   );
   await dialog
     .getByRole("checkbox", { name: "Als gehalten abhaken" })
