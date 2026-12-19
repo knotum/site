@@ -711,7 +711,9 @@ SF6-7)_
   invoice.
 - _Tests:_ money display.
 - _Acceptance criteria:_
-  - [ ] A draft shows no number; the PDF route checks the session itself.
+  - [ ] A draft shows no number; the PDF route checks the session itself. (The first half holds, also for a number
+        sevDesk gave the draft: `modules/invoices/server/invoices.test.ts`, `e2e/invoices.spec.ts`, which has not
+        run in a browser yet. The PDF route and the dunning level wait for the API's SF6-7 and SF6-6.)
 
 **I3 - Recordings.** _(after I2 and the API's SF6-2; "Betrag übernehmen" after SFP-2b)_
 
