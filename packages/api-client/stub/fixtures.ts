@@ -431,41 +431,86 @@ export const calendarEvents = {
   }),
 } as const;
 
-type PayerBlock = components["schemas"]["PayerBlockResponse"];
-type PayerBlockSummary = components["schemas"]["PayerBlockSummaryResponse"];
-
-/** The payers of the blocks (`payer_id`, `payer_name`); ids 06xx, as the CRM's parties that pay. */
-const blockPayers = {
+/** Parties that pay for students (`pays_for` in the CRM) and are no students themselves; ids 06xx. */
+export const payers = {
   sandraSchneider: {
-    payer_id: "00000000-0000-4000-8000-000000000601",
-    payer_name: "Sandra Schneider",
+    id: "00000000-0000-4000-8000-000000000601",
+    display_name: "Sandra Schneider",
   },
   katrinBecker: {
-    payer_id: "00000000-0000-4000-8000-000000000602",
-    payer_name: "Katrin Becker",
+    id: "00000000-0000-4000-8000-000000000602",
+    display_name: "Katrin Becker",
+  },
+  janKlein: {
+    id: "00000000-0000-4000-8000-000000000603",
+    display_name: "Jan Klein",
+  },
+  evaKlein: {
+    id: "00000000-0000-4000-8000-000000000604",
+    display_name: "Eva Klein",
   },
   /** An authority that pays a BuT student's lessons and is billed by hand (route `manual`). */
   landratsamt: {
-    payer_id: "00000000-0000-4000-8000-000000000605",
-    payer_name: "Landratsamt Musterkreis",
+    id: "00000000-0000-4000-8000-000000000605",
+    display_name: "Landratsamt Musterkreis",
   },
   petraSchulz: {
-    payer_id: "00000000-0000-4000-8000-000000000606",
-    payer_name: "Petra Schulz",
+    id: "00000000-0000-4000-8000-000000000606",
+    display_name: "Petra Schulz",
   },
   thomasWagner: {
-    payer_id: "00000000-0000-4000-8000-000000000607",
-    payer_name: "Thomas Wagner",
-  },
-  /** A student who pays for herself: her party is her own payer. */
-  elifYilmaz: {
-    payer_id: students.elifYilmaz.id,
-    payer_name: students.elifYilmaz.display_name,
+    id: "00000000-0000-4000-8000-000000000607",
+    display_name: "Thomas Wagner",
   },
 } as const;
 
 /** A student of the blocks the CRM's student list does not name: a prepaid family's child. */
-const benSchulz = student("00000000-0000-4000-8000-000000000209", "Ben Schulz");
+export const benSchulz = student(
+  "00000000-0000-4000-8000-000000000209",
+  "Ben Schulz",
+);
+
+type Payer = (typeof payers)[keyof typeof payers];
+
+/**
+ * Who pays for a student (`GET /billing/students/{id}/payer`, the quote's payer): one party, or two (`ambiguous`,
+ * the Klein children); a student not listed pays for themselves.
+ */
+export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
+  [students.miaSchneider.id]: [payers.sandraSchneider],
+  [students.leaBecker.id]: [payers.katrinBecker],
+  [students.jonasBecker.id]: [payers.katrinBecker],
+  [students.noahKlein.id]: [payers.janKlein, payers.evaKlein],
+  [students.noraKlein.id]: [payers.janKlein, payers.evaKlein],
+  [students.miaWagner.id]: [payers.thomasWagner],
+  [students.timHoffmann.id]: [payers.landratsamt],
+  [benSchulz.id]: [payers.petraSchulz],
+};
+
+/** A student's own rate in cents per hour; every other lesson without an own rate takes `stubRate`. */
+export const studentRates: Readonly<Record<string, number>> = {
+  [students.miaSchneider.id]: 3000,
+};
+
+type PayerBlock = components["schemas"]["PayerBlockResponse"];
+type PayerBlockSummary = components["schemas"]["PayerBlockSummaryResponse"];
+
+/** A party as a block or a lesson names its payer. */
+const payerOf = (party: { id: string; display_name: string }) => ({
+  payer_id: party.id,
+  payer_name: party.display_name,
+});
+
+/** The payers of the blocks (`payer_id`, `payer_name`), from `payers`: the student payer read names the same. */
+const blockPayers = {
+  sandraSchneider: payerOf(payers.sandraSchneider),
+  katrinBecker: payerOf(payers.katrinBecker),
+  landratsamt: payerOf(payers.landratsamt),
+  petraSchulz: payerOf(payers.petraSchulz),
+  thomasWagner: payerOf(payers.thomasWagner),
+  /** A student who pays for herself: her party is her own payer. */
+  elifYilmaz: payerOf(students.elifYilmaz),
+} as const;
 
 /**
  * An open lesson (`GET /billing/billable-lessons`): ended, ticked and billable, with its stored payer, not charged
@@ -490,6 +535,16 @@ function openLesson(
     billable: true,
     confirmed_at: "2026-12-08T14:00:00+00:00",
     planned_minutes: plannedMinutes,
+    // A student's own rate prices the lesson as the API would; the others take the default.
+    ...(studentRates[party.id] === undefined
+      ? {}
+      : {
+          rate_cents_per_hour: studentRates[party.id]!,
+          rate_source: "student" as const,
+          amount_cents:
+            Math.floor(lesson.minutes / 15) *
+            Math.floor(studentRates[party.id]! / 4),
+        }),
     ...payer,
   };
 }
@@ -717,7 +772,7 @@ export const payerBlocks = {
     ...blockPayers.sandraSchneider,
     students: [studentOf(students.miaSchneider)],
     lesson_ids: lessonIds("721"),
-    total_cents: 4000,
+    total_cents: 3000,
     next_lesson_on: "2026-12-11",
     until_next_lesson: "2026-12-11",
     state: "blocked",

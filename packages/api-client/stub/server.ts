@@ -47,6 +47,7 @@ import {
   syncStatus,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
+import { studentPayers, studentRates } from "./fixtures.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 type TokenBody =
@@ -67,6 +68,8 @@ type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 type PayerBlockPage =
   paths["/api/v1/billing/billable-payers"]["get"]["responses"][200]["content"]["application/json"];
 type BlockState = components["schemas"]["BlockState"];
+type LessonQuote = components["schemas"]["LessonQuote"];
+type StudentPayer = components["schemas"]["StudentPayerResponse"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
 interface Session {
@@ -840,6 +843,190 @@ export function startStub({
     return stored(res, lesson);
   }
 
+  /** Who pays for a student now: one party, several (no payer), or the student itself. */
+  function payerOf(studentId: string) {
+    const student = studentList.find((party) => party.id === studentId);
+    const paying = studentPayers[studentId] ?? (student ? [student] : []);
+    const payer = paying.length === 1 ? paying[0]! : null;
+    return { payer, ambiguous: paying.length > 1 };
+  }
+
+  /**
+   * The fields `POST /billing/lessons` and its quote share, checked as the contract describes them; a string is
+   * the refusal's code. A rate that is not divisible by 4 is the API's `rate_not_quarter_hour`.
+   */
+  function lessonFields(raw: string):
+    | {
+        body: Record<string, unknown>;
+        studentId: string;
+        startsAt: string;
+        minutes: number;
+        ownRate: number | null;
+      }
+    | string {
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return "validation_error";
+    }
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return "validation_error";
+    }
+    const fields = body as Record<string, unknown>;
+    const { student_id, starts_at, minutes } = fields;
+    const rate = fields.rate_cents_per_hour ?? null;
+    const valid =
+      typeof student_id === "string" &&
+      UUID.test(student_id) &&
+      typeof starts_at === "string" &&
+      /(Z|[+-]\d{2}:\d{2})$/.test(starts_at) &&
+      !Number.isNaN(Date.parse(starts_at)) &&
+      new Date(starts_at).getUTCSeconds() === 0 &&
+      Number.isInteger(minutes) &&
+      (minutes as number) > 0 &&
+      (minutes as number) <= 1440 &&
+      (minutes as number) % 15 === 0 &&
+      (rate === null || (Number.isInteger(rate) && (rate as number) >= 0));
+    if (!valid) return "validation_error";
+    if ((rate as number | null) !== null && (rate as number) % 4 !== 0) {
+      return "rate_not_quarter_hour";
+    }
+    if (!studentList.some((party) => party.id === student_id)) {
+      return "unknown_student";
+    }
+    return {
+      body: fields,
+      studentId: student_id,
+      startsAt: new Date(starts_at).toISOString(),
+      minutes: minutes as number,
+      ownRate: rate as number | null,
+    };
+  }
+
+  /** The rate a lesson takes, where it comes from and its amount, as the API resolves them. */
+  function priced(studentId: string, minutes: number, ownRate: number | null) {
+    const studentRate = studentRates[studentId];
+    const [rate, source] =
+      ownRate !== null
+        ? [ownRate, "lesson" as const]
+        : studentRate !== undefined
+          ? [studentRate, "student" as const]
+          : [stubRate, "default" as const];
+    return {
+      rate_cents_per_hour: rate,
+      rate_source: source,
+      own_rate_cents_per_hour: ownRate,
+      amount_cents: Math.floor(minutes / 15) * Math.floor(rate / 4),
+    };
+  }
+
+  /** `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added; stores nothing. */
+  async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
+    if (!personWith(req, res, "billing:read")) return;
+    const fields = lessonFields(await readBody(req));
+    if (typeof fields === "string") return fail(res, 422, fields);
+    const { payer } = payerOf(fields.studentId);
+    const price = priced(fields.studentId, fields.minutes, fields.ownRate);
+    const quote: LessonQuote = {
+      rate_cents_per_hour: price.rate_cents_per_hour,
+      rate_source: price.rate_source,
+      amount_cents: price.amount_cents,
+      payer_id: payer?.id ?? null,
+      payer_name: payer?.display_name ?? null,
+      route: "invoice",
+    };
+    return send(res, 200, quote);
+  }
+
+  /**
+   * `POST /billing/lessons`: a lesson added by hand, `planned`, or with `status` `held` ticked at once (billable,
+   * its payer stored, confirmed). It joins the login's own lessons; a second one of the student at the same start
+   * is `lesson_already_exists`.
+   */
+  async function handleLessonCreate(req: IncomingMessage, res: ServerResponse) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    const fields = lessonFields(await readBody(req));
+    if (typeof fields === "string") return fail(res, 422, fields);
+    const { subject, note, status = "planned" } = fields.body;
+    if (
+      typeof subject !== "string" ||
+      subject.trim().length < 1 ||
+      subject.trim().length > 100 ||
+      (note != null &&
+        (typeof note !== "string" || note.length < 1 || note.length > 2000)) ||
+      (status !== "planned" && status !== "held")
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    if (
+      [...session.lessons.values()].some(
+        (lesson) =>
+          lesson.student_id === fields.studentId &&
+          Date.parse(lesson.starts_at) === Date.parse(fields.startsAt),
+      )
+    ) {
+      return fail(res, 409, "lesson_already_exists");
+    }
+    const student = studentList.find((party) => party.id === fields.studentId)!;
+    const held = status === "held";
+    const { payer } = payerOf(student.id);
+    const now = new Date().toISOString();
+    const lesson: Lesson = {
+      id: randomUUID(),
+      student_id: student.id,
+      student_name: student.display_name,
+      subject: subject.trim(),
+      starts_at: fields.startsAt,
+      minutes: fields.minutes,
+      ends_at: new Date(
+        Date.parse(fields.startsAt) + fields.minutes * 60_000,
+      ).toISOString(),
+      status,
+      billable: held,
+      cancellation: null,
+      payer_id: held ? (payer?.id ?? null) : null,
+      payer_name: held ? (payer?.display_name ?? null) : null,
+      confirmed_at: held ? now : null,
+      calendar_state: "none",
+      planned_starts_at: null,
+      planned_minutes: null,
+      ...priced(student.id, fields.minutes, fields.ownRate),
+      route: "invoice",
+      invoice_id: null,
+      prepaid_account_id: null,
+      note: (note as string | null | undefined) ?? null,
+      created_at: now,
+      updated_at: now,
+    };
+    session.lessons.set(lesson.id, lesson);
+    storedLessons.push(structuredClone(lesson));
+    res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
+    return send(res, 201, lesson);
+  }
+
+  /** `GET /billing/students/{id}/payer`: who pays for the student now. */
+  function handleStudentPayer(
+    req: IncomingMessage,
+    res: ServerResponse,
+    studentId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!studentList.some((party) => party.id === studentId)) {
+      return fail(res, 404, "party_not_found");
+    }
+    const { payer, ambiguous } = payerOf(studentId);
+    const body: StudentPayer = {
+      student_id: studentId,
+      payer_id: payer?.id ?? null,
+      ambiguous,
+      sevdesk_contact_linked: !ambiguous,
+      manual_billing: false,
+    };
+    return send(res, 200, body);
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -880,6 +1067,7 @@ export function startStub({
       /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
       handleCancellation,
     ],
+    [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
   ];
 
   function route(req: IncomingMessage, res: ServerResponse) {
@@ -908,6 +1096,10 @@ export function startStub({
         return handleParties(req, res, url);
       case "GET /api/v1/billing/subjects":
         return handleSubjects(req, res, url);
+      case "POST /api/v1/billing/lessons":
+        return handleLessonCreate(req, res);
+      case "POST /api/v1/billing/lessons/quote":
+        return handleLessonQuote(req, res);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
         return send(res, 200, storedLessons);

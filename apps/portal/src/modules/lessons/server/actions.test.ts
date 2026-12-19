@@ -1,8 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
-import { notConfirmedLessons } from "@knotum/api-client/stub/fixtures";
-import { notConfirmed } from "@/content/lessons";
+import {
+  notConfirmedLessons,
+  students,
+} from "@knotum/api-client/stub/fixtures";
+import { addLesson as addCopy, notConfirmed } from "@/content/lessons";
 
 const { calls, answer, refresh, requireSession } = vi.hoisted(() => ({
   /** Every request the API received: method, path and body. */
@@ -33,7 +36,12 @@ vi.mock("@/modules/auth/server", () => ({
     }),
 }));
 
-import { confirmLesson } from "./actions";
+import {
+  addLesson,
+  confirmLesson,
+  quoteLesson,
+  readStudentPayer,
+} from "./actions";
 
 const lesson = notConfirmedLessons[0]!;
 const json = (status: number, body: unknown) => () =>
@@ -58,6 +66,24 @@ const PUT = {
   method: "PUT",
   path: `/api/v1/billing/lessons/${lesson.id}/cancellation`,
 };
+
+/** The `[admin]` lines the actions logged, every level. */
+const logLines = () =>
+  [console.info, console.warn, console.error].flatMap((log) =>
+    vi.mocked(log).mock.calls.map(([line]) => String(line)),
+  );
+
+/** One log line, and its context holds ids, status and codes only: no name, note or amount. */
+function expectOneIdOnlyLine() {
+  const lines = logLines();
+  expect(lines).toHaveLength(1);
+  const [, context] = /^\[admin\] [\w ]+ (\{.*\})$/.exec(lines[0]!) ?? [];
+  expect(
+    Object.keys(JSON.parse(context!) as object).every((key) =>
+      ["lessonId", "code", "status", "cause", "requestId"].includes(key),
+    ),
+  ).toBe(true);
+}
 
 beforeEach(() => {
   calls.length = 0;
@@ -171,15 +197,226 @@ test.each([
     expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
 
     // One `[admin]` line per write, with ids only.
-    const lines = [console.info, console.warn, console.error].flatMap((log) =>
-      vi.mocked(log).mock.calls.map(([line]) => String(line)),
-    );
-    expect(lines).toHaveLength(1);
-    const [, context] = /^\[admin\] [\w ]+ (\{.*\})$/.exec(lines[0]!) ?? [];
-    expect(
-      Object.keys(JSON.parse(context!) as object).every((key) =>
-        ["lessonId", "code", "status", "cause", "requestId"].includes(key),
-      ),
-    ).toBe(true);
+    expectOneIdOnlyLine();
   },
 );
+
+const STUDENT = students.miaSchneider.id;
+const CREATE = { method: "POST", path: "/api/v1/billing/lessons" };
+const QUOTE = { method: "POST", path: "/api/v1/billing/lessons/quote" };
+/** A4's form as the dialog sends it: the box "Als gehalten abhaken" ticked. */
+const a4 = (fields: Record<string, string> = {}) =>
+  form({
+    student_id: STUDENT,
+    subject: "Mathe",
+    date: "2026-12-08",
+    time: "15:30",
+    minutes: "60",
+    rate: "",
+    note: "",
+    held: "on",
+    ...fields,
+  });
+const unticked = () => {
+  const data = a4();
+  data.delete("held");
+  return data;
+};
+const created = json(201, {
+  ...lesson,
+  id: "00000000-0000-4000-8000-0000000003a1",
+});
+const held = {
+  student_id: STUDENT,
+  subject: "Mathe",
+  starts_at: "2026-12-08T15:30:00+01:00",
+  minutes: 60,
+  status: "held",
+};
+
+// One row per form and answer: the one create the API gets, whether the page is read again and what the dialog
+// shows. Only `created` closes it; a refusal changes nothing; an open answer reads the page again, never retries.
+test.each([
+  [
+    "ticked “Als gehalten abhaken”",
+    a4(),
+    created,
+    [held],
+    true,
+    { status: "created" },
+  ],
+  [
+    "the box left unticked",
+    unticked(),
+    created,
+    [{ ...held, status: "planned" }],
+    true,
+    { status: "created" },
+  ],
+  [
+    "an own rate, a note and a summer start",
+    a4({
+      rate: "40,5",
+      note: "  Klausur  ",
+      date: "2026-07-01",
+      time: "09:00",
+    }),
+    created,
+    [
+      {
+        ...held,
+        starts_at: "2026-07-01T09:00:00+02:00",
+        rate_cents_per_hour: 4050,
+        note: "Klausur",
+      },
+    ],
+    true,
+    { status: "created" },
+  ],
+  [
+    "a duplicate start",
+    a4(),
+    refusal(409, "lesson_already_exists"),
+    [held],
+    false,
+    { status: "refused", message: addCopy.errors.lesson_already_exists },
+  ],
+  [
+    "a rate the API refuses",
+    a4({ rate: "40,01" }),
+    refusal(422, "rate_not_quarter_hour"),
+    [{ ...held, rate_cents_per_hour: 4001 }],
+    false,
+    { status: "refused", message: addCopy.errors.rate_not_quarter_hour },
+  ],
+  [
+    "a code without a message",
+    a4(),
+    refusal(403, "forbidden"),
+    [held],
+    false,
+    { status: "refused", message: addCopy.failed },
+  ],
+  [
+    "a 201 without the lesson",
+    a4(),
+    json(201, {}),
+    [held],
+    true,
+    { status: "uncertain", message: addCopy.uncertain },
+  ],
+  [
+    "no subject",
+    a4({ subject: " " }),
+    created,
+    [],
+    false,
+    { status: "refused", message: addCopy.invalid },
+  ],
+  [
+    "a rate that is no amount",
+    a4({ rate: "40 €" }),
+    created,
+    [],
+    false,
+    { status: "refused", message: addCopy.invalidRate },
+  ],
+])(
+  "A4 “Eintragen”: %s",
+  async (_name, input, response, bodies, readsAgain, state) => {
+    answer.current = response;
+    expect(await addLesson({ status: "idle" }, input)).toEqual(state);
+    expect(calls).toEqual(bodies.map((body) => ({ ...CREATE, body })));
+    expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
+    expectOneIdOnlyLine();
+  },
+);
+
+const quoteInput = (fields: Record<string, string> = {}) => ({
+  studentId: STUDENT,
+  date: "2026-12-08",
+  time: "15:30",
+  minutes: "60",
+  rate: "",
+  ...fields,
+});
+const quoted = json(200, {
+  rate_cents_per_hour: 3000,
+  rate_source: "student",
+  // Not 60 minutes at 30 €: the dialog shows what the API sends, it works nothing out.
+  amount_cents: 3125,
+  payer_id: "00000000-0000-4000-8000-000000000601",
+  payer_name: "Sandra Schneider",
+  route: "invoice",
+});
+
+// The quote is a read: one request for the inputs on screen, never a refresh or a log line (AD-13).
+test.each([
+  [
+    "the API's amount and payer",
+    quoteInput(),
+    quoted,
+    [
+      {
+        student_id: STUDENT,
+        starts_at: "2026-12-08T15:30:00+01:00",
+        minutes: 60,
+      },
+    ],
+    { status: "quoted", amountCents: 3125, payerName: "Sandra Schneider" },
+  ],
+  [
+    "a rate the API refuses",
+    quoteInput({ rate: "40,01" }),
+    refusal(422, "rate_not_quarter_hour"),
+    [
+      {
+        student_id: STUDENT,
+        starts_at: "2026-12-08T15:30:00+01:00",
+        minutes: 60,
+        rate_cents_per_hour: 4001,
+      },
+    ],
+    { status: "failed", rateMessage: addCopy.errors.rate_not_quarter_hour },
+  ],
+  [
+    "an API that does not answer",
+    quoteInput(),
+    () => Promise.reject(new TypeError("fetch failed")),
+    [
+      {
+        student_id: STUDENT,
+        starts_at: "2026-12-08T15:30:00+01:00",
+        minutes: 60,
+      },
+    ],
+    { status: "failed" },
+  ],
+  [
+    "a thousands separator, never read as cents",
+    quoteInput({ rate: "1.000" }),
+    quoted,
+    [],
+    { status: "failed", rateMessage: addCopy.invalidRate },
+  ],
+])("A4's quote: %s", async (_name, input, response, bodies, view) => {
+  answer.current = response;
+  expect(await quoteLesson(input)).toEqual(view);
+  expect(calls).toEqual(bodies.map((body) => ({ ...QUOTE, body })));
+  expect(refresh).not.toHaveBeenCalled();
+  expect(logLines()).toEqual([]);
+});
+
+// Each of A4's actions checks the session with the admin role before anything else: a refused session reaches no
+// API operation, the reads included.
+test.each([
+  ["“Eintragen”", () => addLesson({ status: "idle" }, a4())],
+  ["the quote", () => quoteLesson(quoteInput())],
+  ["the payer read", () => readStudentPayer(STUDENT)],
+])("A4's %s without an admin session calls no API", async (_name, act) => {
+  answer.current = created;
+  requireSession.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+  await expect(act()).rejects.toThrow("NEXT_REDIRECT");
+  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
+  expect(calls).toEqual([]);
+});

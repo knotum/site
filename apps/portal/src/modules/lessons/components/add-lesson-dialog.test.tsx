@@ -1,0 +1,222 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { addLesson as copy } from "@/content/lessons";
+
+import type { AddLessonState, QuoteView } from "../model/add-lesson";
+
+const { sent, quotes, answer, pending } = vi.hoisted(() => ({
+  /** The forms "Eintragen" sent. */
+  sent: [] as Record<string, FormDataEntryValue>[],
+  /** The inputs each quote was asked for. */
+  quotes: [] as unknown[],
+  /** What the create answers. */
+  answer: {
+    current: { status: "created" } as AddLessonState,
+  },
+  /** Set to hold the create's answer open, as a slow API would. */
+  pending: { current: undefined as Promise<void> | undefined },
+}));
+
+/**
+ * The quote the API sends: 31,25 € for 60 minutes is no product of minutes and any rate on screen, so an amount
+ * the dialog worked out itself would show otherwise.
+ */
+const QUOTE: QuoteView = {
+  status: "quoted",
+  amountCents: 3125,
+  payerName: "Sandra Schneider",
+};
+
+vi.mock("../server/actions", () => ({
+  addLesson: async (_previous: unknown, form: FormData) => {
+    sent.push(Object.fromEntries(form));
+    await pending.current;
+    return answer.current;
+  },
+  quoteLesson: async (input: unknown) => {
+    quotes.push(input);
+    return QUOTE;
+  },
+  readStudentPayer: async () => ({ ambiguous: false }),
+}));
+
+import { AddLessonDialog } from "./add-lesson-dialog";
+
+beforeAll(() => {
+  // jsdom lacks the layout and pointer-capture APIs Radix calls.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+});
+
+afterEach(() => {
+  cleanup();
+  sent.length = 0;
+  quotes.length = 0;
+  answer.current = { status: "created" };
+  pending.current = undefined;
+});
+
+const STUDENT = "00000000-0000-4000-8000-000000000208";
+
+/** Opens A4 and fills in student, subject, day and time; the duration stays at its chip. */
+async function openAndFill() {
+  render(
+    <AddLessonDialog
+      students={[{ id: STUDENT, name: "Mia Schneider" }]}
+      subjects={["Mathe", "Physik"]}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: copy.open }));
+  const dialog = await screen.findByRole("dialog", { name: copy.title });
+
+  const student = within(dialog).getByRole("combobox", { name: copy.student });
+  student.focus();
+  fireEvent.keyDown(student, { key: "ArrowDown" });
+  await screen.findByRole("listbox", { name: copy.student });
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute("role")).toBe("option"),
+  );
+  const option = screen.getByRole("option", { name: "Mia Schneider" });
+  option.focus();
+  fireEvent.keyDown(option, { key: "Enter" });
+  await waitFor(() => expect(student.textContent).toContain("Mia Schneider"));
+
+  fireEvent.click(within(dialog).getByRole("radio", { name: "Physik" }));
+  fireEvent.change(within(dialog).getByLabelText(copy.date), {
+    target: { value: "2026-12-08" },
+  });
+  fireEvent.change(within(dialog).getByLabelText(copy.time), {
+    target: { value: "15:30" },
+  });
+  return dialog;
+}
+
+const submit = (dialog: HTMLElement) =>
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
+
+// The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
+// only while the box is ticked (it starts ticked).
+test.each([
+  { tick: undefined, held: "on" },
+  { tick: false, held: undefined },
+])(
+  "the quote and “Eintragen” send the fields on screen, held $held",
+  async ({ tick, held }) => {
+    const dialog = await openAndFill();
+    fireEvent.change(
+      within(dialog).getByLabelText(copy.rate, { exact: false }),
+      {
+        target: { value: "40,5" },
+      },
+    );
+    fireEvent.change(
+      within(dialog).getByLabelText(copy.otherDuration, { exact: false }),
+      { target: { value: "75" } },
+    );
+    const box = within(dialog).getByRole("checkbox", { name: copy.held });
+    expect(box).toHaveProperty("checked", true);
+    if (tick === false) fireEvent.click(box);
+    await waitFor(() =>
+      expect(quotes.at(-1)).toEqual({
+        studentId: STUDENT,
+        date: "2026-12-08",
+        time: "15:30",
+        minutes: "75",
+        rate: "40,5",
+      }),
+    );
+    submit(dialog);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({
+      student_id: STUDENT,
+      subject: "Physik",
+      minutes: "75",
+      date: "2026-12-08",
+      time: "15:30",
+      rate: "40,5",
+      note: "",
+      ...(held ? { held } : {}),
+    });
+  },
+);
+
+test("“Betrag” and “Rechnung an” are the quote's, asked for the inputs on screen", async () => {
+  const dialog = await openAndFill();
+  const amount = within(dialog).getByLabelText(copy.amount);
+  expect(amount.textContent).toBe("");
+  await waitFor(() => expect(amount.textContent).toBe("31,25\u00a0€"));
+  expect(dialog.textContent).toContain("Sandra Schneider");
+  expect(quotes.at(-1)).toEqual({
+    studentId: STUDENT,
+    date: "2026-12-08",
+    time: "15:30",
+    minutes: "60",
+    rate: "",
+  });
+
+  // A changed input shows no amount until its own quote came.
+  fireEvent.click(within(dialog).getByRole("radio", { name: "90" }));
+  expect(amount.textContent).toBe("");
+  await waitFor(() => expect(quotes.at(-1)).toMatchObject({ minutes: "90" }));
+  await waitFor(() => expect(amount.textContent).toBe("31,25\u00a0€"));
+});
+
+test("a double click sends one create; the button says it is busy until the answer", async () => {
+  let release = () => {};
+  pending.current = new Promise((resolve) => (release = resolve));
+  answer.current = { status: "refused", message: "nope" };
+  const dialog = await openAndFill();
+  const button = within(dialog).getByRole("button", { name: copy.submit });
+  submit(dialog);
+  await waitFor(() =>
+    expect(button.getAttribute("aria-disabled")).toBe("true"),
+  );
+  submit(dialog);
+  submit(dialog);
+  release();
+  await within(dialog).findByRole("alert");
+  expect(sent).toHaveLength(1);
+});
+
+test.each([
+  { status: "refused" as const, message: copy.errors.lesson_already_exists! },
+  { status: "uncertain" as const, message: copy.uncertain },
+])(
+  "a create answered $status keeps the dialog open with its message, and nothing claims success",
+  async (state) => {
+    answer.current = state;
+    const dialog = await openAndFill();
+    submit(dialog);
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      state.message,
+    );
+    expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
+    // What was entered stays for a correction.
+    expect(within(dialog).getByLabelText(copy.time)).toHaveProperty(
+      "value",
+      "15:30",
+    );
+  },
+);
+
+test("a created lesson closes the dialog", async () => {
+  const dialog = await openAndFill();
+  submit(dialog);
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
+  );
+});

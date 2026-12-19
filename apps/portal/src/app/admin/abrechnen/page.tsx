@@ -11,13 +11,13 @@ import {
   type BillingSearchParams,
 } from "@/modules/billing/server";
 import { CalendarEventsRegion } from "@/modules/calendar/server";
-import { NotConfirmedRegion } from "@/modules/lessons/server";
+import { AddLessonAction, NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
 
 /**
- * A2 Abrechnen (docs/specs/admin-app.md, A2): the header with the summary's numbers, then its regions in the
- * mockup's order beside the aside, each reading its own data.
+ * A2 Abrechnen (docs/specs/admin-app.md, A2): the header with the summary's numbers and "Termin eintragen", then
+ * its regions in the mockup's order beside the aside, each reading its own data.
  */
 export default async function BillingPage({
   searchParams,
@@ -27,11 +27,14 @@ export default async function BillingPage({
   const session = await requireSession({ role: "admin" });
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <Heading as="h1" size="h4">
-          {billingPage.title}
-        </Heading>
-        <BlockSummaryLine session={session} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <Heading as="h1" size="h4">
+            {billingPage.title}
+          </Heading>
+          <BlockSummaryLine session={session} />
+        </div>
+        <AddLessonAction session={session} />
       </div>
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-5">

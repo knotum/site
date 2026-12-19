@@ -1,6 +1,12 @@
 import "server-only";
 
-import { KnotumApiError, type KnotumApiClient } from "@knotum/api-client";
+import * as z from "zod/mini";
+
+import {
+  KnotumApiError,
+  type components,
+  type KnotumApiClient,
+} from "@knotum/api-client";
 
 /** How one write ended, with what the log and the row's message need. */
 export type WriteOutcome =
@@ -43,11 +49,40 @@ async function send(write: () => Answer): Promise<WriteOutcome> {
 
 const lesson = (lessonId: string) => ({ path: { lesson_id: lessonId } });
 
+/** The one field of a created lesson the site needs: its id, for the log. */
+const Created = z.object({ id: z.string() });
+
+/** How a create ended: as any write, and when the API took it, the new lesson's id. */
+export type CreateOutcome =
+  | { result: "confirmed"; lessonId: string }
+  | Exclude<WriteOutcome, { result: "confirmed" }>;
+
+/**
+ * "Eintragen" in A4 (docs/specs/admin-app.md, L3): one `POST /billing/lessons` with the body as built. A 2xx
+ * without the lesson it created is off the contract: the lesson may exist, so it is `uncertain`, never retried.
+ */
+async function create(
+  api: KnotumApiClient,
+  body: components["schemas"]["LessonCreateRequest"],
+): Promise<CreateOutcome> {
+  let created: string | undefined;
+  const outcome = await send(async () => {
+    const answer = await api.POST("/api/v1/billing/lessons", { body });
+    created = Created.safeParse(answer.data).data?.id;
+    return answer;
+  });
+  if (outcome.result !== "confirmed") return outcome;
+  return created === undefined
+    ? { result: "uncertain", cause: "off_contract" }
+    : { result: "confirmed", lessonId: created };
+}
+
 /**
  * The three outcomes of a not-confirmed row (docs/specs/admin-app.md, L1), one API operation each; every one
  * confirms the lesson (`billing.md` decision AA).
  */
 export const lessonWrites = {
+  create,
   /** "Gehalten": one `PATCH` with the status and the minutes only. */
   held: (api: KnotumApiClient, lessonId: string, minutes: number) =>
     send(() =>

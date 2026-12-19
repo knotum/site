@@ -367,7 +367,8 @@ unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or chang
 
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
 `lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
-`rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`); B4 (`lesson_charged`, and the
+`rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`, and from the create's contract
+`validation_error`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
@@ -576,7 +577,7 @@ others come with its amendment (knotum/api #326).
 - _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one, a duplicate start, a refusal.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [ ] One create per click; a refusal is shown and nothing claims success.
+  - [x] One create per click; a refusal is shown and nothing claims success (`e2e/add-lesson.spec.ts`).
 
 **L4 - Payer blocks.** _(after S6, U1 and the API's SF5-5 and SF5-6)_
 
