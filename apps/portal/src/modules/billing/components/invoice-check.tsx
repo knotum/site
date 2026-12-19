@@ -50,7 +50,8 @@ const copy = billing.check;
 
 /** A check the API previewed: one that can create, or one with blockers. */
 type ShownView = Extract<CheckView, { status: "ready" | "blocked" }>;
-type Outcome = Exclude<CreateView, { status: "outdated" }>;
+/** A create's outcome the check shows; `outdated` reloads the check instead. */
+export type Outcome = Exclude<CreateView, { status: "outdated" }>;
 
 /**
  * Where the check stands: the preview loading; the preview shown, or its failure; a create or "Neu ermitteln"
@@ -66,17 +67,28 @@ type Phase =
 const invoiceHref = (id: string) =>
   `${routes.admin.invoices}?${new URLSearchParams({ rechnung: id })}`;
 
-/** The planned invoice: its dates, texts, positions and the API's total, never the positions added up. */
-function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
+/**
+ * The planned invoice: its dates, texts, positions and the API's total, never the positions added up. `compact`
+ * leaves out the header and the texts, which "Alle erstellen" (L8) would repeat for every block.
+ */
+export function PlannedInvoiceView({
+  invoice,
+  compact = false,
+}: {
+  invoice: PlannedInvoice;
+  compact?: boolean;
+}) {
   const delivery =
     invoice.deliveryUntil === null
       ? invoice.deliveryFrom
       : `${invoice.deliveryFrom} – ${invoice.deliveryUntil}`;
   return (
     <div className="flex flex-col gap-3">
-      <Text size="small" className="font-semibold">
-        {invoice.header}
-      </Text>
+      {compact ? null : (
+        <Text size="small" className="font-semibold">
+          {invoice.header}
+        </Text>
+      )}
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-small">
         {(
           [
@@ -91,9 +103,11 @@ function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
           </div>
         ))}
       </dl>
-      <Text size="small" className="whitespace-pre-line">
-        {invoice.headText}
-      </Text>
+      {compact ? null : (
+        <Text size="small" className="whitespace-pre-line">
+          {invoice.headText}
+        </Text>
+      )}
       <Table
         label={copy.positions}
         columns={["xl", "fill", "sm", "md", "md"]}
@@ -140,18 +154,22 @@ function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
         <span>{copy.total}</span>
         <span>{formatCents(invoice.totalCents)}</span>
       </Text>
-      <Text size="caption" tone="muted">
-        {invoice.taxText}
-      </Text>
-      <Text size="small" className="whitespace-pre-line">
-        {invoice.footText}
-      </Text>
+      {compact ? null : (
+        <>
+          <Text size="caption" tone="muted">
+            {invoice.taxText}
+          </Text>
+          <Text size="small" className="whitespace-pre-line">
+            {invoice.footText}
+          </Text>
+        </>
+      )}
     </div>
   );
 }
 
 /** The check's marks: the blockers, which stop the create, and the warnings, which do not. */
-function CheckMarks({
+export function CheckMarks({
   view,
   resolve,
 }: {
@@ -186,7 +204,7 @@ function CheckMarks({
 }
 
 /** A message the check announces: `alert` for what went wrong, `status` for the rest. */
-function Message({
+export function Message({
   tone,
   children,
 }: {
@@ -209,8 +227,17 @@ function Message({
   );
 }
 
-/** What a create ended with, in its own words; only `created` says a draft exists. */
-function OutcomeView({ outcome }: { outcome: Outcome }) {
+/**
+ * What a create ended with, in its own words; only `created` says a draft exists. `plan` false leaves out the dry
+ * run's planned draft where its preview already shows it (L8).
+ */
+export function OutcomeView({
+  outcome,
+  plan = true,
+}: {
+  outcome: Outcome;
+  plan?: boolean;
+}) {
   switch (outcome.status) {
     case "created":
       return (
@@ -240,7 +267,7 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
             <Tag tone="info">{copy.dryRunMark}</Tag>
             <Message tone="status">{copy.dryRun}</Message>
           </div>
-          <PlannedInvoiceView invoice={outcome.invoice} />
+          {plan ? <PlannedInvoiceView invoice={outcome.invoice} /> : null}
         </>
       );
     case "refused":

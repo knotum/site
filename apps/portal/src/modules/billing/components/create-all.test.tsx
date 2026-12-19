@@ -1,0 +1,217 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { billing } from "@/content/billing";
+
+import type { CheckView, CreateView } from "../model/check";
+
+const copy = billing.createAll;
+
+const { previews, creates, answer, pending, routerRefresh } = vi.hoisted(
+  () => ({
+    /** The lessons each preview was asked for. */
+    previews: [] as string[][],
+    /** The check ids each create was sent with. */
+    creates: [] as unknown[],
+    answer: {
+      /** Per block's first lesson, the previews in order; the last answers every further one. */
+      preview: {} as Record<string, CheckView[]>,
+      /** Per check id; `lost`: the action's answer never arrives. */
+      create: {} as Record<string, CreateView | "lost">,
+    },
+    /** Set to hold every create's answer open, as a slow API would. */
+    pending: { current: undefined as Promise<void> | undefined },
+    routerRefresh: vi.fn(),
+  }),
+);
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: routerRefresh }),
+}));
+
+vi.mock("../server/actions", () => ({
+  listReadyBlocks: async () => ({
+    status: "listed",
+    blocks: ["a", "b", "c", "d"].map((key) => ({
+      key,
+      title: `Familie ${key.toUpperCase()}`,
+      lessonIds: [key],
+    })),
+  }),
+  previewInvoice: async (lessonIds: string[]) => {
+    previews.push(lessonIds);
+    const views = answer.preview[lessonIds[0]!]!;
+    return views.length > 1 ? views.shift()! : views[0]!;
+  },
+  createInvoice: async (checkId: string) => {
+    creates.push(checkId);
+    await pending.current;
+    const outcome = answer.create[checkId] ?? {
+      status: "created",
+      invoiceId: `inv-${checkId}`,
+      drift: false,
+    };
+    if (outcome === "lost") throw new TypeError("Failed to fetch");
+    return outcome;
+  },
+}));
+
+import { CreateAllButton, CreateAllProvider } from "./create-all";
+
+beforeAll(() => {
+  // jsdom lacks the layout APIs Radix calls.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  previews.length = 0;
+  creates.length = 0;
+  answer.create = {};
+  pending.current = undefined;
+  routerRefresh.mockClear();
+});
+
+const ready = (checkId: string): CheckView => ({
+  status: "ready",
+  checkId,
+  payerName: null,
+  warnings: [],
+  invoice: {
+    header: "Rechnung",
+    invoiceDate: "Di., 08.12.",
+    deliveryFrom: "Di., 01.12.",
+    deliveryUntil: null,
+    headText: "",
+    footText: "",
+    taxText: "",
+    timeToPayDays: 14,
+    positions: [],
+    totalCents: 4000,
+  },
+});
+
+/**
+ * Opens the run over four ready blocks: a and d preview ready, b's preview turns up a blocker meanwhile, c's
+ * preview fails. Waits until every preview is shown.
+ */
+async function openRun({ sending = false } = {}) {
+  answer.preview = {
+    a: [ready("check-a")],
+    b: [
+      {
+        status: "blocked",
+        checkId: "check-b",
+        payerName: null,
+        blockers: ["subject_without_part"],
+        warnings: [],
+      },
+    ],
+    c: [{ status: "failed", message: "Vorschau kaputt", retry: true }],
+    d: [ready("check-d")],
+  };
+  render(
+    <CreateAllProvider fallbackFocusId="ready">
+      <CreateAllButton sending={sending} />
+    </CreateAllProvider>,
+  );
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: sending ? copy.buttonSending : copy.button,
+    }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: copy.title });
+  const confirm = await within(dialog).findByRole("button", {
+    name: sending ? copy.confirmSending : copy.confirm,
+  });
+  return { dialog, confirm };
+}
+
+const block = (dialog: HTMLElement, title: string) =>
+  within(dialog).getByRole("region", { name: title });
+
+test("each ready block is created once, in order; a block whose preview turns up a blocker or fails is skipped and named", async () => {
+  const { dialog, confirm } = await openRun();
+  expect(previews).toEqual([["a"], ["b"], ["c"], ["d"]]);
+  fireEvent.click(confirm);
+
+  const result = await within(dialog).findByText(copy.done);
+  expect(creates).toEqual(["check-a", "check-d"]);
+  for (const title of ["Familie A", "Familie D"]) {
+    expect(block(dialog, title).textContent).toContain(billing.check.created);
+  }
+  expect(block(dialog, "Familie B").textContent).toContain(copy.skipped);
+  expect(block(dialog, "Familie B").textContent).toContain(
+    billing.blockers.subject_without_part,
+  );
+  expect(block(dialog, "Familie C").textContent).toBe(
+    `Familie C${copy.skipped}: Vorschau kaputt`,
+  );
+  // The page is read again once the run is over, and focus moves to its result.
+  expect(routerRefresh).toHaveBeenCalledTimes(1);
+  await waitFor(() =>
+    expect(result.closest("[tabindex='-1']")).toBe(document.activeElement),
+  );
+});
+
+test("a double click starts one run; while it creates, the progress is announced and the dialog stays", async () => {
+  let release = () => {};
+  pending.current = new Promise((resolve) => (release = resolve));
+  const { dialog, confirm } = await openRun({ sending: true });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(confirm.getAttribute("aria-disabled")).toBe("true"),
+  );
+  expect(within(dialog).getByRole("status").textContent).toBe(
+    copy.creating(1, 2),
+  );
+  fireEvent.click(confirm);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: billing.check.cancel }),
+  );
+  expect(screen.queryByRole("dialog")).not.toBeNull();
+  release();
+  await within(dialog).findByText(copy.done);
+  expect(creates).toEqual(["check-a", "check-d"]);
+});
+
+test("an outdated preview reloads that block's check and creates nothing more for it", async () => {
+  answer.create = { "check-a": { status: "outdated" } };
+  const { dialog, confirm } = await openRun();
+  answer.preview.a = [ready("check-a2")];
+  fireEvent.click(confirm);
+  await within(dialog).findByText(copy.done);
+  expect(previews.filter(([id]) => id === "a")).toHaveLength(2);
+  expect(creates).toEqual(["check-a", "check-d"]);
+  expect(block(dialog, "Familie A").textContent).toContain(copy.outdated);
+});
+
+// An outcome that leaves it open whether sevDesk holds a draft stops the run (Decide, L8); a lost answer is one, and
+// the browser reads the page again for it.
+test.each([
+  ["unknown", { status: "unknown", invoiceId: "inv-a" } as const, 1],
+  ["lost on the way", "lost" as const, 2],
+])(
+  "a create answered %s stops the run, and later blocks are not created",
+  async (_name, outcome, reads) => {
+    answer.create = { "check-a": outcome };
+    const { dialog, confirm } = await openRun();
+    fireEvent.click(confirm);
+    await within(dialog).findByText(copy.stopped);
+    expect(creates).toEqual(["check-a"]);
+    expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
+    expect(routerRefresh).toHaveBeenCalledTimes(reads);
+  },
+);

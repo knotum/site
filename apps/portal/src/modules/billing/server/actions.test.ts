@@ -39,6 +39,7 @@ vi.mock("@/modules/auth/server", () => ({
 import {
   createInvoice,
   deferBlock,
+  listReadyBlocks,
   previewInvoice,
   releaseBlock,
   resolveCheckPayers,
@@ -458,6 +459,14 @@ test.each([
   expectIdOnlyLines(["invoice_preview ready", `resolve_payer ${outcome}`]);
 });
 
+// "Alle erstellen" (L8): a read of the ready blocks that fails offers nothing to create and logs its cause only.
+test("“Alle erstellen” whose ready blocks cannot be read offers nothing", async () => {
+  answers.push(unreachable);
+  expect(await listReadyBlocks()).toEqual({ status: "failed" });
+  expect(refresh).not.toHaveBeenCalled();
+  expectIdOnlyLines(["invoice_run_list uncertain"]);
+});
+
 const PARTY = id("602");
 const DEFERRAL = {
   path: `/api/v1/billing/parties/${PARTY}/deferral`,
@@ -624,6 +633,7 @@ test.each([
   ["the check's preview", () => previewInvoice([JONAS, LEA])],
   ["the check's create", () => createInvoice("any")],
   ["the check's “Neu ermitteln”", () => resolveCheckPayers("any")],
+  ["“Alle erstellen”'s ready blocks", () => listReadyBlocks()],
   ["“Zurückstellen”", defer],
   ["“Jetzt abrechnen”", release],
 ])("%s without an admin session calls no API", async (_n, act) => {

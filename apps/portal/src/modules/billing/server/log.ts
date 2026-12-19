@@ -14,12 +14,14 @@ export const logBlocks = createLogger<"unknown_code">("admin", {
 type CheckLine =
   | `invoice_preview ${"ready" | "blocked" | "refused" | "uncertain" | "invalid_input"}`
   | `invoice_create ${"created" | "unknown" | "failed" | "dry_run" | "outdated" | "refused" | "uncertain" | "no_check"}`
-  | `resolve_payer ${"confirmed" | "refused" | "uncertain" | "no_check"}`;
+  | `resolve_payer ${"confirmed" | "refused" | "uncertain" | "no_check"}`
+  | "invoice_run_list uncertain";
 
 /**
  * The check's lines (docs/specs/admin-app.md, Rules of the arc, and L5): one `[admin]` line per preview, per
  * create and per "Neu ermitteln" call, with the lesson ids, the invoice's id and state, the API's status and codes,
- * or the failure's cause and request id; no name, text or amount.
+ * or the failure's cause and request id; no name, text or amount. "Alle erstellen" (L8) logs each block's preview
+ * and create the same way, and a failed read of its ready blocks with the cause only.
  */
 export const logCheck = createLogger<CheckLine>("admin", {
   "invoice_preview ready": "info",
@@ -39,6 +41,7 @@ export const logCheck = createLogger<CheckLine>("admin", {
   "resolve_payer refused": "warn",
   "resolve_payer uncertain": "error",
   "resolve_payer no_check": "warn",
+  "invoice_run_list uncertain": "error",
 });
 
 /** A line of L7: a deferral put or released, or an input refused before any call. */

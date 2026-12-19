@@ -3,11 +3,15 @@
 import { refresh } from "next/cache";
 import * as z from "zod/mini";
 
+import { KnotumApiError } from "@knotum/api-client";
+
 import { billing } from "@/content/billing";
 import { apiFor, requireSession } from "@/modules/auth/server";
 
 import type { CheckView, CreateView, ResolveView } from "../model/check";
+import type { RunList } from "../model/create-all";
 import type { DeferralView } from "../model/deferral";
+import { readReadyBlocks } from "./blocks";
 import { takeCheck } from "./check-store";
 import { deferralWrites, type DeferralOutcome } from "./deferral";
 import { createDraft, previewCheck, resolvePayers } from "./invoice-check";
@@ -102,6 +106,35 @@ export async function resolveCheckPayers(
   }
   refresh();
   return view;
+}
+
+/**
+ * The start of "Alle erstellen" (docs/specs/admin-app.md, L8): every block in state `ready`, as the server reads
+ * it now, never as the browser saw it; blocked and deferred blocks are not offered. The browser then asks each
+ * block's own preview (`previewInvoice`) and creates each through its own check (`createInvoice`), in order. A read
+ * that stores nothing: no refresh. A failed read is logged with its cause only.
+ */
+export async function listReadyBlocks(): Promise<RunList> {
+  const session = await requireSession({ role: "admin" });
+  try {
+    return {
+      status: "listed",
+      blocks: await readReadyBlocks(apiFor(session)),
+    };
+  } catch (error) {
+    logCheck("invoice_run_list uncertain", {
+      cause:
+        error instanceof KnotumApiError
+          ? error.reason
+          : error instanceof Error
+            ? error.name
+            : "unknown",
+      ...(error instanceof KnotumApiError
+        ? { requestId: error.requestId }
+        : {}),
+    });
+    return { status: "failed" };
+  }
 }
 
 const PartyId = z.guid();
