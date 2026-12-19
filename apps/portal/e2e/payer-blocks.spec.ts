@@ -56,8 +56,10 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
     /BuT\s*Zurückgestellt bis Do\., 31\.12\.\s*Wird von Hand abgerechnet/,
   );
   await expect(
-    ready.getByRole("region", { name: "Petra Schulz" }),
-  ).toContainText("Vorkasse");
+    ready
+      .getByRole("region", { name: "Petra Schulz" })
+      .getByRole("list", { name: "Hinweise" }),
+  ).toHaveText(/Vorkasse\s*Wird mit Vorkasse verrechnet/);
   const noContact = ready.getByRole("region", { name: "Sandra Schneider" });
   await expect(noContact).toContainText("Kein sevDesk-Kontakt");
   await expect(noContact).toContainText("Absage < 24 h");

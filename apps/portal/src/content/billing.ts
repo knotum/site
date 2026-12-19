@@ -59,6 +59,7 @@ export const billing = {
   routes: {
     invoice: null,
     manual: "BuT",
+    prepaid: "Vorkasse",
   },
   /** The preview's blockers a block carries (Error codes). */
   blockers: {
@@ -68,7 +69,7 @@ export const billing = {
     payer_missing: "Kein Zahler hinterlegt",
     no_sevdesk_contact: "Kein sevDesk-Kontakt",
     manual_payer: "Wird von Hand abgerechnet",
-    prepaid_payer: "Vorkasse",
+    prepaid_payer: "Wird mit Vorkasse verrechnet",
     subject_without_part: "Fach ohne sevDesk-Artikel",
   },
   /** A code the API sent on a block that has no label here (Error codes). */

@@ -568,6 +568,7 @@ export const billableLessons: readonly Lesson[] = [
       subject: "Mathe",
       starts_at: "2026-11-30T15:00:00Z",
       minutes: 60,
+      route: "prepaid",
     },
     benSchulz,
     blockPayers.petraSchulz,
@@ -726,9 +727,11 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "manual_payer", lesson_ids: lessonIds("741") }],
   }),
-  /** A credit account's lessons, as far as the contract has them before route `prepaid` (SFP-1a). */
+  /** A credit account's lessons: route `prepaid` is `blocked` and names the account it is settled to. */
   prepaid: block({
     ...blockPayers.petraSchulz,
+    route: "prepaid",
+    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
     students: [studentOf(benSchulz)],
     lesson_ids: lessonIds("751"),
     total_cents: 4000,
