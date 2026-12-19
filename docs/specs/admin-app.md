@@ -533,7 +533,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook: a long recipient truncates; the pager at page 1, a middle page and the last page; the meter.
 - _Tests:_ component: the pager's links and gaps.
 - _Acceptance criteria:_
-  - [ ] Columns keep their widths with any content.
+  - [x] Columns keep their widths with any content.
 
 ### Phase L - A2 and the lesson dialogs
 
@@ -590,7 +590,9 @@ others come with its amendment (knotum/api #326).
   prepaid payer, a payer without a sevDesk contact, a blocked block, a lesson without a payer.
 - _Tests:_ money display.
 - _Acceptance criteria:_
-  - [ ] The fixture's block sum differs from the sum of its rows on purpose, and the screen shows the fixture's sum.
+  - [x] The fixture's block sum differs from the sum of its rows on purpose, and the screen shows the fixture's sum
+        (evidence: `modules/billing/components/block-lists.test.tsx`; `e2e/payer-blocks.spec.ts` has not run in a
+        browser yet).
 
 **L5 - Check and create.** _(after L4 and the API's preview and create, SF5-4 and SF6-1)_
 

@@ -4,10 +4,11 @@
  * real API. It serves what the login needs (token, `/auth/me`, revoke), the
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
- * (L10), the CRM's students and billing's subject labels; a screen slice adds
- * its routes here, typed against `paths`. Each login works on its own copy of the
- * lessons, events and aliases, so parallel e2e specs never see each other's
- * writes.
+ * (L10), the payer blocks with their summary and rows (L4), the CRM's students
+ * and billing's subject labels; a screen slice adds its routes here, typed
+ * against `paths`. Each login works on its own copy of the lessons, events and
+ * aliases, so parallel e2e specs never see each other's writes; the payer
+ * blocks are read-only fixtures every login shares.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -30,8 +31,11 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  billableLessons,
   billableSubjects,
   notConfirmedLessons,
+  payerBlocks,
+  payerBlockSummary,
   refusedLessonId,
   stubAmount,
   stubRate,
@@ -61,6 +65,9 @@ type CancellationBody = components["schemas"]["CancellationRequest"];
 type LessonStatus = components["schemas"]["LessonStatus"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
+type PayerBlockPage =
+  paths["/api/v1/billing/billable-payers"]["get"]["responses"][200]["content"]["application/json"];
+type BlockState = components["schemas"]["BlockState"];
 type LessonQuote = components["schemas"]["LessonQuote"];
 type StudentPayer = components["schemas"]["StudentPayerResponse"];
 
@@ -147,6 +154,12 @@ export interface StubAssignment {
   eventId: string;
   body: unknown;
 }
+
+const BLOCK_STATES: readonly string[] = [
+  "ready",
+  "deferred",
+  "blocked",
+] satisfies readonly BlockState[];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -464,6 +477,65 @@ export function startStub({
             (lesson.confirmed_at !== null) === confirmed),
       )
       .sort(byStart);
+    const body: LessonPage = page(matching, bounds);
+    return send(res, 200, body);
+  }
+
+  /**
+   * `GET /billing/billable-payers` (L4): the blocks in the API's order, filtered by `state`, a page at a time. The
+   * blocks are fixed fixtures, the same for every login: L4 only reads them.
+   */
+  function handlePayerBlocks(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    const bounds = pageOf(url.searchParams);
+    const state = url.searchParams.get("state");
+    if (!bounds || (state !== null && !BLOCK_STATES.includes(state))) {
+      return fail(res, 422, "validation_error");
+    }
+    const blocks = Object.values(payerBlocks).filter(
+      (block) => state === null || block.state === state,
+    );
+    const body: PayerBlockPage = page(blocks, bounds);
+    return send(res, 200, body);
+  }
+
+  function handlePayerBlockSummary(req: IncomingMessage, res: ServerResponse) {
+    if (!personWith(req, res, "billing:read")) return;
+    return send(res, 200, payerBlockSummary);
+  }
+
+  /**
+   * `GET /billing/billable-lessons` (L4): the open lessons by start, filtered by `payer_id` and the repeated
+   * `lesson_id` (at most 100, else a `422`), a page at a time: without `limit` a block's rows past 50 are cut off,
+   * as in the API.
+   */
+  function handleBillableLessons(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    const query = url.searchParams;
+    const bounds = pageOf(query);
+    const ids = query.getAll("lesson_id");
+    const payerId = query.get("payer_id");
+    if (
+      !bounds ||
+      ids.length > 100 ||
+      !ids.every((id) => UUID.test(id)) ||
+      (payerId !== null && !UUID.test(payerId))
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const matching = billableLessons.filter(
+      (lesson) =>
+        (ids.length === 0 || ids.includes(lesson.id)) &&
+        (payerId === null || lesson.payer_id === payerId),
+    );
     const body: LessonPage = page(matching, bounds);
     return send(res, 200, body);
   }
@@ -1012,6 +1084,12 @@ export function startStub({
         return handleSyncStatus(req, res);
       case "GET /api/v1/billing/lessons":
         return handleLessons(req, res, url);
+      case "GET /api/v1/billing/billable-payers":
+        return handlePayerBlocks(req, res, url);
+      case "GET /api/v1/billing/billable-payers/summary":
+        return handlePayerBlockSummary(req, res);
+      case "GET /api/v1/billing/billable-lessons":
+        return handleBillableLessons(req, res, url);
       case "GET /api/v1/billing/calendar/events":
         return handleCalendarEvents(req, res, url);
       case "GET /api/v1/crm/parties":
