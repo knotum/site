@@ -6,7 +6,8 @@
  *
  * The outcomes that need sevDesk or a race (a blocker turning up, a failed or unknown draft, the dry run, an
  * outdated preview, a server error) are reached through `POST /__stub/invoice-outcome`, a stub-only switch that
- * answers the next preview or create with the outcome named. Synthetic data only.
+ * answers the login's next preview or create with the outcome named; it takes the login's bearer token, so copies
+ * of a test running in parallel never switch each other's outcome. Synthetic data only.
  */
 import { createHash, randomUUID } from "node:crypto";
 
@@ -26,15 +27,22 @@ type BlockerItem = Schemas["PreviewBlockerItem"];
 /** An answer for `server.ts` to send. */
 export type StubAnswer = { status: number; body: unknown };
 
-/** What one login did to the open lessons: lessons a create charged, lessons whose payer was resolved anew. */
+/**
+ * What one login did to the open lessons: lessons a create charged, lessons whose payer was resolved anew; every
+ * create it sent (`GET /__stub/invoice-creates`), and the outcome its next preview and create answer with.
+ */
 export interface InvoiceCheckState {
   charged: Set<string>;
   resolved: Set<string>;
+  creates: unknown[];
+  next: { preview?: PreviewOutcome; create?: CreateOutcome };
 }
 
 export const newInvoiceCheckState = (): InvoiceCheckState => ({
   charged: new Set(),
   resolved: new Set(),
+  creates: [],
+  next: {},
 });
 
 /** What the next preview answers instead of its plan (`POST /__stub/invoice-outcome`). */

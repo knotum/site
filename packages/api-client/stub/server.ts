@@ -56,9 +56,7 @@ import {
   previewInvoice,
   resolvePayer,
   summaryFor,
-  type CreateOutcome,
   type InvoiceCheckState,
-  type PreviewOutcome,
   type StubAnswer,
 } from "./invoice-check.ts";
 
@@ -303,13 +301,6 @@ export function startStub({
   const dismissals: string[] = [];
   /** Occurrences whose next write answers 503 (`failNextWrite`). */
   const failing = new Set<string>();
-  /** Every invoice create the stub received, refused or not, across all logins (`GET /__stub/invoice-creates`). */
-  const invoiceCreates: unknown[] = [];
-  /** The outcome the next invoice preview and create answer with (`POST /__stub/invoice-outcome`), once each. */
-  const nextInvoiceOutcome: {
-    preview?: PreviewOutcome;
-    create?: CreateOutcome;
-  } = {};
 
   /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
   function stored(res: ServerResponse, lesson: Lesson) {
@@ -1072,15 +1063,15 @@ export function startStub({
   ) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
-    const forced = nextInvoiceOutcome.preview;
-    delete nextInvoiceOutcome.preview;
+    const forced = session.invoiceCheck.next.preview;
+    delete session.invoiceCheck.next.preview;
     return answer(
       res,
       previewInvoice(session.invoiceCheck, await jsonBody(req), forced),
     );
   }
 
-  /** `POST /billing/invoices` (L5): the draft of a preview, recorded for `GET /__stub/invoice-creates`. */
+  /** `POST /billing/invoices` (L5): the draft of a preview, recorded for the login's `GET /__stub/invoice-creates`. */
   async function handleInvoiceCreate(
     req: IncomingMessage,
     res: ServerResponse,
@@ -1088,9 +1079,9 @@ export function startStub({
     const session = personWith(req, res, "billing:write");
     if (!session) return;
     const body = await jsonBody(req);
-    invoiceCreates.push(body);
-    const forced = nextInvoiceOutcome.create;
-    delete nextInvoiceOutcome.create;
+    session.invoiceCheck.creates.push(body);
+    const forced = session.invoiceCheck.next.create;
+    delete session.invoiceCheck.next.create;
     const created = createInvoice(session.invoiceCheck, body, forced);
     if (created.status === 201) {
       const { id } = created.body as { id: string };
@@ -1110,11 +1101,16 @@ export function startStub({
     return answer(res, resolvePayer(session.invoiceCheck, lessonId));
   }
 
-  /** Not in the contract: the outcome the next invoice preview or create answers with, for the e2e. */
+  /**
+   * Not in the contract: the outcome the next invoice preview or create of the bearer's login answers with. Per
+   * login, so tests running in parallel (`--repeat-each`) never switch each other's outcome.
+   */
   async function handleInvoiceOutcome(
     req: IncomingMessage,
     res: ServerResponse,
   ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const body = (await jsonBody(req)) as {
       preview?: unknown;
       create?: unknown;
@@ -1127,9 +1123,16 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    if (preview) nextInvoiceOutcome.preview = preview;
-    if (create) nextInvoiceOutcome.create = create;
+    if (preview) session.invoiceCheck.next.preview = preview;
+    if (create) session.invoiceCheck.next.create = create;
     return send(res, 204);
+  }
+
+  /** Not in the contract: every invoice create the bearer's login sent, refused or not. */
+  function handleInvoiceCreates(req: IncomingMessage, res: ServerResponse) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    return send(res, 200, session.invoiceCheck.creates);
   }
 
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
@@ -1217,7 +1220,7 @@ export function startStub({
       case "GET /__stub/stored-lessons":
         return send(res, 200, storedLessons);
       case "GET /__stub/invoice-creates":
-        return send(res, 200, invoiceCreates);
+        return handleInvoiceCreates(req, res);
       case "POST /__stub/invoice-outcome":
         return handleInvoiceOutcome(req, res);
     }
