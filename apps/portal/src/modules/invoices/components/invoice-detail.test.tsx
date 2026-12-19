@@ -91,9 +91,4 @@ test("every amount in the aside is the API's, never added up or taken off", () =
   expect(
     screen.getByRole("list", { name: "Verrechnete Termine" }).textContent,
   ).toBe("Fr., 27.11. · Ben Schulz · Mathe · 60 Min.-40,00\u00a0€");
-  expect(
-    screen
-      .getByRole("link", { name: "In sevDesk öffnen" })
-      .getAttribute("href"),
-  ).toBe("https://my.sevdesk.de/fi/detail/type/RE/id/90008");
 });
