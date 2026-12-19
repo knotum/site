@@ -88,7 +88,7 @@ test("a page of blocks is read by state, 50 at a time, and each block shows the 
   expect(nora).toMatchObject({
     payerName: null,
     students: ["Nora Klein"],
-    blockers: ["payer_missing"],
+    blockers: ["payer_ambiguous", "payer_missing"],
     rows: [{ studentName: "Nora Klein", minutes: 90, plannedMinutes: 60 }],
   });
 });
