@@ -76,13 +76,19 @@ function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
       <Text size="small" className="font-semibold">
         {invoice.header}
       </Text>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
-        <dt className="text-ink-soft">{copy.invoiceDate}</dt>
-        <dd className="tabular-nums">{invoice.invoiceDate}</dd>
-        <dt className="text-ink-soft">{copy.delivery}</dt>
-        <dd className="tabular-nums">{delivery}</dd>
-        <dt className="text-ink-soft">{copy.timeToPay}</dt>
-        <dd className="tabular-nums">{copy.days(invoice.timeToPayDays)}</dd>
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-small">
+        {(
+          [
+            [copy.invoiceDate, invoice.invoiceDate],
+            [copy.delivery, delivery],
+            [copy.timeToPay, copy.days(invoice.timeToPayDays)],
+          ] as const
+        ).map(([term, value]) => (
+          <div key={term} className="flex gap-2">
+            <dt className="text-ink-soft">{term}</dt>
+            <dd className="tabular-nums">{value}</dd>
+          </div>
+        ))}
       </dl>
       <Text size="small" className="whitespace-pre-line">
         {invoice.headText}
