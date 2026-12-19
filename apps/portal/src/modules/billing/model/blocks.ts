@@ -5,8 +5,12 @@
  */
 import type { billing } from "@/content/billing";
 
+/** A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. */
+export const UNKNOWN_CODE = "unknown";
+export type Mark<Code extends string> = Code | typeof UNKNOWN_CODE;
+
 /** How a block is billed: a key of the route labels in `content/`, which the server checks against the contract. */
-export type BlockRoute = keyof typeof billing.routes;
+export type BlockRoute = Mark<keyof typeof billing.routes>;
 /** A blocker of the API's invoice preview, as a block carries it. */
 export type BlockerCode = keyof typeof billing.blockers;
 /** A warning of the API's invoice preview; it blocks nothing. */
@@ -50,8 +54,8 @@ export type PayerBlock = Readonly<{
   totalCents: number;
   /** The payer's deferral, as "Do., 31.12."; null without one. */
   deferredUntil: string | null;
-  blockers: readonly BlockerCode[];
-  warnings: readonly WarningCode[];
+  blockers: readonly Mark<BlockerCode>[];
+  warnings: readonly Mark<WarningCode>[];
   /** The rows of `lessonIds` the API still lists as open; a deferred block reads none. */
   rows: readonly BlockRow[];
 }>;
@@ -82,8 +86,15 @@ export const PAGE_PARAMS = {
   deferred: "zurueckgestellt",
 } as const satisfies Record<BlockState, string>;
 
-/** The page a search parameter names: a whole number from 1, else the first page. */
+/** The last page whose `offset` the API takes (at most 2^31 - 1). */
+const MAX_PAGE = Math.floor((2 ** 31 - 1) / BLOCKS_PER_PAGE) + 1;
+
+/**
+ * The page a search parameter names: a whole number from 1, else the first page. A page beyond what the API can
+ * be asked for is the highest it can, which the read treats like any page past the last.
+ */
 export function pageFromParam(value: string | string[] | undefined): number {
   const page = Number(Array.isArray(value) ? value[0] : value);
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+  if (!Number.isSafeInteger(page) || page < 1) return 1;
+  return Math.min(page, MAX_PAGE);
 }
