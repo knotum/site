@@ -3,6 +3,7 @@ import "server-only";
 import * as z from "zod/mini";
 
 import type { components, KnotumApiClient } from "@knotum/api-client";
+import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
 import {
   formatBerlinDay,
@@ -12,7 +13,9 @@ import {
 
 import {
   BLOCKS_PER_PAGE,
+  UNKNOWN_CODE,
   type BlockerCode,
+  type Mark,
   type BlockPage,
   type BlockRoute,
   type BlockRow,
@@ -21,14 +24,15 @@ import {
   type PayerBlock,
   type WarningCode,
 } from "../model/blocks";
+import { logBlocks } from "./log";
 
 type Schemas = components["schemas"];
 
 /**
  * The codes a block may carry are the keys of their labels in `content/`, and they must be exactly the contract's:
  * a code the contract gains fails the typecheck here until it has its label, and one it drops does too. At run time
- * a code off this list is an answer off the contract, so the region shows its error, never a block without its
- * mark.
+ * an API ahead of the vendored contract may still send a code without a label: it shows the generic mark and is
+ * logged (docs/specs/admin-app.md, Error codes), while the block's `state` stays the API's.
  */
 function codesOf<Code extends string>(labels: Record<Code, unknown>) {
   return Object.keys(labels) as [Code, ...Code[]];
@@ -48,21 +52,47 @@ const STATES = [
   "blocked",
 ] as const satisfies readonly Schemas["BlockState"][];
 
+/** Codes already logged as unknown: one line per code and process, not one per render. */
+const loggedUnknown = new Set<string>();
+
+/** `code` when it has a label, else `"unknown"`, logged once with the field it came in. */
+function known<Code extends string>(
+  codes: readonly Code[],
+  field: "route" | "blocker" | "warning",
+  code: string,
+): Code | typeof UNKNOWN_CODE {
+  if ((codes as readonly string[]).includes(code)) return code as Code;
+  if (!loggedUnknown.has(`${field}:${code}`)) {
+    loggedUnknown.add(`${field}:${code}`);
+    logBlocks("unknown_code", { field, code: loggable(code) });
+  }
+  return UNKNOWN_CODE;
+}
+
+/** The labelled codes of a block's blockers or warnings, each once; every unknown one shares the generic mark. */
+function marksOf<Code extends string>(
+  codes: readonly Code[],
+  field: "blocker" | "warning",
+  items: readonly { code: string }[],
+) {
+  return [...new Set(items.map(({ code }) => known(codes, field, code)))];
+}
+
 const day = z.iso.date();
 
 /** The fields the screen reads of the API's `PayerBlockResponse`. */
 const Block = z.object({
   payer_id: z.nullable(z.string()),
   payer_name: z.nullable(z.string()),
-  route: z.enum(ROUTES),
+  route: z.string(),
   students: z.array(z.object({ id: z.string(), name: z.string() })),
   lesson_ids: z.array(z.string()).check(z.minLength(1)),
   lesson_count: z.int(),
   total_cents: z.int(),
   deferred_until: z.nullable(day),
   state: z.enum(STATES),
-  blockers: z.array(z.object({ code: z.enum(BLOCKERS) })),
-  warnings: z.array(z.object({ code: z.enum(WARNINGS) })),
+  blockers: z.array(z.object({ code: z.string() })),
+  warnings: z.array(z.object({ code: z.string() })),
 });
 const BlockList = z.object({ items: z.array(Block), total: z.int() });
 type Block = z.infer<typeof Block>;
@@ -186,15 +216,23 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
   return {
     payerId: block.payer_id,
     payerName: block.payer_name,
-    route: block.route satisfies BlockRoute,
+    route: known(ROUTES, "route", block.route) satisfies BlockRoute,
     state: block.state,
     students: block.students.map((student) => student.name),
     lessonIds: block.lesson_ids,
     lessonCount: block.lesson_count,
     totalCents: block.total_cents,
     deferredUntil,
-    blockers: block.blockers.map(({ code }) => code satisfies BlockerCode),
-    warnings: block.warnings.map(({ code }) => code satisfies WarningCode),
+    blockers: marksOf(
+      BLOCKERS,
+      "blocker",
+      block.blockers,
+    ) satisfies Mark<BlockerCode>[],
+    warnings: marksOf(
+      WARNINGS,
+      "warning",
+      block.warnings,
+    ) satisfies Mark<WarningCode>[],
     rows: block.lesson_ids.flatMap((id) => {
       const row = rows.get(id);
       return row ? [row] : [];

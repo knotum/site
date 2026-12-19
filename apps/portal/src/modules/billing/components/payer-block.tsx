@@ -13,7 +13,34 @@ import { Text } from "@knotum/ui/typography/text";
 import { billing as copy } from "@/content/billing";
 import { formatCents } from "@/lib/format";
 
-import type { BlockRow, PayerBlock } from "../model/blocks";
+import {
+  UNKNOWN_CODE,
+  type BlockRow,
+  type Mark,
+  type PayerBlock,
+} from "../model/blocks";
+
+/** The columns of a block's rows, left to right, with their alignment. */
+const COLUMNS = [
+  ["day", "start"],
+  ["time", "start"],
+  ["student", "start"],
+  ["subject", "start"],
+  ["minutes", "start"],
+  ["cancellation", "start"],
+  ["amount", "end"],
+] as const satisfies readonly (readonly [
+  keyof typeof copy.columns,
+  "start" | "end",
+])[];
+
+/** A label of a code the API sent, or the generic mark for one without a label here. */
+function labelOf<Code extends string>(
+  labels: Readonly<Record<Code, string | null>>,
+  code: Mark<Code>,
+): string | null {
+  return code === UNKNOWN_CODE ? copy.unknownCode : labels[code as Code];
+}
 
 /** A block's title: its payer, or for a block without one its students (A2). */
 export function blockTitle(block: PayerBlock): string {
@@ -22,7 +49,7 @@ export function blockTitle(block: PayerBlock): string {
 
 /** The API's marks of a block: its route, the payer's deferral on a blocked block, its blockers and warnings. */
 function BlockMarks({ block }: { block: PayerBlock }) {
-  const route = copy.routes[block.route];
+  const route = labelOf(copy.routes, block.route);
   const deferred =
     block.state !== "deferred" && block.deferredUntil !== null
       ? copy.block.deferredMark.replace("{date}", block.deferredUntil)
@@ -49,12 +76,12 @@ function BlockMarks({ block }: { block: PayerBlock }) {
       )}
       {block.blockers.map((code) => (
         <li key={code}>
-          <Tag tone="critical">{copy.blockers[code]}</Tag>
+          <Tag tone="critical">{labelOf(copy.blockers, code)}</Tag>
         </li>
       ))}
       {block.warnings.map((code) => (
         <li key={code}>
-          <Tag tone="caution">{copy.warnings[code]}</Tag>
+          <Tag tone="caution">{labelOf(copy.warnings, code)}</Tag>
         </li>
       ))}
     </ul>
@@ -134,15 +161,19 @@ export function PayerBlockCard({
           columns={["md", "lg", "fill", "md", "lg", "lg", "md"]}
           className="border-t border-line"
         >
-          <TableHead className="sr-only">
+          {/* The header row stays in the table's layout, so every browser ties the cells to their column; only
+              its text is hidden, as the mockup shows no column titles. */}
+          <TableHead className="border-0 bg-transparent">
             <TableRow>
-              <TableHeader>{copy.columns.day}</TableHeader>
-              <TableHeader>{copy.columns.time}</TableHeader>
-              <TableHeader>{copy.columns.student}</TableHeader>
-              <TableHeader>{copy.columns.subject}</TableHeader>
-              <TableHeader>{copy.columns.minutes}</TableHeader>
-              <TableHeader>{copy.columns.cancellation}</TableHeader>
-              <TableHeader align="end">{copy.columns.amount}</TableHeader>
+              {COLUMNS.map(([key, align]) => (
+                <TableHeader
+                  key={key}
+                  align={align}
+                  className="p-0 first:p-0 last:p-0"
+                >
+                  <span className="sr-only">{copy.columns[key]}</span>
+                </TableHeader>
+              ))}
             </TableRow>
           </TableHead>
           <TableBody>

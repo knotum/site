@@ -75,7 +75,7 @@ async function ReadyAsideRead({ session }: { session: Session }) {
 /** The aside's ready sum and count (A2), self-contained like every region. */
 export function ReadyAsideRegion({ session }: { session: Session }) {
   return (
-    <RegionBoundary title={copy.aside.title}>
+    <RegionBoundary title={copy.aside.label}>
       <Suspense fallback={null}>
         <ReadyAsideRead session={session} />
       </Suspense>

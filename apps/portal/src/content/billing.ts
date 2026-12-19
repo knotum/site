@@ -24,6 +24,7 @@ export const billing = {
     pager: "Seiten der zurückgestellten Blöcke",
   },
   aside: {
+    /** The aside's name, also in its error state. */
     label: "Bereit zum Abrechnen",
     title: "Bereit",
     invoices: (count: number) =>
@@ -70,6 +71,8 @@ export const billing = {
     prepaid_payer: "Vorkasse",
     subject_without_part: "Fach ohne sevDesk-Artikel",
   },
+  /** A code the API sent on a block that has no label here (Error codes). */
+  unknownCode: "Unbekannter Hinweis",
   /** The preview's warnings a block carries; they block nothing. */
   warnings: {
     payer_changed: "Zahler geändert",
