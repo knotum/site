@@ -57,20 +57,25 @@ test("“Alle erstellen” creates each ready block once, skips and names the on
     );
   }
 
-  // The page was read again: the created blocks left "Bereit", the skipped one stayed, the outcomes too.
-  await expect(page.getByRole("main")).toContainText("1 bereit · 40,00 €");
-  await expect(
-    ready(page).getByRole("region", { name: "Elif Yılmaz" }),
-  ).toHaveCount(0);
-  await expect(
-    ready(page).getByRole("region", { name: "Paul Neumann" }),
-  ).toBeVisible();
+  // The page was read again behind the dialog and the outcomes stayed. The modal dialog hides the page from the
+  // accessibility tree (`aria-hidden`), so the page is read by its text here, and by role once the dialog closed.
+  await expect(page.locator("main")).toContainText("1 bereit · 40,00 €");
   await expect(dialog.getByText("Der Entwurf liegt in sevDesk.")).toHaveCount(
     2,
   );
   await dialog.getByRole("button", { name: "Schließen" }).last().click();
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  // The created blocks left "Bereit" (Katrin Becker's blocked BuT block stays), the skipped one stayed.
+  await expect(
+    ready(page).getByRole("region", { name: "Paul Neumann" }),
+  ).toBeVisible();
+  await expect(
+    ready(page).getByRole("region", { name: "Elif Yılmaz" }),
+  ).toHaveCount(0);
+  await expect(
+    ready(page).getByRole("region", { name: "Katrin Becker" }),
+  ).toHaveCount(1);
 
   expect(problems).toEqual([]);
 });
