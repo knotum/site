@@ -15,6 +15,7 @@ import {
 import { pageOf, ReadFailed, readOne } from "@/lib/read-pages";
 
 import { searchOf, type InvoiceAddress } from "../model/address";
+import { recordingsFor } from "../model/recordings";
 import {
   INVOICES_PER_PAGE,
   OVERDUE_ITEMS,
@@ -300,6 +301,7 @@ function toDetail(detail: Detail): InvoiceDetail {
       when: whenOf(entry),
       paidCents: entry.paid_cents,
     })),
+    recordings: recordingsFor(row),
   };
 }
 

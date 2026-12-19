@@ -32,6 +32,15 @@ export const OPERATION_TIMEOUTS_MS: Partial<Record<OperationKey, number>> = {
   "POST /api/v1/billing/calendar/import": UPSTREAM_TIMEOUT_MS,
   // Reads the invoice's payment state from sevDesk (502 when it fails).
   "GET /api/v1/billing/payment-requests/{invoice_number}": UPSTREAM_TIMEOUT_MS,
+  // A3's recordings (I3): each reads the invoice, or the contact's invoices, from sevDesk first (502 when it
+  // fails); "Betrag übernehmen" up to three requests.
+  "POST /api/v1/billing/invoices/{invoice_id}/refresh": UPSTREAM_TIMEOUT_MS,
+  "POST /api/v1/billing/invoices/{invoice_id}/discard": UPSTREAM_TIMEOUT_MS,
+  "POST /api/v1/billing/invoices/{invoice_id}/mark-cancelled":
+    UPSTREAM_TIMEOUT_MS,
+  "POST /api/v1/billing/invoices/{invoice_id}/reconcile": UPSTREAM_TIMEOUT_MS,
+  "POST /api/v1/billing/invoices/{invoice_id}/accept-sevdesk-amount":
+    UPSTREAM_TIMEOUT_MS,
 };
 
 /** How long one call of an operation may take, its response body included. */

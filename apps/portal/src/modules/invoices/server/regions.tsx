@@ -10,6 +10,7 @@ import { DetailAside } from "../components/detail-aside";
 import { InvoiceSearch, InvoiceTabs } from "../components/filters";
 import { InvoiceDetail, TopupUsageBox } from "../components/invoice-detail";
 import { InvoiceList } from "../components/invoice-list";
+import { InvoiceRecordings } from "../components/invoice-recordings";
 import {
   InvoiceSummaryLine,
   OpenInvoices,
@@ -183,13 +184,22 @@ function TopupUsageRegion({
 
 async function DetailRead({ session, id }: { session: Session; id: string }) {
   const read = await readInvoiceDetail(apiFor(session), id);
+  if (!("invoice" in read)) return <InvoiceDetail read={read} />;
+  const { invoice } = read;
   return (
     <InvoiceDetail
       read={read}
       usage={
-        "invoice" in read && read.invoice.prepaidAccountId !== null ? (
-          <TopupUsageRegion session={session} invoice={read.invoice} />
-        ) : null
+        invoice.prepaidAccountId === null ? null : (
+          <TopupUsageRegion session={session} invoice={invoice} />
+        )
+      }
+      actions={
+        <InvoiceRecordings
+          invoiceId={invoice.id}
+          state={invoice.state}
+          recordings={invoice.recordings}
+        />
       }
     />
   );

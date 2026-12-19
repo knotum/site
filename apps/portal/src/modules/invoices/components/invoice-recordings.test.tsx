@@ -1,0 +1,158 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { invoices } from "@/content/invoices";
+
+import type { RecordingState } from "../model/recordings";
+
+const { answers, sent } = vi.hoisted(() => ({
+  /** The answer the next recording gets. */
+  answers: [] as RecordingState[],
+  /** The recordings the action received, by invoice. */
+  sent: [] as { invoiceId: string; recording: FormDataEntryValue | null }[],
+}));
+
+vi.mock("../server/actions", () => ({
+  recordInvoice: async (
+    invoiceId: string,
+    _previous: unknown,
+    form: FormData,
+  ) => {
+    sent.push({ invoiceId, recording: form.get("recording") });
+    return answers.shift() ?? { status: "idle" };
+  },
+}));
+
+import { InvoiceRecordings } from "./invoice-recordings";
+
+const copy = invoices.recordings;
+const ID = "00000000-0000-4000-8000-000000010011";
+
+afterEach(() => {
+  cleanup();
+  sent.length = 0;
+  answers.length = 0;
+});
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+test("a recording is sent only after its confirmation, once, and a cancelled one not at all", async () => {
+  answers.push({ status: "done", recording: "markCancelled", differences: [] });
+  render(
+    <InvoiceRecordings
+      invoiceId={ID}
+      state="needs_check"
+      recordings={["refresh", "markCancelled"]}
+    />,
+  );
+
+  fireEvent.click(button(copy.actions.refresh));
+  expect(screen.getByText(copy.questions.refresh)).toBeTruthy();
+  fireEvent.click(button(copy.cancel));
+  expect(sent).toEqual([]);
+
+  fireEvent.click(button(copy.actions.markCancelled));
+  expect(screen.getByText(copy.questions.markCancelled)).toBeTruthy();
+  expect(sent).toEqual([]);
+  fireEvent.click(button(copy.actions.markCancelled));
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    copy.done.markCancelled,
+  );
+  expect(sent).toEqual([{ invoiceId: ID, recording: "markCancelled" }]);
+});
+
+// The aside shows what the API answered, and a refusal only its message (A3; I3).
+test.each<[string, RecordingState, "pending" | "unknown", string, string[]]>([
+  [
+    "a refresh with differences",
+    { status: "done", recording: "refresh", differences: ["sum", "positions"] },
+    "unknown",
+    `${copy.done.refresh} In sevDesk anders: Summe, Positionen`,
+    [],
+  ],
+  [
+    "a reconcile that lists drafts",
+    {
+      status: "reconciled",
+      outcome: "undecided",
+      candidates: [
+        {
+          sevdeskId: "90105",
+          number: null,
+          totalCents: 8000,
+          createdAt: "Di., 08.12., 17:58",
+        },
+        {
+          sevdeskId: "90106",
+          number: "RE-2106",
+          totalCents: null,
+          createdAt: null,
+        },
+      ],
+    },
+    "unknown",
+    copy.reconciled.undecided,
+    ["Ohne Nummer · Di., 08.12., 17:58 · 80,00\u00a0€", "RE-2106"],
+  ],
+  [
+    "a refusal of a pending invoice",
+    {
+      status: "refused",
+      code: "invoice_state",
+      message: copy.errors.invoice_state,
+    },
+    "pending",
+    `${copy.errors.invoice_state} ${copy.stillPending}`,
+    [],
+  ],
+  [
+    "the same refusal of an unknown invoice",
+    {
+      status: "refused",
+      code: "invoice_state",
+      message: copy.errors.invoice_state,
+    },
+    "unknown",
+    copy.errors.invoice_state,
+    [],
+  ],
+])("the aside shows %s", async (_name, answer, state, text, candidates) => {
+  answers.push(answer);
+  render(
+    <InvoiceRecordings
+      invoiceId={ID}
+      state={state}
+      recordings={["reconcile"]}
+    />,
+  );
+  fireEvent.click(button(copy.actions.reconcile));
+  fireEvent.click(button(copy.actions.reconcile));
+
+  const shown = await screen.findByRole(
+    answer.status === "refused" ? "alert" : "status",
+  );
+  expect(shown.textContent).toContain(text);
+  if (answer.status === "refused") {
+    expect(shown.textContent).toBe(text);
+  }
+  const items = within(shown).queryAllByRole("listitem");
+  expect(items.map((item) => item.textContent)).toEqual(
+    candidates.map((line) => `${line}${copy.candidateOpen}`),
+  );
+  for (const item of items) {
+    expect(
+      within(item).getByRole("link", { name: copy.candidateOpen }),
+    ).toHaveProperty("target", "_blank");
+  }
+  // The recording's button is back; nothing else was sent.
+  await waitFor(() => button(copy.actions.reconcile));
+  expect(sent).toHaveLength(1);
+});

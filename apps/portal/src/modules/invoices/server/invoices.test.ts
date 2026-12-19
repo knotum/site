@@ -210,7 +210,7 @@ const detailOf = (invoice: Invoice) => invoiceDetails.get(invoice.id)!;
 const detailPath = (invoice: Invoice) => `${LIST}/${invoice.id}`;
 
 // The aside shows the API's number, amounts, positions and history as sent (I2): a draft no number, even one
-// sevDesk gave it; sevDesk's link only in a state that offers it (A3, Actions per state).
+// sevDesk gave it; sevDesk's link and the recordings only in a state that offers them (A3, Actions per state; I3).
 test.each([
   [
     "a draft with sevDesk's provisional number",
@@ -224,6 +224,7 @@ test.each([
       paidCents: null,
       openCents: null,
       sevdeskId: "90003",
+      recordings: ["refresh", "discard"],
     },
   ],
   [
@@ -241,12 +242,19 @@ test.each([
         { event: "partly_paid", when: null, paidCents: 3000 },
         { event: "overdue", when: "Mo., 07.12.", paidCents: null },
       ],
+      recordings: ["refresh", "markCancelled"],
     },
   ],
   [
     "an unknown invoice",
     invoiceCases.unknown,
-    { state: "unknown", number: null, sevdeskId: null, paidCents: null },
+    {
+      state: "unknown",
+      number: null,
+      sevdeskId: null,
+      paidCents: null,
+      recordings: ["reconcile"],
+    },
   ],
   [
     "a top-up",
@@ -265,6 +273,7 @@ test.each([
           voided: false,
         },
       ],
+      recordings: ["refresh", "markCancelled", "acceptSevdeskAmount"],
     },
   ],
 ])("the aside shows %s as the API sent it", async (_name, invoice, shown) => {

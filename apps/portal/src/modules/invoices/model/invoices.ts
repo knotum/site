@@ -4,6 +4,8 @@
  */
 import type { invoices } from "@/content/invoices";
 
+import type { Recording } from "./recordings";
+
 /**
  * A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. Not
  * `"unknown"`, which is one of the API's display states; no API code is a "?".
@@ -107,6 +109,8 @@ export type InvoiceDetail = InvoiceRow &
     hoursTotal: string | null;
     positions: readonly InvoicePosition[];
     history: readonly InvoiceHistoryEntry[];
+    /** The recordings its state and flags offer (A3, Actions per state; I3), in the aside's order. */
+    recordings: readonly Recording[];
   }>;
 
 /** The detail's read: the invoice, or the API's error code for an invoice it does not know. */

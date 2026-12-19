@@ -199,15 +199,17 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
 /**
  * One invoice in A3's aside (docs/specs/admin-app.md, A3, Detail; I2): its number (none for a draft), date and
  * recipient, the state chip, the amount with its due label, sevDesk's sum and the part payment, a top-up's use
- * (`usage`, a region of its own), the positions, the history and the way into sevDesk. Every amount, state and
- * number is the API's (AD-03); none is added up here.
+ * (`usage`, a region of its own), the positions, the history, its recordings (`actions`, I3) and the way into
+ * sevDesk. Every amount, state and number is the API's (AD-03); none is added up here.
  */
 export function InvoiceDetail({
   read,
   usage,
+  actions,
 }: {
   read: InvoiceDetailRead;
   usage?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   if ("missing" in read) {
     return <Text size="small">{copy.missing[read.missing]}</Text>;
@@ -244,6 +246,7 @@ export function InvoiceDetail({
       {usage}
       <Positions invoice={invoice} />
       <History invoice={invoice} />
+      {actions}
       {invoice.sevdeskId === null ? null : (
         <Button asChild variant="outline" size="sm" className="self-start">
           <SmartLink href={sevdeskInvoiceUrl(invoice.sevdeskId)}>

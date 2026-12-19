@@ -6,11 +6,11 @@
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), the invoice list
  * with its summary (I1), an invoice's detail and the top-up's credit account
- * with its statement (I2), the CRM's students and billing's subject labels; a
- * screen slice adds its routes here, typed
- * against `paths`. Each login works on its own copy of the lessons, events and
- * aliases, so parallel e2e specs never see each other's writes; the payer
- * blocks are read-only fixtures every login shares.
+ * with its statement (I2), an invoice's recordings (I3), the CRM's students and
+ * billing's subject labels; a screen slice adds its routes here, typed
+ * against `paths`. Each login works on its own copy of the lessons, events,
+ * aliases and invoices, so parallel e2e specs never see each other's writes;
+ * the payer blocks are read-only fixtures every login shares.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -33,8 +33,8 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  invoiceDetailOf,
   invoiceDetails,
-  invoiceList,
   invoiceRefreshSucceededAt,
   billableLessons,
   billableSubjects,
@@ -48,6 +48,7 @@ import {
   stubAccounts,
   stubClient,
   stubLifetimes,
+  stubSevdesk,
   studentList,
   syncStatus,
   topupAccount,
@@ -81,6 +82,9 @@ type InvoiceView = components["schemas"]["InvoiceView"];
 type InvoicePage =
   paths["/api/v1/billing/invoices"]["get"]["responses"][200]["content"]["application/json"];
 type InvoiceSummary = components["schemas"]["InvoiceSummaryResponse"];
+type InvoiceDetail = components["schemas"]["InvoiceDetailResponse"];
+type InvoiceRefresh = components["schemas"]["InvoiceRefreshResponse"];
+type InvoiceReconcile = components["schemas"]["InvoiceReconcileResponse"];
 type StudentPayer = components["schemas"]["StudentPayerResponse"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
@@ -98,6 +102,29 @@ interface Session {
   /** Occurrences without a lesson a dismiss took off the list. */
   dismissed: Set<string>;
   aliases: string[];
+  /** Its own copy of the invoices with their details, as its recordings left them. */
+  invoices: Map<string, InvoiceDetail>;
+}
+
+/** An invoice's recordings (I3): the last segment of their path. */
+export type StubRecordingOperation =
+  | "refresh"
+  | "discard"
+  | "mark-cancelled"
+  | "reconcile"
+  | "accept-sevdesk-amount";
+
+/** A recording the stub received: the invoice, the operation and the body as sent (the contract's carry none). */
+export interface StubRecording {
+  invoiceId: string;
+  operation: StubRecordingOperation;
+  body: string;
+}
+
+/** An answer a write gets instead of its own (`failNextWrite`). */
+export interface StubFailure {
+  status: number;
+  code: string;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -113,11 +140,14 @@ export interface RunningStub {
   assignments: readonly StubAssignment[];
   /** The occurrences a dismiss reached, in order. */
   dismissals: readonly string[];
+  /** The invoice recordings the stub received, in order, refused or not. */
+  recordings: readonly StubRecording[];
   /**
-   * Answers the next assign or dismiss of `eventId` with a 503 and changes nothing: a write whose outcome stays
-   * open, for the tests of that path.
+   * Answers the next assign or dismiss of the occurrence `id`, or the next recording of the invoice `id`, with
+   * `failure` (by default a 503) and changes nothing: a write whose outcome stays open, or one the API refuses
+   * after sevDesk failed (`502 sevdesk_unavailable`), for the tests of that path.
    */
-  failNextWrite(eventId: string): void;
+  failNextWrite(id: string, failure?: StubFailure): void;
   close(): Promise<void>;
 }
 
@@ -196,6 +226,18 @@ const INVOICE_VIEWS: Record<InvoiceView, (invoice: Invoice) => boolean> = {
       invoice.kind === "topup" &&
       invoice.sevdesk_amount_differs),
 };
+
+/** An invoice as the list and the recordings send it: the detail without its positions and history. */
+function invoiceOf(detail: InvoiceDetail): Invoice {
+  const invoice: Partial<InvoiceDetail> = { ...detail };
+  delete invoice.positions;
+  delete invoice.history;
+  return invoice as Invoice;
+}
+
+/** A login's invoices as the list sends them. */
+const invoicesOf = (session: { invoices: Map<string, InvoiceDetail> }) =>
+  [...session.invoices.values()].map(invoiceOf);
 
 /** Newest first: by invoice date, then by when it was stored, then by id, as the API pages them. */
 const newestFirst = (a: Invoice, b: Invoice) =>
@@ -337,8 +379,17 @@ export function startStub({
   const storedLessons: Lesson[] = [];
   const assignments: StubAssignment[] = [];
   const dismissals: string[] = [];
-  /** Occurrences whose next write answers 503 (`failNextWrite`). */
-  const failing = new Set<string>();
+  const recordings: StubRecording[] = [];
+  /** Occurrences and invoices whose next write answers with a failure (`failNextWrite`). */
+  const failing = new Map<string, StubFailure>();
+  /** Answers the write with its failure when one waits for `id`, and says whether it did. */
+  function failedWrite(res: ServerResponse, id: string): boolean {
+    const failure = failing.get(id);
+    if (!failure) return false;
+    failing.delete(id);
+    fail(res, failure.status, failure.code);
+    return true;
+  }
 
   /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
   function stored(res: ServerResponse, lesson: Lesson) {
@@ -380,6 +431,7 @@ export function startStub({
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
       aliases: calendarAliases.map(({ name }) => name),
+      invoices: new Map(structuredClone([...invoiceDetails])),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -561,10 +613,11 @@ export function startStub({
 
   /**
    * `GET /billing/invoices` (I1): one view, the search `q` (2 to 200 characters), `payer_id` and `kind`, newest
-   * first, a page at a time. The invoices are fixed fixtures, the same for every login: I1 only reads them.
+   * first, a page at a time, from the login's own invoices.
    */
   function handleInvoices(req: IncomingMessage, res: ServerResponse, url: URL) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const query = url.searchParams;
     const bounds = pageOf(query);
     const view = (query.get("view") ?? "all") as InvoiceView;
@@ -582,7 +635,7 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const matching = invoiceList
+    const matching = invoicesOf(session)
       .filter(
         (invoice) =>
           INVOICE_VIEWS[view](invoice) &&
@@ -595,9 +648,11 @@ export function startStub({
     return send(res, 200, body);
   }
 
-  /** `GET /billing/invoices/summary` (I1): each view's count and the open sum, from the same fixtures. */
+  /** `GET /billing/invoices/summary` (I1): each view's count and the open sum, from the same invoices. */
   function handleInvoiceSummary(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const invoiceList = invoicesOf(session);
     const count = (view: InvoiceView) =>
       invoiceList.filter(INVOICE_VIEWS[view]).length;
     const body: InvoiceSummary = {
@@ -625,11 +680,179 @@ export function startStub({
     res: ServerResponse,
     invoiceId: string,
   ) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     if (!UUID.test(invoiceId)) return fail(res, 422, "validation_error");
-    const detail = invoiceDetails.get(invoiceId);
+    const detail = session.invoices.get(invoiceId);
     if (!detail) return fail(res, 404, "invoice_not_found");
     return send(res, 200, detail);
+  }
+
+  /**
+   * An invoice recording of I3 (`POST /billing/invoices/{id}/<operation>`): kept for the tests, then the login's
+   * invoice, or undefined after answering 401, 403, 404, 422 or a waiting failure. Each refusal changes nothing.
+   */
+  async function recorded(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+    operation: StubRecordingOperation,
+  ): Promise<{ session: Session; invoice: Invoice } | undefined> {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return undefined;
+    recordings.push({ invoiceId, operation, body: await readBody(req) });
+    if (!UUID.test(invoiceId)) {
+      fail(res, 422, "validation_error");
+      return undefined;
+    }
+    if (failedWrite(res, invoiceId)) return undefined;
+    const detail = session.invoices.get(invoiceId);
+    if (!detail) {
+      fail(res, 404, "invoice_not_found");
+      return undefined;
+    }
+    return { session, invoice: invoiceOf(detail) };
+  }
+
+  /** Stores the invoice as a recording left it, with the positions and history that follow from it. */
+  function store(session: Session, invoice: Invoice): Invoice {
+    session.invoices.set(invoice.id, invoiceDetailOf(invoice));
+    return invoice;
+  }
+
+  /**
+   * `POST /billing/invoices/{id}/refresh` (I3): reads a draft or an issued invoice from the stub's sevDesk. A draft
+   * deleted there is flagged `sevdesk_missing`; otherwise a draft with drift reports its sum as different.
+   */
+  async function handleInvoiceRefresh(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    const found = await recorded(req, res, invoiceId, "refresh");
+    if (!found) return;
+    const { session, invoice } = found;
+    if (invoice.state !== "created" && invoice.state !== "issued") {
+      return fail(res, 409, "invoice_state");
+    }
+    if (stubSevdesk.deletedDrafts.includes(invoice.id)) {
+      const body: InvoiceRefresh = {
+        invoice: store(session, { ...invoice, sevdesk_missing: true }),
+        differences: [],
+      };
+      return send(res, 200, body);
+    }
+    const body: InvoiceRefresh = {
+      invoice: store(session, { ...invoice, sevdesk_missing: false }),
+      differences: invoice.drift ? ["sum"] : [],
+    };
+    return send(res, 200, body);
+  }
+
+  /** `POST /billing/invoices/{id}/discard` (I3): only a draft the stub's sevDesk no longer holds. */
+  async function handleInvoiceDiscard(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    const found = await recorded(req, res, invoiceId, "discard");
+    if (!found) return;
+    const { session, invoice } = found;
+    if (
+      invoice.state !== "created" ||
+      !stubSevdesk.deletedDrafts.includes(invoice.id)
+    ) {
+      return fail(res, 409, "invoice_state");
+    }
+    const discarded: Invoice = {
+      ...invoice,
+      state: "discarded",
+      display_state: "discarded",
+      sevdesk_missing: false,
+      drift: false,
+    };
+    return send(res, 200, store(session, discarded));
+  }
+
+  /** `POST /billing/invoices/{id}/mark-cancelled` (I3): only an issued invoice whose whole Storno sevDesk holds. */
+  async function handleInvoiceMarkCancelled(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    const found = await recorded(req, res, invoiceId, "mark-cancelled");
+    if (!found) return;
+    const { session, invoice } = found;
+    if (
+      invoice.state !== "issued" ||
+      !stubSevdesk.cancelled.includes(invoice.id)
+    ) {
+      return fail(res, 409, "invoice_state");
+    }
+    const cancelled: Invoice = {
+      ...invoice,
+      state: "cancelled",
+      display_state: "cancelled",
+      open_cents: null,
+    };
+    return send(res, 200, store(session, cancelled));
+  }
+
+  /**
+   * `POST /billing/invoices/{id}/reconcile` (I3): a `pending` or `unknown` invoice. A young one is refused; one with
+   * candidates stays as it is and lists them; one without any draft in sevDesk fails.
+   */
+  async function handleInvoiceReconcile(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    const found = await recorded(req, res, invoiceId, "reconcile");
+    if (!found) return;
+    const { session, invoice } = found;
+    if (
+      (invoice.state !== "pending" && invoice.state !== "unknown") ||
+      stubSevdesk.young.includes(invoice.id)
+    ) {
+      return fail(res, 409, "invoice_state");
+    }
+    const candidates = stubSevdesk.candidates[invoice.id] ?? [];
+    const body: InvoiceReconcile =
+      candidates.length > 0
+        ? { invoice, candidates: [...candidates] }
+        : {
+            invoice: store(session, {
+              ...invoice,
+              state: "failed",
+              display_state: "failed",
+            }),
+            candidates: [],
+          };
+    return send(res, 200, body);
+  }
+
+  /** `POST /billing/invoices/{id}/accept-sevdesk-amount` (I3): an issued top-up whose sevDesk amount differs. */
+  async function handleInvoiceAcceptAmount(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    const found = await recorded(req, res, invoiceId, "accept-sevdesk-amount");
+    if (!found) return;
+    const { session, invoice } = found;
+    if (
+      invoice.state !== "issued" ||
+      invoice.kind !== "topup" ||
+      !invoice.sevdesk_amount_differs
+    ) {
+      return fail(res, 409, "invoice_state");
+    }
+    const accepted: Invoice = {
+      ...invoice,
+      drift: false,
+      sevdesk_amount_differs: false,
+    };
+    return send(res, 200, store(session, accepted));
   }
 
   /** `GET /billing/prepaid-accounts/{id}` (I2): the top-up case's credit account, the stub's only one. */
@@ -720,7 +943,7 @@ export function startStub({
     const session = personWith(req, res, "billing:write");
     if (!session) return;
     const raw = await readBody(req);
-    if (failing.delete(eventId)) return fail(res, 503, "service_unavailable");
+    if (failedWrite(res, eventId)) return;
     let sent: unknown;
     try {
       sent = JSON.parse(raw);
@@ -808,7 +1031,7 @@ export function startStub({
   ) {
     const session = personWith(req, res, "billing:write");
     if (!session) return;
-    if (failing.delete(eventId)) return fail(res, 503, "service_unavailable");
+    if (failedWrite(res, eventId)) return;
     dismissals.push(eventId);
     const event = session.events.find((candidate) => candidate.id === eventId);
     if (!event) return fail(res, 404, "calendar_event_not_found");
@@ -1222,6 +1445,26 @@ export function startStub({
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
     [/^GET \/api\/v1\/billing\/invoices\/([^/]+)$/, handleInvoiceDetail],
     [
+      /^POST \/api\/v1\/billing\/invoices\/([^/]+)\/refresh$/,
+      handleInvoiceRefresh,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/invoices\/([^/]+)\/discard$/,
+      handleInvoiceDiscard,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/invoices\/([^/]+)\/mark-cancelled$/,
+      handleInvoiceMarkCancelled,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/invoices\/([^/]+)\/reconcile$/,
+      handleInvoiceReconcile,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/invoices\/([^/]+)\/accept-sevdesk-amount$/,
+      handleInvoiceAcceptAmount,
+    ],
+    [
       /^GET \/api\/v1\/billing\/prepaid-accounts\/([^/]+)$/,
       handlePrepaidAccount,
     ],
@@ -1301,8 +1544,12 @@ export function startStub({
         revocations,
         assignments,
         dismissals,
-        failNextWrite: (eventId) => {
-          failing.add(eventId);
+        recordings,
+        failNextWrite: (
+          id,
+          failure = { status: 503, code: "service_unavailable" },
+        ) => {
+          failing.set(id, failure);
         },
         close: () =>
           new Promise((done, failed) =>
