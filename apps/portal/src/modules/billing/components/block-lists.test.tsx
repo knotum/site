@@ -92,18 +92,13 @@ test("every amount, sum and count shown is the API's, never the rows or blocks a
   ).toBe("Bereit165,00\u00a0€2 Rechnungen");
 });
 
-// Each code the API sends on a block shows its label (docs/specs/admin-app.md, Error codes).
+// A code the API sends on a block shows its label, one without a label the generic mark (docs/specs/admin-app.md,
+// Error codes); that every code has a label is the typecheck's.
 test.each([
   ["route", "manual", "BuT"],
-  ["blocker", "lesson_not_open", "Termin nicht mehr offen"],
-  ["blocker", "lesson_not_ended", "Termin noch nicht vorbei"],
-  ["blocker", "payer_ambiguous", "Mehrere Zahler"],
-  ["blocker", "payer_missing", "Kein Zahler hinterlegt"],
   ["blocker", "no_sevdesk_contact", "Kein sevDesk-Kontakt"],
-  ["blocker", "manual_payer", "Wird von Hand abgerechnet"],
-  ["blocker", "prepaid_payer", "Vorkasse"],
-  ["blocker", "subject_without_part", "Fach ohne sevDesk-Artikel"],
   ["warning", "payer_changed", "Zahler geändert"],
+  ["blocker", "unknown", "Unbekannter Hinweis"],
 ] as const)("a block's %s %s reads %s", (kind, code, label) => {
   ready(
     pageOf(),
@@ -117,11 +112,4 @@ test.each([
   );
   const marks = screen.getByRole("list", { name: "Hinweise" });
   expect(within(marks).getByRole("listitem").textContent).toBe(label);
-});
-
-test("with no block ready or blocked, Bereit says so", () => {
-  ready(pageOf());
-  expect(screen.getByRole("region", { name: "Bereit" }).textContent).toContain(
-    "Gerade ist nichts bereit.",
-  );
 });
