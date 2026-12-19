@@ -58,16 +58,19 @@ test("a clean draft: the check shows the planned invoice, a double click creates
     dialog.getByRole("link", { name: "Unter „Rechnungen“ ansehen" }),
   ).toHaveAttribute("href", /^\/admin\/rechnungen\?rechnung=[\w-]+$/);
 
-  // The page was read again: the block left, the outcome stayed, and focus goes to "Bereit" when the dialog closes.
-  await expect(
-    ready(page).getByRole("region", { name: "Elif Yılmaz" }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("main")).toContainText("2 bereit · 145,00 €");
+  // The page was read again behind the dialog and the outcome stayed. The modal dialog hides the page from the
+  // accessibility tree (`aria-hidden`), so the page is read by its text here, and by role once the dialog closed.
+  await expect(page.locator("main")).toContainText("2 bereit · 145,00 €");
   await expect(dialog.getByText("Der Entwurf liegt in sevDesk.")).toBeVisible();
   await dialog.getByRole("button", { name: "Schließen" }).last().click();
+  await expect(dialog).toHaveCount(0);
+  // The block left, and focus went to "Bereit".
   await expect(
     ready(page).getByRole("heading", { name: "Bereit", exact: true }),
   ).toBeFocused();
+  await expect(
+    ready(page).getByRole("region", { name: "Elif Yılmaz" }),
+  ).toHaveCount(0);
 
   expect(problems).toEqual([]);
 });
