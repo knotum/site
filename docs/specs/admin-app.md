@@ -698,7 +698,9 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
   box in A2.
 - _Tests:_ money display.
 - _Acceptance criteria:_
-  - [ ] A filter or search change lands on page 1; 50 rows per page.
+  - [x] A filter or search change lands on page 1; 50 rows per page (evidence:
+        `modules/invoices/components/invoice-list.test.tsx`, `modules/invoices/server/invoices.test.ts`;
+        `e2e/invoices.spec.ts` has not run in a browser yet).
 
 **I2 - Detail.** _(after I1; the top-up usage after the API's SFP-1c, the dunning level after SF6-6, the PDF after
 SF6-7)_
