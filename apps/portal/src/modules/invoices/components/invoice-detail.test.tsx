@@ -39,6 +39,7 @@ const invoice: Invoice = {
   hoursTotal: null,
   positions: [position(2500), position(2500)],
   history: [{ event: "partly_paid", when: null, paidCents: 6000 }],
+  recordings: [],
 };
 
 test("more money paid than asked for shows on an invoice to check, and a balance in the red in euros without hours", () => {
