@@ -94,6 +94,7 @@ const Block = z.object({
   lesson_count: z.int(),
   total_cents: z.int(),
   deferred_until: z.nullable(day),
+  until_next_lesson: z.nullable(day),
   state: z.enum(STATES),
   blockers: z.array(z.object({ code: z.string() })),
   warnings: z.array(z.object({ code: z.string() })),
@@ -224,6 +225,7 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
     lessonCount: block.lesson_count,
     totalCents: block.total_cents,
     deferredUntil,
+    untilNextLesson: block.until_next_lesson,
     blockers: marksOf(
       BLOCKERS,
       "blocker",

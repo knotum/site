@@ -1,0 +1,189 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { billing } from "@/content/billing";
+
+import type { DeferralOffer, DeferralView } from "../model/deferral";
+
+const copy = billing.deferral;
+
+const { sent, answer, routerRefresh } = vi.hoisted(() => ({
+  /** Every deferral write the browser sent: the action and its arguments. */
+  sent: [] as unknown[][],
+  /** The next answer; a promise holds it open, as a slow API would; `lost` never arrives. */
+  answer: { current: undefined as unknown },
+  routerRefresh: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: routerRefresh }),
+}));
+vi.mock("../server/actions", () => {
+  const reply = async () => {
+    const view = await answer.current;
+    if (view === "lost") throw new TypeError("Failed to fetch");
+    return view as DeferralView;
+  };
+  return {
+    deferBlock: (...args: unknown[]) => (
+      sent.push(["defer", ...args]),
+      reply()
+    ),
+    releaseBlock: (...args: unknown[]) => (
+      sent.push(["release", ...args]),
+      reply()
+    ),
+  };
+});
+
+import { DeferButton, ReleaseButton } from "./deferral";
+
+beforeAll(() => {
+  // jsdom lacks the layout APIs Radix calls.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  sent.length = 0;
+  routerRefresh.mockClear();
+});
+
+const PARTY = "00000000-0000-4000-8000-000000000602";
+/** The server's offer; "Nächster Termin" carries the API's day, which nothing on the page could compute. */
+const offer: DeferralOffer = {
+  partyId: PARTY,
+  options: [
+    { choice: "nextLesson", until: "2027-01-04", day: "Mo., 04.01." },
+    { choice: "endOfWeek", until: "2026-12-13", day: "So., 13.12." },
+    { choice: "endOfMonth", until: "2026-12-31", day: "Do., 31.12." },
+  ],
+  earliest: "2026-12-09",
+};
+
+const heading = (
+  <h2 id="ready" tabIndex={-1}>
+    Bereit
+  </h2>
+);
+
+/** Renders `control` under "Bereit"; `leave()` takes it away, as reading the page again does once its block left. */
+function mount(control: React.ReactNode) {
+  const { rerender } = render(
+    <>
+      {heading}
+      {control}
+    </>,
+  );
+  return { leave: () => rerender(heading) };
+}
+
+function openPopover() {
+  const mounted = mount(<DeferButton offer={offer} fallbackFocusId="ready" />);
+  fireEvent.click(screen.getByRole("button", { name: copy.button }));
+  return {
+    ...mounted,
+    popover: screen.getByRole("dialog", { name: copy.label }),
+  };
+}
+
+const pickDate = (day: string) => {
+  fireEvent.change(screen.getByLabelText(copy.date), {
+    target: { value: day },
+  });
+  fireEvent.click(screen.getByRole("button", { name: copy.dateSubmit }));
+};
+
+// Each choice sends the day the server offered, as it came: "Nächster Termin" the API's `until_next_lesson`.
+test.each([
+  [copy.choices.nextLesson, "2027-01-04"],
+  [copy.choices.endOfWeek, "2026-12-13"],
+  [copy.choices.endOfMonth, "2026-12-31"],
+  [copy.date, "2026-12-20"],
+])("“%s” defers until %s", async (choice, until) => {
+  answer.current = { status: "done" };
+  openPopover();
+  if (choice === copy.date) pickDate(until);
+  else
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(choice) }));
+  await waitFor(() => expect(sent).toEqual([["defer", PARTY, until]]));
+});
+
+test("the popover focuses its first choice, a double click defers once, a refusal stays in it", async () => {
+  let reply!: (view: DeferralView) => void;
+  answer.current = new Promise((resolve) => (reply = resolve));
+  const { popover } = openPopover();
+  const first = screen.getByRole("button", {
+    name: new RegExp(copy.choices.nextLesson),
+  });
+  expect(document.activeElement).toBe(first);
+  expect(screen.getByLabelText(copy.date).getAttribute("min")).toBe(
+    offer.earliest,
+  );
+
+  fireEvent.click(first);
+  fireEvent.click(first);
+  expect(screen.getByRole("status").textContent).toContain(copy.deferring);
+  expect(first.getAttribute("aria-disabled")).toBe("true");
+  await act(async () =>
+    reply({ status: "refused", message: copy.errors.party_not_found! }),
+  );
+  expect(sent).toHaveLength(1);
+  expect(popover.isConnected).toBe(true);
+  expect(screen.getByRole("alert").textContent).toContain(
+    copy.errors.party_not_found!,
+  );
+});
+
+// After the write: once its block left, focus moves to "Bereit"; an answer lost on the way reads the page again
+// and says it is open; a refusal shows beside the button. Two clicks before the answer send one write.
+test.each([
+  ["a deferral confirmed", "defer", { status: "done" }, undefined],
+  ["a deferral whose answer was lost", "defer", "lost", copy.open],
+  ["“Jetzt abrechnen” confirmed", "release", { status: "done" }, undefined],
+  [
+    "“Jetzt abrechnen” refused",
+    "release",
+    { status: "refused", message: copy.errors.party_not_found! },
+    copy.errors.party_not_found,
+  ],
+])("%s", async (_name, write, view, message) => {
+  answer.current = view;
+  let leave: () => void;
+  if (write === "defer") {
+    ({ leave } = openPopover());
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(copy.choices.endOfWeek) }),
+    );
+  } else {
+    ({ leave } = mount(
+      <ReleaseButton partyId={PARTY} fallbackFocusId="ready" />,
+    ));
+    const release = screen.getByRole("button", { name: copy.release });
+    release.focus();
+    fireEvent.click(release);
+    fireEvent.click(release);
+  }
+  await waitFor(() => expect(sent).toHaveLength(1));
+  if (message === undefined) {
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    leave();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Bereit" }),
+    );
+  } else {
+    expect((await screen.findByRole("alert")).textContent).toContain(message);
+  }
+  expect(routerRefresh).toHaveBeenCalledTimes(view === "lost" ? 1 : 0);
+});

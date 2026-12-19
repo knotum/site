@@ -7,9 +7,13 @@ import { billing } from "@/content/billing";
 import { apiFor, requireSession } from "@/modules/auth/server";
 
 import type { CheckView, CreateView, ResolveView } from "../model/check";
+import type { DeferralView } from "../model/deferral";
 import { takeCheck } from "./check-store";
+import { deferralWrites, type DeferralOutcome } from "./deferral";
 import { createDraft, previewCheck, resolvePayers } from "./invoice-check";
-import { logCheck } from "./log";
+import { logCheck, logDeferral } from "./log";
+
+const copy = billing.deferral;
 
 /** A block's lessons as the preview takes them: 1 to 100 ids, each once. */
 const LessonIds = z.array(z.guid()).check(
@@ -98,4 +102,94 @@ export async function resolveCheckPayers(
   }
   refresh();
   return view;
+}
+
+const PartyId = z.guid();
+const Day = z.iso.date();
+
+/**
+ * The `[admin]` line of a deferral write: the party's id and the outcome's status, the API's code (bounded by
+ * `loggable` where the answer is read), the failure's cause or request id.
+ */
+function logWrite(
+  operation: "deferral_put" | "deferral_delete",
+  partyId: string,
+  { result, ...context }: DeferralOutcome,
+) {
+  logDeferral(`${operation} ${result}`, { partyId, ...context });
+}
+
+/** What the popover or the button shows after a write: by the API's code, never its `detail`. */
+function viewOf(
+  outcome: DeferralOutcome,
+  messages: { open: string; failed: string },
+): DeferralView {
+  switch (outcome.result) {
+    case "confirmed":
+      return { status: "done" };
+    case "uncertain":
+      return { status: "open", message: messages.open };
+    case "refused":
+      return {
+        status: "refused",
+        message:
+          (Object.hasOwn(copy.errors, outcome.code)
+            ? copy.errors[outcome.code]
+            : undefined) ?? messages.failed,
+      };
+  }
+}
+
+/**
+ * "Zurückstellen" (docs/specs/admin-app.md, L7): one `PUT /billing/parties/{party_id}/deferral` with the day of
+ * the choice the server offered, sent as it came: "Nächster Termin" is the block's `until_next_lesson`, the API's.
+ * Once the API confirmed it the page is read again and the block moves to "Zurückgestellt"; a refusal keeps the
+ * popover with its message and changes nothing, except that a day already reached reads the page again, so the
+ * choices are those of the new day; an uncertain answer reads the page again and is never retried.
+ */
+export async function deferBlock(
+  partyId: unknown,
+  until: unknown,
+): Promise<DeferralView> {
+  const session = await requireSession({ role: "admin" });
+  const party = PartyId.safeParse(partyId);
+  const day = Day.safeParse(until);
+  if (!party.success || !day.success) {
+    logDeferral("deferral_put invalid_input", {});
+    return { status: "refused", message: copy.failed };
+  }
+  const outcome = await deferralWrites.defer(
+    apiFor(session),
+    party.data,
+    day.data,
+  );
+  logWrite("deferral_put", party.data, outcome);
+  if (
+    outcome.result !== "refused" ||
+    outcome.code === "deferral_not_after_today"
+  ) {
+    refresh();
+  }
+  return viewOf(outcome, { open: copy.open, failed: copy.failed });
+}
+
+/**
+ * "Jetzt abrechnen" on a deferred block (L7): one `DELETE /billing/parties/{party_id}/deferral`, then the page is
+ * read again and the block is back in "Bereit". A refusal shows its message; an uncertain answer reads the page
+ * again and is never retried.
+ */
+export async function releaseBlock(partyId: unknown): Promise<DeferralView> {
+  const session = await requireSession({ role: "admin" });
+  const party = PartyId.safeParse(partyId);
+  if (!party.success) {
+    logDeferral("deferral_delete invalid_input", {});
+    return { status: "refused", message: copy.releaseFailed };
+  }
+  const outcome = await deferralWrites.release(apiFor(session), party.data);
+  logWrite("deferral_delete", party.data, outcome);
+  if (outcome.result !== "refused") refresh();
+  return viewOf(outcome, {
+    open: copy.releaseOpen,
+    failed: copy.releaseFailed,
+  });
 }

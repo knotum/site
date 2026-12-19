@@ -36,7 +36,13 @@ vi.mock("@/modules/auth/server", () => ({
     }),
 }));
 
-import { createInvoice, previewInvoice, resolveCheckPayers } from "./actions";
+import {
+  createInvoice,
+  deferBlock,
+  previewInvoice,
+  releaseBlock,
+  resolveCheckPayers,
+} from "./actions";
 
 const copy = billing.check;
 const id = (suffix: string) => `00000000-0000-4000-8000-000000000${suffix}`;
@@ -137,6 +143,7 @@ function expectIdOnlyLines(outcomes: string[]) {
           "warnings",
           "cause",
           "requestId",
+          "partyId",
         ].includes(key),
       ),
     ).toBe(true);
@@ -451,12 +458,157 @@ test.each([
   expectIdOnlyLines(["invoice_preview ready", `resolve_payer ${outcome}`]);
 });
 
+const PARTY = id("602");
+const DEFERRAL = {
+  path: `/api/v1/billing/parties/${PARTY}/deferral`,
+};
+const PUT = { ...DEFERRAL, method: "PUT", body: { until: "2026-12-13" } };
+const DELETE = { ...DEFERRAL, method: "DELETE", body: undefined };
+const deferral = (until: string) =>
+  json(200, {
+    party_id: PARTY,
+    until,
+    created_at: "2026-12-08T14:05:00Z",
+    updated_at: "2026-12-08T14:05:00Z",
+  });
+const defer = () => deferBlock(PARTY, "2026-12-13");
+const release = () => releaseBlock(PARTY);
+const deferCopy = billing.deferral;
+
+// L7's writes, one row per outcome: the one request with the day as given, whether the page is read again, what
+// the popover or the button shows, and the one `[admin]` line. A refusal changes nothing, but a day already
+// reached reads the page again, so the choices are the new day's; an open answer reads it again, never retried.
+const done = { status: "done" };
+const shows = (status: string, message: string) => ({ status, message });
+const noContent = () => new Response(null, { status: 204 });
+test.each([
+  [
+    "deferred",
+    defer,
+    deferral("2026-12-13"),
+    [PUT],
+    1,
+    done,
+    "deferral_put confirmed",
+  ],
+  [
+    "deferred, the API naming another day",
+    defer,
+    deferral("2026-12-14"),
+    [PUT],
+    1,
+    shows("open", deferCopy.open),
+    "deferral_put uncertain",
+  ],
+  [
+    "a day already reached",
+    defer,
+    refusal(422, "deferral_not_after_today"),
+    [PUT],
+    1,
+    shows("refused", deferCopy.errors.deferral_not_after_today!),
+    "deferral_put refused",
+  ],
+  [
+    "a payer that is gone",
+    defer,
+    refusal(404, "party_not_found"),
+    [PUT],
+    0,
+    shows("refused", deferCopy.errors.party_not_found!),
+    "deferral_put refused",
+  ],
+  [
+    "a code without a message",
+    defer,
+    refusal(403, "forbidden"),
+    [PUT],
+    0,
+    shows("refused", deferCopy.failed),
+    "deferral_put refused",
+  ],
+  [
+    "a server error",
+    defer,
+    refusal(503, "service_unavailable"),
+    [PUT],
+    1,
+    shows("open", deferCopy.open),
+    "deferral_put uncertain",
+  ],
+  [
+    "an API that does not answer",
+    defer,
+    unreachable,
+    [PUT],
+    1,
+    shows("open", deferCopy.open),
+    "deferral_put uncertain",
+  ],
+  [
+    "a forged day",
+    () => deferBlock(PARTY, "nächsten Montag"),
+    noContent,
+    [],
+    0,
+    shows("refused", deferCopy.failed),
+    "deferral_put invalid_input",
+  ],
+  [
+    "billed now",
+    release,
+    noContent,
+    [DELETE],
+    1,
+    done,
+    "deferral_delete confirmed",
+  ],
+  [
+    "billed now, a payer that is gone",
+    release,
+    refusal(404, "party_not_found"),
+    [DELETE],
+    0,
+    shows("refused", deferCopy.errors.party_not_found!),
+    "deferral_delete refused",
+  ],
+  [
+    "billed now, a server error",
+    release,
+    refusal(500, "internal_error"),
+    [DELETE],
+    1,
+    shows("open", deferCopy.releaseOpen),
+    "deferral_delete uncertain",
+  ],
+  [
+    "billed now, a forged party",
+    () => releaseBlock("../invoices"),
+    noContent,
+    [],
+    0,
+    shows("refused", deferCopy.releaseFailed),
+    "deferral_delete invalid_input",
+  ],
+])(
+  "a deferral: %s",
+  async (_name, act, answer, requests, reads, view, line) => {
+    answers.push(answer);
+    expect(await act()).toEqual(view);
+    expect(calls).toEqual(requests);
+    expect(refresh).toHaveBeenCalledTimes(reads);
+    expectIdOnlyLines([line]);
+  },
+);
+
 // Each action checks the session with the admin role before anything else: a refused session reaches no API.
 test.each([
-  ["the preview", () => previewInvoice([JONAS, LEA])],
-  ["the create", () => createInvoice("any")],
-  ["“Neu ermitteln”", () => resolveCheckPayers("any")],
-])("the check's %s without an admin session calls no API", async (_n, act) => {
+  ["the check's preview", () => previewInvoice([JONAS, LEA])],
+  ["the check's create", () => createInvoice("any")],
+  ["the check's “Neu ermitteln”", () => resolveCheckPayers("any")],
+  ["“Zurückstellen”", defer],
+  ["“Jetzt abrechnen”", release],
+])("%s without an admin session calls no API", async (_n, act) => {
   answers.push(preview());
   requireSession.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
   await expect(act()).rejects.toThrow("NEXT_REDIRECT");
