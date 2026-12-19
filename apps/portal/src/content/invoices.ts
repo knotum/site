@@ -119,6 +119,71 @@ export const invoices = {
     },
     sevdesk: "In sevDesk öffnen",
   },
+  /**
+   * The recordings in the aside (I3): each asks once more, then sends one API operation; the answer by the API's
+   * fields, a refusal by its error `code`, never its `detail`.
+   */
+  recordings: {
+    label: "Aktionen",
+    actions: {
+      refresh: "Aktualisieren",
+      discard: "Entwurf verworfen",
+      markCancelled: "Storno eintragen",
+      reconcile: "Abgleichen",
+      acceptSevdeskAmount: "Betrag übernehmen",
+    },
+    /** The confirmation's question, before the recording is sent. */
+    questions: {
+      refresh: "Rechnung neu aus sevDesk lesen?",
+      discard: "Entwurf in sevDesk gelöscht? Dann als verworfen eintragen.",
+      markCancelled: "Storno in sevDesk angelegt? Dann hier eintragen.",
+      reconcile: "Rechnung mit sevDesk abgleichen?",
+      acceptSevdeskAmount: "Betrag aus sevDesk als Guthaben übernehmen?",
+    },
+    cancel: "Abbrechen",
+    /** After the API took a recording; the page shows the invoice as it is now. */
+    done: {
+      refresh: "Aus sevDesk gelesen.",
+      discard: "Als verworfen eingetragen.",
+      markCancelled: "Storno eingetragen.",
+      acceptSevdeskAmount: "Betrag übernommen.",
+    },
+    /** A refresh's `differences`: what sevDesk holds differently from what was sent. */
+    differences: "In sevDesk anders: {list}",
+    difference: {
+      sum: "Summe",
+      positions: "Positionen",
+    },
+    /** A reconcile's answer. */
+    reconciled: {
+      created: "Entwurf in sevDesk gefunden.",
+      failed: "Kein Entwurf in sevDesk. Die Termine sind wieder offen.",
+      undecided: "Nicht eindeutig. Diese Entwürfe in sevDesk vergleichen:",
+    },
+    /** A draft a reconcile lists: its number (or none), sum and creation time as sevDesk reports them. */
+    candidates: "Entwürfe in sevDesk",
+    candidateNoNumber: "Ohne Nummer",
+    candidateOpen: "In sevDesk öffnen",
+    /** By the API's error `code` (docs/specs/admin-app.md, Error codes). */
+    errors: {
+      invoice_state:
+        "Das geht bei dieser Rechnung gerade nicht. Nichts geändert.",
+      invoice_not_found: "Diese Rechnung gibt es nicht.",
+      prepaid_account_not_settled:
+        "Das Vorkasse-Konto ist geschlossen. Nichts geändert.",
+      sevdesk_unavailable:
+        "sevDesk ist gerade nicht erreichbar. Nichts geändert.",
+      sevdesk_refused:
+        "Die knotum API nutzt sevDesk gerade nicht. Nichts geändert.",
+    },
+    /** Added to `invoice_state` on a `pending` invoice: the API refuses a young one with the same code. */
+    stillPending:
+      "Die Rechnung wird vielleicht noch erstellt. Bitte gleich noch einmal versuchen.",
+    /** Any code without a message of its own. */
+    failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+    /** After a timeout, a server error or an answer off the contract: it may have happened, the page is read again. */
+    uncertain: "Ob das geklappt hat, ist offen. Die Rechnung ist neu geladen.",
+  },
   pager: { ...billing.pager, navigation: "Seiten der Rechnungen" },
   /** A2's box of open invoices (A2, Aside). */
   aside: {
