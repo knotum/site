@@ -5,7 +5,8 @@
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), the invoice list
- * with its summary (I1), the CRM's students and billing's subject labels; a
+ * with its summary (I1), an invoice's detail and the top-up's credit account
+ * with its statement (I2), the CRM's students and billing's subject labels; a
  * screen slice adds its routes here, typed
  * against `paths`. Each login works on its own copy of the lessons, events and
  * aliases, so parallel e2e specs never see each other's writes; the payer
@@ -32,6 +33,7 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  invoiceDetails,
   invoiceList,
   invoiceRefreshSucceededAt,
   billableLessons,
@@ -48,6 +50,8 @@ import {
   stubLifetimes,
   studentList,
   syncStatus,
+  topupAccount,
+  topupStatement,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 import { studentPayers, studentRates } from "./fixtures.ts";
@@ -615,6 +619,47 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /** `GET /billing/invoices/{id}` (I2): an invoice with its positions and history; an id off the format is a `422`. */
+  function handleInvoiceDetail(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!UUID.test(invoiceId)) return fail(res, 422, "validation_error");
+    const detail = invoiceDetails.get(invoiceId);
+    if (!detail) return fail(res, 404, "invoice_not_found");
+    return send(res, 200, detail);
+  }
+
+  /** `GET /billing/prepaid-accounts/{id}` (I2): the top-up case's credit account, the stub's only one. */
+  function handlePrepaidAccount(
+    req: IncomingMessage,
+    res: ServerResponse,
+    accountId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!UUID.test(accountId)) return fail(res, 422, "validation_error");
+    if (accountId !== topupAccount.id) {
+      return fail(res, 404, "prepaid_account_not_found");
+    }
+    return send(res, 200, topupAccount);
+  }
+
+  /** `GET /billing/prepaid-accounts/{id}/statement` (I2): that account's statement, without voided rows. */
+  function handlePrepaidStatement(
+    req: IncomingMessage,
+    res: ServerResponse,
+    accountId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!UUID.test(accountId)) return fail(res, 422, "validation_error");
+    if (accountId !== topupStatement.account_id) {
+      return fail(res, 404, "prepaid_account_not_found");
+    }
+    return send(res, 200, topupStatement);
+  }
+
   /**
    * `GET /billing/billable-lessons` (L4): the open lessons by start, filtered by `payer_id` and the repeated
    * `lesson_id` (at most 100, else a `422`), a page at a time: without `limit` a block's rows past 50 are cut off,
@@ -1175,6 +1220,15 @@ export function startStub({
       handleCancellation,
     ],
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
+    [/^GET \/api\/v1\/billing\/invoices\/([^/]+)$/, handleInvoiceDetail],
+    [
+      /^GET \/api\/v1\/billing\/prepaid-accounts\/([^/]+)$/,
+      handlePrepaidAccount,
+    ],
+    [
+      /^GET \/api\/v1\/billing\/prepaid-accounts\/([^/]+)\/statement$/,
+      handlePrepaidStatement,
+    ],
   ];
 
   function route(req: IncomingMessage, res: ServerResponse) {
