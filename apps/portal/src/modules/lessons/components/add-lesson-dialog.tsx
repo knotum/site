@@ -30,45 +30,9 @@ import {
   type AddLessonOptions,
   type AddLessonState,
   type PayerView,
-  type QuoteInput,
-  type QuoteView,
 } from "../model/add-lesson";
-import { addLesson, quoteLesson, readStudentPayer } from "../server/actions";
-
-/** How long the inputs rest before the dialog asks for a quote: typing a rate asks once, not per key. */
-const QUOTE_DELAY_MS = 300;
-
-/**
- * The API's quote for the inputs on screen, or `pending` while it is asked for; undefined until student, day,
- * time and minutes are set. An answer for inputs that changed meanwhile is never shown.
- */
-function useQuote(input: QuoteInput): QuoteView | "pending" | undefined {
-  const [answer, setAnswer] = useState<{ key: string; view: QuoteView }>();
-  const key = JSON.stringify(input);
-  const ready =
-    input.studentId !== "" &&
-    input.date !== "" &&
-    input.time !== "" &&
-    input.minutes !== "";
-
-  useEffect(() => {
-    if (!ready) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      quoteLesson(JSON.parse(key) as QuoteInput).then(
-        (view) => current && setAnswer({ key, view }),
-        () => current && setAnswer({ key, view: { status: "failed" } }),
-      );
-    }, QUOTE_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [key, ready]);
-
-  if (!ready) return undefined;
-  return answer?.key === key ? answer.view : "pending";
-}
+import { addLesson, readStudentPayer } from "../server/actions";
+import { useQuote } from "./use-quote";
 
 /** The API's payer read for the chosen student, for its `ambiguous` mark. */
 function usePayer(studentId: string): PayerView | undefined {

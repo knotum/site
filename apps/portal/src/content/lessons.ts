@@ -83,3 +83,61 @@ export const addLesson = {
   uncertain:
     "Ob der Termin eingetragen wurde, ist offen. Die Seite ist neu geladen.",
 };
+
+/** "Lässt sich nicht ändern": a lesson on an invoice, shown on a refusal and on a popover that opens read-only. */
+const lessonCharged =
+  "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.";
+
+/**
+ * The popover "Termin bearbeiten" (docs/specs/admin-app.md, A2 and L2): its fields, "Neu ermitteln", and a message
+ * per error code the update and the payer's resolve meet (Error codes).
+ */
+export const editLesson = {
+  /** The trigger's name for screen readers, before the row's day, time and name; the panel's name. */
+  open: "Termin bearbeiten",
+  title: "Termin bearbeiten",
+  close: "Schließen",
+  /** The subtitle: the full name and the appointment's day and time. */
+  planned: "{name} · geplant {time}",
+  date: "Datum",
+  time: "Beginn",
+  end: "Ende",
+  duration: "Dauer",
+  /** The chosen chip carries the unit, as in the mockup. */
+  minutes: "{minutes} Min.",
+  otherDuration: "Andere Dauer",
+  otherDurationHint: "Min.",
+  rate: "Eigener Satz",
+  rateHint: "€ pro Stunde, optional",
+  amount: "Betrag",
+  note: "Notiz",
+  cancel: "Abbrechen",
+  submit: "Speichern",
+  /** A lesson charged on an invoice opens read-only and says why. */
+  charged: lessonCharged,
+  /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
+  resolvePayer: "Zahler neu ermitteln",
+  /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
+  payerAmbiguous:
+    "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
+    lesson_charged: lessonCharged,
+    lesson_not_billable: "Dieser Termin wird nicht abgerechnet.",
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    /** A held lesson moved more than 30 minutes ahead (SF2-8); worded as L1's and A4's. */
+    lesson_not_started:
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
+    rate_not_quarter_hour:
+      "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
+    unknown_student: "Diesen Schüler gibt es nicht.",
+    validation_error: "Die API hat diese Angaben nicht angenommen.",
+  } as Readonly<Record<string, string>>,
+  /** The form holds a field the site cannot send; nothing was sent. */
+  invalid: "Bitte Datum, Beginn und Dauer angeben.",
+  invalidRate: "Den eigenen Satz bitte in Euro angeben, etwa 40 oder 40,50.",
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
+  uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+};

@@ -29,6 +29,22 @@ export function formatBerlinDay(timestamp: string): string | undefined {
   return date && berlinDay.format(date);
 }
 
+const berlinDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * The day of an API timestamp in Berlin as a date input holds it, "2026-12-07"; undefined when it is not a
+ * timestamp. The inverse of `berlinTimestamp`'s day.
+ */
+export function formatBerlinDate(timestamp: string): string | undefined {
+  const date = parseTimestamp(timestamp);
+  return date && berlinDate.format(date);
+}
+
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
 export function formatBerlinTimeRange(
   start: string,

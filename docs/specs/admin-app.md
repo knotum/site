@@ -575,8 +575,10 @@ SF2-8 for the held window)_
   student still has two payers staying blocked with `payer_ambiguous`.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [ ] An unchanged field is not sent; "Betrag" shows the API's value after saving and the quote's
-        (`POST /billing/lessons/quote`) for an unsaved change.
+  - [x] An unchanged field is not sent; "Betrag" shows the API's value after saving and the quote's
+        (`POST /billing/lessons/quote`) for an unsaved change (evidence: `modules/lessons/server/actions.test.ts`,
+        `modules/lessons/components/edit-lesson-popover.test.tsx`; `e2e/edit-lesson.spec.ts` has not run in a browser
+        yet).
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5; SF2-8 for the held window)_
 
