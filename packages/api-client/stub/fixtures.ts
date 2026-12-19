@@ -270,7 +270,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
  * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
  * (the login), on the whole minute, so it falls in the API's held window (knotum/api SF2-8: a lesson is held from 30
  * minutes before its start). "Noch nicht bestätigt" lists it and takes "Gehalten"; Ben Schulz is no CRM student,
- * so no other screen's row shares the name.
+ * so no other row of L1 shares the name.
  */
 export const upcomingLesson = (now: number): Lesson => {
   const startsAt = Math.ceil((now + 20 * 60_000) / 60_000) * 60_000;

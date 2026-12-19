@@ -976,7 +976,8 @@ export function startStub({
   /**
    * `POST /billing/lessons`: a lesson added by hand, `planned`, or with `status` `held` ticked at once (billable,
    * its payer stored, confirmed). It joins the login's own lessons; a second one of the student at the same start
-   * is `lesson_already_exists`, and `held` on one that starts more than 30 minutes ahead `lesson_not_started`.
+   * is `lesson_already_exists`; `held` on one that starts more than 30 minutes ahead is `lesson_not_started`, checked
+   * first, as in the API.
    */
   async function handleLessonCreate(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:write");
@@ -994,6 +995,9 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
+    if (status === "held" && notStarted(fields.startsAt)) {
+      return fail(res, 422, "lesson_not_started");
+    }
     if (
       [...session.lessons.values()].some(
         (lesson) =>
@@ -1002,9 +1006,6 @@ export function startStub({
       )
     ) {
       return fail(res, 409, "lesson_already_exists");
-    }
-    if (status === "held" && notStarted(fields.startsAt)) {
-      return fail(res, 422, "lesson_not_started");
     }
     const student = studentList.find((party) => party.id === fields.studentId)!;
     const held = status === "held";
