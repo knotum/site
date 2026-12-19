@@ -59,21 +59,21 @@ export function addressOf(params: SearchParams): InvoiceAddress {
   const slug = first(params[INVOICE_PARAMS.tab]);
   const tab = TABS.find((name) => TAB_SLUGS[name] === slug) ?? "all";
   const q = first(params[INVOICE_PARAMS.q])?.trim() || undefined;
-  const page = Number(first(params[INVOICE_PARAMS.page]));
+  const digits = first(params[INVOICE_PARAMS.page]) ?? "";
+  // Digits only, then clamped: a page past 2^53 is still a page past the last, not page 1.
+  const page = /^\d+$/.test(digits) ? Math.min(Number(digits), MAX_PAGE) : 1;
   const invoice = first(params[INVOICE_PARAMS.invoice]) || undefined;
-  return {
-    tab,
-    q,
-    page:
-      Number.isSafeInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
-    invoice,
-  };
+  return { tab, q, page: Math.max(page, 1), invoice };
 }
 
-/** The search text the API takes: 2 to 200 characters; anything shorter is no search. */
+/**
+ * The search text the API takes: 2 to 200 characters, counted in code points as the API counts them; anything
+ * shorter is no search, anything longer is cut without splitting a character.
+ */
 export function searchOf(q: string | undefined): string | undefined {
-  return q !== undefined && q.length >= SEARCH_MIN
-    ? q.slice(0, SEARCH_MAX)
+  const characters = Array.from(q ?? "");
+  return characters.length >= SEARCH_MIN
+    ? characters.slice(0, SEARCH_MAX).join("")
     : undefined;
 }
 

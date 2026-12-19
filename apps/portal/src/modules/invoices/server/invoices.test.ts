@@ -70,11 +70,21 @@ test.each([
   ["“Storniert”", { status: "storniert" }, "view=cancelled&limit=50&offset=0"],
   ["a search", { q: " Becker " }, "view=all&q=Becker&limit=50&offset=0"],
   ["a search of one character", { q: "B" }, "view=all&limit=50&offset=0"],
+  [
+    "a search of 200 characters ending in an emoji",
+    { q: `${"a".repeat(199)}😀` },
+    `view=all&q=${"a".repeat(199)}😀&limit=50&offset=0`,
+  ],
   ["an unknown tab", { status: "attention" }, "view=all&limit=50&offset=0"],
   ["a page that is no page", { seite: "-1" }, "view=all&limit=50&offset=0"],
   [
     "a page beyond the API's largest offset",
     { seite: "99999999999" },
+    "view=all&limit=50&offset=2147483600",
+  ],
+  [
+    "a page past 2^53",
+    { seite: "99999999999999999999" },
     "view=all&limit=50&offset=2147483600",
   ],
 ])("%s reads its page of the API's list", async (_name, params, query) => {
