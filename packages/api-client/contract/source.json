@@ -1,6 +1,6 @@
 {
   "unreleased": true,
-  "branch": "feat/sf5-6-payer-blocks",
-  "commit": "bdfd3c1fb761558699cfcbef873cd823de51cde9",
-  "sha256": "47853869549ca02e851c482071454b4629c09634c8b3a1e719f38b18908e8a2a"
+  "branch": "feat/sfp-2c-credit-in-hours",
+  "commit": "50a49e5777ef719e15351c5d8992414a2a1a46b5",
+  "sha256": "69d2c17994ce9f1d4a597b7e79cd7f2e019c52770d29d55b69e54b6995d7d7ac"
 }
