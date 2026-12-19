@@ -830,6 +830,7 @@ function invoice(
   payer: { id: string; display_name: string },
   fields: Partial<Invoice> & Pick<Invoice, "invoice_date">,
 ): Invoice {
+  const total = fields.total_cents ?? 8000;
   return {
     id: invoiceId(n),
     state: "issued",
@@ -845,14 +846,14 @@ function invoice(
     lesson_count: 2,
     topup_minutes: null,
     hours_total: null,
-    total_cents: 8000,
-    sevdesk_total_cents: 8000,
+    total_cents: total,
+    sevdesk_total_cents: total,
     drift: false,
     sevdesk_amount_differs: false,
     unpaid_over_14_days: false,
     sevdesk_missing: false,
     paid_cents: 0,
-    open_cents: 8000,
+    open_cents: total,
     due_on: null,
     created_at: `${fields.invoice_date}T17:00:00+00:00`,
     ...fields,

@@ -44,8 +44,8 @@ export const invoices = {
     due: "Fällig",
     amount: "Betrag",
   },
-  /** A draft has no number yet: the link's name for screen readers. */
-  noNumber: "Ohne Nummer",
+  /** A draft has no number yet: the link's name for screen readers, told apart by recipient and date. */
+  noNumber: "Ohne Nummer, {payer}, {date}",
   minutes: billing.minutes,
   /** The API's `display_state` of an invoice. */
   states: {

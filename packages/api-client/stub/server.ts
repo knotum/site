@@ -570,7 +570,9 @@ export function startStub({
     if (
       !bounds ||
       !Object.hasOwn(INVOICE_VIEWS, view) ||
-      (q !== null && (q.length < 2 || q.length > 200)) ||
+      // The API counts characters (code points), not UTF-16 units.
+      (q !== null &&
+        (Array.from(q).length < 2 || Array.from(q).length > 200)) ||
       (payerId !== null && !UUID.test(payerId)) ||
       (kind !== null && kind !== "lessons" && kind !== "topup")
     ) {

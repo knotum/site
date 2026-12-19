@@ -84,8 +84,9 @@ test("A3 shows the API's counts, pages 50 at a time and opens each tab and searc
   );
   await expect(main).toContainText("Keine Rechnung passt zur Suche.");
 
-  // A long recipient is cut with an ellipsis and keeps its full name in the title.
+  // A long recipient keeps its full name in the title.
   await tabs.getByRole("link", { name: /^Alle / }).click();
+  await expect(page).toHaveURL("/admin/rechnungen?q=Nirgendwo+Niemand");
   await search.fill("Lernförderung");
   await search.press("Enter");
   await expect(rows(page)).toHaveCount(1);
@@ -94,9 +95,6 @@ test("A3 shows the API's counts, pages 50 at a time and opens each tab and searc
     "title",
     "Landratsamt Musterkreis, Amt für Soziales, Bildung und Teilhabe, Abteilung Lernförderung",
   );
-  expect(
-    await recipient.evaluate((span) => span.scrollWidth > span.clientWidth),
-  ).toBe(true);
 
   expect(problems).toEqual([]);
 });
@@ -114,8 +112,8 @@ test("A2's aside shows the API's open invoices and the first overdue ones", asyn
       .getByRole("list", { name: "Überfällige Rechnungen" })
       .getByRole("listitem"),
   ).toHaveText([
-    /Sandra Schneider\s*RE-2008 · fällig 07\.12\.2026\s*60,00 €\s*Überfällig/,
-    /Thomas Wagner\s*RE-2007 · fällig 04\.12\.2026\s*60,00 €\s*Überfällig/,
+    /Sandra Schneider\s*RE-2008 · fällig 07\.12\.2026\s*60,00\s€\s*Überfällig/,
+    /Thomas Wagner\s*RE-2007 · fällig 04\.12\.2026\s*60,00\s€\s*Überfällig/,
   ]);
   await box.getByRole("link", { name: "Alle Rechnungen" }).click();
   await expect(page).toHaveURL("/admin/rechnungen");

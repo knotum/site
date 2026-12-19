@@ -14,7 +14,12 @@ import { Text } from "@knotum/ui/typography/text";
 import { invoices as copy } from "@/content/invoices";
 import { formatCents } from "@/lib/format";
 
-import { invoiceHref, pageHref, type InvoiceAddress } from "../model/address";
+import {
+  invoiceHref,
+  pageHref,
+  searchOf,
+  type InvoiceAddress,
+} from "../model/address";
 import {
   INVOICES_PER_PAGE,
   UNKNOWN_CODE,
@@ -69,19 +74,22 @@ function StatusCell({ row }: { row: InvoiceRow }) {
 
 /** The recipient and a mark of its kind: "Vorkasse" for a top-up. */
 function RecipientCell({ row }: { row: InvoiceRow }) {
+  // A kind without a label is the generic mark, neutral like an unknown state.
   const kind =
-    row.kind === UNKNOWN_CODE ? copy.unknownCode : copy.kinds[row.kind];
+    row.kind === UNKNOWN_CODE
+      ? { label: copy.unknownCode, tone: "neutral" as const }
+      : { label: copy.kinds[row.kind], tone: "info" as const };
   return (
     <TableCell>
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="truncate font-semibold" title={row.payerName}>
           {row.payerName}
         </span>
-        {kind === null ? null : (
+        {kind.label === null ? null : (
           <>
             {" "}
-            <Tag tone="info" className="shrink-0">
-              {kind}
+            <Tag tone={kind.tone} className="shrink-0">
+              {kind.label}
             </Tag>
           </>
         )}
@@ -121,7 +129,13 @@ function InvoiceTableRow({
         <TextLink
           variant="underline"
           href={invoiceHref(address, row.id)}
-          aria-label={row.number === null ? copy.noNumber : undefined}
+          aria-label={
+            row.number === null
+              ? copy.noNumber
+                  .replace("{payer}", row.payerName)
+                  .replace("{date}", row.date)
+              : undefined
+          }
         >
           {row.number ?? "–"}
         </TextLink>
@@ -158,7 +172,9 @@ export function InvoiceList({
       <section aria-label={copy.list.title}>
         {list.total === 0 ? (
           <Text size="small" tone="muted" className="px-5 py-4">
-            {address.q === undefined ? copy.list.empty : copy.list.noHits}
+            {searchOf(address.q) === undefined
+              ? copy.list.empty
+              : copy.list.noHits}
           </Text>
         ) : (
           <>
