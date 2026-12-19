@@ -2,9 +2,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { InvoiceAddress } from "../model/address";
-import type { InvoiceRow, InvoiceSummary } from "../model/invoices";
+import {
+  UNKNOWN_CODE,
+  type InvoiceRow,
+  type InvoiceSummary,
+} from "../model/invoices";
 import { InvoiceSearch, InvoiceTabs } from "./filters";
-import { InvoiceList } from "./invoice-list";
+import { InvoiceList, StateTag } from "./invoice-list";
 import { InvoiceSummaryLine, OpenInvoices } from "./summary";
 
 // `next/form` needs the app router; the search is a plain GET form for these tests.
@@ -154,4 +158,13 @@ test("a tab or a search lands on page 1, and a page keeps the tab and the search
   expect(screen.getByRole("link", { name: "RE-1" }).getAttribute("href")).toBe(
     "/admin/rechnungen?status=offen&q=Becker&seite=3&rechnung=1",
   );
+});
+
+// The API's own display state `unknown` keeps its label; only a state without a label is the generic mark.
+test.each([
+  ["unknown", "Wird geprüft"],
+  [UNKNOWN_CODE, "Unbekannt"],
+] as const)("the display state %s reads %s", (state, label) => {
+  render(<StateTag state={state} />);
+  expect(screen.getByText(label)).toBeTruthy();
 });

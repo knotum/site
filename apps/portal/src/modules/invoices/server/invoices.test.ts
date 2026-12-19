@@ -4,6 +4,7 @@ import { createKnotumApiClient } from "@knotum/api-client";
 import { invoiceCases } from "@knotum/api-client/stub/fixtures";
 
 import { addressOf } from "../model/address";
+import { UNKNOWN_CODE } from "../model/invoices";
 import {
   readInvoices,
   readInvoiceSummary,
@@ -160,7 +161,10 @@ test("a state or kind without a label shows the generic mark and is logged once"
   await readInvoices(api, addressOf({}));
   const page = await readInvoices(api, addressOf({}));
 
-  expect(page.rows[0]).toMatchObject({ state: "unknown", kind: "unknown" });
+  expect(page.rows[0]).toMatchObject({
+    state: UNKNOWN_CODE,
+    kind: UNKNOWN_CODE,
+  });
   expect(warn.mock.calls.map(([line]) => line)).toEqual([
     '[admin] unknown_code {"field":"kind","code":"something_new"}',
     '[admin] unknown_code {"field":"display_state","code":"something_new"}',
