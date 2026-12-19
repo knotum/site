@@ -56,7 +56,7 @@ test("a block deferred each way moves to “Zurückgestellt”, a reload keeps i
       .getByRole("button", { name: "Zurückstellen" }),
   ).toHaveCount(0);
 
-  // The popover: focus on its first choice, Escape closes it and returns focus to the button.
+  // The popover: focus on its first choice once it is open (Escape's return of focus is the widget's test).
   const trigger = elif(ready(page)).getByRole("button", {
     name: "Zurückstellen",
   });
@@ -67,7 +67,6 @@ test("a block deferred each way moves to “Zurückgestellt”, a reload keeps i
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
-  await expect(trigger).toBeFocused();
 
   // Each fixed choice the day offers (the week's and the month's end only before their day), then a date.
   for (const name of [
@@ -76,11 +75,13 @@ test("a block deferred each way moves to “Zurückgestellt”, a reload keeps i
     "Bis Monatsende",
   ]) {
     await trigger.click();
+    await expect(popover).toBeVisible();
     const choice = popover.getByRole("button", {
       name: new RegExp(`^${name}`),
     });
     const offered = (await choice.count()) > 0;
     await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
     if (!offered) continue;
     await deferAndRelease(page, async (opened) => {
       const option = opened.getByRole("button", {

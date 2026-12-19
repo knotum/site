@@ -19,20 +19,41 @@ import { deferBlock, releaseBlock } from "../server/actions";
 
 const copy = billing.deferral;
 
+/** Where focus goes once the block has left its list: the trigger is gone with it. */
+function focusAfterLeaving(fallbackFocusId: string) {
+  const active = document.activeElement;
+  if (active === null || active === document.body || !active.isConnected) {
+    document.getElementById(fallbackFocusId)?.focus();
+  }
+}
+
 /**
  * Runs one write per click: while one runs, a further click is dropped (`inFlight` also catches a click before
  * React's next render) and the buttons say so (`aria-disabled`, still focusable). An answer lost on the way (a
  * dropped connection) may hide a write that happened: the page is read again and nothing is retried.
+ *
+ * A confirmed or open write may move the block out of its list once the page is read again, before or after its
+ * answer arrives: focus then goes to the element `fallbackFocusId` names, at once if the block is gone, else when
+ * it unmounts. Only the last write counts; a refusal moves nothing.
  */
-function useWrite(lost: string) {
+function useWrite(lost: string, fallbackFocusId: string) {
   const router = useRouter();
   const inFlight = useRef(false);
+  const mayLeave = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
-  async function run(write: () => Promise<DeferralView>, onDone: () => void) {
+  useEffect(
+    () => () => {
+      if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
+    },
+    [fallbackFocusId],
+  );
+
+  async function run(write: () => Promise<DeferralView>, onDone?: () => void) {
     if (inFlight.current) return;
     inFlight.current = true;
+    mayLeave.current = false;
     setBusy(true);
     setMessage(undefined);
     let view: DeferralView;
@@ -44,41 +65,16 @@ function useWrite(lost: string) {
     }
     inFlight.current = false;
     setBusy(false);
-    if (view.status === "done") onDone();
+    if (view.status !== "refused") {
+      mayLeave.current = true;
+      focusAfterLeaving(fallbackFocusId);
+    }
+    if (view.status === "done") onDone?.();
     else setMessage(view.message);
   }
 
-  return { busy, message, run };
+  return { busy, message, run, clear: () => setMessage(undefined) };
 }
-
-/** Where focus goes once the block has left its list: the trigger is gone with it. */
-function focusAfterLeaving(fallbackFocusId: string) {
-  const active = document.activeElement;
-  if (active === null || active === document.body || !active.isConnected) {
-    document.getElementById(fallbackFocusId)?.focus();
-  }
-}
-
-/**
- * After a confirmed write the block leaves its list once the page is read again, before or after the write's
- * answer arrives: `leave()` moves focus at once if the block is gone, else when it unmounts.
- */
-function useLeaveFocus(fallbackFocusId: string) {
-  const left = useRef(false);
-  useEffect(
-    () => () => {
-      if (left.current) focusAfterLeaving(fallbackFocusId);
-    },
-    [fallbackFocusId],
-  );
-  return () => {
-    left.current = true;
-    focusAfterLeaving(fallbackFocusId);
-  };
-}
-
-/** Focuses an element once, when it mounts: the popover's first control when it opens. */
-const focusOnMount = (node: HTMLElement | null) => node?.focus();
 
 /** What the popover and the button announce: progress politely, a refusal or an open answer at once. */
 function LiveMessages({
@@ -110,8 +106,8 @@ function LiveMessages({
  * "Zurückstellen" on a block with a payer (docs/specs/admin-app.md, A2 and L7): a popover with the choices the
  * server offered, each with its day, and a date field from tomorrow on; a choice sends its day as it came. Focus
  * moves to the first choice when it opens; Escape closes it and returns focus to the button. While a deferral
- * runs the popover stays open; a refusal stays in it with its message. Once the API confirmed it, the block moves to
- * "Zurückgestellt" and focus goes to the element `fallbackFocusId` names.
+ * runs the popover stays open; a refusal or an open answer stays in it with its message, and closing it clears
+ * that. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
  */
 export function DeferButton({
   offer,
@@ -122,24 +118,25 @@ export function DeferButton({
 }) {
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState("");
-  const { busy, message, run } = useWrite(copy.open);
-  const leave = useLeaveFocus(fallbackFocusId);
+  const { busy, message, run, clear } = useWrite(copy.open, fallbackFocusId);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
   const defer = (until: string) =>
     run(
       () => deferBlock(offer.partyId, until),
-      () => {
-        setOpen(false);
-        leave();
-      },
+      () => setOpen(false),
     );
 
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (!busy) setOpen(next);
+        if (busy) return;
+        setOpen(next);
+        // A reopened popover starts without the last refusal, so it is not announced again.
+        if (!next) clear();
       }}
     >
       <PopoverTrigger>
@@ -148,12 +145,17 @@ export function DeferButton({
           <ChevronDown aria-hidden className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent label={copy.label} align="end" className="w-72">
+      <PopoverContent
+        label={copy.label}
+        align="end"
+        className="w-72"
+        initialFocusRef={offer.options.length > 0 ? firstChoice : dateField}
+      >
         <ul className="flex flex-col">
           {offer.options.map((option, index) => (
             <li key={option.choice}>
               <Button
-                ref={index === 0 ? focusOnMount : undefined}
+                ref={index === 0 ? firstChoice : undefined}
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -162,6 +164,7 @@ export function DeferButton({
                 onClick={() => defer(option.until)}
               >
                 <span>{copy.choices[option.choice]}</span>
+                <span className="sr-only">, </span>
                 <span className="tabular-nums text-ink-soft">{option.day}</span>
               </Button>
             </li>
@@ -177,7 +180,7 @@ export function DeferButton({
           <div className="flex-1">
             <Field label={copy.date} htmlFor={`${id}-date`}>
               <Input
-                ref={offer.options.length === 0 ? focusOnMount : undefined}
+                ref={dateField}
                 id={`${id}-date`}
                 type="date"
                 required
@@ -209,9 +212,8 @@ export function DeferButton({
 }
 
 /**
- * "Jetzt abrechnen" on a deferred block (A2, L7): ends the payer's deferral; once the API confirmed it the block is
- * back in "Bereit" and focus goes to the element `fallbackFocusId` names. A refusal or an open answer shows beside
- * the button.
+ * "Jetzt abrechnen" on a deferred block (A2, L7): ends the payer's deferral; once the block is back in "Bereit",
+ * focus goes to the element `fallbackFocusId` names. A refusal or an open answer shows beside the button.
  */
 export function ReleaseButton({
   partyId,
@@ -220,8 +222,7 @@ export function ReleaseButton({
   partyId: string;
   fallbackFocusId: string;
 }) {
-  const { busy, message, run } = useWrite(copy.releaseOpen);
-  const leave = useLeaveFocus(fallbackFocusId);
+  const { busy, message, run } = useWrite(copy.releaseOpen, fallbackFocusId);
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
@@ -230,7 +231,7 @@ export function ReleaseButton({
         size="sm"
         aria-disabled={busy || undefined}
         className="aria-disabled:opacity-60"
-        onClick={() => run(() => releaseBlock(partyId), leave)}
+        onClick={() => run(() => releaseBlock(partyId))}
       >
         {copy.release}
       </Button>

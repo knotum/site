@@ -11,6 +11,7 @@ import {
 } from "@/modules/lessons/server";
 import { pageOf, readOne } from "@/lib/read-pages";
 import {
+  berlinToday,
   formatBerlinDay,
   formatBerlinTimeRange,
   formatCalendarDay,
@@ -199,11 +200,16 @@ async function readRows(
   );
 }
 
-function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
+function toBlock(
+  block: Block,
+  rows: Map<string, BlockRow>,
+  today: string,
+): PayerBlock {
+  // A deferral into another year shows its year (L7).
   const deferredUntil =
     block.deferred_until === null
       ? null
-      : formatCalendarDay(block.deferred_until);
+      : formatCalendarDay(block.deferred_until, today);
   if (deferredUntil === undefined) {
     throw new Error(`A block's deferral ${block.deferred_until} is no day.`);
   }
@@ -266,6 +272,7 @@ export async function readBlocks(
   requested: number,
   { withRows }: { withRows: boolean },
 ): Promise<BlockPage> {
+  const today = berlinToday();
   let page = requested;
   let list = await readBlockList(api, state, page);
   if (list.items.length === 0 && list.total > 0 && page > 1) {
@@ -281,6 +288,6 @@ export async function readBlocks(
   return {
     total: list.total,
     page,
-    blocks: list.items.map((block) => toBlock(block, rows)),
+    blocks: list.items.map((block) => toBlock(block, rows, today)),
   };
 }
