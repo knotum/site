@@ -32,6 +32,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
     "Petra Schulz",
     "Katrin Becker",
     "Sandra Schneider",
+    "Monika Fischer",
     "Nora Klein",
   ]);
 

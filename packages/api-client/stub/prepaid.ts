@@ -1,0 +1,105 @@
+/**
+ * The stub's settle of a credit account (docs/specs/admin-app.md, L11; the API's SFP-1b):
+ * `POST /billing/prepaid-accounts/{account_id}/settle` charges every open lesson of the account's `prepaid` block to
+ * it, for one login only: `server.ts` keeps the balances per login, and the charged lessons go into the login's
+ * `InvoiceCheckState`, so the block leaves "Bereit" there and every other login still sees the fixtures.
+ *
+ * The balance may go negative, as in the API, which never refuses a settle for lack of credit (the Fischer
+ * family's account). The refusal a portal cannot provoke (`prepaid_account_not_found`, a server error) is reached
+ * through `POST /__stub/settle-outcome`, a stub-only switch that answers the login's next settle with the outcome
+ * named. Synthetic data only.
+ */
+import type { components } from "../src/schema.ts";
+import { billableLessons, prepaidAccounts, stubRate } from "./fixtures.ts";
+import {
+  listedBlocks,
+  type InvoiceCheckState,
+  type StubAnswer,
+} from "./invoice-check.ts";
+
+type Settlement = components["schemas"]["PrepaidSettlementResponse"];
+
+/** What the next settle answers instead of its own answer. */
+export const SETTLE_OUTCOMES = [
+  "prepaid_account_not_found",
+  /** A 503 that stores nothing: for the site, an outcome left open. */
+  "server_error",
+] as const;
+export type SettleOutcome = (typeof SETTLE_OUTCOMES)[number];
+
+/** One login's credit accounts: account -> its balance in cents; accounts not listed keep the fixtures'. */
+export interface PrepaidState {
+  balances: Map<string, number>;
+  next?: SettleOutcome;
+}
+
+export const newPrepaidState = (): PrepaidState => ({ balances: new Map() });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const error = (status: number, code: string): StubAnswer => ({
+  status,
+  body: { code, detail: `stub: ${code}` },
+});
+
+/** The answer the switch forced, once; undefined when none is set. */
+function forced(state: PrepaidState): StubAnswer | undefined {
+  const outcome = state.next;
+  delete state.next;
+  switch (outcome) {
+    case undefined:
+      return undefined;
+    case "prepaid_account_not_found":
+      return error(404, outcome);
+    case "server_error":
+      return error(503, "service_unavailable");
+  }
+}
+
+/**
+ * The balance in hours at the stub's rate, as the API's `hours_left`: whole quarter hours rounded down, so a
+ * negative balance shows the quarter hours that cover its minus.
+ */
+const hoursLeft = (balance: number) =>
+  String(Math.floor(balance / (stubRate / 4)) / 4);
+
+/**
+ * `POST /billing/prepaid-accounts/{account_id}/settle`: the open lessons of the account's `prepaid` blocks, as this
+ * login lists them, charged to it, by start; a second settle charges none.
+ */
+export function settlePrepaid(
+  prepaid: PrepaidState,
+  invoiceCheck: InvoiceCheckState,
+  accountId: string,
+): StubAnswer {
+  if (!UUID.test(accountId)) return error(422, "validation_error");
+  const answer = forced(prepaid);
+  if (answer) return answer;
+  const account = Object.values(prepaidAccounts).find(
+    (candidate) => candidate.id === accountId,
+  );
+  if (!account) return error(404, "prepaid_account_not_found");
+  const charged = listedBlocks(invoiceCheck)
+    .filter(
+      (block) =>
+        block.route === "prepaid" && block.prepaid_account_id === accountId,
+    )
+    .flatMap((block) => block.lesson_ids);
+  let balance = prepaid.balances.get(accountId) ?? account.balance_cents;
+  for (const id of charged) {
+    invoiceCheck.charged.add(id);
+    balance -= billableLessons.find((lesson) => lesson.id === id)!.amount_cents;
+  }
+  prepaid.balances.set(accountId, balance);
+  return {
+    status: 200,
+    body: {
+      ...account,
+      students: [...account.students],
+      balance_cents: balance,
+      low_credit: balance <= stubRate,
+      hours_left: hoursLeft(balance),
+      charged_lesson_ids: charged,
+    } satisfies Settlement,
+  };
+}

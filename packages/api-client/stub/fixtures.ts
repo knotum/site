@@ -462,12 +462,23 @@ export const payers = {
     id: "00000000-0000-4000-8000-000000000607",
     display_name: "Thomas Wagner",
   },
+  /** A prepaid family whose credit is too little for its open lesson (L11). */
+  monikaFischer: {
+    id: "00000000-0000-4000-8000-000000000608",
+    display_name: "Monika Fischer",
+  },
 } as const;
 
 /** A student of the blocks the CRM's student list does not name: a prepaid family's child. */
 export const benSchulz = student(
   "00000000-0000-4000-8000-000000000209",
   "Ben Schulz",
+);
+
+/** A student of the blocks the CRM's student list does not name: the child of a prepaid family with little credit. */
+export const lenaFischer = student(
+  "00000000-0000-4000-8000-000000000211",
+  "Lena Fischer",
 );
 
 /**
@@ -494,6 +505,7 @@ export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.miaWagner.id]: [payers.thomasWagner],
   [students.timHoffmann.id]: [payers.landratsamt],
   [benSchulz.id]: [payers.petraSchulz],
+  [lenaFischer.id]: [payers.monikaFischer],
 };
 
 /** A student's own rate in cents per hour; every other lesson without an own rate takes `stubRate`. */
@@ -517,6 +529,7 @@ const blockPayers = {
   landratsamt: payerOf(payers.landratsamt),
   petraSchulz: payerOf(payers.petraSchulz),
   thomasWagner: payerOf(payers.thomasWagner),
+  monikaFischer: payerOf(payers.monikaFischer),
   /** A student who pays for herself: her party is her own payer. */
   elifYilmaz: payerOf(students.elifYilmaz),
   paulNeumann: payerOf(paulNeumann),
@@ -655,6 +668,18 @@ export const billableLessons: readonly Lesson[] = [
     },
     students.miaSchneider,
     blockPayers.sandraSchneider,
+  ),
+  // A prepaid family's lesson its credit does not cover: settling it leaves a negative balance (L11).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000752",
+      subject: "Englisch",
+      starts_at: "2026-12-05T10:00:00Z",
+      minutes: 60,
+      route: "prepaid",
+    },
+    lenaFischer,
+    blockPayers.monikaFischer,
   ),
   openLesson(
     {
@@ -801,6 +826,17 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "no_sevdesk_contact", lesson_ids: lessonIds("721") }],
   }),
+  /** A second credit account's lessons, which its balance does not cover: settling them leaves it negative (L11). */
+  prepaidLow: block({
+    ...blockPayers.monikaFischer,
+    route: "prepaid",
+    prepaid_account_id: "00000000-0000-4000-8000-000000000802",
+    students: [studentOf(lenaFischer)],
+    lesson_ids: lessonIds("752"),
+    total_cents: 4000,
+    state: "blocked",
+    blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("752") }],
+  }),
   /** A student who pays for herself. */
   selfPaying: block({
     ...blockPayers.elifYilmaz,
@@ -841,6 +877,44 @@ export const payerBlockSummary: PayerBlockSummary = {
   ready_total_cents: 20500,
   deferred_count: 1,
   deferred_total_cents: 8000,
-  blocked_count: 5,
+  blocked_count: 6,
   unconfirmed_count: notConfirmedLessons.length,
 };
+
+type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
+
+/**
+ * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
+ * with the balance before any settle; ids 08xx. The Schulz family's credit covers its open lesson, the Fischer
+ * family's does not, so settling it leaves a negative balance, which the API never refuses.
+ */
+export const prepaidAccounts = {
+  schulz: {
+    id: "00000000-0000-4000-8000-000000000801",
+    payer_id: payers.petraSchulz.id,
+    payer_name: payers.petraSchulz.display_name,
+    opened_on: "2026-11-01",
+    closed_on: null,
+    default_topup_cents: 20000,
+    note: null,
+    balance_cents: 16000,
+    students: [studentOf(benSchulz)],
+    topup_pending: false,
+    low_credit: false,
+    hours_left: "4",
+  },
+  fischer: {
+    id: "00000000-0000-4000-8000-000000000802",
+    payer_id: payers.monikaFischer.id,
+    payer_name: payers.monikaFischer.display_name,
+    opened_on: "2026-11-15",
+    closed_on: null,
+    default_topup_cents: 16000,
+    note: null,
+    balance_cents: 1000,
+    students: [studentOf(lenaFischer)],
+    topup_pending: false,
+    low_credit: true,
+    hours_left: "0.25",
+  },
+} as const satisfies Record<string, PrepaidAccount>;
