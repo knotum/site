@@ -43,7 +43,7 @@ afterEach(() => {
 
 const button = (name: string) => screen.getByRole("button", { name });
 
-test("a recording is sent only after its confirmation, once, and a cancelled one not at all", async () => {
+test("a recording is sent only after its confirmation, once, and a cancelled one not at all; the answer hands the focus back", async () => {
   answers.push({ status: "done", recording: "markCancelled", differences: [] });
   render(
     <InvoiceRecordings
@@ -67,14 +67,20 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
     copy.done.markCancelled,
   );
   expect(sent).toEqual([{ invoiceId: ID, recording: "markCancelled" }]);
+  // The confirmation is gone: the focus returns to the recording's button, not to the page.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(button(copy.actions.markCancelled)),
+  );
 });
 
 // The aside shows what the API answered, and a refusal only its message (A3; I3).
-test.each<[string, RecordingState, "pending" | "unknown", string, string[]]>([
+test.each<
+  [string, RecordingState, "pending" | "unknown" | "draft", string, string[]]
+>([
   [
     "a refresh with differences",
     { status: "done", recording: "refresh", differences: ["sum", "positions"] },
-    "unknown",
+    "draft",
     `${copy.done.refresh} In sevDesk anders: Summe, Positionen`,
     [],
   ],
@@ -126,15 +132,12 @@ test.each<[string, RecordingState, "pending" | "unknown", string, string[]]>([
   ],
 ])("the aside shows %s", async (_name, answer, state, text, candidates) => {
   answers.push(answer);
+  const recording = state === "draft" ? "refresh" : "reconcile";
   render(
-    <InvoiceRecordings
-      invoiceId={ID}
-      state={state}
-      recordings={["reconcile"]}
-    />,
+    <InvoiceRecordings invoiceId={ID} state={state} recordings={[recording]} />,
   );
-  fireEvent.click(button(copy.actions.reconcile));
-  fireEvent.click(button(copy.actions.reconcile));
+  fireEvent.click(button(copy.actions[recording]));
+  fireEvent.click(button(copy.actions[recording]));
 
   const shown = await screen.findByRole(
     answer.status === "refused" ? "alert" : "status",
@@ -153,6 +156,6 @@ test.each<[string, RecordingState, "pending" | "unknown", string, string[]]>([
     ).toHaveProperty("target", "_blank");
   }
   // The recording's button is back; nothing else was sent.
-  await waitFor(() => button(copy.actions.reconcile));
+  await waitFor(() => button(copy.actions[recording]));
   expect(sent).toHaveLength(1);
 });
