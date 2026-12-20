@@ -691,7 +691,10 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
   block with enough and with too little credit.
 - _Tests:_ recordings (the manual invoice sends exactly the shown lessons; settle sends the account only).
 - _Acceptance criteria:_
-  - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site.
+  - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site. Done for the prepaid part
+        (evidence: `modules/billing/server/actions.test.ts`, `modules/billing/server/settle.test.ts`,
+        `modules/billing/components/settle.test.tsx`; `e2e/settle.spec.ts` has not run in a browser yet); the BuT part
+        waits for the API's SF6-9 (M19), as the vendored contract has no `POST /billing/invoices/manual` yet.
 
 ### Phase I - Invoices (A3)
 
