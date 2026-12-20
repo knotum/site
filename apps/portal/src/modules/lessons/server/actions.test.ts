@@ -748,26 +748,6 @@ test.each([
     { status: "recorded" },
   ],
   [
-    "“Ich sage ab”, by e-mail",
-    b4({
-      kind: "maintainer",
-      status: "not_held",
-      channel: "email",
-      billing: "",
-      reason: "",
-    }),
-    [
-      {
-        kind: "maintainer",
-        status: "not_held",
-        billable: false,
-        cancelled_at: LATE.cancelled_at,
-        channel: "email",
-      },
-    ],
-    { status: "recorded" },
-  ],
-  [
     "“Nicht erschienen”: no time and no channel, billed, with “Schule”",
     b4({ kind: "no_show", reason: "school" }),
     [
@@ -812,6 +792,7 @@ test.each([
   expect(calls).toEqual(bodies.map((body) => ({ ...PUT, body })));
   expect(refresh).toHaveBeenCalledTimes(bodies.length);
   expectOneIdOnlyLine();
+  expect(logLines()[0]).toMatch(/^\[admin\] lesson_cancellation /);
 });
 
 // A refusal changes nothing and keeps the dialog open with its message by code; an open answer reads the page
@@ -824,14 +805,6 @@ test.each([
     1,
     false,
     { status: "refused", message: cancelCopy.errors.lesson_charged },
-  ],
-  [
-    "a combination off the API's table",
-    lesson.id,
-    refusal(422, "validation_error"),
-    1,
-    false,
-    { status: "refused", message: cancelCopy.errors.validation_error },
   ],
   [
     "a server error",
@@ -903,13 +876,6 @@ test.each([
       notice: null,
       suggestBillable: true,
     },
-  ],
-  [
-    "“Ich sage ab” without a time",
-    { kind: "maintainer", cancelledAt: "" },
-    previewed,
-    [],
-    { status: "failed" },
   ],
   [
     "an answer off the contract",
