@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@knotum/ui/primitives/button";
 import { TextLink } from "@knotum/ui/primitives/link";
@@ -115,16 +121,22 @@ export function InvoiceRecordings({
   recordings: readonly Recording[];
 }) {
   const [confirming, setConfirming] = useState<Recording | null>(null);
+  /** The recording sent last, whose button takes the focus back once the API answered. */
+  const sent = useRef<Recording | null>(null);
   const [answer, action, pending] = useActionState(
-    async (previous: RecordingState, form: FormData) => {
-      const next = await recordInvoice(invoiceId, previous, form);
-      setConfirming(null);
+    async (_previous: RecordingState, form: FormData) => {
+      sent.current = form.get("recording") as Recording;
+      // The server needs no earlier answer: it is not sent back.
+      const next = await recordInvoice(invoiceId, IDLE, form);
+      // After the await, a state update belongs to the transition only when wrapped: one commit with the answer.
+      startTransition(() => setConfirming(null));
       return next;
     },
     IDLE,
   );
   const triggers = useRef(new Map<Recording, HTMLButtonElement>());
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
   /** Where focus goes after the next switch: the confirmation, or back to the recording's button. */
   const focusNext = useRef<Recording | "confirm" | null>(null);
 
@@ -134,6 +146,17 @@ export function InvoiceRecordings({
     if (target === "confirm") confirmRef.current?.focus();
     else if (target !== null) triggers.current.get(target)?.focus();
   }, [confirming]);
+
+  // Once the API answered, the focus leaves the confirmation, which is gone: to the recording's button while the
+  // invoice still offers it, else to the answer.
+  useEffect(() => {
+    if (pending || sent.current === null) return;
+    const recording = sent.current;
+    sent.current = null;
+    const trigger = triggers.current.get(recording);
+    if (trigger) trigger.focus();
+    else answerRef.current?.focus();
+  }, [answer, pending]);
 
   if (recordings.length === 0 && answer.status === "idle") return null;
 
@@ -200,7 +223,9 @@ export function InvoiceRecordings({
           </div>
         </form>
       )}
-      <Answer answer={answer} state={state} />
+      <div ref={answerRef} tabIndex={-1} className="outline-none">
+        <Answer answer={answer} state={state} />
+      </div>
     </section>
   );
 }
