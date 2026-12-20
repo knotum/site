@@ -17,7 +17,7 @@ import type { Recording } from "../model/recordings";
 
 const { api, refresh, requireSession } = vi.hoisted(() => ({
   /** The stub and the access token of this test's own login: each login has its own copy of the invoices. */
-  api: { url: "", token: "" },
+  api: { url: "", token: "", unreachable: false, attempts: 0 },
   /** `refresh()` re-reads the page: the only way the aside shows what a recording changed. */
   refresh: vi.fn(),
   requireSession: vi.fn(async () => ({
@@ -34,6 +34,10 @@ vi.mock("@/modules/auth/server", () => ({
     createKnotumApiClient({
       baseUrl: api.url,
       fetch: (request) => {
+        api.attempts += 1;
+        // An API that does not answer: the request may have reached it, or not.
+        if (api.unreachable)
+          return Promise.reject(new TypeError("fetch failed"));
         request.headers.set("Authorization", `Bearer ${api.token}`);
         return fetch(request);
       },
@@ -75,6 +79,7 @@ beforeAll(async () => {
 });
 afterAll(() => stub.close());
 beforeEach(async () => {
+  api.unreachable = false;
   refresh.mockClear();
   requireSession.mockClear();
   for (const level of ["info", "warn", "error"] as const) {
@@ -248,22 +253,44 @@ test.each<{
   },
 );
 
-test("a recording without a sure answer re-reads the page and is never sent again", async () => {
-  const invoice = invoiceCases.needsCheck;
-  stub.failNextWrite(invoice.id);
-  const sent = stub.recordings.length;
+// Without a sure answer the recording may have happened: the page is read again, and it is never sent again.
+test.each([
+  {
+    name: "a server error",
+    unreachable: false,
+    requests: 1,
+    context: '"status":503,"code":"service_unavailable"',
+  },
+  {
+    name: "an API that does not answer",
+    unreachable: true,
+    requests: 0,
+    context: '"cause":"network"',
+  },
+])(
+  "a recording without a sure answer ($name) re-reads the page and is never sent again",
+  async ({ unreachable, requests, context }) => {
+    const invoice = invoiceCases.needsCheck;
+    if (!unreachable) stub.failNextWrite(invoice.id);
+    api.unreachable = unreachable;
+    api.attempts = 0;
+    const sent = stub.recordings.length;
 
-  expect(await record(invoice, "markCancelled")).toEqual({
-    status: "uncertain",
-    message: copy.uncertain,
-  });
+    expect(await record(invoice, "markCancelled")).toEqual({
+      status: "uncertain",
+      message: copy.uncertain,
+    });
 
-  expect(stub.recordings.length - sent).toBe(1);
-  expect(refresh).toHaveBeenCalledOnce();
-  expect(adminLines()).toEqual([
-    `[admin] invoice_mark_cancelled uncertain {"invoiceId":"${invoice.id}","status":503,"code":"service_unavailable"}`,
-  ]);
-});
+    expect(api.attempts).toBe(1);
+    expect(stub.recordings.length - sent).toBe(requests);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(adminLines()).toEqual([
+      expect.stringContaining(
+        `[admin] invoice_mark_cancelled uncertain {"invoiceId":"${invoice.id}",${context}`,
+      ),
+    ]);
+  },
+);
 
 test("a recording without an admin session sends nothing", async () => {
   // `requireSession` redirects to the login, or answers 404 for another role, by throwing.
