@@ -218,6 +218,31 @@ export const billing = {
     failed: "Das hat nicht geklappt. Zurückgestellt wurde nichts.",
     releaseFailed: "Das hat nicht geklappt. Der Block bleibt zurückgestellt.",
   },
+  /**
+   * "Mit Vorkasse verrechnen" on a prepaid block (docs/specs/admin-app.md, Q12 and L11): a confirmation naming the
+   * payer and what the API does, then one settle of the block's credit account; a message per error code it meets
+   * (Error codes).
+   */
+  settle: {
+    button: "Mit Vorkasse verrechnen",
+    title: "Mit Vorkasse verrechnen",
+    /** What the API's settle does: every open lesson in the account's window, and the balance may go negative. */
+    confirm: (payer: string) =>
+      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet. Das Guthaben kann dabei ins Minus gehen.`,
+    submit: "Verrechnen",
+    cancel: "Abbrechen",
+    settling: "Wird verrechnet …",
+    /** The API confirmed the settle but charged no lesson: the page is read again. */
+    nothing: "Verrechnet wurde kein Termin. Die Seite ist neu geladen.",
+    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
+    open: "Ob verrechnet wurde, ist offen. Die Seite ist neu geladen.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      prepaid_account_not_found: "Dieses Vorkasse-Konto gibt es nicht mehr.",
+      validation_error: "Die API hat dieses Vorkasse-Konto nicht angenommen.",
+    } as Readonly<Record<string, string>>,
+    failed: "Das hat nicht geklappt. Verrechnet wurde nichts.",
+  },
   /** The pagers' words. */
   pager: {
     previous: "Vorherige Seite",

@@ -59,6 +59,11 @@ export type PayerBlock = Readonly<{
    * null without a next lesson or a payer.
    */
   untilNextLesson: string | null;
+  /**
+   * The API's `prepaid_account_id`: the open credit account a `prepaid` block is settled to (L11), sent as is;
+   * null on every other route.
+   */
+  prepaidAccountId: string | null;
   blockers: readonly Mark<BlockerCode>[];
   warnings: readonly Mark<WarningCode>[];
   /** The rows of `lessonIds` the API still lists as open; a deferred block reads none. */

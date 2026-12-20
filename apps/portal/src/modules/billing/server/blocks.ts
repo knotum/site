@@ -97,6 +97,7 @@ const Block = z.object({
   total_cents: z.int(),
   deferred_until: z.nullable(day),
   until_next_lesson: z.nullable(day),
+  prepaid_account_id: z.nullable(z.string()),
   state: z.enum(STATES),
   blockers: z.array(z.object({ code: z.string() })),
   warnings: z.array(z.object({ code: z.string() })),
@@ -233,6 +234,7 @@ function toBlock(
     totalCents: block.total_cents,
     deferredUntil,
     untilNextLesson: block.until_next_lesson,
+    prepaidAccountId: block.prepaid_account_id,
     blockers: marksOf(
       BLOCKERS,
       "blocker",

@@ -62,3 +62,18 @@ export const logDeferral = createLogger<DeferralLine>("admin", {
   "deferral_delete uncertain": "error",
   "deferral_delete invalid_input": "warn",
 });
+
+/** A line of L11's settle: confirmed, refused, uncertain, or an input refused before any call. */
+type SettleLine =
+  `prepaid_settle ${"confirmed" | "refused" | "uncertain" | "invalid_input"}`;
+
+/**
+ * L11's lines (Rules of the arc): one `[admin]` line per "Mit Vorkasse verrechnen", with the account's id and the
+ * lessons the API charged, the API's status and code, or the failure's cause and request id; no name or amount.
+ */
+export const logSettle = createLogger<SettleLine>("admin", {
+  "prepaid_settle confirmed": "info",
+  "prepaid_settle refused": "warn",
+  "prepaid_settle uncertain": "error",
+  "prepaid_settle invalid_input": "warn",
+});

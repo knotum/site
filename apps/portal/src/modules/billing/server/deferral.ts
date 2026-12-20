@@ -11,7 +11,7 @@ import type {
   DeferralOffer,
   DeferralOption,
 } from "../model/deferral";
-import { ask } from "./invoice-check";
+import { sortOut, type WriteOutcome } from "./writes";
 
 /** A calendar day as midnight UTC: days are counted on it, so no time zone or clock change shifts one. */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,42 +66,10 @@ export function deferralOffer(
 const after = (today: string, day: string) => (day > today ? day : null);
 
 /** How a deferral write ended, with what its log line needs. */
-export type DeferralOutcome = Readonly<
-  | { result: "confirmed" }
-  | { result: "refused"; code: string; status: number }
-  | { result: "uncertain"; status?: number; cause?: string; requestId?: string }
->;
+export type DeferralOutcome = WriteOutcome;
 
 /** The fields of the API's `DeferralResponse` a `PUT` is checked against. */
 const Deferral = z.object({ party_id: z.string(), until: z.iso.date() });
-
-/**
- * Sorts a write's answer: a 2xx the check accepts is confirmed; a 4xx with the API's code is refused, which
- * changes nothing; a server error, a body off the contract or no answer at all is uncertain, as the write may have
- * happened, so it is never retried and the page is read again (Rules of the arc).
- */
-async function sortOut(
-  call: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
-  confirms: (data: unknown) => boolean,
-): Promise<DeferralOutcome> {
-  const answer = await ask(call);
-  if (!answer.answered) {
-    return {
-      result: "uncertain",
-      cause: answer.cause,
-      requestId: answer.requestId,
-    };
-  }
-  const { status, code, data } = answer;
-  if (status >= 200 && status < 300) {
-    return confirms(data)
-      ? { result: "confirmed" }
-      : { result: "uncertain", status, cause: "off_contract" };
-  }
-  if (status >= 500 || code === undefined)
-    return { result: "uncertain", status };
-  return { result: "refused", code, status };
-}
 
 const party = (partyId: string) => ({ path: { party_id: partyId } });
 
@@ -117,11 +85,11 @@ export const deferralWrites = {
         }),
       (data) => {
         const stored = Deferral.safeParse(data);
-        return (
-          stored.success &&
+        return stored.success &&
           stored.data.party_id === partyId &&
           stored.data.until === until
-        );
+          ? {}
+          : null;
       },
     ),
   /** "Jetzt abrechnen": one `DELETE`; the API answers 204 also for a party without a deferral. */
@@ -131,6 +99,6 @@ export const deferralWrites = {
         api.DELETE("/api/v1/billing/parties/{party_id}/deferral", {
           params: party(partyId),
         }),
-      () => true,
+      () => ({}),
     ),
 };
