@@ -31,7 +31,7 @@ vi.mock("../server/actions", () => ({
   },
 }));
 
-import { SettleButton } from "./settle";
+import { SettleButton, SettleProvider } from "./settle";
 
 afterEach(() => {
   cleanup();
@@ -45,22 +45,27 @@ const heading = (
   </h2>
 );
 
-/** Renders the button under "Bereit" and opens its dialog; `leave()` takes the block away, as a reread does. */
+/**
+ * Renders the button of one block under "Bereit", inside the provider as the region holds it, and opens the
+ * dialog; `leave()` takes the block away, as reading the page again does once the settle charged its lessons.
+ */
 function openDialog() {
-  const { rerender } = render(
-    <>
+  const page = (block: boolean) => (
+    <SettleProvider fallbackFocusId="ready">
       {heading}
-      <SettleButton
-        offer={{ accountId: ACCOUNT, payerName: "Petra Schulz" }}
-        fallbackFocusId="ready"
-      />
-    </>,
+      {block ? (
+        <SettleButton
+          offer={{ accountId: ACCOUNT, payerName: "Petra Schulz" }}
+        />
+      ) : null}
+    </SettleProvider>
   );
+  const { rerender } = render(page(true));
   fireEvent.click(screen.getByRole("button", { name: copy.button }));
   return {
     dialog: screen.getByRole("dialog", { name: copy.title }),
     submit: screen.getByRole("button", { name: copy.submit }),
-    leave: () => rerender(heading),
+    leave: () => rerender(page(false)),
   };
 }
 
@@ -89,22 +94,28 @@ test("the confirmation names the payer and starts on “Abbrechen”; a double c
   );
 });
 
-// After the answer: a confirmed settle closes the dialog, an open one stays with its message; once the block left,
-// focus is on "Bereit".
+// After the answer the outcome stays in the dialog while the block leaves, as the page is read again: a confirmed
+// settle and one that charged nothing (an account closed meanwhile, whose lessons turn into an invoice block) offer
+// only "Schließen", which puts focus on "Bereit" once the block left.
 test.each([
-  ["confirmed", { status: "done" }, undefined],
-  ["answered open", { status: "open", message: copy.open }, copy.open],
-] as const)("a settle %s", async (_name, view, message) => {
+  ["confirmed", { status: "done" }, "status", copy.done],
+  [
+    "charging nothing",
+    { status: "nothing", message: copy.nothing },
+    "alert",
+    copy.nothing,
+  ],
+] as const)("a settle %s", async (_name, view, role, text) => {
   answer.current = view;
   const { submit, leave } = openDialog();
   fireEvent.click(submit);
   await waitFor(() => expect(sent).toHaveLength(1));
-  if (message === undefined) {
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  } else {
-    expect((await screen.findByRole("alert")).textContent).toContain(message);
-  }
   leave();
+  const dialog = screen.getByRole("dialog", { name: copy.title });
+  expect((await screen.findByRole(role)).textContent).toContain(text);
+  expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.close }));
+  await waitFor(() => expect(dialog.isConnected).toBe(false));
   expect(document.activeElement).toBe(
     screen.getByRole("heading", { name: "Bereit" }),
   );

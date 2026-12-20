@@ -661,9 +661,9 @@ const settle = () => settlePrepaid(ACCOUNT);
 const settleCopy = billing.settle;
 
 // L11's settle (docs/testing.md, "Recordings"), one row per outcome: the one request with the account only,
-// whether the page is read again, what the dialog shows, and the one `[admin]` line. Enough credit or too little
-// is the API's affair: a negative balance is confirmed like any other. A refusal changes nothing; an open answer
-// reads the page again and is never retried.
+// whether the page is read again, what the dialog shows, and the one `[admin]` line. The balance, negative or not,
+// is the API's affair and the site never reads it. A refusal changes nothing; an open answer reads the page again
+// and is never retried.
 test.each([
   [
     "with enough credit",
@@ -675,27 +675,27 @@ test.each([
     "prepaid_settle confirmed",
   ],
   [
-    "with too little credit",
-    settle,
-    settlement([id("752")], -3000),
-    [SETTLE],
-    1,
-    done,
-    "prepaid_settle confirmed",
-  ],
-  [
     "charging nothing",
     settle,
     settlement([], 12000),
     [SETTLE],
     1,
-    shows("open", settleCopy.nothing),
+    shows("nothing", settleCopy.nothing),
     "prepaid_settle confirmed",
   ],
   [
     "the API naming another account",
     settle,
     settlement([id("751")], 12000, OTHER),
+    [SETTLE],
+    1,
+    shows("open", settleCopy.open),
+    "prepaid_settle uncertain",
+  ],
+  [
+    "an answer off the contract, a name for a lesson",
+    settle,
+    settlement(["Ben Schulz"], 12000),
     [SETTLE],
     1,
     shows("open", settleCopy.open),

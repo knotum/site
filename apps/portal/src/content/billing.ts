@@ -232,6 +232,9 @@ export const billing = {
     submit: "Verrechnen",
     cancel: "Abbrechen",
     settling: "Wird verrechnet …",
+    /** The API confirmed the settle and charged the block's lessons: the page is read again. */
+    done: "Mit Vorkasse verrechnet.",
+    close: "Schließen",
     /** The API confirmed the settle but charged no lesson: the page is read again. */
     nothing: "Verrechnet wurde kein Termin. Die Seite ist neu geladen.",
     /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */

@@ -20,7 +20,10 @@ function actionsFrom(page: Page): Request[] {
   return sent;
 }
 
-/** Confirms "Mit Vorkasse verrechnen" on `name`'s block and waits until the block left "Bereit". */
+/**
+ * Confirms "Mit Vorkasse verrechnen" on `name`'s block: the outcome stays in the dialog while the page is read again
+ * and the block leaves "Bereit"; closing it puts focus on "Bereit".
+ */
 async function settle(page: Page, name: string) {
   await block(page, name)
     .getByRole("button", { name: "Mit Vorkasse verrechnen" })
@@ -29,9 +32,13 @@ async function settle(page: Page, name: string) {
   await expect(dialog).toContainText(name);
   const actions = actionsFrom(page);
   await dialog.getByRole("button", { name: "Verrechnen" }).dblclick();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog.getByText("Mit Vorkasse verrechnet.")).toBeVisible();
   expect(actions).toHaveLength(1);
-  // Queried once the modal dialog closed: it hides the page from the accessibility tree while open.
+  // The modal dialog hides the page from the accessibility tree (`aria-hidden`): the page is read by its text
+  // while it is open, and by role once it closed.
+  await expect(page.locator("main")).not.toContainText(name);
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(block(page, name)).toHaveCount(0);
   await expect(
     ready(page).getByRole("heading", { name: "Bereit", exact: true }),
@@ -42,7 +49,7 @@ async function settle(page: Page, name: string) {
 // credit and one with too little, which the API settles all the same. The request with the account only and each
 // outcome in its own words are the logic's and the component's (docs/testing.md, "Recordings"). The stub keeps a
 // login's settles, so the next test starts from the fixtures.
-test("“Mit Vorkasse verrechnen” is offered only on prepaid blocks, settles once per click, and the block leaves “Bereit”", async ({
+test("“Mit Vorkasse verrechnen” is offered only on prepaid blocks, settles once per click, and the block leaves “Bereit” while the outcome stays", async ({
   page,
 }) => {
   const problems = await collectProblems(page);

@@ -6,3 +6,9 @@
 export type WriteView =
   | Readonly<{ status: "done" }>
   | Readonly<{ status: "refused" | "open"; message: string }>;
+
+/**
+ * A write the API confirmed that changed nothing (a settle that charged no lesson, L11): the page is read again,
+ * and the message says so.
+ */
+export type NothingView = Readonly<{ status: "nothing"; message: string }>;

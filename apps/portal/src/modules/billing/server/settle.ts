@@ -29,15 +29,15 @@ export type SettleOutcome = WriteOutcome<{ lessonIds: readonly string[] }>;
 
 /** The fields of the API's `PrepaidSettlementResponse` a settle is checked against. */
 const Settlement = z.object({
-  id: z.string(),
-  charged_lesson_ids: z.array(z.string()),
+  id: z.guid(),
+  charged_lesson_ids: z.array(z.guid()),
 });
 
 /**
  * "Mit Vorkasse verrechnen": one `POST /billing/prepaid-accounts/{account_id}/settle` with the account in the
  * path and no body. The API charges every open lesson in the account's window and may leave a negative balance;
- * its answer must name that account. The site reads only the lessons it charged, for the log, and computes
- * nothing from the balance (AD-03).
+ * its answer must name that account, and its charged lessons must be ids, else it is off the contract (uncertain).
+ * The site reads only the lessons it charged, for the log, and computes nothing from the balance (AD-03).
  */
 export const settleWrite = (
   api: KnotumApiClient,

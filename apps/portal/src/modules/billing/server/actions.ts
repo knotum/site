@@ -245,7 +245,9 @@ const settleCopy = billing.settle;
  * it, and nothing else; the API charges every open lesson in the account's window and may leave a negative balance.
  * Once the API confirmed it the page is read again and the block leaves "Bereit"; a settle that charged nothing
  * says so. A refusal keeps the dialog with its message and changes nothing; an uncertain answer reads the page
- * again and is never retried.
+ * again and is never retried. Any admin may send any GUID-shaped account: acceptable, as the role check runs
+ * first, Next checks the server action's origin, and the API's settle is idempotent and charges only what its own
+ * rules assign to that account.
  */
 export async function settlePrepaid(accountId: unknown): Promise<SettleView> {
   const session = await requireSession({ role: "admin" });
@@ -265,7 +267,7 @@ export async function settlePrepaid(accountId: unknown): Promise<SettleView> {
       refresh();
       return outcome.lessonIds.length > 0
         ? { status: "done" }
-        : { status: "open", message: settleCopy.nothing };
+        : { status: "nothing", message: settleCopy.nothing };
     case "uncertain":
       refresh();
       return { status: "open", message: settleCopy.open };
