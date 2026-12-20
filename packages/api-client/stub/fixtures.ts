@@ -622,7 +622,6 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     blockPayers.katrinBecker,
   ),
-  // The same payer on its other route: a second block of the payer and the student (A-B19).
   // Stored without a payer while Lea had two; the CRM names one now, so "Neu ermitteln" stores Katrin Becker (L2).
   openLesson(
     {
@@ -634,6 +633,7 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     { payer_id: null, payer_name: null },
   ),
+  // The same payer on its other route: a second block of the payer and the student (A-B19).
   openLesson(
     {
       id: "00000000-0000-4000-8000-000000000713",

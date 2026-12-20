@@ -116,7 +116,7 @@ export const editLesson = {
   /** A lesson charged on an invoice opens read-only and says why. */
   charged: lessonCharged,
   /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
-  resolvePayer: "Zahler neu ermitteln",
+  resolvePayer: "Neu ermitteln",
   /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
   payerAmbiguous:
     "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
@@ -126,9 +126,9 @@ export const editLesson = {
     lesson_charged: lessonCharged,
     lesson_not_billable: "Dieser Termin wird nicht abgerechnet.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
-    /** A held lesson moved more than 30 minutes ahead (SF2-8); worded as L1's and A4's. */
+    /** A held lesson moved more than 30 minutes ahead (SF2-8): worded for the move, without the window's minutes. */
     lesson_not_started:
-      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
+      "Ein gehaltener Termin kann nicht so weit in die Zukunft rücken. Bitte einen früheren Beginn wählen.",
     rate_not_quarter_hour:
       "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
     unknown_student: "Diesen Schüler gibt es nicht.",

@@ -54,15 +54,20 @@ function Alert({ children }: { children: React.ReactNode }) {
 /**
  * "Neu ermitteln" (`resolve-payer`): its own form and server action, offered only on a row of a `payer_missing`
  * block. The row moves to its payer's block once the page is read again; a student who still has several payers
- * leaves it where it is, and the popover says so.
+ * leaves it where it is, and the popover says so. After an open answer it is not offered again (`locked`): the
+ * write is never retried.
  */
 function ResolvePayer({
   lessonId,
+  locked,
   onResolved,
+  onUncertain,
   onPendingChange,
 }: {
   lessonId: string;
+  locked: boolean;
   onResolved: () => void;
+  onUncertain: () => void;
   onPendingChange: (pending: boolean) => void;
 }) {
   const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
@@ -74,7 +79,8 @@ function ResolvePayer({
   }, [pending, onPendingChange]);
   useEffect(() => {
     if (state.status === "resolved") onResolved();
-  }, [state, onResolved]);
+    if (state.status === "uncertain") onUncertain();
+  }, [state, onResolved, onUncertain]);
 
   return (
     <form
@@ -85,15 +91,17 @@ function ResolvePayer({
       className="flex flex-col items-start gap-2"
     >
       <input type="hidden" name="lessonId" value={lessonId} />
-      <Button
-        type="submit"
-        variant="outline"
-        size="sm"
-        aria-disabled={pending || undefined}
-        className="aria-disabled:opacity-60"
-      >
-        {copy.resolvePayer}
-      </Button>
+      {locked ? null : (
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          aria-disabled={pending || undefined}
+          className="aria-disabled:opacity-60"
+        >
+          {copy.resolvePayer}
+        </Button>
+      )}
       {state.status === "idle" || state.status === "resolved" ? null : (
         <Alert>{state.message}</Alert>
       )}
@@ -106,6 +114,8 @@ function ResolvePayer({
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
  * as they were, the quote's for an unsaved change. "Speichern" sends once per click; while it runs, a further
  * submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
+ * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
+ * starts from the lesson as stored, never from what this one opened with.
  */
 function EditLessonForm({
   lesson,
@@ -142,7 +152,10 @@ function EditLessonForm({
   const [note, setNote] = useState(start.note);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const readOnly = lesson.charged;
+  const [resolveUncertain, setResolveUncertain] = useState(false);
+  const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
+  const readOnly =
+    lesson.charged || state.status === "uncertain" || resolveUncertain;
   const changed = pricedInputsChanged(start, {
     date,
     time,
@@ -175,10 +188,12 @@ function EditLessonForm({
 
   return (
     <>
-      {resolvePayer && !readOnly ? (
+      {resolvePayer && !lesson.charged ? (
         <ResolvePayer
           lessonId={lesson.id}
+          locked={readOnly}
           onResolved={onDone}
+          onUncertain={onResolveUncertain}
           onPendingChange={onPendingChange}
         />
       ) : null}
@@ -304,7 +319,7 @@ function EditLessonForm({
             onChange={(event) => setNote(event.currentTarget.value)}
           />
         </Field>
-        {readOnly ? (
+        {lesson.charged ? (
           <Text size="small" tone="muted">
             {copy.charged}
           </Text>
@@ -389,7 +404,7 @@ export function EditLessonPopover({
       <PopoverContent
         label={copy.title}
         align="start"
-        className="flex w-md flex-col gap-3 p-4"
+        className="flex w-md flex-col gap-3 p-4 whitespace-normal"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">

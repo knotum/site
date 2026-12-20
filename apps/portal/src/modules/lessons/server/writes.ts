@@ -78,16 +78,21 @@ async function create(
 }
 
 /** The one field of `resolve-payer`'s answer the popover needs: whether a payer is stored now. */
-const LessonPayer = z.object({ payer_id: z.nullable(z.string()) });
+const LessonPayer = z.object({
+  billable: z.boolean(),
+  payer_id: z.nullable(z.string()),
+});
 
-/** How "Neu ermitteln" ended: as any write, and when the API took it, whether it stored a payer. */
+/** How "Neu ermitteln" ended: as any write, and when the API took it, whether a billable lesson still has no payer. */
 export type ResolveOutcome =
-  | { result: "confirmed"; payerStored: boolean }
+  /** `payerMissing`: a billable lesson that still has no payer (its student has several). */
+  | { result: "confirmed"; payerMissing: boolean }
   | Exclude<WriteOutcome, { result: "confirmed" }>;
 
 /**
  * "Neu ermitteln" in the popover (docs/specs/admin-app.md, L2): one `POST /billing/lessons/{id}/resolve-payer`. A
- * 2xx without its payer is off the contract: the payer may be stored, so it is `uncertain`, never retried.
+ * 2xx without its payer is off the contract: the payer may be stored, so it is `uncertain`, never retried. A lesson
+ * that is no longer billable needs no payer: its `payer_id: null` is no missing payer.
  */
 async function resolvePayer(
   api: KnotumApiClient,
@@ -105,7 +110,10 @@ async function resolvePayer(
   if (outcome.result !== "confirmed") return outcome;
   return payer === undefined
     ? { result: "uncertain", cause: "off_contract" }
-    : { result: "confirmed", payerStored: payer.payer_id !== null };
+    : {
+        result: "confirmed",
+        payerMissing: payer.billable && payer.payer_id === null,
+      };
 }
 
 /**

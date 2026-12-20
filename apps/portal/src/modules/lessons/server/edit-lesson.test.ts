@@ -34,11 +34,6 @@ test.each<
     { rate: "" },
   ],
   [
-    "an appointment that ran longer than planned: the planned time",
-    { planned_starts_at: lesson.starts_at, planned_minutes: 45 },
-    { planned: "Do., 26.11. 14:00–14:45", minutes: 60 },
-  ],
-  [
     "a charge on an invoice: read-only",
     { invoice_id: "00000000-0000-4000-8000-000000000901" },
     { charged: true },

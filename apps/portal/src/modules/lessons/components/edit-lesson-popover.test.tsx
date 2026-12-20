@@ -147,18 +147,33 @@ test("“Speichern” sends the inputs on screen with the lesson as it opened, a
   );
 });
 
-test("a refused save keeps the popover open with its message, and nothing claims success", async () => {
-  answer.current = {
-    status: "refused",
-    message: copy.errors.lesson_charged!,
-  };
+// A refusal keeps what was entered, to correct and save again. After an open answer the page was read again, so
+// the popover offers only "Schließen": a further "Speichern" would compare against the lesson as it first opened.
+test.each([
+  [
+    "a refused save keeps the popover open with its message, and nothing claims success",
+    { status: "refused", message: copy.errors.lesson_charged! },
+    true,
+  ],
+  [
+    "an uncertain save keeps the popover open with its message and offers only “Schließen”",
+    { status: "uncertain", message: copy.uncertain },
+    false,
+  ],
+] as const)("%s", async (_name, state, savesAgain) => {
+  answer.current = state;
   const popover = await open();
   fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
   fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
   expect((await within(popover).findByRole("alert")).textContent).toBe(
-    copy.errors.lesson_charged,
+    state.message,
   );
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
+  for (const name of [copy.submit, copy.cancel]) {
+    expect(within(popover).queryByRole("button", { name }) !== null).toBe(
+      savesAgain,
+    );
+  }
 });
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {

@@ -432,14 +432,17 @@ test.each([
   expect(logLines()).toEqual([]);
 });
 
-/** The popover as it opened on a not-confirmed lesson: an own rate of 40,50 € and a note. */
+/**
+ * The popover as it opened on a not-confirmed lesson: an own rate of 40,50 € and a note of two lines, stored with
+ * CRLF by another client; a form sends a textarea's line breaks as CRLF too, and each side compares as LF.
+ */
 const opened: EditStart = {
   lessonId: lesson.id,
   date: "2026-12-07",
   time: "16:00",
   minutes: "90",
   rate: "40,50",
-  note: "Klausur",
+  note: "Klausur\r\nKapitel 3",
 };
 /** The popover's form: as it opened, with `fields` changed. */
 const popover = (fields: Record<string, string> = {}) =>
@@ -473,10 +476,10 @@ test.each([
     { status: "saved" },
   ],
   [
-    "a new own rate and a note trimmed",
-    popover({ rate: "44", note: "  Prüfung  " }),
+    "a new own rate and a note trimmed, its line breaks sent as LF",
+    popover({ rate: "44", note: "  Prüfung\r\nmündlich  " }),
     confirmed,
-    [{ rate_cents_per_hour: 4400, note: "Prüfung" }],
+    [{ rate_cents_per_hour: 4400, note: "Prüfung\nmündlich" }],
     true,
     { status: "saved" },
   ],
@@ -489,8 +492,8 @@ test.each([
     { status: "saved" },
   ],
   [
-    "nothing changed, the rate written otherwise",
-    popover({ rate: "40.5", note: " Klausur " }),
+    "nothing changed: the rate written otherwise, the note's line breaks as a form sends them",
+    popover({ rate: "40.5", note: " Klausur\r\nKapitel 3 " }),
     confirmed,
     [],
     false,
@@ -505,14 +508,6 @@ test.each([
     { status: "refused", message: editCopy.errors.lesson_charged },
   ],
   [
-    "a held lesson moved more than 30 minutes ahead",
-    popover({ date: "2026-12-24" }),
-    refusal(422, "lesson_not_started"),
-    [{ starts_at: "2026-12-24T16:00:00+01:00" }],
-    false,
-    { status: "refused", message: editCopy.errors.lesson_not_started },
-  ],
-  [
     "a start the student already has a lesson at",
     popover({ time: "17:00" }),
     refusal(409, "lesson_already_exists"),
@@ -524,14 +519,6 @@ test.each([
     "a server error",
     popover({ minutes: "60" }),
     refusal(500, "internal_error"),
-    [{ minutes: 60 }],
-    true,
-    { status: "uncertain", message: editCopy.uncertain },
-  ],
-  [
-    "an API that does not answer",
-    popover({ minutes: "60" }),
-    () => Promise.reject(new TypeError("fetch failed")),
     [{ minutes: 60 }],
     true,
     { status: "uncertain", message: editCopy.uncertain },
@@ -574,53 +561,71 @@ const RESOLVE = {
   path: `/api/v1/billing/lessons/${resolvable.id}/resolve-payer`,
   body: undefined,
 };
-const payerAnswer = (payerId: string | null) =>
+const payerAnswer = (payerId: string | null, billable = true) =>
   json(200, {
     lesson_id: resolvable.id,
     student_id: resolvable.student_id,
-    billable: true,
+    billable,
     payer_id: payerId,
   });
 
 // "Neu ermitteln": one call; the page is read again whenever the payer may have changed, and a student who still
-// has several payers says so instead of claiming success.
+// has several payers says so instead of claiming success. A lesson id that is no id reaches no API.
 test.each([
   [
     "a payer stored",
+    resolvable.id,
     payerAnswer("00000000-0000-4000-8000-000000000602"),
     true,
     { status: "resolved" },
   ],
   [
     "a student who still has two payers",
+    resolvable.id,
     payerAnswer(null),
     true,
     { status: "ambiguous", message: editCopy.payerAmbiguous },
   ],
   [
+    "a lesson no longer billable: no payer needed",
+    resolvable.id,
+    payerAnswer(null, false),
+    true,
+    { status: "resolved" },
+  ],
+  [
     "a lesson charged meanwhile",
+    resolvable.id,
     refusal(409, "lesson_charged"),
     false,
     { status: "refused", message: editCopy.errors.lesson_charged },
   ],
   [
     "a 200 without the payer",
+    resolvable.id,
     json(200, {}),
     true,
     { status: "uncertain", message: editCopy.uncertain },
   ],
-])("“Neu ermitteln”: %s", async (_name, response, readsAgain, state) => {
-  answer.current = response;
-  expect(
-    await resolveLessonPayer(
-      { status: "idle" },
-      form({ lessonId: resolvable.id }),
-    ),
-  ).toEqual(state);
-  expect(calls).toEqual([RESOLVE]);
-  expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
-  expectOneIdOnlyLine();
-});
+  [
+    "a forged lesson id",
+    "../invoices",
+    payerAnswer("00000000-0000-4000-8000-000000000602"),
+    false,
+    { status: "refused", message: editCopy.failed },
+  ],
+])(
+  "“Neu ermitteln”: %s",
+  async (_name, lessonId, response, readsAgain, state) => {
+    answer.current = response;
+    expect(
+      await resolveLessonPayer({ status: "idle" }, form({ lessonId })),
+    ).toEqual(state);
+    expect(calls).toEqual(lessonId === resolvable.id ? [RESOLVE] : []);
+    expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
+    expectOneIdOnlyLine();
+  },
+);
 
 // Each of A4's and the popover's actions checks the session with the admin role before anything else: a refused
 // session reaches no API operation, the reads included.

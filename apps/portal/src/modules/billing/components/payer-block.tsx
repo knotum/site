@@ -91,20 +91,23 @@ function BlockMarks({ block }: { block: PayerBlock }) {
 
 /**
  * One open lesson. Its student's name opens the popover "Termin bearbeiten" (L2), whose trigger also names the day
- * and time for screen readers; a row of a `payer_missing` block offers "Neu ermitteln" there.
+ * and time for screen readers; a row of a `payer_missing` block offers "Neu ermitteln" there. The popover renders
+ * in place, so the name's cell does not truncate: only the name does, with its tooltip on the name alone.
  */
 function Row({ row, resolvePayer }: { row: BlockRow; resolvePayer: boolean }) {
   return (
     <TableRow>
       <TableCell numeric>{row.day}</TableCell>
       <TableCell numeric>{row.time}</TableCell>
-      <TableCell truncate title={row.studentName}>
+      <TableCell>
         <EditLessonPopover
           lesson={row.edit}
           resolvePayer={resolvePayer}
           className="max-w-full"
         >
-          <span className="truncate">{row.studentName}</span>
+          <span className="truncate" title={row.studentName}>
+            {row.studentName}
+          </span>
           <span className="sr-only">
             , {row.day}, {row.time}
           </span>

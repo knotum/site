@@ -253,7 +253,7 @@ export async function resolveLessonPayer(
   const session = await requireSession({ role: "admin" });
   const lessonId = z.guid().safeParse(field(form, "lessonId"));
   if (!lessonId.success) {
-    logLessonWrite("invalid_input", {});
+    logLessonWrite("lesson_resolve_payer invalid_input", {});
     return { status: "refused", message: editCopy.failed };
   }
 
@@ -272,9 +272,9 @@ export async function resolveLessonPayer(
   switch (written.result) {
     case "confirmed":
       refresh();
-      return written.payerStored
-        ? { status: "resolved" }
-        : { status: "ambiguous", message: editCopy.payerAmbiguous };
+      return written.payerMissing
+        ? { status: "ambiguous", message: editCopy.payerAmbiguous }
+        : { status: "resolved" };
     case "uncertain":
       refresh();
       return { status: "uncertain", message: editCopy.uncertain };

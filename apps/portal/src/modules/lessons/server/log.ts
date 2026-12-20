@@ -29,7 +29,8 @@ type LessonWriteLine =
   | `${Operation} ${WriteResult}`
   | "invalid_input"
   | "lesson_create invalid_input"
-  | "lesson_update invalid_input";
+  | "lesson_update invalid_input"
+  | "lesson_resolve_payer invalid_input";
 
 /**
  * One `[admin] <operation> <outcome>` line per lesson write (docs/specs/admin-app.md, Rules of the arc): the
@@ -47,4 +48,5 @@ export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   invalid_input: "warn",
   "lesson_create invalid_input": "warn",
   "lesson_update invalid_input": "warn",
+  "lesson_resolve_payer invalid_input": "warn",
 });
