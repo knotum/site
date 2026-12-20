@@ -1,0 +1,92 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { Text } from "@knotum/ui/typography/text";
+
+import type { WriteView } from "../model/write";
+
+/** Where focus goes once the block has left its list: the trigger is gone with it. */
+function focusAfterLeaving(fallbackFocusId: string) {
+  const active = document.activeElement;
+  if (active === null || active === document.body || !active.isConnected) {
+    document.getElementById(fallbackFocusId)?.focus();
+  }
+}
+
+/**
+ * Runs one write of A2 per click (a deferral, L7; a settle, L11): while one runs, a further click is dropped
+ * (`inFlight` also catches a click before React's next render) and the buttons say so (`aria-disabled`, still
+ * focusable). An answer lost on the way (a dropped connection) may hide a write that happened: the page is read
+ * again and nothing is retried.
+ *
+ * A confirmed or open write may move the block out of its list once the page is read again, before or after its
+ * answer arrives: focus then goes to the element `fallbackFocusId` names, at once if the block is gone, else when
+ * it unmounts. Only the last write counts; a refusal moves nothing.
+ */
+export function useWrite(lost: string, fallbackFocusId: string) {
+  const router = useRouter();
+  const inFlight = useRef(false);
+  const mayLeave = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
+    },
+    [fallbackFocusId],
+  );
+
+  async function run(write: () => Promise<WriteView>, onDone?: () => void) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    mayLeave.current = false;
+    setBusy(true);
+    setMessage(undefined);
+    let view: WriteView;
+    try {
+      view = await write();
+    } catch {
+      router.refresh();
+      view = { status: "open", message: lost };
+    }
+    inFlight.current = false;
+    setBusy(false);
+    if (view.status !== "refused") {
+      mayLeave.current = true;
+      focusAfterLeaving(fallbackFocusId);
+    }
+    if (view.status === "done") onDone?.();
+    else setMessage(view.message);
+  }
+
+  return { busy, message, run, clear: () => setMessage(undefined) };
+}
+
+/** What a write's popover, dialog or button announces: progress politely, a refusal or an open answer at once. */
+export function LiveMessages({
+  progress,
+  message,
+}: {
+  progress: string | undefined;
+  message: string | undefined;
+}) {
+  return (
+    <>
+      <Text as="div" role="status" size="caption" tone="muted">
+        {progress}
+      </Text>
+      <Text
+        as="div"
+        role="alert"
+        size="small"
+        tone="inherit"
+        className="font-semibold text-on-status-critical"
+      >
+        {message}
+      </Text>
+    </>
+  );
+}

@@ -20,6 +20,7 @@ const block = (fields: Partial<PayerBlock> = {}): PayerBlock => ({
   totalCents: 4000,
   deferredUntil: null,
   untilNextLesson: NEXT,
+  prepaidAccountId: null,
   blockers: [],
   warnings: [],
   rows: [],
