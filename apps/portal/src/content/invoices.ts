@@ -157,7 +157,7 @@ export const invoices = {
     /** A reconcile's answer. */
     reconciled: {
       created: "Entwurf in sevDesk gefunden.",
-      failed: "Kein Entwurf in sevDesk. Die Termine sind wieder offen.",
+      failed: "Kein Entwurf in sevDesk: Die Rechnung ist fehlgeschlagen.",
       undecided: "Nicht eindeutig. Diese Entwürfe in sevDesk vergleichen:",
     },
     /** A draft a reconcile lists: its number (or none), sum and creation time as sevDesk reports them. */

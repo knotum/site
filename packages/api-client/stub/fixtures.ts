@@ -1173,8 +1173,14 @@ type ReconcileCandidate = components["schemas"]["ReconcileCandidateResponse"];
  * other `pending` or `unknown` invoice has no draft there.
  */
 export const stubSevdesk = {
-  /** Drafts deleted in sevDesk: a refresh flags them `sevdesk_missing`, and `discard` records them. */
-  deletedDrafts: [invoiceCases.draft.id] as readonly string[],
+  /**
+   * Invoices sevDesk does not know: a refresh flags them `sevdesk_missing`, and `discard` records a draft among
+   * them (one deleted in sevDesk); an issued one waits for the maintainer.
+   */
+  missing: [
+    invoiceCases.draft.id,
+    invoiceCases.sevdeskMissing.id,
+  ] as readonly string[],
   /** Issued invoices sevDesk holds one whole cancellation (`SR`) of: `mark-cancelled` records it. */
   cancelled: [invoiceCases.needsCheck.id] as readonly string[],
   /**

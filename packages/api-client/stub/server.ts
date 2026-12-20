@@ -721,8 +721,8 @@ export function startStub({
   }
 
   /**
-   * `POST /billing/invoices/{id}/refresh` (I3): reads a draft or an issued invoice from the stub's sevDesk. A draft
-   * deleted there is flagged `sevdesk_missing`; otherwise a draft with drift reports its sum as different.
+   * `POST /billing/invoices/{id}/refresh` (I3): reads a draft or an issued invoice from the stub's sevDesk. One
+   * sevDesk does not know is flagged `sevdesk_missing`; otherwise a draft with drift reports its sum as different.
    */
   async function handleInvoiceRefresh(
     req: IncomingMessage,
@@ -735,7 +735,7 @@ export function startStub({
     if (invoice.state !== "created" && invoice.state !== "issued") {
       return fail(res, 409, "invoice_state");
     }
-    if (stubSevdesk.deletedDrafts.includes(invoice.id)) {
+    if (stubSevdesk.missing.includes(invoice.id)) {
       const body: InvoiceRefresh = {
         invoice: store(session, { ...invoice, sevdesk_missing: true }),
         differences: [],
@@ -760,7 +760,7 @@ export function startStub({
     const { session, invoice } = found;
     if (
       invoice.state !== "created" ||
-      !stubSevdesk.deletedDrafts.includes(invoice.id)
+      !stubSevdesk.missing.includes(invoice.id)
     ) {
       return fail(res, 409, "invoice_state");
     }

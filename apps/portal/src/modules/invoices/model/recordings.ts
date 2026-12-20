@@ -15,7 +15,7 @@ export type Recording =
   "refresh" | "discard" | "markCancelled" | "reconcile" | "acceptSevdeskAmount";
 
 /**
- * Which invoice offers which recording, in the order the aside shows them (A3, Actions per state): by its display
+ * Which invoice offers which recording (A3, Actions per state), in one order for every state: by its display
  * state, or by a flag the API sets. "Senden" and "PDF" come with I4 and the API's SF6-7; "In sevDesk öffnen" is
  * `SEVDESK_LINK_STATES`.
  */

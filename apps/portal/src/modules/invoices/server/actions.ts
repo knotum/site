@@ -152,9 +152,9 @@ export async function recordInvoice(
     typeof recording !== "string" ||
     !Object.hasOwn(RECORDINGS, recording)
   ) {
+    // The client's text stays out of the log: only an id of the contract's form.
     logRecording("invoice_recording invalid", {
-      invoiceId: loggable(invoiceId),
-      recording: loggable(recording),
+      invoiceId: INVOICE_ID.test(invoiceId) ? invoiceId : undefined,
     });
     return {
       status: "refused",
