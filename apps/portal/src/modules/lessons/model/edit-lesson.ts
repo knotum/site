@@ -4,6 +4,8 @@
  * every amount comes from the API (AD-03).
  */
 
+import type { CancellableLesson } from "./cancellation";
+
 /** One lesson A2 lists, as its popover edits it: the inputs' values as the API's read gave them. */
 export type EditableLesson = Readonly<{
   id: string;
@@ -25,6 +27,8 @@ export type EditableLesson = Readonly<{
   amountCents: number;
   /** Charged on an invoice (its active charge names an `invoice_id`): the popover opens read-only. */
   charged: boolean;
+  /** What "Absage eintragen" (B4, L6) starts from. */
+  cancellation: CancellableLesson;
 }>;
 
 /** What the server action compares and sends: the inputs as the popover holds them, strings as the form has them. */

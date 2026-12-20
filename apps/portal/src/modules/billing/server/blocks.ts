@@ -108,14 +108,8 @@ const Summary = z.object({
   deferred_count: z.int(),
 });
 
-/** The fields a row and its popover (L2) read of the API's `LessonResponse`. */
-const Lesson = z.extend(EditableLessonFields, {
-  subject: z.string(),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
-  cancellation: z.nullable(
-    z.object({ kind: z.enum(["family", "maintainer", "no_show"]) }),
-  ),
-});
+/** The fields a row and its popover (L2, B4) read of the API's `LessonResponse`: the popover's are the row's. */
+const Lesson = EditableLessonFields;
 const LessonList = pageOf(Lesson);
 type Lesson = z.infer<typeof Lesson>;
 
