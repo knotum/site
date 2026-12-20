@@ -628,12 +628,15 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
 - _Check:_ B4 from the popover of a block row and of a not-confirmed row: a family cancelling 21 hours before
   ("verspätet", "Berechnen" and "Kulanz"), a family cancelling in time, "Ich sage ab", "Nicht erschienen" (no time, no
   channel); after SF2-5b a no-show with "Notfall", a late family cancellation without a reason, and no chips for
-  "rechtzeitig" or "Ich sage ab"; re-opening B4 on a no-show with "Notfall" and adding a channel keeps the reason.
+  "rechtzeitig" or "Ich sage ab"; re-opening B4 on a late family cancellation with "Notfall" and adding a channel
+  keeps the reason (a no-show takes no channel).
 - _Tests:_ cancellation.
 - _Acceptance criteria:_
-  - [ ] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`.
-  - [ ] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
-        probe).
+  - [x] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`
+        (the vendored contract carries SF2-6; evidence: `modules/lessons/components/record-cancellation-dialog.test.tsx`).
+  - [x] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
+        probe; the vendored contract carries SF2-5b's `reason`; evidence: `modules/lessons/server/actions.test.ts`,
+        `record-cancellation-dialog.test.tsx`; `e2e/record-cancellation.spec.ts` has not run in a browser yet).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 

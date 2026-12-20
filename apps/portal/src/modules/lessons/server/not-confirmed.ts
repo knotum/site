@@ -17,8 +17,6 @@ import { EditableLessonFields, toEditableLesson } from "./edit-lesson";
  * contract.
  */
 const Lesson = z.extend(EditableLessonFields, {
-  subject: z.string(),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
   calendar_state: z.enum(["none", "in_calendar", "changed", "vanished"]),
 });
 const LessonPage = z.object({ items: z.array(Lesson), total: z.int() });

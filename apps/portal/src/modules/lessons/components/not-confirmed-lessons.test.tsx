@@ -66,6 +66,13 @@ const lesson: NotConfirmedLesson = {
     note: "",
     amountCents: 6000,
     charged: false,
+    cancellation: {
+      subject: "Physik",
+      day: "Mo., 07.12.",
+      time: "16:00–17:30",
+      started: true,
+      stored: null,
+    },
   },
 };
 const list = (minutes = lesson.minutes) => (

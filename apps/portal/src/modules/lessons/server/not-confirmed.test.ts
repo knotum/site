@@ -63,6 +63,14 @@ test("the region asks for the lessons nobody confirmed from 30 minutes before th
         note: "",
         amountCents: cancelled!.amount_cents,
         charged: false,
+        // B4's start: an import's "Abgesagt" records no cancellation, so B4 starts afresh.
+        cancellation: {
+          subject: "Python",
+          day: "Fr., 04.12.",
+          time: "10:00–10:45",
+          started: true,
+          stored: null,
+        },
       },
     },
     expect.objectContaining({ day: "Do., 03.12.", marks: ["vanished"] }),

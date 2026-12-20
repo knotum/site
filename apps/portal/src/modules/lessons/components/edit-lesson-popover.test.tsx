@@ -72,6 +72,13 @@ const lesson: EditableLesson = {
   note: "",
   amountCents: 6000,
   charged: false,
+  cancellation: {
+    subject: "Mathe",
+    day: "Mo., 07.12.",
+    time: "18:00–19:30",
+    started: true,
+    stored: null,
+  },
 };
 
 /** Renders a row's trigger and opens its popover. */

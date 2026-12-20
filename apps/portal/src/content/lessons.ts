@@ -141,3 +141,61 @@ export const editLesson = {
   /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
 };
+
+/**
+ * The dialog "Absage eintragen" (B4, docs/specs/admin-app.md, "A4 and B4" and L6), opened from the popover: its
+ * fields, the preview's banner, and a message per error code the cancellation meets (Error codes).
+ */
+export const recordCancellation = {
+  /** The popover's button that opens B4. */
+  open: "Absage eintragen",
+  title: "Absage eintragen",
+  close: "Schließen",
+  /** The subtitle: full name, subject, the lesson's day and time. */
+  lesson: "{name} · {subject} · {day} · {time}",
+  kind: "Wer sagt ab",
+  kinds: {
+    family: "Familie sagt ab",
+    maintainer: "Ich sage ab",
+    no_show: "Nicht erschienen",
+  },
+  cancelledAt: "Abgesagt am",
+  channel: "Über",
+  channels: { whatsapp: "WhatsApp", phone: "Telefon", email: "E-Mail" },
+  /** The accessible name of "verspätet" and "rechtzeitig", a family's choice. */
+  notice: "Frist",
+  statuses: { cancelled: "verspätet", not_held: "rechtzeitig" },
+  /** The banner: the preview's `minutes_before`, worded in its unit; the singular for a value of 1. */
+  span: {
+    minutes: { one: "Minute", many: "Minuten" },
+    hours: { one: "Stunde", many: "Stunden" },
+    days: { one: "Tag", many: "Tage" },
+  },
+  before: "{value} {unit} vorher",
+  after: "{value} {unit} nach Beginn",
+  /** The preview's `notice`, beside the time. */
+  notices: { late: "unter 24 h", in_time: "kostenlos" },
+  billing: "Abrechnung",
+  billings: { bill: "Berechnen", waive: "Kulanz – nicht berechnen" },
+  reason: "Grund",
+  reasons: { emergency: "Notfall", school: "Schule", other: "Sonstiges" },
+  cancel: "Abbrechen",
+  submit: "Absage speichern",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_charged: lessonCharged,
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    validation_error: "Diese Angaben passen für die API nicht zusammen.",
+  } as Readonly<Record<string, string>>,
+  /** The form misses a choice or holds a field the site cannot send; nothing was sent. */
+  missing: {
+    missing_time: "Bitte angeben, wann abgesagt wurde.",
+    missing_status: "Bitte „verspätet“ oder „rechtzeitig“ wählen.",
+    missing_billing: "Bitte die Abrechnung wählen.",
+    invalid: "Diese Angaben lassen sich nicht senden. Bitte prüfen.",
+  },
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
+  uncertain:
+    "Unklar, ob die Absage gespeichert wurde. Die Seite ist neu geladen.",
+};
