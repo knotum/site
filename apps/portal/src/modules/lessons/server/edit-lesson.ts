@@ -101,6 +101,8 @@ const minutesOf = (typed: string) => {
   return Minutes.safeParse(/^\d+$/.test(text) ? Number(text) : Number.NaN);
 };
 
+const lineFeeds = (text: string) => text.replace(/\r\n?/g, "\n");
+
 /**
  * The `PATCH` body of the popover (docs/specs/admin-app.md, L2): only what differs from the lesson as the popover
  * opened it. A new day or start is one `starts_at` in Berlin; an emptied own rate is `null` (the student's rate or
@@ -127,9 +129,10 @@ export function updateRequest(
   if (rate === null) return "invalid_rate";
   if (rate !== rateCents(start.rate)) body.rate_cents_per_hour = rate ?? null;
 
-  const note = Note.safeParse(inputs.note.trim());
+  // A form sends a textarea's line breaks as CRLF; the note as read holds LF. Both compare, and go out, as LF.
+  const note = Note.safeParse(lineFeeds(inputs.note).trim());
   if (!note.success) return "invalid";
-  if (note.data !== start.note.trim()) {
+  if (note.data !== lineFeeds(start.note).trim()) {
     body.note = note.data === "" ? null : note.data;
   }
 

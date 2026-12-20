@@ -44,7 +44,7 @@ export function formatBerlinDay(timestamp: string): string | undefined {
   return date && berlinWeekday.format(date);
 }
 
-const berlinDate = new Intl.DateTimeFormat("en-CA", {
+const berlinDate = new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin",
   year: "numeric",
   month: "2-digit",
@@ -57,7 +57,12 @@ const berlinDate = new Intl.DateTimeFormat("en-CA", {
  */
 export function formatBerlinDate(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
-  return date && berlinDate.format(date);
+  if (date === undefined) return undefined;
+  // From the parts, not the formatted string: no locale's order or separators to rely on.
+  const parts = berlinDate.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */

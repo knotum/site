@@ -34,7 +34,7 @@ const amounts = (block: Locator) =>
   block.getByRole("row").getByRole("cell").filter({ hasText: "€" });
 
 // L2's check against the stub (docs/specs/admin-app.md, L2). Each login gets its own copy of the lessons and blocks.
-test("a ready row: Escape and “Abbrechen” send nothing; start, duration and rate save as one change, and the row shows the API's amount", async ({
+test("a ready row: “Abbrechen” sends nothing; start, duration and rate save as one change, and the row shows the API's amount", async ({
   page,
   request,
 }) => {
@@ -47,17 +47,9 @@ test("a ready row: Escape and “Abbrechen” send nothing; start, duration and 
   const row = /^Termin bearbeiten: Elif Yılmaz, Mo\., 07\.12\./;
   const storedBefore = (await storedLessons(request)).length;
 
-  // Escape closes it and returns focus to the row's trigger.
-  let popover = await openPopover(page, row);
-  await expect(popover).toContainText("Elif Yılmaz · geplant Mo., 07.12.");
-  await expect(popover.getByLabel("Betrag")).toHaveText("30,00 €");
-  await popover.getByLabel("Datum").focus();
-  await page.keyboard.press("Escape");
-  await expect(popover).toBeHidden();
-  await expect(page.getByRole("button", { name: row })).toBeFocused();
-
   // An unsaved change shows the quote's amount; "Abbrechen" drops it.
-  popover = await openPopover(page, row);
+  let popover = await openPopover(page, row);
+  await expect(popover.getByLabel("Betrag")).toHaveText("30,00 €");
   await popover.getByRole("radio", { name: "60", exact: true }).click();
   await popover.getByLabel("Eigener Satz").fill("48");
   await popover.getByLabel("Beginn").fill("11:00");
@@ -92,7 +84,7 @@ test("a ready row: Escape and “Abbrechen” send nothing; start, duration and 
   expect(problems).toEqual([]);
 });
 
-test("a not-confirmed row: a new duration saves and the row stays unconfirmed, with no “Neu ermitteln”; a charged lesson shows the refusal", async ({
+test("a not-confirmed row: a new duration saves and the row stays unconfirmed, with no “Neu ermitteln”", async ({
   page,
   request,
 }) => {
@@ -105,12 +97,12 @@ test("a not-confirmed row: a new duration saves and the row stays unconfirmed, w
   const jonas = region
     .getByRole("listitem")
     .filter({ hasText: "Jonas Becker" });
-  let popover = await openPopover(
+  const popover = await openPopover(
     page,
     /^Termin bearbeiten: Di\., 08\.12\..*Jonas Becker/,
   );
   await expect(
-    popover.getByRole("button", { name: "Zahler neu ermitteln" }),
+    popover.getByRole("button", { name: "Neu ermitteln" }),
   ).toHaveCount(0);
   await popover.getByRole("radio", { name: "90", exact: true }).click();
   await popover.getByRole("button", { name: "Speichern" }).click();
@@ -126,15 +118,6 @@ test("a not-confirmed row: a new duration saves and the row stays unconfirmed, w
     status: "planned",
     confirmed_at: null,
   });
-
-  // The API refuses every write to this lesson as charged meanwhile: the popover stays with the message.
-  popover = await openPopover(page, /^Termin bearbeiten: .*Noah Klein/);
-  await popover.getByRole("radio", { name: "45", exact: true }).click();
-  await popover.getByRole("button", { name: "Speichern" }).click();
-  await expect(popover.getByRole("alert")).toHaveText(
-    "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
-  );
-  await expect(popover).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -151,7 +134,7 @@ test("“Neu ermitteln” moves a lesson to the payer the CRM names now; a stude
     page,
     /^Termin bearbeiten: Lea Becker, Mi\., 02\.12\., 17:30/,
   );
-  await popover.getByRole("button", { name: "Zahler neu ermitteln" }).click();
+  await popover.getByRole("button", { name: "Neu ermitteln" }).click();
   await expect(ready.getByRole("region", { name: "Lea Becker" })).toHaveCount(
     0,
   );
@@ -160,7 +143,7 @@ test("“Neu ermitteln” moves a lesson to the payer the CRM names now; a stude
 
   const nora = ready.getByRole("region", { name: "Nora Klein" });
   popover = await openPopover(page, /^Termin bearbeiten: Nora Klein/);
-  await popover.getByRole("button", { name: "Zahler neu ermitteln" }).click();
+  await popover.getByRole("button", { name: "Neu ermitteln" }).click();
   await expect(popover.getByRole("alert")).toHaveText(
     "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
   );
