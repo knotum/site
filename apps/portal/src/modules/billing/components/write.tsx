@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Text } from "@knotum/ui/typography/text";
 
-import type { WriteView } from "../model/write";
+import type { NothingView, WriteView } from "../model/write";
 
 /** Where focus goes once the block has left its list: the trigger is gone with it. */
 function focusAfterLeaving(fallbackFocusId: string) {
@@ -23,7 +23,8 @@ function focusAfterLeaving(fallbackFocusId: string) {
  *
  * A confirmed or open write may move the block out of its list once the page is read again, before or after its
  * answer arrives: focus then goes to the element `fallbackFocusId` names, at once if the block is gone, else when
- * it unmounts. Only the last write counts; a refusal moves nothing.
+ * it unmounts. Only the last write counts; a refusal moves nothing. `run` returns how the write ended, or
+ * undefined for a click it dropped.
  */
 export function useWrite(lost: string, fallbackFocusId: string) {
   const router = useRouter();
@@ -39,13 +40,16 @@ export function useWrite(lost: string, fallbackFocusId: string) {
     [fallbackFocusId],
   );
 
-  async function run(write: () => Promise<WriteView>, onDone?: () => void) {
-    if (inFlight.current) return;
+  async function run(
+    write: () => Promise<WriteView | NothingView>,
+    onDone?: () => void,
+  ): Promise<WriteView | NothingView | undefined> {
+    if (inFlight.current) return undefined;
     inFlight.current = true;
     mayLeave.current = false;
     setBusy(true);
     setMessage(undefined);
-    let view: WriteView;
+    let view: WriteView | NothingView;
     try {
       view = await write();
     } catch {
@@ -60,6 +64,7 @@ export function useWrite(lost: string, fallbackFocusId: string) {
     }
     if (view.status === "done") onDone?.();
     else setMessage(view.message);
+    return view;
   }
 
   return { busy, message, run, clear: () => setMessage(undefined) };

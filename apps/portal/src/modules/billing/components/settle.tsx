@@ -1,6 +1,16 @@
 "use client";
 
-import { useId, useMemo, useState, type RefObject } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import { Dialog } from "@knotum/ui/overlays/dialog";
 import { Button } from "@knotum/ui/primitives/button";
@@ -15,75 +25,60 @@ import { LiveMessages, useWrite } from "./write";
 const copy = billing.settle;
 
 /**
- * "Mit Vorkasse verrechnen" on a prepaid block (docs/specs/admin-app.md, Q12 and L11): a confirmation that names
- * the payer and what the API does (every open lesson in the account's window, the balance may go negative; the
- * contract offers no preview), then one settle of the account the server offered, and nothing else. Focus starts
- * on "Abbrechen". While the settle runs the dialog stays open and a second click sends nothing; a refusal or an
- * open answer stays in it with its message, and closing it clears that. Once the block has left "Bereit", focus
- * goes to the element `fallbackFocusId` names.
+ * The confirmation and its outcome (docs/specs/admin-app.md, Q12 and L11): the payer and what the API does (every
+ * open lesson in the account's window, the balance may go negative; the contract offers no preview), then one
+ * settle of the account the server offered, and nothing else. While it runs a second click sends nothing. A
+ * refusal stays with its message and may be confirmed again; a settle the API confirmed, one that charged nothing
+ * and an open answer end the dialog's work: it says so and offers only "Schließen".
  */
-export function SettleButton({
+function SettleConfirm({
   offer,
+  titleId,
+  textId,
   fallbackFocusId,
+  onClose,
+  onBusyChange,
 }: {
   offer: SettleOffer;
+  titleId: string;
   fallbackFocusId: string;
+  textId: string;
+  onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const { busy, message, run, clear } = useWrite(copy.open, fallbackFocusId);
-  const titleId = useId();
-  const textId = useId();
-  const fallback = useMemo(
-    () => ({
-      get current() {
-        return document.getElementById(fallbackFocusId);
-      },
-    }),
-    [fallbackFocusId],
-  );
+  const { busy, message, run } = useWrite(copy.open, fallbackFocusId);
+  const [ended, setEnded] = useState<"done" | "other" | null>(null);
 
-  const close = () => {
-    if (busy) return;
-    setOpen(false);
-    // A reopened dialog starts without the last refusal, so it is not announced again.
-    clear();
-  };
+  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+
+  async function settle() {
+    const view = await run(() => settlePrepaid(offer.accountId));
+    if (view === undefined || view.status === "refused") return;
+    setEnded(view.status === "done" ? "done" : "other");
+  }
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        {copy.button}
-      </Button>
-      <Dialog
-        open={open}
-        onClose={close}
-        labelledBy={titleId}
-        describedBy={textId}
-        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
-      >
-        <div className="flex flex-col gap-4">
-          <Heading as="h2" size="title" id={titleId}>
-            {copy.title}
-          </Heading>
-          <Text id={textId}>{copy.confirm(offer.payerName)}</Text>
-          <LiveMessages
-            progress={busy ? copy.settling : undefined}
-            message={message}
-          />
-          <div className="flex flex-wrap justify-end gap-2">
+    <div className="flex flex-col gap-4">
+      <Heading as="h2" size="title" id={titleId}>
+        {copy.title}
+      </Heading>
+      <Text id={textId}>{copy.confirm(offer.payerName)}</Text>
+      <LiveMessages
+        progress={
+          busy ? copy.settling : ended === "done" ? copy.done : undefined
+        }
+        message={message}
+      />
+      <div className="flex flex-wrap justify-end gap-2">
+        {ended === null ? (
+          <>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               aria-disabled={busy || undefined}
               className="aria-disabled:opacity-60"
-              onClick={close}
+              onClick={onClose}
             >
               {copy.cancel}
             </Button>
@@ -93,18 +88,114 @@ export function SettleButton({
               size="sm"
               aria-disabled={busy || undefined}
               className="aria-disabled:opacity-60"
-              onClick={() =>
-                run(
-                  () => settlePrepaid(offer.accountId),
-                  () => setOpen(false),
-                )
-              }
+              onClick={() => void settle()}
             >
               {copy.submit}
             </Button>
-          </div>
-        </div>
+          </>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            {copy.close}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type OpenSettle = (offer: SettleOffer, trigger: HTMLElement) => void;
+
+const SettleOpener = createContext<OpenSettle | null>(null);
+
+/**
+ * Holds the settle's dialog for the blocks below it, above the region's error boundary, so the outcome stays when
+ * the page is read again and the block leaves "Bereit", or turns into an invoice block once its account closed.
+ * Focus starts on "Abbrechen" and goes back to the block's button when the dialog closes, by a button or Escape;
+ * when the block has left, to the element `fallbackFocusId` names. While a settle runs the dialog does not close.
+ */
+export function SettleProvider({
+  fallbackFocusId,
+  children,
+}: {
+  fallbackFocusId: string;
+  children: React.ReactNode;
+}) {
+  const [state, setState] = useState<{
+    open: boolean;
+    opening: number;
+    offer?: SettleOffer;
+  }>({ open: false, opening: 0 });
+  const trigger = useRef<HTMLElement | null>(null);
+  /** Closes nothing while a settle runs, at once. */
+  const busy = useRef(false);
+  const titleId = useId();
+  const textId = useId();
+
+  const openSettle = useCallback<OpenSettle>((offer, element) => {
+    trigger.current = element;
+    setState((previous) => ({
+      open: true,
+      opening: previous.opening + 1,
+      offer,
+    }));
+  }, []);
+  const close = useCallback(() => {
+    if (!busy.current) setState((previous) => ({ ...previous, open: false }));
+  }, []);
+  const trackBusy = useCallback((now: boolean) => {
+    busy.current = now;
+  }, []);
+  const fallback = useMemo(
+    () => ({
+      get current() {
+        return document.getElementById(fallbackFocusId);
+      },
+    }),
+    [fallbackFocusId],
+  );
+
+  return (
+    <SettleOpener value={openSettle}>
+      {children}
+      <Dialog
+        open={state.open}
+        onClose={close}
+        labelledBy={titleId}
+        describedBy={textId}
+        returnFocusRef={trigger}
+        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
+      >
+        {state.offer === undefined ? null : (
+          <SettleConfirm
+            key={state.opening}
+            offer={state.offer}
+            titleId={titleId}
+            textId={textId}
+            fallbackFocusId={fallbackFocusId}
+            onClose={close}
+            onBusyChange={trackBusy}
+          />
+        )}
       </Dialog>
-    </>
+    </SettleOpener>
+  );
+}
+
+/** "Mit Vorkasse verrechnen" on a prepaid block (A2, L11): opens the confirmation of its account. */
+export function SettleButton({ offer }: { offer: SettleOffer }) {
+  const openSettle = use(SettleOpener);
+  if (openSettle === null) {
+    throw new Error("SettleButton needs a SettleProvider.");
+  }
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-haspopup="dialog"
+      onClick={(event) => openSettle(offer, event.currentTarget)}
+    >
+      {copy.button}
+    </Button>
   );
 }

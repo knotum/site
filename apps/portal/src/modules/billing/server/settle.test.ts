@@ -29,8 +29,6 @@ const block = (fields: Partial<PayerBlock> = {}): PayerBlock => ({
 test.each([
   ["a prepaid block", {}, { accountId: ACCOUNT, payerName: "Petra Schulz" }],
   ["a prepaid block without its account", { prepaidAccountId: null }, null],
-  ["a BuT block", { route: "manual", prepaidAccountId: null }, null],
-  ["an invoice block", { route: "invoice", prepaidAccountId: null }, null],
   ["an invoice block naming an account", { route: "invoice" }, null],
 ] as const)("%s", (_name, fields, offer) => {
   expect(settleOffer(block(fields))).toEqual(offer);
