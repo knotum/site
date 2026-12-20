@@ -6,11 +6,12 @@
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), the invoice check
  * and create (L5, `invoice-check.ts`), the deferral (L7, `deferral.ts`), the
- * settle of a credit account (L11, `prepaid.ts`), the CRM's students and billing's subject labels; a screen slice adds its routes
- * here, typed against `paths`. Each login works on its own copy of the lessons,
- * events and aliases, so parallel e2e specs never see each other's writes; the
- * payer blocks are fixtures every login shares, less the lessons its own creates
- * and settles charged and as its own deferrals moved them.
+ * settle of a credit account (L11, `prepaid.ts`), the CRM's students and
+ * billing's subject labels; a screen slice adds its routes here, typed against
+ * `paths`. Each login works on its own copy of the lessons, events and aliases,
+ * so parallel e2e specs never see each other's writes; the payer blocks are
+ * fixtures every login shares, less the lessons its own creates and settles
+ * charged and as its own deferrals moved them.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *

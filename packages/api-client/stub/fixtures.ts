@@ -753,6 +753,44 @@ function block(
   };
 }
 
+type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
+
+/**
+ * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
+ * with the balance before any settle; ids 08xx. The Schulz family's credit covers its open lesson, the Fischer
+ * family's does not, so settling it leaves a negative balance, which the API never refuses.
+ */
+export const prepaidAccounts = {
+  schulz: {
+    id: "00000000-0000-4000-8000-000000000801",
+    payer_id: payers.petraSchulz.id,
+    payer_name: payers.petraSchulz.display_name,
+    opened_on: "2026-11-01",
+    closed_on: null,
+    default_topup_cents: 20000,
+    note: null,
+    balance_cents: 16000,
+    students: [studentOf(benSchulz)],
+    topup_pending: false,
+    low_credit: false,
+    hours_left: "4",
+  },
+  fischer: {
+    id: "00000000-0000-4000-8000-000000000802",
+    payer_id: payers.monikaFischer.id,
+    payer_name: payers.monikaFischer.display_name,
+    opened_on: "2026-11-15",
+    closed_on: null,
+    default_topup_cents: 16000,
+    note: null,
+    balance_cents: 1000,
+    students: [studentOf(lenaFischer)],
+    topup_pending: false,
+    low_credit: true,
+    hours_left: "0.25",
+  },
+} as const satisfies Record<string, PrepaidAccount>;
+
 /**
  * `GET /billing/billable-payers`: the open lessons as blocks, ordered by each block's oldest lesson (L4's check).
  * The Becker family's `total_cents` differs from the sum of its rows' `amount_cents` (10000) on purpose: the
@@ -776,7 +814,7 @@ export const payerBlocks = {
   prepaid: block({
     ...blockPayers.petraSchulz,
     route: "prepaid",
-    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
+    prepaid_account_id: prepaidAccounts.schulz.id,
     students: [studentOf(benSchulz)],
     lesson_ids: lessonIds("751"),
     total_cents: 4000,
@@ -830,7 +868,7 @@ export const payerBlocks = {
   prepaidLow: block({
     ...blockPayers.monikaFischer,
     route: "prepaid",
-    prepaid_account_id: "00000000-0000-4000-8000-000000000802",
+    prepaid_account_id: prepaidAccounts.fischer.id,
     students: [studentOf(lenaFischer)],
     lesson_ids: lessonIds("752"),
     total_cents: 4000,
@@ -880,41 +918,3 @@ export const payerBlockSummary: PayerBlockSummary = {
   blocked_count: 6,
   unconfirmed_count: notConfirmedLessons.length,
 };
-
-type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
-
-/**
- * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
- * with the balance before any settle; ids 08xx. The Schulz family's credit covers its open lesson, the Fischer
- * family's does not, so settling it leaves a negative balance, which the API never refuses.
- */
-export const prepaidAccounts = {
-  schulz: {
-    id: "00000000-0000-4000-8000-000000000801",
-    payer_id: payers.petraSchulz.id,
-    payer_name: payers.petraSchulz.display_name,
-    opened_on: "2026-11-01",
-    closed_on: null,
-    default_topup_cents: 20000,
-    note: null,
-    balance_cents: 16000,
-    students: [studentOf(benSchulz)],
-    topup_pending: false,
-    low_credit: false,
-    hours_left: "4",
-  },
-  fischer: {
-    id: "00000000-0000-4000-8000-000000000802",
-    payer_id: payers.monikaFischer.id,
-    payer_name: payers.monikaFischer.display_name,
-    opened_on: "2026-11-15",
-    closed_on: null,
-    default_topup_cents: 16000,
-    note: null,
-    balance_cents: 1000,
-    students: [studentOf(lenaFischer)],
-    topup_pending: false,
-    low_credit: true,
-    hours_left: "0.25",
-  },
-} as const satisfies Record<string, PrepaidAccount>;
