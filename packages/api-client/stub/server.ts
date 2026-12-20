@@ -1051,7 +1051,9 @@ export function startStub({
 
   /**
    * `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel, `billable` and
-   * reason. It confirms the lesson; one that is no longer billable leaves its block (L6).
+   * reason, its time on a whole minute. It confirms the lesson; one that is no longer billable leaves its block
+   * (L6). The stub never puts a lesson into a block here: a later billable record leaves it out, and a billed
+   * not-confirmed lesson (its fixtures have no payer) joins none.
    */
   async function handleCancellation(
     req: IncomingMessage,
@@ -1076,7 +1078,7 @@ export function startStub({
       (body.kind === "maintainer" && cancelledAt === null) ||
       (body.kind === "no_show" &&
         (cancelledAt !== null || body.channel != null)) ||
-      (cancelledAt !== null && Number.isNaN(Date.parse(cancelledAt)))
+      (cancelledAt !== null && !wholeMinute(cancelledAt))
     ) {
       return fail(res, 422, "validation_error");
     }

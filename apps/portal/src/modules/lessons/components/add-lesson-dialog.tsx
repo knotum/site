@@ -33,6 +33,7 @@ import {
 } from "../model/add-lesson";
 import { addLesson, readStudentPayer } from "../server/actions";
 import { useQuote } from "./use-quote";
+import { WriteAlert } from "./write-alert";
 
 /** The API's payer read for the chosen student, for its `ambiguous` mark. */
 function usePayer(studentId: string): PayerView | undefined {
@@ -282,14 +283,7 @@ function AddLessonForm({
         label={copy.held}
       />
       {state.status === "refused" || state.status === "uncertain" ? (
-        <Text
-          role="alert"
-          size="small"
-          tone="inherit"
-          className="font-semibold text-on-status-critical"
-        >
-          {state.message}
-        </Text>
+        <WriteAlert>{state.message}</WriteAlert>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>

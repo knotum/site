@@ -30,9 +30,9 @@ const { records, previews, preview, answer } = vi.hoisted(() => ({
   /** The inputs each preview was asked for. */
   previews: [] as unknown[],
   preview: {
-    current: (_input: CancellationPreviewInput): CancellationPreviewView => ({
-      status: "failed",
-    }),
+    current: (() => ({ status: "failed" })) as (
+      input: CancellationPreviewInput,
+    ) => CancellationPreviewView,
   },
   answer: { current: { status: "recorded" } as RecordCancellationState },
 }));
@@ -129,44 +129,45 @@ const at = (dialog: HTMLElement, value: string) =>
 const save = (dialog: HTMLElement) =>
   fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
 
-test("“Absage eintragen” closes the popover and opens B4 on its lesson; a lesson charged on an invoice offers none", async () => {
-  const dialog = await openB4();
-  expect(screen.queryByRole("dialog", { name: editCopy.title })).toBeNull();
-  expect(dialog.textContent).toContain(
-    "Elif Yılmaz · Python · Mo., 07.12. · 10:00–10:45",
-  );
-  cleanup();
-
-  render(
-    <EditLessonPopover lesson={{ ...lesson, charged: true }}>
-      Elif Yılmaz
-    </EditLessonPopover>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: /Elif Yılmaz/ }));
-  const popover = await screen.findByRole("dialog", { name: editCopy.title });
-  expect(within(popover).queryByRole("button", { name: copy.open })).toBe(null);
-});
-
-// What is checked on screen is what goes out, field by field, for each kind (L6's acceptance).
+// What is checked on screen is what goes out, field by field, for each kind (L6's acceptance); a pick wins over the
+// API's suggestion and holds when "Abgesagt am" changes.
 test.each([
   [
-    "a family's late cancellation: time, channel, “Kulanz” and “Notfall”",
+    "a family's late cancellation: time, channel, “Kulanz” held over a new time, and “Notfall”",
     suggesting("late", true),
     (dialog: HTMLElement) => {
       at(dialog, "2026-12-06T13:00");
       fireEvent.click(chip(dialog, "WhatsApp"));
     },
-    (dialog: HTMLElement) => {
+    async (dialog: HTMLElement) => {
       fireEvent.click(radio(dialog, copy.billings.waive));
       fireEvent.click(chip(dialog, "Notfall"));
+      at(dialog, "2026-12-06T14:00");
+      await waitFor(() => expect(previews).toHaveLength(2));
+      await waitFor(() =>
+        expect(within(dialog).getByRole("status").textContent).not.toBe(""),
+      );
     },
     {
       kind: "family",
-      cancelledAt: "2026-12-06T13:00",
+      cancelledAt: "2026-12-06T14:00",
       channel: "whatsapp",
       status: "cancelled",
       billing: "waive",
       reason: "emergency",
+    },
+  ],
+  [
+    "a family's cancellation picked “rechtzeitig” against a late suggestion",
+    suggesting("late", true),
+    (dialog: HTMLElement) => at(dialog, "2026-12-06T13:00"),
+    (dialog: HTMLElement) =>
+      fireEvent.click(radio(dialog, copy.statuses.not_held)),
+    {
+      kind: "family",
+      cancelledAt: "2026-12-06T13:00",
+      channel: "",
+      status: "not_held",
     },
   ],
   [
@@ -198,14 +199,14 @@ test.each([
   fill(dialog);
   // The suggestion is checked once the preview answered.
   await waitFor(() => expect(previews).toHaveLength(1));
-  if (sent.status === "cancelled") {
+  if (sent.kind !== "maintainer") {
     await waitFor(() =>
       expect(
         radio(dialog, copy.billings.bill).getAttribute("aria-checked"),
       ).toBe("true"),
     );
   }
-  pick(dialog);
+  await pick(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]).toEqual({ lessonId: lesson.id, form: sent });

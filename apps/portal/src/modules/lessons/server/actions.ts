@@ -17,10 +17,11 @@ import type {
   QuoteInput,
   QuoteView,
 } from "../model/add-lesson";
-import type {
-  CancellationPreviewInput,
-  CancellationPreviewView,
-  RecordCancellationState,
+import {
+  CANCELLATION_KINDS,
+  type CancellationPreviewInput,
+  type CancellationPreviewView,
+  type RecordCancellationState,
 } from "../model/cancellation";
 import type {
   EditLessonState,
@@ -363,9 +364,7 @@ export async function previewCancellation(
 ): Promise<CancellationPreviewView> {
   const session = await requireSession({ role: "admin" });
   const lessonId = z.guid().safeParse(input?.lessonId);
-  const kind = z
-    .enum(["family", "maintainer", "no_show"])
-    .safeParse(input?.kind);
+  const kind = z.enum(CANCELLATION_KINDS).safeParse(input?.kind);
   if (!lessonId.success || !kind.success) return { status: "failed" };
   const body = previewRequest({
     kind: kind.data,

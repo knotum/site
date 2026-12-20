@@ -16,6 +16,7 @@ import {
 } from "../model/not-confirmed";
 import { confirmLesson } from "../server/actions";
 import { EditLessonPopover } from "./edit-lesson-popover";
+import { WriteAlert } from "./write-alert";
 
 const OUTCOME_BUTTONS: readonly {
   outcome: LessonOutcome;
@@ -142,14 +143,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
           </div>
         </form>
         {state.message ? (
-          <Text
-            role="alert"
-            size="small"
-            tone="inherit"
-            className="basis-full font-semibold text-on-status-critical"
-          >
-            {state.message}
-          </Text>
+          <WriteAlert className="basis-full">{state.message}</WriteAlert>
         ) : null}
       </div>
     </li>

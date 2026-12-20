@@ -41,20 +41,7 @@ import {
 import { editLesson, resolveLessonPayer } from "../server/actions";
 import { RecordCancellationDialog } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
-
-/** A message of the API's answer, in the popover. */
-function Alert({ children }: { children: React.ReactNode }) {
-  return (
-    <Text
-      role="alert"
-      size="small"
-      tone="inherit"
-      className="font-semibold text-on-status-critical"
-    >
-      {children}
-    </Text>
-  );
-}
+import { WriteAlert } from "./write-alert";
 
 /**
  * "Neu ermitteln" (`resolve-payer`): its own form and server action, offered only on a row of a `payer_missing`
@@ -108,7 +95,7 @@ function ResolvePayer({
         </Button>
       )}
       {state.status === "idle" || state.status === "resolved" ? null : (
-        <Alert>{state.message}</Alert>
+        <WriteAlert>{state.message}</WriteAlert>
       )}
     </form>
   );
@@ -334,7 +321,7 @@ function EditLessonForm({
           </Text>
         ) : null}
         {state.status === "refused" || state.status === "uncertain" ? (
-          <Alert>{state.message}</Alert>
+          <WriteAlert>{state.message}</WriteAlert>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           {readOnly ? null : (

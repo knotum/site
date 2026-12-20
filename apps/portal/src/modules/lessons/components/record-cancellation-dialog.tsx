@@ -40,6 +40,7 @@ import {
 import type { EditableLesson } from "../model/edit-lesson";
 import { previewCancellation, recordCancellation } from "../server/actions";
 import { useAnswer } from "./use-quote";
+import { WriteAlert } from "./write-alert";
 
 const PREVIEW_FAILED: CancellationPreviewView = { status: "failed" };
 
@@ -100,29 +101,43 @@ function OptionalChips<T extends string>({
   );
 }
 
-/** The preview's `minutes_before` and `notice`, as the banner words them; nothing without a time. */
-function Banner({ preview }: { preview: CancellationPreviewView | undefined }) {
-  if (preview?.status !== "previewed" || preview.minutesBefore === null) {
-    return null;
+/**
+ * The preview's `minutes_before` and, for a family's cancellation, its `notice`, as the banner words them;
+ * nothing without a time. The live region stays mounted, so a new answer is announced.
+ */
+function Banner({
+  kind,
+  preview,
+}: {
+  kind: CancellationKind;
+  preview: CancellationPreviewView | undefined;
+}) {
+  const shown =
+    preview?.status === "previewed" && preview.minutesBefore !== null
+      ? preview
+      : undefined;
+  let text: string | undefined;
+  if (shown?.minutesBefore != null) {
+    const span = noticeSpan(shown.minutesBefore);
+    const { one, many } = copy.span[span.unit];
+    text = (span.after ? copy.after : copy.before)
+      .replace("{value}", span.value)
+      .replace("{unit}", span.value === "1" ? one : many);
   }
-  const span = noticeSpan(preview.minutesBefore);
-  const { one, many } = copy.span[span.unit];
-  const text = (span.after ? copy.after : copy.before)
-    .replace("{value}", span.value)
-    .replace("{unit}", span.value === "1" ? one : many);
   return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-4 py-3"
-    >
-      <Text as="span" size="small" className="font-semibold tabular-nums">
-        {text}
-      </Text>
-      {preview.notice === null ? null : (
-        <Tag tone={preview.notice === "late" ? "caution" : "positive"}>
-          {copy.notices[preview.notice]}
-        </Tag>
-      )}
+    <div role="status">
+      {shown && text ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-4 py-3">
+          <Text as="span" size="small" className="font-semibold tabular-nums">
+            {text}
+          </Text>
+          {kind !== "family" || shown.notice === null ? null : (
+            <Tag tone={shown.notice === "late" ? "caution" : "positive"}>
+              {copy.notices[shown.notice]}
+            </Tag>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -176,7 +191,7 @@ function CancellationForm({
   const answer = useAnswer(
     previewInput,
     previewCancellation,
-    !readOnly && (!timed || cancelledAt !== ""),
+    !timed || cancelledAt !== "",
     PREVIEW_FAILED,
   );
   const preview = typeof answer === "object" ? answer : undefined;
@@ -266,7 +281,7 @@ function CancellationForm({
           />
         </>
       ) : null}
-      <Banner preview={preview} />
+      <Banner kind={kind} preview={preview} />
       {kind === "family" ? (
         <ChoiceChips
           variant="segmented"
@@ -318,14 +333,7 @@ function CancellationForm({
         </>
       ) : null}
       {state.status === "refused" || state.status === "uncertain" ? (
-        <Text
-          role="alert"
-          size="small"
-          tone="inherit"
-          className="font-semibold text-on-status-critical"
-        >
-          {state.message}
-        </Text>
+        <WriteAlert>{state.message}</WriteAlert>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>
