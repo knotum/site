@@ -5,8 +5,9 @@
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), a lesson's update
- * and its payer resolved afresh (L2), the CRM's students and billing's subject
- * labels; a screen slice adds its routes here, typed against `paths`. Each
+ * and its payer resolved afresh (L2), a cancellation with its preview (L6),
+ * the CRM's students and billing's subject labels; a screen slice adds its
+ * routes here, typed against `paths`. Each
  * login works on its own copy of the lessons, payer blocks, events and
  * aliases, so parallel e2e specs never see each other's writes.
  *
@@ -63,6 +64,8 @@ type LessonPage =
   paths["/api/v1/billing/lessons"]["get"]["responses"][200]["content"]["application/json"];
 type LessonUpdate = components["schemas"]["LessonUpdateRequest"];
 type CancellationBody = components["schemas"]["CancellationRequest"];
+type CancellationPreview = components["schemas"]["CancellationPreview"];
+type CancellationKind = components["schemas"]["CancellationKind"];
 type LessonStatus = components["schemas"]["LessonStatus"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
@@ -231,6 +234,41 @@ const wholeMinute = (value: unknown) =>
   /(Z|[+-]\d{2}:\d{2})$/.test(value) &&
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).getUTCSeconds() === 0;
+
+/**
+ * The 24-hour suggestion of a cancellation as the API words it (M12): `minutes_before` from the time to the start,
+ * `notice` from 1440 minutes, `suggest_billable` by kind; all `null` without a time.
+ */
+function suggestion(
+  startsAt: string,
+  kind: CancellationKind,
+  cancelledAt: string | null,
+): Pick<CancellationPreview, "minutes_before" | "notice" | "suggest_billable"> {
+  const minutesBefore =
+    cancelledAt === null
+      ? null
+      : Math.floor((Date.parse(startsAt) - Date.parse(cancelledAt)) / 60_000);
+  const notice =
+    minutesBefore === null ? null : minutesBefore < 1440 ? "late" : "in_time";
+  return {
+    minutes_before: minutesBefore,
+    notice,
+    suggest_billable:
+      kind === "no_show"
+        ? true
+        : kind === "maintainer"
+          ? false
+          : notice === null
+            ? null
+            : notice === "late",
+  };
+}
+
+const CANCELLATION_KINDS: readonly string[] = [
+  "family",
+  "maintainer",
+  "no_show",
+] satisfies readonly CancellationKind[];
 
 /** The assign's body as the contract describes it, or undefined. */
 function assignBody(raw: string): AssignBody | undefined {
@@ -1011,7 +1049,10 @@ export function startStub({
     return send(res, 200, body);
   }
 
-  /** `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel and `billable`. */
+  /**
+   * `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel, `billable` and
+   * reason. It confirms the lesson; one that is no longer billable leaves its block (L6).
+   */
   async function handleCancellation(
     req: IncomingMessage,
     res: ServerResponse,
@@ -1039,14 +1080,6 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const minutesBefore =
-      cancelledAt === null
-        ? null
-        : Math.floor(
-            (Date.parse(lesson.starts_at) - Date.parse(cancelledAt)) / 60_000,
-          );
-    const notice =
-      minutesBefore === null ? null : minutesBefore < 1440 ? "late" : "in_time";
     const now = new Date().toISOString();
     lesson.status = body.status;
     lesson.billable = body.billable ?? false;
@@ -1056,20 +1089,58 @@ export function startStub({
         cancelledAt === null ? null : new Date(cancelledAt).toISOString(),
       channel: body.channel ?? null,
       reason: body.reason ?? null,
-      minutes_before: minutesBefore,
-      notice,
-      suggest_billable:
-        body.kind === "no_show"
-          ? true
-          : body.kind === "maintainer"
-            ? false
-            : notice === null
-              ? null
-              : notice === "late",
+      ...suggestion(lesson.starts_at, body.kind, cancelledAt),
     };
+    // A lesson that is no longer billable leaves its block, as the API lists only billable open lessons.
+    if (!lesson.billable) leaveBlock(target.session, lesson);
     lesson.confirmed_at = now;
     lesson.updated_at = now;
     return stored(res, lesson);
+  }
+
+  /**
+   * `POST /billing/lessons/{id}/cancellation/preview` (L6): the lesson's amount and the 24-hour suggestion for a
+   * kind and a time not yet saved; stores nothing. A time is required for `maintainer` and never sent for
+   * `no_show`, else a `422`, as in the API.
+   */
+  async function handleCancellationPreview(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = undefined;
+    }
+    const { kind, cancelled_at: at } = (body ?? {}) as {
+      kind?: unknown;
+      cancelled_at?: unknown;
+    };
+    const cancelledAt = at ?? null;
+    if (
+      typeof kind !== "string" ||
+      !CANCELLATION_KINDS.includes(kind) ||
+      (cancelledAt !== null && !wholeMinute(cancelledAt)) ||
+      (kind === "maintainer" && cancelledAt === null) ||
+      (kind === "no_show" && cancelledAt !== null)
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const lesson = session.lessons.get(lessonId);
+    if (!lesson) return fail(res, 404, "lesson_not_found");
+    const preview: CancellationPreview = {
+      amount_cents: lesson.amount_cents,
+      ...suggestion(
+        lesson.starts_at,
+        kind as CancellationKind,
+        cancelledAt as string | null,
+      ),
+    };
+    return send(res, 200, preview);
   }
 
   /** Who pays for a student now: one party, several (no payer), or the student itself. */
@@ -1303,6 +1374,10 @@ export function startStub({
     [
       /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
       handleCancellation,
+    ],
+    [
+      /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation\/preview$/,
+      handleCancellationPreview,
     ],
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
   ];
