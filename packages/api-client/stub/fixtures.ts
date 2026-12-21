@@ -364,6 +364,15 @@ export const calendarLessons: readonly Lesson[] = [
     90,
     "none",
   ),
+  // Its cancellation was taken back and the lesson ticked as held; Outlook still says "Abgesagt".
+  heldLesson(
+    "00000000-0000-4000-8000-000000000405",
+    students.miaWagner,
+    "Deutsch",
+    "2026-12-02T16:00:00Z",
+    60,
+    "changed",
+  ),
 ];
 
 /** The `lesson_id` and `student_name` of an occurrence with `lesson`. */
@@ -428,6 +437,17 @@ export const calendarEvents = {
     changed: true,
     ...ofLesson(calendarLessons[2]!),
   }),
+  /** Still "Abgesagt" in the calendar after its lesson's cancellation was taken back. */
+  stillCancelled: occurrence({
+    id: "00000000-0000-4000-8000-000000000506",
+    starts_at: "2026-12-02T16:00:00Z",
+    ends_at: "2026-12-02T17:00:00Z",
+    title_subject: "Deutsch",
+    minutes: 60,
+    cancelled: true,
+    changed: true,
+    ...ofLesson(calendarLessons[4]!),
+  }),
   /** A family name two students share. */
   ambiguous: occurrence({
     id: "00000000-0000-4000-8000-000000000504",
@@ -481,9 +501,13 @@ export const payers = {
     id: "00000000-0000-4000-8000-000000000607",
     display_name: "Thomas Wagner",
   },
+  monikaWagner: {
+    id: "00000000-0000-4000-8000-000000000608",
+    display_name: "Monika Wagner",
+  },
   /** A prepaid family whose credit is too little for its open lesson (L11). */
   monikaFischer: {
-    id: "00000000-0000-4000-8000-000000000608",
+    id: "00000000-0000-4000-8000-000000000609",
     display_name: "Monika Fischer",
   },
 } as const;
@@ -513,7 +537,7 @@ type Payer = (typeof payers)[keyof typeof payers];
 
 /**
  * Who pays for a student (`GET /billing/students/{id}/payer`, the quote's payer): one party, or two (`ambiguous`,
- * the Klein children); a student not listed pays for themselves.
+ * the Klein children, Mia Wagner); a student not listed pays for themselves.
  */
 export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.miaSchneider.id]: [payers.sandraSchneider],
@@ -521,7 +545,7 @@ export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.jonasBecker.id]: [payers.katrinBecker],
   [students.noahKlein.id]: [payers.janKlein, payers.evaKlein],
   [students.noraKlein.id]: [payers.janKlein, payers.evaKlein],
-  [students.miaWagner.id]: [payers.thomasWagner],
+  [students.miaWagner.id]: [payers.thomasWagner, payers.monikaWagner],
   [students.timHoffmann.id]: [payers.landratsamt],
   [benSchulz.id]: [payers.petraSchulz],
   [lenaFischer.id]: [payers.monikaFischer],
@@ -864,6 +888,7 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "payer_missing", lesson_ids: lessonIds("762") }],
   }),
+  /** Deferred, with a blocker that waits: the CRM names two payers now, though the lessons stored one. */
   deferred: block({
     ...blockPayers.thomasWagner,
     students: [studentOf(students.miaWagner)],
@@ -873,6 +898,9 @@ export const payerBlocks = {
     until_next_lesson: "2026-12-10",
     deferred_until: "2026-12-11",
     state: "deferred",
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("771", "772") },
+    ],
   }),
   /** A family with two children; one lesson's payer changed in the CRM since it was stored. */
   family: block({
