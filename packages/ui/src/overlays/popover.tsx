@@ -151,18 +151,19 @@ export function PopoverContent({
     surface.inert = !open;
     if (open) content.removeAttribute("aria-hidden");
     else content.setAttribute("aria-hidden", "true");
-    // Only now is the panel entered and not inert, so it can take focus. Should
-    // a browser still count it hidden while its visibility transition starts,
-    // focus follows on the next frame.
+    // Only now is the panel entered and not inert, so it can take focus. While its
+    // visibility transition starts, a browser counts it hidden for some frames and
+    // drops the focus: it follows on the first frame that shows the panel.
     const target = initialFocusRef?.current;
     if (open && target && !content.contains(activeElement)) {
-      target.focus({ preventScroll: true });
-      if (content.ownerDocument.activeElement !== target) {
-        const frame = requestAnimationFrame(() =>
-          target.focus({ preventScroll: true }),
-        );
-        return () => cancelAnimationFrame(frame);
-      }
+      let frame = 0;
+      const focusOnceVisible = () => {
+        if (getComputedStyle(content).visibility === "visible")
+          target.focus({ preventScroll: true });
+        else frame = requestAnimationFrame(focusOnceVisible);
+      };
+      focusOnceVisible();
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, mountedContent, initialFocusRef]);
 
