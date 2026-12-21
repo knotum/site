@@ -300,6 +300,7 @@ test.each([
     ...lesson,
     cancellation: { ...lesson.cancellation, stored },
   });
+  fireEvent.click(radio(dialog, copy.billings.bill));
   save(dialog);
   expect((await within(dialog).findByRole("alert")).textContent).toBe(
     state.message,
@@ -310,4 +311,10 @@ test.each([
       savesAgain,
     );
   }
+  if (!savesAgain) return;
+  // Every field keeps what was chosen: a second click sends the same cancellation.
+  save(dialog);
+  await waitFor(() => expect(records).toHaveLength(2));
+  expect(records[1]).toEqual(records[0]);
+  expect(records[1]!.form).toEqual({ ...stored, billing: "bill" });
 });

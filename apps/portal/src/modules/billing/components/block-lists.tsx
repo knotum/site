@@ -10,7 +10,7 @@ import {
   type BlockPage,
   type PayerBlock,
 } from "../model/blocks";
-import { blockTitle, PayerBlockCard } from "./payer-block";
+import { BlockMarks, blockTitle, PayerBlockCard } from "./payer-block";
 
 /** The heading of "Bereit": where focus goes when a check closes, or a deferral ends, after its block left (L5, L7). */
 export const READY_HEADING_ID = "ready-blocks-heading";
@@ -119,6 +119,7 @@ function DeferredBlock({
             <span className="sr-only">{copy.block.sum} </span>
             {formatCents(block.totalCents)}
           </Text>
+          <BlockMarks block={block} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {block.deferredUntil === null ? null : (
@@ -134,8 +135,8 @@ function DeferredBlock({
 }
 
 /**
- * "Zurückgestellt" (A2): the `deferred` blocks with their payer, lesson count, sum and the deferral's day, all the
- * API's, and `actions`' button ("Jetzt abrechnen", L7). Not rendered without one.
+ * "Zurückgestellt" (A2): the `deferred` blocks with their payer, lesson count, sum, marks and the deferral's day, all
+ * the API's, and `actions`' button ("Jetzt abrechnen", L7). Not rendered without one.
  */
 export function DeferredBlocks({
   deferred,

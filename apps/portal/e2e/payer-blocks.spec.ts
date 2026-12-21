@@ -76,6 +76,8 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   const wagner = deferred.getByRole("region", { name: "Thomas Wagner" });
   await expect(wagner).toContainText("2 Termine · Summe 80,00 €");
   await expect(wagner).toContainText("bis Fr., 11.12.");
+  // Its stored payer is no longer the only one: the blocker shows while the block is deferred.
+  await expect(wagner).toContainText("Mehrere Zahler");
   await expect(wagner.getByRole("table")).toHaveCount(0);
 
   expect(problems).toEqual([]);
