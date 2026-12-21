@@ -106,7 +106,8 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Branch on the error `code`**, never on `detail` (the API's ADR 0006); each code a screen meets has its German
   message in `content/` ([_Error codes_](#error-codes)).
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
-  by `reconcile` (`billing.md`, "Create").
+  by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
+  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it.
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -302,7 +303,11 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   no payer means the student pays), Fach
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
   "Als gehalten abhaken" (on by default). "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
-  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown.
+  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown. **Decided 2026-12-21 by the
+  maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
+  copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
+  be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
+  That part waits for the quote's answer to it; until then the box always starts ticked.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
@@ -557,7 +562,9 @@ others come with its amendment (knotum/api #326).
 - _Technique:_ `modules/lessons`: ended lessons nobody confirmed, `GET /billing/lessons?ended=true&confirmed=false`
   (SF2-4; the read's `total` is the region's count): past `planned` lessons and the `cancelled` ones the import made
   from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`) and the one click
-  "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions.
+  "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions. **Decided 2026-12-21 by the
+  maintainer:** the labels of the marks and the row errors are the ones in `content/lessons.ts`; which lessons can be
+  confirmed is the API's rule (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, an API error.
 - _Tests:_ lesson writes, cancellation.
@@ -678,8 +685,13 @@ upper bound after its M28)_
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
   domain keeps no unassigned list); an occurrence whose reason is `tentative` (`calendar-week.md` CW-1) gets its own
   label in `content/`. The minutes field starts at the occurrence's `minutes` and stays empty when it is null; a row
-  with a lesson names its `student_name` (SF4-6); the site computes neither.
-- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
+  with a lesson names its `student_name` (SF4-6); the site computes neither. **Decided 2026-12-21 by the maintainer:**
+  the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
+  vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
+  lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
+  lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;

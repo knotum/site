@@ -345,6 +345,15 @@ export const calendarLessons: readonly Lesson[] = [
     90,
     "none",
   ),
+  // Its cancellation was taken back and the lesson ticked as held; Outlook still says "Abgesagt".
+  heldLesson(
+    "00000000-0000-4000-8000-000000000405",
+    students.miaWagner,
+    "Deutsch",
+    "2026-12-02T16:00:00Z",
+    60,
+    "changed",
+  ),
 ];
 
 /** The `lesson_id` and `student_name` of an occurrence with `lesson`. */
@@ -408,6 +417,17 @@ export const calendarEvents = {
     minutes: 60,
     changed: true,
     ...ofLesson(calendarLessons[2]!),
+  }),
+  /** Still "Abgesagt" in the calendar after its lesson's cancellation was taken back. */
+  stillCancelled: occurrence({
+    id: "00000000-0000-4000-8000-000000000506",
+    starts_at: "2026-12-02T16:00:00Z",
+    ends_at: "2026-12-02T17:00:00Z",
+    title_subject: "Deutsch",
+    minutes: 60,
+    cancelled: true,
+    changed: true,
+    ...ofLesson(calendarLessons[4]!),
   }),
   /** A family name two students share. */
   ambiguous: occurrence({
