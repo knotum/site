@@ -206,10 +206,11 @@ function importedLesson(
 export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 
 /**
- * Ended lessons nobody confirmed yet (`GET /billing/lessons?ended=true&confirmed=false`), in the week before the
- * fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import made
- * `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused one.
- * Each stub login gets its own copy, so a write in one session leaves the next login's list whole.
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`), in the
+ * week before the fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import
+ * made `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused
+ * one; each login adds `upcomingLesson`. Each stub login gets its own copy, so a write in one session leaves the
+ * next login's list whole.
  */
 export const notConfirmedLessons: readonly Lesson[] = [
   importedLesson({
@@ -264,6 +265,24 @@ export const notConfirmedLessons: readonly Lesson[] = [
     ends_at: "2026-12-01T15:00:00+00:00",
   }),
 ];
+
+/**
+ * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
+ * (the login), on the whole minute, so it falls in the API's held window (knotum/api SF2-8: a lesson is held from 30
+ * minutes before its start). "Noch nicht bestätigt" lists it and takes "Gehalten"; Ben Schulz is no CRM student,
+ * so no other row of L1 shares the name.
+ */
+export const upcomingLesson = (now: number): Lesson => {
+  const startsAt = Math.ceil((now + 20 * 60_000) / 60_000) * 60_000;
+  return importedLesson({
+    id: "00000000-0000-4000-8000-000000000307",
+    ...of(benSchulz),
+    subject: "Mathe",
+    starts_at: new Date(startsAt).toISOString(),
+    minutes: 60,
+    ends_at: new Date(startsAt + 60 * 60_000).toISOString(),
+  });
+};
 
 /**
  * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
@@ -603,6 +622,17 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     blockPayers.katrinBecker,
   ),
+  // Stored without a payer while Lea had two; the CRM names one now, so "Neu ermitteln" stores Katrin Becker (L2).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000762",
+      subject: "Physik",
+      starts_at: "2026-12-02T16:30:00Z",
+      minutes: 60,
+    },
+    students.leaBecker,
+    { payer_id: null, payer_name: null },
+  ),
   // The same payer on its other route: a second block of the payer and the student (A-B19).
   openLesson(
     {
@@ -738,6 +768,18 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("751") }],
   }),
+  /**
+   * A lesson stored without a payer whose student has one payer now: "Neu ermitteln" moves it into the family's
+   * block (L2).
+   */
+  resolvable: block({
+    students: [studentOf(students.leaBecker)],
+    lesson_ids: lessonIds("762"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-09",
+    state: "blocked",
+    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("762") }],
+  }),
   deferred: block({
     ...blockPayers.thomasWagner,
     students: [studentOf(students.miaWagner)],
@@ -790,23 +832,41 @@ export const payerBlocks = {
     next_lesson_on: "2026-12-11",
     until_next_lesson: "2026-12-11",
   }),
-  /** A lesson without a stored payer: its own block under its student, never deferrable. */
+  /**
+   * A lesson without a stored payer: its own block under its student, never deferrable. Its student still has two
+   * payers, so "Neu ermitteln" stores none and the block stays blocked (L2).
+   */
   noPayer: block({
     students: [studentOf(students.noraKlein)],
     lesson_ids: lessonIds("761"),
     total_cents: 6000,
     next_lesson_on: "2026-12-14",
     state: "blocked",
-    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("761") }],
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("761") },
+      { code: "payer_missing", lesson_ids: lessonIds("761") },
+    ],
   }),
 } as const;
 
-/** `GET /billing/billable-payers/summary`: the numbers of `payerBlocks`; counts count blocks, except the lessons. */
-export const payerBlockSummary: PayerBlockSummary = {
-  ready_count: 2,
-  ready_total_cents: 16500,
-  deferred_count: 1,
-  deferred_total_cents: 8000,
-  blocked_count: 5,
-  unconfirmed_count: notConfirmedLessons.length,
-};
+/**
+ * `GET /billing/billable-payers/summary` of the blocks given, as the API counts and sums them: counts count blocks,
+ * except the not-confirmed lessons, which are the fixtures'.
+ */
+export function summaryOf(blocks: readonly PayerBlock[]): PayerBlockSummary {
+  const inState = (state: PayerBlock["state"]) =>
+    blocks.filter((listed) => listed.state === state);
+  const sum = (list: PayerBlock[]) =>
+    list.reduce((total, listed) => total + listed.total_cents, 0);
+  return {
+    ready_count: inState("ready").length,
+    ready_total_cents: sum(inState("ready")),
+    deferred_count: inState("deferred").length,
+    deferred_total_cents: sum(inState("deferred")),
+    blocked_count: inState("blocked").length,
+    unconfirmed_count: notConfirmedLessons.length,
+  };
+}
+
+/** The summary of the fixtures' blocks: what every login starts from. */
+export const payerBlockSummary = summaryOf(Object.values(payerBlocks));

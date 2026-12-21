@@ -12,6 +12,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing as copy } from "@/content/billing";
 import { formatCents } from "@/lib/format";
+import { EditLessonPopover } from "@/modules/lessons";
 
 import {
   UNKNOWN_CODE,
@@ -88,13 +89,29 @@ function BlockMarks({ block }: { block: PayerBlock }) {
   );
 }
 
-function Row({ row }: { row: BlockRow }) {
+/**
+ * One open lesson. Its student's name opens the popover "Termin bearbeiten" (L2), whose trigger also names the day
+ * and time for screen readers; a row of a `payer_missing` block offers "Neu ermitteln" there. The popover renders
+ * in place, so the name's cell does not truncate: only the name does, with its tooltip on the name alone.
+ */
+function Row({ row, resolvePayer }: { row: BlockRow; resolvePayer: boolean }) {
   return (
     <TableRow>
       <TableCell numeric>{row.day}</TableCell>
       <TableCell numeric>{row.time}</TableCell>
-      <TableCell truncate title={row.studentName}>
-        {row.studentName}
+      <TableCell>
+        <EditLessonPopover
+          lesson={row.edit}
+          resolvePayer={resolvePayer}
+          className="max-w-full"
+        >
+          <span className="truncate" title={row.studentName}>
+            {row.studentName}
+          </span>
+          <span className="sr-only">
+            , {row.day}, {row.time}
+          </span>
+        </EditLessonPopover>
       </TableCell>
       <TableCell truncate title={row.subject}>
         {row.subject}
@@ -121,8 +138,8 @@ function Row({ row }: { row: BlockRow }) {
 
 /**
  * One block of "Bereit": payer, students, the API's marks, the block's sum (`total_cents`, never its rows added
- * up, AD-03) and its open lessons. Read-only: `actions` is where the block's buttons go ("Zurückstellen", L7;
- * "Rechnung erstellen", L5; the manual and prepaid actions, L11), and a row is where L2's popover opens.
+ * up, AD-03) and its open lessons. `actions` is where the block's buttons go ("Zurückstellen", L7; "Rechnung
+ * erstellen", L5; the manual and prepaid actions, L11); a row opens L2's popover.
  */
 export function PayerBlockCard({
   block,
@@ -178,7 +195,11 @@ export function PayerBlockCard({
           </TableHead>
           <TableBody>
             {block.rows.map((row) => (
-              <Row key={row.id} row={row} />
+              <Row
+                key={row.id}
+                row={row}
+                resolvePayer={block.blockers.includes("payer_missing")}
+              />
             ))}
           </TableBody>
         </Table>
