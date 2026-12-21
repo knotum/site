@@ -2,11 +2,12 @@
  * The rows of "Noch nicht bestätigt" as the screen shows them (docs/specs/admin-app.md, A2 and L1). Client-safe:
  * the server fills them from the API's read, formatted and nothing computed (AD-03).
  */
+import type { EditableLesson } from "./edit-lesson";
 
 /** A mark from the API's state: a cancellation the calendar import made, an appointment that vanished or changed. */
 export type NotConfirmedMark = "cancelled" | "vanished" | "changed";
 
-/** One ended lesson nobody confirmed yet. */
+/** One lesson nobody confirmed yet, from 30 minutes before its start. */
 export type NotConfirmedLesson = Readonly<{
   id: string;
   /** "Mo., 07.12." in Berlin */
@@ -17,6 +18,8 @@ export type NotConfirmedLesson = Readonly<{
   subject: string;
   minutes: number;
   marks: readonly NotConfirmedMark[];
+  /** The lesson as its popover edits it (L2). */
+  edit: EditableLesson;
 }>;
 
 /** The region: the API's `total` and the rows it sent. */

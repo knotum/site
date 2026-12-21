@@ -15,6 +15,8 @@ import {
   type NotConfirmedLesson,
 } from "../model/not-confirmed";
 import { confirmLesson } from "../server/actions";
+import { EditLessonPopover } from "./edit-lesson-popover";
+import { WriteAlert } from "./write-alert";
 
 const OUTCOME_BUTTONS: readonly {
   outcome: LessonOutcome;
@@ -35,7 +37,8 @@ const OUTCOME_BUTTONS: readonly {
 ];
 
 /**
- * One not-confirmed lesson: day, time, full name, subject, its marks, the duration chips and the three outcomes.
+ * One not-confirmed lesson: day, time, full name and subject (the trigger of the popover "Termin bearbeiten", L2),
+ * its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
  * minutes sent are always the ones a chip shows. While a write runs, a further submit is ignored (one click, one
@@ -54,93 +57,95 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
 
   return (
     <li className="py-3">
-      <form
-        action={confirm}
-        onSubmit={(event) => {
-          if (pending) event.preventDefault();
-        }}
-        className="flex flex-wrap items-center gap-x-4 gap-y-2"
-      >
-        <input type="hidden" name="lessonId" value={lesson.id} />
-        <input type="hidden" name="minutes" value={minutes} />
-        <Text
-          as="span"
-          id={`${id}-day`}
-          size="small"
-          className="w-24 font-semibold"
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* Day, time and name open the popover (L2, Q9); the row itself is no button. Its form follows, not
+            around it: the popover holds forms of its own. */}
+        <EditLessonPopover
+          lesson={lesson.edit}
+          className="min-w-48 flex-1 gap-x-4 whitespace-normal"
         >
-          {lesson.day}
-        </Text>
-        <Text
-          as="span"
-          id={`${id}-time`}
-          size="small"
-          tone="muted"
-          className="w-24"
-        >
-          {lesson.time}
-        </Text>
-        <Text
-          as="span"
-          id={`${id}-name`}
-          size="small"
-          className="min-w-48 flex-1"
-        >
-          <span className="font-semibold">{lesson.studentName}</span>
-          <span className="text-ink-soft"> · {lesson.subject}</span>
-        </Text>
+          <Text
+            as="span"
+            id={`${id}-day`}
+            size="small"
+            className="w-24 font-semibold"
+          >
+            {lesson.day}
+          </Text>
+          <Text
+            as="span"
+            id={`${id}-time`}
+            size="small"
+            tone="muted"
+            className="w-24"
+          >
+            {lesson.time}
+          </Text>
+          <Text
+            as="span"
+            id={`${id}-name`}
+            size="small"
+            className="min-w-0 flex-1"
+          >
+            <span className="font-semibold">{lesson.studentName}</span>
+            <span className="text-ink-soft"> · {lesson.subject}</span>
+          </Text>
+        </EditLessonPopover>
         {lesson.marks.map((mark) => (
           <Tag key={mark} tone="caution">
             {notConfirmed.marks[mark]}
           </Tag>
         ))}
-        <ChoiceChips
-          variant="segmented"
-          label={notConfirmed.duration}
-          hideLabel
-          disabled={pending}
-          value={String(minutes)}
-          onChange={(value) => setMinutes(Number(value))}
-          options={durationChoices(lesson.minutes).map((choice) => ({
-            value: String(choice),
-            label:
-              choice === lesson.minutes
-                ? notConfirmed.minutes.replace("{minutes}", String(choice))
-                : String(choice),
-          }))}
-        />
-        <div
-          role="group"
-          aria-label={notConfirmed.outcome}
-          className="flex flex-wrap gap-1"
+        <form
+          action={confirm}
+          onSubmit={(event) => {
+            if (pending) event.preventDefault();
+          }}
+          className="contents"
         >
-          {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
-            <Button
-              key={outcome}
-              type="submit"
-              name="outcome"
-              value={outcome}
-              variant={variant}
-              size="sm"
-              aria-describedby={describedBy}
-              aria-disabled={pending || undefined}
-              className="aria-disabled:opacity-60"
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        {state.message ? (
-          <Text
-            role="alert"
-            size="small"
-            tone="inherit"
-            className="basis-full font-semibold text-on-status-critical"
+          <input type="hidden" name="lessonId" value={lesson.id} />
+          <input type="hidden" name="minutes" value={minutes} />
+          <ChoiceChips
+            variant="segmented"
+            label={notConfirmed.duration}
+            hideLabel
+            disabled={pending}
+            value={String(minutes)}
+            onChange={(value) => setMinutes(Number(value))}
+            options={durationChoices(lesson.minutes).map((choice) => ({
+              value: String(choice),
+              label:
+                choice === lesson.minutes
+                  ? notConfirmed.minutes.replace("{minutes}", String(choice))
+                  : String(choice),
+            }))}
+          />
+          <div
+            role="group"
+            aria-label={notConfirmed.outcome}
+            className="flex flex-wrap gap-1"
           >
-            {state.message}
-          </Text>
+            {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
+              <Button
+                key={outcome}
+                type="submit"
+                name="outcome"
+                value={outcome}
+                variant={variant}
+                size="sm"
+                aria-describedby={describedBy}
+                aria-disabled={pending || undefined}
+                className="aria-disabled:opacity-60"
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </form>
+        {state.message ? (
+          <WriteAlert className="basis-full">{state.message}</WriteAlert>
         ) : null}
-      </form>
+      </div>
     </li>
   );
 }

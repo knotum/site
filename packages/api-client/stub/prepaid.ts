@@ -1,8 +1,9 @@
 /**
  * The stub's settle of a credit account (docs/specs/admin-app.md, L11; the API's SFP-1b):
  * `POST /billing/prepaid-accounts/{account_id}/settle` charges every open lesson of the account's `prepaid` block to
- * it, for one login only: `server.ts` keeps the balances per login, and the charged lessons go into the login's
- * `InvoiceCheckState`, so the block leaves "Bereit" there and every other login still sees the fixtures.
+ * it, for one login only: `server.ts` keeps the balances per login, and the settle charges the login's own copies of
+ * the lessons (`blocks.ts`), priced as its updates left them, so the block leaves "Bereit" there and every other
+ * login still sees the fixtures.
  *
  * The balance may go negative, as in the API, which never refuses a settle for lack of credit (the Fischer
  * family's account). The refusal a portal cannot provoke (`prepaid_account_not_found`, a server error) is reached
@@ -10,12 +11,9 @@
  * named. Synthetic data only.
  */
 import type { components } from "../src/schema.ts";
-import { billableLessons, prepaidAccounts, stubRate } from "./fixtures.ts";
-import {
-  listedBlocks,
-  type InvoiceCheckState,
-  type StubAnswer,
-} from "./invoice-check.ts";
+import { leaveBlock, openLessons, type LoginBooks } from "./blocks.ts";
+import { prepaidAccounts, stubRate } from "./fixtures.ts";
+import type { StubAnswer } from "./invoice-check.ts";
 
 type Settlement = components["schemas"]["PrepaidSettlementResponse"];
 
@@ -69,7 +67,7 @@ const hoursLeft = (balance: number) =>
  */
 export function settlePrepaid(
   prepaid: PrepaidState,
-  invoiceCheck: InvoiceCheckState,
+  books: LoginBooks,
   accountId: string,
 ): StubAnswer {
   if (!UUID.test(accountId)) return error(422, "validation_error");
@@ -79,16 +77,20 @@ export function settlePrepaid(
     (candidate) => candidate.id === accountId,
   );
   if (!account) return error(404, "prepaid_account_not_found");
-  const charged = listedBlocks(invoiceCheck)
-    .filter(
-      (block) =>
-        block.route === "prepaid" && block.prepaid_account_id === accountId,
-    )
-    .flatMap((block) => block.lesson_ids);
+  const settled = new Set(
+    books.blocks
+      .filter(
+        (block) =>
+          block.route === "prepaid" && block.prepaid_account_id === accountId,
+      )
+      .flatMap((block) => block.lesson_ids),
+  );
+  const charged = openLessons(books).filter(({ id }) => settled.has(id));
   let balance = prepaid.balances.get(accountId) ?? account.balance_cents;
-  for (const id of charged) {
-    invoiceCheck.charged.add(id);
-    balance -= billableLessons.find((lesson) => lesson.id === id)!.amount_cents;
+  for (const lesson of charged) {
+    leaveBlock(books, lesson);
+    lesson.prepaid_account_id = accountId;
+    balance -= lesson.amount_cents;
   }
   prepaid.balances.set(accountId, balance);
   return {
@@ -99,7 +101,7 @@ export function settlePrepaid(
       balance_cents: balance,
       low_credit: balance <= stubRate,
       hours_left: hoursLeft(balance),
-      charged_lesson_ids: charged,
+      charged_lesson_ids: charged.map(({ id }) => id),
     } satisfies Settlement,
   };
 }

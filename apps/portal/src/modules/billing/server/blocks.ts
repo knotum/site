@@ -5,6 +5,10 @@ import * as z from "zod/mini";
 import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
+import {
+  EditableLessonFields,
+  toEditableLesson,
+} from "@/modules/lessons/server";
 import { pageOf, readAllPages, readOne } from "@/lib/read-pages";
 import {
   berlinToday,
@@ -111,21 +115,8 @@ const Summary = z.object({
   deferred_count: z.int(),
 });
 
-/** The fields a row reads of the API's `LessonResponse`. */
-const Lesson = z.object({
-  id: z.string(),
-  student_name: z.string(),
-  subject: z.string(),
-  starts_at: z.iso.datetime({ offset: true }),
-  ends_at: z.iso.datetime({ offset: true }),
-  minutes: z.int(),
-  planned_minutes: z.nullable(z.int()),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
-  cancellation: z.nullable(
-    z.object({ kind: z.enum(["family", "maintainer", "no_show"]) }),
-  ),
-  amount_cents: z.int(),
-});
+/** The fields a row and its popover (L2, B4) read of the API's `LessonResponse`: the popover's are the row's. */
+const Lesson = EditableLessonFields;
 const LessonList = pageOf(Lesson);
 type Lesson = z.infer<typeof Lesson>;
 
@@ -177,6 +168,7 @@ function toRow(lesson: Lesson): BlockRow {
         : null,
     cancellation: cancellationOf(lesson),
     amountCents: lesson.amount_cents,
+    edit: toEditableLesson(lesson),
   };
 }
 
