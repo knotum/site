@@ -1,9 +1,24 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeAll, expect, test } from "vitest";
 
 import type { BlockPage, PayerBlock } from "../model/blocks";
 import { DeferredBlocks, ReadyBlocks } from "./block-lists";
 import { ReadyAside, SummaryLine } from "./summary";
+
+beforeAll(() => {
+  // jsdom lacks the layout API Radix's positioning calls.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
 
 afterEach(cleanup);
 
@@ -17,6 +32,26 @@ const row = (id: string, studentName: string, amountCents: number) => ({
   plannedMinutes: null,
   cancellation: null,
   amountCents,
+  edit: {
+    id,
+    studentId: "00000000-0000-4000-8000-000000000202",
+    studentName,
+    planned: "Di., 01.12. 14:00–15:00",
+    date: "2026-12-01",
+    time: "14:00",
+    minutes: 60,
+    rate: "",
+    note: "",
+    amountCents,
+    charged: false,
+    cancellation: {
+      subject: "Mathe",
+      day: "Di., 01.12.",
+      time: "14:00–15:00",
+      started: true,
+      stored: null,
+    },
+  },
 });
 
 /** The fixture's family: its rows come to 100,00 €, the API's sum is 105,00 € on purpose. */
@@ -113,4 +148,39 @@ test.each([
   );
   const marks = screen.getByRole("list", { name: "Hinweise" });
   expect(within(marks).getByRole("listitem").textContent).toBe(label);
+});
+
+// "Neu ermitteln" resolves a missing payer (docs/specs/admin-app.md, L2): its popover offers it on the rows of a
+// block the API marks `payer_missing`, and on no other block's.
+test("a row's popover offers “Neu ermitteln” in a block without a payer, and not in a ready block", async () => {
+  ready(
+    pageOf(family),
+    pageOf({
+      ...family,
+      payerId: null,
+      payerName: null,
+      state: "blocked",
+      students: ["Lea Becker"],
+      lessonIds: ["l9"],
+      lessonCount: 1,
+      totalCents: 6000,
+      blockers: ["payer_missing"],
+      rows: [row("l9", "Lea Becker", 6000)],
+    }),
+  );
+  for (const [name, offered] of [
+    ["Katrin Becker", false],
+    ["Lea Becker", true],
+  ] as const) {
+    const block = screen.getByRole("region", { name });
+    fireEvent.click(
+      within(block).getAllByRole("button", { name: /^Termin bearbeiten/ })[0]!,
+    );
+    const popover = await within(block).findByRole("dialog", {
+      name: "Termin bearbeiten",
+    });
+    expect(
+      within(popover).queryByRole("button", { name: "Neu ermitteln" }) !== null,
+    ).toBe(offered);
+  }
 });

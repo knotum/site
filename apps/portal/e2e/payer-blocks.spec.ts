@@ -8,7 +8,7 @@ import { collectProblems, logIn } from "./helpers";
 const amounts = (block: Locator) =>
   block.getByRole("row").getByRole("cell").filter({ hasText: "€" });
 
-// L4's check against the stub's blocks (docs/specs/admin-app.md, L4): read-only, the same for every login.
+// L4's check against the stub's blocks (docs/specs/admin-app.md, L4), as each login starts with them.
 test("A2 shows each payer's block with the API's sum and marks, the blocked ones after the ready ones, and the deferred ones apart", async ({
   page,
 }) => {
@@ -30,6 +30,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
     "Paul Neumann",
     "Landratsamt Musterkreis",
     "Petra Schulz",
+    "Lea Becker",
     "Katrin Becker",
     "Sandra Schneider",
     "Nora Klein",
@@ -68,6 +69,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   // A lesson without a payer: its own block under its student.
   const noPayer = ready.getByRole("region", { name: "Nora Klein" });
   await expect(noPayer).toContainText("Kein Zahler hinterlegt");
+  await expect(noPayer).toContainText("Mehrere Zahler");
   await expect(noPayer).toContainText("90 Min.geplant 60 Min.");
 
   const deferred = page.getByRole("region", { name: "Zurückgestellt" });

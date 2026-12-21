@@ -1,6 +1,6 @@
 /**
- * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): ended lessons nobody confirmed,
- * their marks, the three outcomes and a message per error code the writes meet (Error codes).
+ * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): lessons nobody confirmed, from 30
+ * minutes before their start, their marks, the three outcomes and a message per error code the writes meet (Error codes).
  */
 export const notConfirmed = {
   title: "Noch nicht bestätigt",
@@ -26,6 +26,9 @@ export const notConfirmed = {
     lesson_charged:
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    /** "Gehalten" on a lesson that starts more than 30 minutes ahead, e.g. one moved ahead meanwhile (SF2-8). */
+    lesson_not_started:
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
@@ -64,6 +67,9 @@ export const addLesson = {
   /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
   errors: {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
+    /** "Als gehalten abhaken" on a lesson that starts more than 30 minutes ahead (SF2-8). */
+    lesson_not_started:
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
     rate_not_quarter_hour:
       "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
     unknown_student: "Diesen Schüler gibt es nicht.",
@@ -76,4 +82,120 @@ export const addLesson = {
   /** A timeout, a broken answer or a server error: the lesson may exist, so the page was read again. */
   uncertain:
     "Ob der Termin eingetragen wurde, ist offen. Die Seite ist neu geladen.",
+};
+
+/** "Lässt sich nicht ändern": a lesson on an invoice, shown on a refusal and on a popover that opens read-only. */
+const lessonCharged =
+  "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.";
+
+/**
+ * The popover "Termin bearbeiten" (docs/specs/admin-app.md, A2 and L2): its fields, "Neu ermitteln", and a message
+ * per error code the update and the payer's resolve meet (Error codes).
+ */
+export const editLesson = {
+  /** The trigger's name for screen readers, before the row's day, time and name; the panel's name. */
+  open: "Termin bearbeiten",
+  title: "Termin bearbeiten",
+  close: "Schließen",
+  /** The subtitle: the full name and the appointment's day and time. */
+  planned: "{name} · geplant {time}",
+  date: "Datum",
+  time: "Beginn",
+  end: "Ende",
+  duration: "Dauer",
+  /** The chosen chip carries the unit, as in the mockup. */
+  minutes: "{minutes} Min.",
+  otherDuration: "Andere Dauer",
+  otherDurationHint: "Min.",
+  rate: "Eigener Satz",
+  rateHint: "€ pro Stunde, optional",
+  amount: "Betrag",
+  note: "Notiz",
+  cancel: "Abbrechen",
+  submit: "Speichern",
+  /** A lesson charged on an invoice opens read-only and says why. */
+  charged: lessonCharged,
+  /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
+  resolvePayer: "Neu ermitteln",
+  /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
+  payerAmbiguous:
+    "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
+    lesson_charged: lessonCharged,
+    lesson_not_billable: "Dieser Termin wird nicht abgerechnet.",
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    /** A held lesson moved more than 30 minutes ahead (SF2-8): worded for the move, without the window's minutes. */
+    lesson_not_started:
+      "Ein gehaltener Termin kann nicht so weit in die Zukunft rücken. Bitte einen früheren Beginn wählen.",
+    rate_not_quarter_hour:
+      "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
+    unknown_student: "Diesen Schüler gibt es nicht.",
+    validation_error: "Die API hat diese Angaben nicht angenommen.",
+  } as Readonly<Record<string, string>>,
+  /** The form holds a field the site cannot send; nothing was sent. */
+  invalid: "Bitte Datum, Beginn und Dauer angeben.",
+  invalidRate: "Den eigenen Satz bitte in Euro angeben, etwa 40 oder 40,50.",
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
+  uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+};
+
+/**
+ * The dialog "Absage eintragen" (B4, docs/specs/admin-app.md, "A4 and B4" and L6), opened from the popover: its
+ * fields, the preview's banner, and a message per error code the cancellation meets (Error codes).
+ */
+export const recordCancellation = {
+  /** The popover's button that opens B4. */
+  open: "Absage eintragen",
+  title: "Absage eintragen",
+  close: "Schließen",
+  /** The subtitle: full name, subject, the lesson's day and time. */
+  lesson: "{name} · {subject} · {day} · {time}",
+  kind: "Wer sagt ab",
+  kinds: {
+    family: "Familie sagt ab",
+    maintainer: "Ich sage ab",
+    no_show: "Nicht erschienen",
+  },
+  cancelledAt: "Abgesagt am",
+  channel: "Über",
+  channels: { whatsapp: "WhatsApp", phone: "Telefon", email: "E-Mail" },
+  /** The accessible name of "verspätet" and "rechtzeitig", a family's choice. */
+  notice: "Frist",
+  statuses: { cancelled: "verspätet", not_held: "rechtzeitig" },
+  /** The banner: the preview's `minutes_before`, worded in its unit; the singular for a value of 1. */
+  span: {
+    minutes: { one: "Minute", many: "Minuten" },
+    hours: { one: "Stunde", many: "Stunden" },
+    days: { one: "Tag", many: "Tage" },
+  },
+  before: "{value} {unit} vorher",
+  after: "{value} {unit} nach Beginn",
+  /** The preview's `notice`, beside the time. */
+  notices: { late: "unter 24 h", in_time: "kostenlos" },
+  billing: "Abrechnung",
+  billings: { bill: "Berechnen", waive: "Kulanz – nicht berechnen" },
+  reason: "Grund",
+  reasons: { emergency: "Notfall", school: "Schule", other: "Sonstiges" },
+  cancel: "Abbrechen",
+  submit: "Absage speichern",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_charged: lessonCharged,
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    validation_error: "Diese Angaben passen für die API nicht zusammen.",
+  } as Readonly<Record<string, string>>,
+  /** The form misses a choice or holds a field the site cannot send; nothing was sent. */
+  missing: {
+    missing_time: "Bitte angeben, wann abgesagt wurde.",
+    missing_status: "Bitte „verspätet“ oder „rechtzeitig“ wählen.",
+    missing_billing: "Bitte die Abrechnung wählen.",
+    invalid: "Diese Angaben lassen sich nicht senden. Bitte prüfen.",
+  },
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
+  uncertain:
+    "Unklar, ob die Absage gespeichert wurde. Die Seite ist neu geladen.",
 };
