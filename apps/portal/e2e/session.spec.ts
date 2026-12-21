@@ -73,8 +73,8 @@ test("login, the admin's pages with their navigation and logout: no token reache
   await expect(
     navigation.getByRole("link", { name: "Rechnungen" }),
   ).not.toHaveAttribute("aria-current", "page");
-  // The last calendar import, in Berlin time (the stub's fixture).
-  await expect(navigation).toContainText("Abgeglichen 15:04");
+  // The last calendar import, in Berlin time and with its date, as the stub's fixed day is not today.
+  await expect(navigation).toContainText("Abgeglichen 08.12., 15:04");
 
   // A client-side move marks the new page, though the layout does not render again.
   await navigation.getByRole("link", { name: "Rechnungen" }).click();
