@@ -17,7 +17,10 @@ const tagVariants = cva(
         info: "bg-status-info text-on-status-info",
         neutral: "bg-status-neutral text-on-status-neutral",
       },
-      /** Strikes the text through: a state that no longer counts. */
+      /**
+       * Strikes the text through: a state that no longer counts. Independent of
+       * the tone: pair it with `neutral` for the grey struck chip.
+       */
       struck: { true: "line-through" },
     },
     defaultVariants: { tone: "accent" },

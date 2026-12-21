@@ -2,9 +2,10 @@
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
 > knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
-> maintainer_](#decided-by-the-maintainer)). No slice started. Can start now: S1, S2a, S2b, S3, S4 and U1 to U4; S5
-> follows S2b and S4. Every billing slice waits for a knotum API release carrying its slices (Q1; the latest, 0.6.0, has
-> no `/billing`) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
+> maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
+> under #350); a slice's progress is its task and its ticked criteria. Every billing slice waits for a knotum API
+> release carrying its slices (Q1; the latest, 0.7.0, carries lessons, rates, payers and the calendar, no invoice
+> reads yet) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
 > API's own maintainer questions (M12 to M28); the maintainer's answers here to M12, M14 to M16, M19, M21 and M25 (Q10,
 > Q13, Q12, Q11, Q3) take effect once the maintainer confirms them in the knotum API's session. Still open with the
 > knotum API: A-U3 and A-U5 (before G1). B4's reason chips wait for its SF2-5b and M21 (A-B29, answered). G1 also waits
@@ -93,7 +94,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Tokens stay on the server.** No access token, refresh token or client secret in HTML, the RSC payload, a client
   component's props, a log line or browser storage. Only `modules/auth/server` and `@knotum/api-client`'s
   `service-token.ts` (both server-only) hold them. `requireSession()` returns a frozen `{ userId, partyId, roles }`;
-  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard.
+  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard, whose
+  presence the server checks at start. **Decided 2026-12-21 by the maintainer:** both stay until a replacement gives
+  the same protection.
 - **Every page, route handler and server action checks the session itself**, under `admin/` with the admin role.
   `proxy.ts` only redirects early, and a layout does not re-render on client navigation (Next's authentication guide,
   "Layouts and auth checks").
@@ -173,9 +176,12 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Store:** a `SessionStore` interface; v1 keeps sessions in process memory on `globalThis` under a `Symbol.for`
   key (Next bundles server code more than once); one replica. A restart ends every session (Q2).
 - **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`. In
-  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
-  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle; each
-  is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
+  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant` (a wrong
+  password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
+  count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
+  response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes no
+  sooner than 500 ms after the start, which hides the extra `/auth/me` of a login without the role. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -194,15 +200,18 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Throttle:** per client key (`clientIdFromHeaders`; trustworthy only behind Cloudflare's authenticated origin
   pulls, G1), 5 attempts a minute and 20 an hour, counted at the start. `forgive()` removes the attempt only when the
   password was never checked: the API unreachable, an answer off the contract, `invalid_client`,
-  `unauthorized_client`.
+  `unauthorized_client`; none of these depends on the account. **Decided 2026-12-21 by the maintainer:** the message
+  over the limit is the one in `content/login.ts`; it asks to wait a few minutes and does not compute the exact wait.
 - **Lockout and second factor:** the API locks a password login per account after 5 failures for up to 15 minutes.
   The admin account logs in with the provider's published address, so anyone who knows it can lock the account that
   long, which the maintainer accepts (Q3, A-U7). TOTP for the admin role comes later; turning sending on waits for it
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons; on prefetch requests it skips the redirect,
-  not the CSP.
+  `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
+  `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
+  redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
+  header.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -282,7 +291,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
-  `GET /billing/sync-status` (SF4-4).
+  `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"). The footer shows no `failure`; the API's codes for it
+  (`calendar_unavailable`) are a closed list, never a text to match.
 
 ### A4 and B4
 
@@ -360,8 +371,8 @@ as the API refuses a young pending row with the same code and the site compares 
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
-`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `struck`
-(cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
+`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `neutral`
+with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
 
 ### Error codes
 
@@ -436,9 +447,9 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] A PR touching only `apps/portal` runs the portal steps, not the full suite.
-  - [ ] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
-  - [ ] The website's image and deploy are unchanged; nothing deploys.
+  - [x] A PR touching only `apps/portal` runs the portal steps, not the full suite.
+  - [x] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
+  - [x] The website's image and deploy are unchanged; nothing deploys.
 
 **S4 - API client.** _(now)_
 
