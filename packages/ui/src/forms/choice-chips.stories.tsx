@@ -63,17 +63,22 @@ function SingleExample({
   initial = "",
   options = subjects,
   disabled,
+  variant,
+  label = "In welchem Fach kann ich dir helfen?",
 }: {
   initial?: string;
   options?: ChoiceOption[];
   disabled?: boolean;
+  variant?: "chips" | "segmented";
+  label?: string;
 }) {
   const [value, setValue] = useState(initial);
   const [changes, setChanges] = useState(0);
   return (
     <Frame value={value} changes={changes}>
       <ChoiceChips
-        label="In welchem Fach kann ich dir helfen?"
+        label={label}
+        variant={variant}
         required
         disabled={disabled}
         options={options}
@@ -91,10 +96,12 @@ function MultipleExample({
   initial = [],
   options = subjects,
   disabled,
+  variant,
 }: {
   initial?: string[];
   options?: ChoiceOption[];
   disabled?: boolean;
+  variant?: "chips" | "segmented";
 }) {
   const [value, setValue] = useState(initial);
   const [changes, setChanges] = useState(0);
@@ -103,6 +110,7 @@ function MultipleExample({
       <ChoiceChips
         multiple
         label="Fächer"
+        variant={variant}
         required
         disabled={disabled}
         options={options}
@@ -145,4 +153,42 @@ export const Disabled: Story = {
       <MultipleExample initial={["Englisch"]} disabled />
     </div>
   ),
+};
+
+const durations: ChoiceOption[] = [
+  { value: "30", label: "30" },
+  { value: "45", label: "45" },
+  { value: "60", label: "60 Min." },
+  { value: "90", label: "90" },
+];
+
+// The joined group of the admin's duration control: a radio group, the chosen
+// one raised; keys and values as in `Single`.
+export const Segmented: Story = {
+  render: () => (
+    <SingleExample
+      variant="segmented"
+      label="Dauer"
+      initial="60"
+      options={durations}
+    />
+  ),
+};
+
+export const SegmentedDisabledSegment: Story = {
+  render: () => (
+    <SingleExample
+      variant="segmented"
+      label="Dauer"
+      initial="60"
+      options={durations.map((option) =>
+        option.value === "45" ? { ...option, disabled: true } : option,
+      )}
+    />
+  ),
+};
+
+// Segmented with icons and as independent toggles.
+export const SegmentedMultiple: Story = {
+  render: () => <MultipleExample variant="segmented" initial={["Physik"]} />,
 };
