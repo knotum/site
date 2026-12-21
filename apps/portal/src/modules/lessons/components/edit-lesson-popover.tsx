@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -24,6 +25,7 @@ import { Text } from "@knotum/ui/typography/text";
 import { cn } from "@knotum/ui/utils/cn";
 import { editLesson as copy } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
 import {
@@ -176,7 +178,8 @@ function EditLessonForm({
   const id = useId();
   /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
-  useEffect(() => {
+  // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
+  useLayoutEffect(() => {
     if (!pending) inFlight.current = false;
   }, [pending]);
   useEffect(() => {
@@ -206,6 +209,7 @@ function EditLessonForm({
             return;
           }
           inFlight.current = true;
+          submitKeepingFields(event, submit);
         }}
         className="flex flex-col gap-3"
       >
