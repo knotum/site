@@ -7,6 +7,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import {
   durationChoices,
@@ -58,6 +59,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
         action={confirm}
         onSubmit={(event) => {
           if (pending) event.preventDefault();
+          else submitKeepingFields(event, confirm);
         }}
         className="flex flex-wrap items-center gap-x-4 gap-y-2"
       >
