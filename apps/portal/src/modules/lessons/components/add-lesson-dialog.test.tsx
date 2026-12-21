@@ -200,16 +200,24 @@ test.each([
   async (state) => {
     answer.current = state;
     const dialog = await openAndFill();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "90" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
     submit(dialog);
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       state.message,
     );
     expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
-    // What was entered stays for a correction.
-    expect(within(dialog).getByLabelText(copy.time)).toHaveProperty(
-      "value",
-      "15:30",
-    );
+    // What was entered stays for a correction: a second click sends the same lesson again.
+    submit(dialog);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[1]).toMatchObject({
+      student_id: STUDENT,
+      subject: "Physik",
+      minutes: "90",
+      time: "15:30",
+    });
+    expect(sent[1]).not.toHaveProperty("held");
   },
 );
 
