@@ -48,7 +48,7 @@ test("a clean draft: the check shows the planned invoice, a double click creates
   await expect(
     dialog.getByRole("table", { name: "Positionen" }).getByRole("row"),
   ).toHaveCount(3);
-  await expect(dialog).toContainText(/Summe\s*60,00 €/);
+  await expect(dialog).toContainText(/Summe\s*60,00\s€/);
 
   const actions = actionsFrom(page);
   await dialog.getByRole("button", { name: /^Entwurf erstellen/ }).dblclick();
