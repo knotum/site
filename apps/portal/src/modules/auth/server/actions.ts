@@ -19,6 +19,20 @@ export type LoginState = { message?: string; username?: string };
 const MAX_USERNAME = 254;
 const MAX_PASSWORD = 128;
 
+/**
+ * The neutral message comes no sooner than this after the login's start. A right password on an account without
+ * access takes one API call more (`/auth/me`) than a wrong one; without the floor, the time would tell them apart.
+ */
+const REFUSAL_FLOOR_MS = 500;
+
+const refusalFloor = (startedAt: number) =>
+  new Promise((resolve) =>
+    setTimeout(
+      resolve,
+      Math.max(0, startedAt + REFUSAL_FLOOR_MS - performance.now()),
+    ),
+  );
+
 const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
 
@@ -54,6 +68,7 @@ export async function login(
     };
   }
 
+  const startedAt = performance.now();
   const result = await authenticate(apiClient(config.url), config, {
     username,
     password,
@@ -62,10 +77,9 @@ export async function login(
     const { revoke: refreshToken } = result;
     if (refreshToken) after(() => revoke(refreshToken, config.clientId));
     logAuth(result.outcome, result.context);
-    return {
-      message: loginPage.messages[LOGIN_FAILURES[result.outcome]],
-      username,
-    };
+    const message = LOGIN_FAILURES[result.outcome];
+    if (message === "invalidCredentials") await refusalFloor(startedAt);
+    return { message: loginPage.messages[message], username };
   }
 
   openSession(jar, result.grant, config.clientId);
