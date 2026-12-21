@@ -11,7 +11,7 @@ export const navigation = {
     invoices: "Rechnungen",
     overview: "Übersicht",
   },
-  /** The footer's line under the entries: the last calendar import, `{time}` in Berlin time. */
+  /** The footer's line under the entries: the last calendar import, `{time}` in Berlin time, with the date when not today. */
   synced: "Abgeglichen {time}",
   logout: "Abmelden",
 } as const;

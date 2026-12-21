@@ -29,6 +29,7 @@ const answer = (response: () => Response | Promise<Response>) =>
       baseUrl: "http://api.test",
       fetch: async () => response(),
     }),
+    new Date("2026-12-08T22:30:00Z"), // 23:30 in Berlin
   );
 const json = (status: number, payload: unknown) =>
   new Response(JSON.stringify(payload), {
@@ -42,7 +43,26 @@ test.each([
   [
     "a summer time",
     () => json(200, body("2026-07-08T14:04:00+00:00")),
-    "16:04",
+    "08.07., 16:04",
+  ],
+  // Both are 7 December in UTC: Berlin's day decides.
+  [
+    "the first minutes of today",
+    () => json(200, body("2026-12-07T23:05:00Z")),
+    "00:05",
+  ],
+  ["yesterday", () => json(200, body("2026-12-07T22:55:00Z")), "07.12., 23:55"],
+  [
+    "a failed attempt since",
+    () =>
+      json(200, {
+        ...body("2026-12-08T14:04:00Z"),
+        calendar_import: {
+          ...calendarImport("2026-12-08T14:04:00Z"),
+          failure: "calendar_unavailable",
+        },
+      }),
+    "15:04",
   ],
   ["a source that never ran", () => json(200, body(null)), undefined],
   ["a time that is no timestamp", () => json(200, body("gestern")), undefined],
