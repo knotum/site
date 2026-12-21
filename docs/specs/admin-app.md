@@ -200,7 +200,8 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Throttle:** per client key (`clientIdFromHeaders`; trustworthy only behind Cloudflare's authenticated origin
   pulls, G1), 5 attempts a minute and 20 an hour, counted at the start. `forgive()` removes the attempt only when the
   password was never checked: the API unreachable, an answer off the contract, `invalid_client`,
-  `unauthorized_client`.
+  `unauthorized_client`; none of these depends on the account. **Decided 2026-12-21 by the maintainer:** the message
+  over the limit is the one in `content/login.ts`; it asks to wait a few minutes and does not compute the exact wait.
 - **Lockout and second factor:** the API locks a password login per account after 5 failures for up to 15 minutes.
   The admin account logs in with the provider's published address, so anyone who knows it can lock the account that
   long, which the maintainer accepts (Q3, A-U7). TOTP for the admin role comes later; turning sending on waits for it
