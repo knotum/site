@@ -1,6 +1,7 @@
 "use client";
 
 import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
+import { cva } from "class-variance-authority";
 import { useId } from "react";
 
 import { cn } from "../utils/cn";
@@ -46,32 +47,51 @@ type ChoiceChipsProps = {
 
 type Variant = NonNullable<ChoiceChipsProps["variant"]>;
 
-const groupVariants: Record<Variant, string> = {
-  chips: "flex flex-wrap gap-2",
-  segmented:
-    "flex w-fit max-w-full flex-wrap gap-1 rounded-full bg-surface-2 p-1",
-};
+const groupVariants = cva("flex flex-wrap", {
+  variants: {
+    variant: {
+      chips: "gap-2",
+      segmented: "w-fit max-w-full gap-1 rounded-full bg-surface-2 p-1",
+    },
+  },
+});
 
-const chipVariants: Record<Variant, { base: string; on: string; off: string }> =
+const chipVariants = cva(
+  "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
   {
-    chips: {
-      base: "px-4 py-2",
-      on: "border-coral bg-coral text-white",
-      off: "border-line bg-bg text-ink enabled:hover:border-coral",
+    variants: {
+      variant: {
+        chips: "px-4 py-2",
+        segmented: "px-3.5 py-1.5",
+      },
+      /** The chosen chip (single) or a pressed one (`multiple`). */
+      active: { true: "", false: "" },
     },
-    segmented: {
-      base: "px-3.5 py-1.5",
-      on: "border-line bg-surface text-ink shadow-card",
-      off: "border-transparent bg-transparent text-ink-soft enabled:hover:text-ink",
-    },
-  };
-
-const chipClass = (variant: Variant, active: boolean) =>
-  cn(
-    "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-    chipVariants[variant].base,
-    active ? chipVariants[variant].on : chipVariants[variant].off,
-  );
+    compoundVariants: [
+      {
+        variant: "chips",
+        active: true,
+        class: "border-coral bg-coral text-white",
+      },
+      {
+        variant: "chips",
+        active: false,
+        class: "border-line bg-bg text-ink enabled:hover:border-coral",
+      },
+      {
+        variant: "segmented",
+        active: true,
+        class: "border-line bg-surface text-ink shadow-card",
+      },
+      {
+        variant: "segmented",
+        active: false,
+        class:
+          "border-transparent bg-transparent text-ink-soft enabled:hover:text-ink",
+      },
+    ],
+  },
+);
 
 function ChipContent({
   option,
@@ -112,7 +132,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
   const { label, options, required, disabled, className } = props;
   const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
-  const groupClass = groupVariants[variant];
+  const groupClass = groupVariants({ variant });
 
   return (
     <div className={className}>
@@ -138,7 +158,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(variant, active)}
+                className={chipVariants({ variant, active })}
               >
                 <ChipContent
                   option={option}
@@ -165,7 +185,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className={chipClass(variant, active)}
+                className={chipVariants({ variant, active })}
               >
                 <ChipContent
                   option={option}

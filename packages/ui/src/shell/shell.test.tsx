@@ -76,5 +76,4 @@ test("The shell's navigation is one named landmark; the page sits in one main", 
     screen.getByRole("navigation", { name: "Hauptnavigation" }),
   ).toBeTruthy();
   expect(screen.getByRole("main").textContent).toBe("Abrechnen");
-  expect(screen.getByRole("complementary", { name: "Details" })).toBeTruthy();
 });

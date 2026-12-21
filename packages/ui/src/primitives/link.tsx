@@ -118,12 +118,12 @@ const navLinkVariants = cva("", {
     {
       variant: "side",
       active: true,
-      class: "bg-white/10 font-semibold text-white",
+      class: "bg-overlay-10 font-semibold text-white",
     },
     {
       variant: "side",
       active: false,
-      class: "text-on-navy-soft hover:bg-white/5 hover:text-white",
+      class: "text-on-navy-soft hover:bg-overlay-6 hover:text-white",
     },
     { variant: "tab", active: true, class: "bg-surface text-ink" },
     { variant: "tab", active: false, class: "text-ink-soft hover:text-ink" },
@@ -169,7 +169,7 @@ export function NavLink({
       {variant === "side" ? (
         <>
           {icon ? (
-            <span aria-hidden className="flex shrink-0 [&>svg]:size-4.5">
+            <span aria-hidden className="flex shrink-0 *:size-4.5">
               {icon}
             </span>
           ) : null}

@@ -355,8 +355,8 @@ as the API refuses a young pending row with the same code and the site compares 
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
-`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `struck`
-(cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
+`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `neutral`
+with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
 
 ### Error codes
 
