@@ -21,18 +21,9 @@ const isOpen = (pathname: string) =>
   OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
 /**
- * A browser prefetch (`Sec-Purpose`, `Purpose`). Next strips its router's own prefetch header in the proxy, so a
- * router prefetch is checked like the navigation it prepares.
- */
-const isPrefetch = (request: NextRequest) =>
-  /prefetch/i.test(
-    request.headers.get("sec-purpose") ?? request.headers.get("purpose") ?? "",
-  );
-
-/**
  * Runs before every request, static files included, so every response carries the CSP (docs/specs/admin-app.md,
- * Session, `proxy.ts`). A request without a session cookie of the right shape goes to `/login`; whether the
- * session exists is checked by every page, route handler and action itself (`requireSession`).
+ * Session, `proxy.ts`). A request without a session cookie of the right shape goes to `/login`, a prefetch like
+ * the navigation it prepares; whether the session exists is checked by every page, route handler and action itself (`requireSession`).
  */
 export function proxy(request: NextRequest) {
   const nonce = createNonce();
@@ -43,7 +34,6 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
     !isOpen(pathname) &&
-    !isPrefetch(request) &&
     !looksLikeSessionId(request.cookies.get(sessionCookieName())?.value)
   ) {
     const response = NextResponse.redirect(new URL(routes.login, request.url));
