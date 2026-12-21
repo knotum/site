@@ -181,6 +181,12 @@ test.each([
       savesAgain,
     );
   }
+  if (!savesAgain) return;
+  // Every field keeps what was entered: a second click sends the same change.
+  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
+  await waitFor(() => expect(saves).toHaveLength(2));
+  expect(saves[1]).toEqual(saves[0]);
+  expect(saves[1]!.form.minutes).toBe("45");
 });
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
