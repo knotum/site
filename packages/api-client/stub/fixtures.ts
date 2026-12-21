@@ -206,10 +206,11 @@ function importedLesson(
 export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 
 /**
- * Ended lessons nobody confirmed yet (`GET /billing/lessons?ended=true&confirmed=false`), in the week before the
- * fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import made
- * `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused one.
- * Each stub login gets its own copy, so a write in one session leaves the next login's list whole.
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`), in the
+ * week before the fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import
+ * made `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused
+ * one; each login adds `upcomingLesson`. Each stub login gets its own copy, so a write in one session leaves the
+ * next login's list whole.
  */
 export const notConfirmedLessons: readonly Lesson[] = [
   importedLesson({
@@ -264,6 +265,24 @@ export const notConfirmedLessons: readonly Lesson[] = [
     ends_at: "2026-12-01T15:00:00+00:00",
   }),
 ];
+
+/**
+ * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
+ * (the login), on the whole minute, so it falls in the API's held window (knotum/api SF2-8: a lesson is held from 30
+ * minutes before its start). "Noch nicht bestätigt" lists it and takes "Gehalten"; Ben Schulz is no CRM student,
+ * so no other row of L1 shares the name.
+ */
+export const upcomingLesson = (now: number): Lesson => {
+  const startsAt = Math.ceil((now + 20 * 60_000) / 60_000) * 60_000;
+  return importedLesson({
+    id: "00000000-0000-4000-8000-000000000307",
+    ...of(benSchulz),
+    subject: "Mathe",
+    starts_at: new Date(startsAt).toISOString(),
+    minutes: 60,
+    ends_at: new Date(startsAt + 60 * 60_000).toISOString(),
+  });
+};
 
 /**
  * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
@@ -462,12 +481,32 @@ export const payers = {
     id: "00000000-0000-4000-8000-000000000607",
     display_name: "Thomas Wagner",
   },
+  /** A prepaid family whose credit is too little for its open lesson (L11). */
+  monikaFischer: {
+    id: "00000000-0000-4000-8000-000000000608",
+    display_name: "Monika Fischer",
+  },
 } as const;
 
 /** A student of the blocks the CRM's student list does not name: a prepaid family's child. */
 export const benSchulz = student(
   "00000000-0000-4000-8000-000000000209",
   "Ben Schulz",
+);
+
+/** A student of the blocks the CRM's student list does not name: the child of a prepaid family with little credit. */
+export const lenaFischer = student(
+  "00000000-0000-4000-8000-000000000211",
+  "Lena Fischer",
+);
+
+/**
+ * A student of the blocks the CRM's student list does not name, who pays for himself: his block is ready, but its
+ * preview turns up a blocker (`previewBlockers`), as when a subject lost its sevDesk part since the block was read.
+ */
+export const paulNeumann = student(
+  "00000000-0000-4000-8000-000000000210",
+  "Paul Neumann",
 );
 
 type Payer = (typeof payers)[keyof typeof payers];
@@ -485,6 +524,7 @@ export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.miaWagner.id]: [payers.thomasWagner],
   [students.timHoffmann.id]: [payers.landratsamt],
   [benSchulz.id]: [payers.petraSchulz],
+  [lenaFischer.id]: [payers.monikaFischer],
 };
 
 /** A student's own rate in cents per hour; every other lesson without an own rate takes `stubRate`. */
@@ -508,8 +548,10 @@ const blockPayers = {
   landratsamt: payerOf(payers.landratsamt),
   petraSchulz: payerOf(payers.petraSchulz),
   thomasWagner: payerOf(payers.thomasWagner),
+  monikaFischer: payerOf(payers.monikaFischer),
   /** A student who pays for herself: her party is her own payer. */
   elifYilmaz: payerOf(students.elifYilmaz),
+  paulNeumann: payerOf(paulNeumann),
 } as const;
 
 /**
@@ -603,6 +645,17 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     blockPayers.katrinBecker,
   ),
+  // Stored without a payer while Lea had two; the CRM names one now, so "Neu ermitteln" stores Katrin Becker (L2).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000762",
+      subject: "Physik",
+      starts_at: "2026-12-02T16:30:00Z",
+      minutes: 60,
+    },
+    students.leaBecker,
+    { payer_id: null, payer_name: null },
+  ),
   // The same payer on its other route: a second block of the payer and the student (A-B19).
   openLesson(
     {
@@ -646,6 +699,18 @@ export const billableLessons: readonly Lesson[] = [
     students.miaSchneider,
     blockPayers.sandraSchneider,
   ),
+  // A prepaid family's lesson its credit does not cover: settling it leaves a negative balance (L11).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000752",
+      subject: "Englisch",
+      starts_at: "2026-12-05T10:00:00Z",
+      minutes: 60,
+      route: "prepaid",
+    },
+    lenaFischer,
+    blockPayers.monikaFischer,
+  ),
   openLesson(
     {
       id: "00000000-0000-4000-8000-000000000731",
@@ -678,6 +743,16 @@ export const billableLessons: readonly Lesson[] = [
     students.elifYilmaz,
     blockPayers.elifYilmaz,
   ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000781",
+      subject: "Latein",
+      starts_at: "2026-12-08T10:00:00Z",
+      minutes: 60,
+    },
+    paulNeumann,
+    blockPayers.paulNeumann,
+  ),
 ];
 
 const lessonIds = (...suffixes: string[]) =>
@@ -708,6 +783,45 @@ function block(
   };
 }
 
+type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
+
+/**
+ * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
+ * with the balance before any settle; ids 08xx. The Schulz family's credit (its top-up invoice is
+ * `invoiceCases.topup`, its statement `topupStatement`) covers its open lesson, the Fischer
+ * family's does not, so settling it leaves a negative balance, which the API never refuses.
+ */
+export const prepaidAccounts = {
+  schulz: {
+    id: "00000000-0000-4000-8000-000000000801",
+    payer_id: payers.petraSchulz.id,
+    payer_name: payers.petraSchulz.display_name,
+    opened_on: "2026-11-01",
+    closed_on: null,
+    default_topup_cents: 40000,
+    note: null,
+    balance_cents: 28000,
+    students: [studentOf(benSchulz)],
+    topup_pending: false,
+    low_credit: false,
+    hours_left: "7",
+  },
+  fischer: {
+    id: "00000000-0000-4000-8000-000000000802",
+    payer_id: payers.monikaFischer.id,
+    payer_name: payers.monikaFischer.display_name,
+    opened_on: "2026-11-15",
+    closed_on: null,
+    default_topup_cents: 16000,
+    note: null,
+    balance_cents: 1000,
+    students: [studentOf(lenaFischer)],
+    topup_pending: false,
+    low_credit: true,
+    hours_left: "0.25",
+  },
+} as const satisfies Record<string, PrepaidAccount>;
+
 /**
  * `GET /billing/billable-payers`: the open lessons as blocks, ordered by each block's oldest lesson (L4's check).
  * The Becker family's `total_cents` differs from the sum of its rows' `amount_cents` (10000) on purpose: the
@@ -731,12 +845,24 @@ export const payerBlocks = {
   prepaid: block({
     ...blockPayers.petraSchulz,
     route: "prepaid",
-    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
+    prepaid_account_id: prepaidAccounts.schulz.id,
     students: [studentOf(benSchulz)],
     lesson_ids: lessonIds("751"),
     total_cents: 4000,
     state: "blocked",
     blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("751") }],
+  }),
+  /**
+   * A lesson stored without a payer whose student has one payer now: "Neu ermitteln" moves it into the family's
+   * block (L2).
+   */
+  resolvable: block({
+    students: [studentOf(students.leaBecker)],
+    lesson_ids: lessonIds("762"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-09",
+    state: "blocked",
+    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("762") }],
   }),
   deferred: block({
     ...blockPayers.thomasWagner,
@@ -781,6 +907,17 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "no_sevdesk_contact", lesson_ids: lessonIds("721") }],
   }),
+  /** A second credit account's lessons, which its balance does not cover: settling them leaves it negative (L11). */
+  prepaidLow: block({
+    ...blockPayers.monikaFischer,
+    route: "prepaid",
+    prepaid_account_id: prepaidAccounts.fischer.id,
+    students: [studentOf(lenaFischer)],
+    lesson_ids: lessonIds("752"),
+    total_cents: 4000,
+    state: "blocked",
+    blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("752") }],
+  }),
   /** A student who pays for herself. */
   selfPaying: block({
     ...blockPayers.elifYilmaz,
@@ -790,26 +927,58 @@ export const payerBlocks = {
     next_lesson_on: "2026-12-11",
     until_next_lesson: "2026-12-11",
   }),
-  /** A lesson without a stored payer: its own block under its student, never deferrable. */
+  /** A third ready block, whose preview turns up a blocker the block does not show (`previewBlockers`; L8). */
+  latin: block({
+    ...blockPayers.paulNeumann,
+    students: [studentOf(paulNeumann)],
+    lesson_ids: lessonIds("781"),
+    total_cents: 4000,
+  }),
+  /**
+   * A lesson without a stored payer: its own block under its student, never deferrable. Its student still has two
+   * payers, so "Neu ermitteln" stores none and the block stays blocked (L2).
+   */
   noPayer: block({
     students: [studentOf(students.noraKlein)],
     lesson_ids: lessonIds("761"),
     total_cents: 6000,
     next_lesson_on: "2026-12-14",
     state: "blocked",
-    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("761") }],
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("761") },
+      { code: "payer_missing", lesson_ids: lessonIds("761") },
+    ],
   }),
 } as const;
 
-/** `GET /billing/billable-payers/summary`: the numbers of `payerBlocks`; counts count blocks, except the lessons. */
-export const payerBlockSummary: PayerBlockSummary = {
-  ready_count: 2,
-  ready_total_cents: 16500,
-  deferred_count: 1,
-  deferred_total_cents: 8000,
-  blocked_count: 5,
-  unconfirmed_count: notConfirmedLessons.length,
-};
+/**
+ * The blockers the preview finds that no block shows: a ready block turning up a blocker since it was read (L8's
+ * check). The stub's preview adds them to the blocks' own.
+ */
+export const previewBlockers: readonly components["schemas"]["PreviewBlockerItem"][] =
+  [{ code: "subject_without_part", lesson_ids: lessonIds("781") }];
+
+/**
+ * `GET /billing/billable-payers/summary` of the blocks given, as the API counts and sums them: counts count blocks,
+ * except the not-confirmed lessons, which are the fixtures'.
+ */
+export function summaryOf(blocks: readonly PayerBlock[]): PayerBlockSummary {
+  const inState = (state: PayerBlock["state"]) =>
+    blocks.filter((listed) => listed.state === state);
+  const sum = (list: PayerBlock[]) =>
+    list.reduce((total, listed) => total + listed.total_cents, 0);
+  return {
+    ready_count: inState("ready").length,
+    ready_total_cents: sum(inState("ready")),
+    deferred_count: inState("deferred").length,
+    deferred_total_cents: sum(inState("deferred")),
+    blocked_count: inState("blocked").length,
+    unconfirmed_count: notConfirmedLessons.length,
+  };
+}
+
+/** The summary of the fixtures' blocks: what every login starts from. */
+export const payerBlockSummary = summaryOf(Object.values(payerBlocks));
 
 type Invoice = components["schemas"]["InvoiceResponse"];
 
@@ -960,7 +1129,7 @@ export const invoiceCases = {
   /** A top-up whose credit differs from sevDesk's sum. */
   topup: invoice(12, payers.petraSchulz, {
     kind: "topup",
-    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
+    prepaid_account_id: prepaidAccounts.schulz.id,
     invoice_date: "2026-11-25",
     due_on: "2026-12-09",
     lesson_count: 0,
@@ -1038,7 +1207,6 @@ export const invoiceRefreshSucceededAt = "2026-12-08T08:00:00+00:00";
 type InvoiceDetail = components["schemas"]["InvoiceDetailResponse"];
 type InvoicePosition = components["schemas"]["InvoicePositionResponse"];
 type InvoiceHistoryEntry = components["schemas"]["InvoiceHistoryEntryResponse"];
-type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
 type PrepaidStatement = components["schemas"]["PrepaidStatementResponse"];
 type StatementRow = components["schemas"]["PrepaidStatementRow"];
 
@@ -1239,16 +1407,6 @@ export const topupStatement: PrepaidStatement = {
 
 /** `GET /billing/prepaid-accounts/{id}` of that account: its balance, 7 hours at 40 € an hour. */
 export const topupAccount: PrepaidAccount = {
-  id: topupAccountId,
-  payer_id: payers.petraSchulz.id,
-  payer_name: payers.petraSchulz.display_name,
-  opened_on: "2026-11-01",
-  closed_on: null,
-  default_topup_cents: 40000,
-  note: null,
-  balance_cents: 28000,
-  students: [{ id: benSchulz.id, name: benSchulz.display_name }],
-  topup_pending: false,
-  low_credit: false,
-  hours_left: "7",
+  ...prepaidAccounts.schulz,
+  students: [...prepaidAccounts.schulz.students],
 };

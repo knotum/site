@@ -955,7 +955,8 @@ export interface paths {
         /**
          * Create Lesson
          * @description Add a lesson by hand. It starts `planned` - tick it with `PATCH` - or, with `status` `held`, ticked at once:
-         *     a ticked lesson that routes to `prepaid` is charged to its payer's credit account. The `Location` header points to
+         *     a ticked lesson that routes to `prepaid` is charged to its payer's credit account. A lesson can be `held` only
+         *     from 30 minutes before its start: one that starts later is `lesson_not_started`. The `Location` header points to
          *     it.
          */
         post: operations["billing_create_lesson"];
@@ -1011,6 +1012,10 @@ export interface paths {
          *     Only the fields that are sent change; an empty body changes nothing. A `status` other than `planned`, or a
          *     `billable`, confirms the lesson even when unchanged; `planned` takes the confirmation back. A lesson charged on an
          *     invoice cannot be changed until its invoice is discarded or cancelled.
+         *
+         *     A lesson can be `held` only from 30 minutes before its start: a change that leaves it `held` with a later start -
+         *     the tick, a move ahead, any other change of such a lesson - is `lesson_not_started`. Setting `planned`,
+         *     `cancelled` or `not_held`, and the cancellation route, are never refused for the time.
          *
          *     A billable lesson that routes to `prepaid` is charged to its payer's credit account, never refused for lack of
          *     credit, and its charge follows a correction: new minutes keep the charge's rate, a new student, day or own rate
@@ -9960,6 +9965,8 @@ export interface operations {
                 ended?: boolean | null;
                 /** @description Only lessons a person decided (`true`) or nobody did (`false`). `ended=true&confirmed=false` is "not confirmed yet". */
                 confirmed?: boolean | null;
+                /** @description Only lessons starting at this instant or earlier, the boundary included. Write the offset as `Z` or percent-encode the `+`. A lesson can be held from 30 minutes before its start: `starts_before=<now + 30 minutes>&confirmed=false` lists the lessons that can be ticked and nobody decided. */
+                starts_before?: string | null;
             };
             header?: never;
             path?: never;
@@ -10070,7 +10077,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 */
+            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / A lesson can be held only from 30 minutes before its start */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10268,7 +10275,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / Only a held or cancelled lesson can be billable */
+            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / Only a held or cancelled lesson can be billable / A lesson can be held only from 30 minutes before its start */
             422: {
                 headers: {
                     [name: string]: unknown;

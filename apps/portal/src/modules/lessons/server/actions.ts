@@ -3,7 +3,12 @@
 import { refresh } from "next/cache";
 import * as z from "zod/mini";
 
-import { addLesson as addCopy, notConfirmed } from "@/content/lessons";
+import {
+  addLesson as addCopy,
+  editLesson as editCopy,
+  notConfirmed,
+  recordCancellation as cancelCopy,
+} from "@/content/lessons";
 import { apiFor, requireSession } from "@/modules/auth/server";
 
 import type {
@@ -12,6 +17,17 @@ import type {
   QuoteInput,
   QuoteView,
 } from "../model/add-lesson";
+import {
+  CANCELLATION_KINDS,
+  type CancellationPreviewInput,
+  type CancellationPreviewView,
+  type RecordCancellationState,
+} from "../model/cancellation";
+import type {
+  EditLessonState,
+  LessonInputs,
+  ResolvePayerState,
+} from "../model/edit-lesson";
 import type { ConfirmState } from "../model/not-confirmed";
 import {
   createRequest,
@@ -20,6 +36,12 @@ import {
   readQuote,
   type InputProblem,
 } from "./add-lesson";
+import {
+  cancellationRequest,
+  previewRequest,
+  readCancellationPreview,
+} from "./cancellation";
+import { updateRequest } from "./edit-lesson";
 import { logLessonWrite } from "./log";
 import { lessonWrites, type WriteOutcome } from "./writes";
 
@@ -162,4 +184,192 @@ export async function readStudentPayer(
   const session = await requireSession({ role: "admin" });
   if (!z.guid().safeParse(studentId).success) return null;
   return (await readPayer(apiFor(session), studentId)) ?? null;
+}
+
+/** The lesson as the popover opened it: its id and its inputs' first values, bound to the popover's action. */
+const EditStart = z.object({
+  lessonId: z.guid(),
+  date: z.string(),
+  time: z.string(),
+  minutes: z.string(),
+  rate: z.string(),
+  note: z.string(),
+});
+export type EditStart = Readonly<{ lessonId: string }> & LessonInputs;
+
+/** A message by the API's code, never its `detail`; a code without one shows the generic error. */
+const editMessage = (code: string) =>
+  Object.hasOwn(editCopy.errors, code)
+    ? editCopy.errors[code]!
+    : editCopy.failed;
+
+/**
+ * "Speichern" in the popover "Termin bearbeiten" (docs/specs/admin-app.md, L2): one `PATCH` with the fields that
+ * differ from the lesson as the popover opened it, then the page is read again, so "Betrag" is the API's. Nothing
+ * changed sends nothing. A refusal keeps the popover open with its message by code and changes nothing; an answer
+ * that leaves it open whether the change is stored reads the page again and is never retried.
+ */
+export async function editLesson(
+  start: EditStart,
+  _previous: EditLessonState,
+  form: FormData,
+): Promise<EditLessonState> {
+  const session = await requireSession({ role: "admin" });
+  const opened = EditStart.safeParse(start);
+  const body = opened.success
+    ? updateRequest(opened.data, {
+        date: field(form, "date") ?? "",
+        time: field(form, "time") ?? "",
+        minutes: field(form, "minutes") ?? "",
+        rate: field(form, "rate") ?? "",
+        note: field(form, "note") ?? "",
+      })
+    : "invalid";
+  if (!opened.success || typeof body === "string") {
+    logLessonWrite("lesson_update invalid_input", {});
+    return {
+      status: "refused",
+      message:
+        body === "invalid_rate" ? editCopy.invalidRate : editCopy.invalid,
+    };
+  }
+  if (Object.keys(body).length === 0) return { status: "saved" };
+
+  const { lessonId } = opened.data;
+  const written = await lessonWrites.update(apiFor(session), lessonId, body);
+  const { result, ...context } = written;
+  logLessonWrite(`lesson_update ${result}`, { lessonId, ...context });
+
+  switch (written.result) {
+    case "confirmed":
+      refresh();
+      return { status: "saved" };
+    case "uncertain":
+      refresh();
+      return { status: "uncertain", message: editCopy.uncertain };
+    case "refused":
+      return { status: "refused", message: editMessage(written.code) };
+  }
+}
+
+/**
+ * "Neu ermitteln" in the popover of a row of a `payer_missing` block (docs/specs/admin-app.md, L2, Q16): one
+ * `POST /billing/lessons/{id}/resolve-payer`, then the page is read again, so the lesson joins its payer's block.
+ * A student who still has several payers leaves the lesson without one, and the popover says so; a refusal shows
+ * its message; an open answer reads the page again and is never retried.
+ */
+export async function resolveLessonPayer(
+  _previous: ResolvePayerState,
+  form: FormData,
+): Promise<ResolvePayerState> {
+  const session = await requireSession({ role: "admin" });
+  const lessonId = z.guid().safeParse(field(form, "lessonId"));
+  if (!lessonId.success) {
+    logLessonWrite("lesson_resolve_payer invalid_input", {});
+    return { status: "refused", message: editCopy.failed };
+  }
+
+  const written = await lessonWrites.resolvePayer(
+    apiFor(session),
+    lessonId.data,
+  );
+  // The log names the lesson and, for a failure, the code or cause; whether a payer is stored stays out of it.
+  const { result, ...context } =
+    written.result === "confirmed" ? { result: written.result } : written;
+  logLessonWrite(`lesson_resolve_payer ${result}`, {
+    lessonId: lessonId.data,
+    ...context,
+  });
+
+  switch (written.result) {
+    case "confirmed":
+      refresh();
+      return written.payerMissing
+        ? { status: "ambiguous", message: editCopy.payerAmbiguous }
+        : { status: "resolved" };
+    case "uncertain":
+      refresh();
+      return { status: "uncertain", message: editCopy.uncertain };
+    case "refused":
+      return { status: "refused", message: editMessage(written.code) };
+  }
+}
+
+/**
+ * "Absage speichern" in B4 (docs/specs/admin-app.md, B4 and L6): one `PUT /billing/lessons/{id}/cancellation` with
+ * kind, time, channel, status, the billing decision and the reason as the dialog shows them, then the page is read
+ * again: the lesson is confirmed and its row shows the API's record. A refusal keeps the dialog open with its
+ * message by code and changes nothing; an answer that leaves it open whether the cancellation is stored reads the
+ * page again and is never retried.
+ */
+export async function recordCancellation(
+  lessonId: string,
+  _previous: RecordCancellationState,
+  form: FormData,
+): Promise<RecordCancellationState> {
+  const session = await requireSession({ role: "admin" });
+  const id = z.guid().safeParse(lessonId);
+  const body = id.success
+    ? cancellationRequest({
+        kind: field(form, "kind"),
+        cancelledAt: field(form, "cancelledAt"),
+        channel: field(form, "channel"),
+        status: field(form, "status"),
+        billing: field(form, "billing"),
+        reason: field(form, "reason"),
+      })
+    : "invalid";
+  if (!id.success || typeof body === "string") {
+    logLessonWrite("lesson_cancellation invalid_input", {});
+    return {
+      status: "refused",
+      message: cancelCopy.missing[body as keyof typeof cancelCopy.missing],
+    };
+  }
+
+  const written = await lessonWrites.cancellation(
+    apiFor(session),
+    id.data,
+    body,
+  );
+  const { result, ...context } = written;
+  logLessonWrite(`lesson_cancellation ${result}`, {
+    lessonId: id.data,
+    ...context,
+  });
+
+  switch (written.result) {
+    case "confirmed":
+      refresh();
+      return { status: "recorded" };
+    case "uncertain":
+      refresh();
+      return { status: "uncertain", message: cancelCopy.uncertain };
+    case "refused":
+      return {
+        status: "refused",
+        message: Object.hasOwn(cancelCopy.errors, written.code)
+          ? cancelCopy.errors[written.code]!
+          : cancelCopy.failed,
+      };
+  }
+}
+
+/**
+ * B4's banner and suggestion for its kind and "Abgesagt am": the API's preview
+ * (`POST /billing/lessons/{id}/cancellation/preview`), a read that stores nothing, so no refresh and no log line.
+ */
+export async function previewCancellation(
+  input: CancellationPreviewInput,
+): Promise<CancellationPreviewView> {
+  const session = await requireSession({ role: "admin" });
+  const lessonId = z.guid().safeParse(input?.lessonId);
+  const kind = z.enum(CANCELLATION_KINDS).safeParse(input?.kind);
+  if (!lessonId.success || !kind.success) return { status: "failed" };
+  const body = previewRequest({
+    kind: kind.data,
+    cancelledAt: String(input.cancelledAt ?? ""),
+  });
+  if (body === undefined) return { status: "failed" };
+  return readCancellationPreview(apiFor(session), lessonId.data, body);
 }

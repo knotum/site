@@ -4,17 +4,33 @@ import { cache, Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { billing as copy } from "@/content/billing";
+import { berlinToday } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { apiFor, type Session } from "@/modules/auth/server";
 
 import {
   DeferredBlocks,
+  READY_HEADING_ID,
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
+import { CreateAllButton, CreateAllProvider } from "../components/create-all";
+import { DeferButton, ReleaseButton } from "../components/deferral";
+import {
+  CreateInvoiceButton,
+  InvoiceCheckProvider,
+} from "../components/invoice-check";
+import { SettleButton, SettleProvider } from "../components/settle";
 import { ReadyAside, SummaryLine } from "../components/summary";
-import { PAGE_PARAMS, pageFromParam, type BlockState } from "../model/blocks";
+import {
+  PAGE_PARAMS,
+  pageFromParam,
+  type BlockState,
+  type PayerBlock,
+} from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
+import { deferralOffer } from "./deferral";
+import { settleOffer } from "./settle";
 
 /** A2's search parameters, as the page receives them. */
 export type BillingSearchParams = Promise<
@@ -69,17 +85,29 @@ export function BlockSummaryLine({ session }: { session: Session }) {
 }
 
 async function ReadyAsideRead({ session }: { session: Session }) {
-  return <ReadyAside summary={await summaryOf(session)} />;
+  const summary = await summaryOf(session);
+  return (
+    <ReadyAside
+      summary={summary}
+      actions={summary.readyCount > 0 ? <CreateAllButton /> : null}
+    />
+  );
 }
 
-/** The aside's ready sum and count (A2), self-contained like every region. */
+/**
+ * The aside's ready sum and count (A2), self-contained like every region, with "Alle erstellen" while a block is
+ * ready (L8), which creates drafts only until the send (I4). The run's dialog sits above the region's
+ * boundary: its outcomes stay while the created blocks leave, and also when reading the aside again fails.
+ */
 export function ReadyAsideRegion({ session }: { session: Session }) {
   return (
-    <RegionBoundary title={copy.aside.label}>
-      <Suspense fallback={null}>
-        <ReadyAsideRead session={session} />
-      </Suspense>
-    </RegionBoundary>
+    <CreateAllProvider fallbackFocusId={READY_HEADING_ID}>
+      <RegionBoundary title={copy.aside.label}>
+        <Suspense fallback={null}>
+          <ReadyAsideRead session={session} />
+        </Suspense>
+      </RegionBoundary>
+    </CreateAllProvider>
   );
 }
 
@@ -96,19 +124,50 @@ async function ReadyBlocksRead({
     readBlocks(api, "ready", pages.ready, { withRows: true }),
     readBlocks(api, "blocked", pages.blocked, { withRows: true }),
   ]);
+  // The choices are those of the Berlin day on the server when the page is read, never the browser's (L7).
+  const today = berlinToday();
+  const defer = (block: PayerBlock) => {
+    const offer = deferralOffer(block, today);
+    return offer === null ? null : (
+      <DeferButton offer={offer} fallbackFocusId={READY_HEADING_ID} />
+    );
+  };
   return (
     <ReadyBlocks
       ready={ready}
       blocked={blocked}
       readyHref={href("ready")}
       blockedHref={href("blocked")}
+      readyActions={(block) => (
+        <>
+          {defer(block)}
+          <CreateInvoiceButton
+            target={{
+              lessonIds: block.lessonIds,
+              totalCents: block.totalCents,
+            }}
+          />
+        </>
+      )}
+      blockedActions={(block) => {
+        const settle = settleOffer(block);
+        return (
+          <>
+            {defer(block)}
+            {settle === null ? null : <SettleButton offer={settle} />}
+          </>
+        );
+      }}
     />
   );
 }
 
 /**
  * "Bereit" of A2 (docs/specs/admin-app.md, L4), self-contained: the ready and the blocked blocks with their rows,
- * behind its own error boundary and `Suspense`, so a failed read takes only this region down.
+ * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each block with a
+ * payer offers "Zurückstellen" (L7); each prepaid block "Mit Vorkasse verrechnen" (L11); each ready block opens the
+ * check (L5). The check's and the settle's dialogs sit above the region's boundary: an outcome stays while its
+ * block leaves, and also when reading "Bereit" again fails.
  */
 export function ReadyBlocksRegion({
   session,
@@ -118,11 +177,15 @@ export function ReadyBlocksRegion({
   searchParams: BillingSearchParams;
 }) {
   return (
-    <RegionBoundary title={copy.ready.title}>
-      <Suspense fallback={null}>
-        <ReadyBlocksRead session={session} searchParams={searchParams} />
-      </Suspense>
-    </RegionBoundary>
+    <InvoiceCheckProvider fallbackFocusId={READY_HEADING_ID}>
+      <SettleProvider fallbackFocusId={READY_HEADING_ID}>
+        <RegionBoundary title={copy.ready.title}>
+          <Suspense fallback={null}>
+            <ReadyBlocksRead session={session} searchParams={searchParams} />
+          </Suspense>
+        </RegionBoundary>
+      </SettleProvider>
+    </InvoiceCheckProvider>
   );
 }
 
@@ -140,10 +203,23 @@ async function DeferredBlocksRead({
     pages.deferred,
     { withRows: false },
   );
-  return <DeferredBlocks deferred={deferred} href={href("deferred")} />;
+  return (
+    <DeferredBlocks
+      deferred={deferred}
+      href={href("deferred")}
+      actions={(block) =>
+        block.payerId === null ? null : (
+          <ReleaseButton
+            partyId={block.payerId}
+            fallbackFocusId={READY_HEADING_ID}
+          />
+        )
+      }
+    />
+  );
 }
 
-/** "Zurückgestellt" of A2 (L4), self-contained; not rendered without a deferred block. */
+/** "Zurückgestellt" of A2 (L4), self-contained; not rendered without a deferred block. "Jetzt abrechnen" is L7's. */
 export function DeferredBlocksRegion({
   session,
   searchParams,

@@ -7,7 +7,7 @@ import {
   payerBlockSummary,
 } from "@knotum/api-client/stub/fixtures";
 
-import { readBlocks, readBlockSummary } from "./blocks";
+import { readBlocks, readBlockSummary, readReadyBlocks } from "./blocks";
 
 type Block = (typeof payerBlocks)[keyof typeof payerBlocks];
 
@@ -88,15 +88,15 @@ test("a page of blocks is read by state, 50 at a time, and each block shows the 
   expect(nora).toMatchObject({
     payerName: null,
     students: ["Nora Klein"],
-    blockers: ["payer_missing"],
+    blockers: ["payer_ambiguous", "payer_missing"],
     rows: [{ studentName: "Nora Klein", minutes: 90, plannedMinutes: 60 }],
   });
 });
 
 test("the header's and the aside's numbers are the summary's, as the API sent them", async () => {
   expect(await readBlockSummary(apiWith([]))).toEqual({
-    readyCount: 2,
-    readyTotalCents: 16500,
+    readyCount: 3,
+    readyTotalCents: 20500,
     deferredCount: 1,
   });
 });
@@ -146,5 +146,43 @@ test("a code without a label shows the generic mark and is logged once, and the 
   expect(warn.mock.calls.map(([line]) => line)).toEqual([
     '[admin] unknown_code {"field":"route","code":"something_new"}',
     '[admin] unknown_code {"field":"blocker","code":"something_new"}',
+  ]);
+});
+
+// L8: "Alle erstellen" offers what the server reads in state `ready` now, on every page, each block once. The list
+// moved between the pages (the self-paying block again), and an API off its filter sends a blocked and a deferred one.
+test("“Alle erstellen” offers every ready block on every page once, never a blocked or deferred one", async () => {
+  asked.length = 0;
+  const { family, selfPaying, noContact, deferred } = payerBlocks;
+  const pages = [
+    [family, selfPaying, noContact],
+    [selfPaying, deferred],
+  ];
+  const api = createKnotumApiClient({
+    baseUrl: "http://api.test",
+    fetch: async (request) => {
+      const url = new URL(request.url);
+      asked.push(decodeURIComponent(url.pathname + url.search));
+      const offset = Number(url.searchParams.get("offset"));
+      const items = pages[offset === 0 ? 0 : offset === 3 ? 1 : 2] ?? [];
+      return json({ items, total: 5, limit: 50, offset });
+    },
+  });
+
+  expect(await readReadyBlocks(api)).toEqual([
+    {
+      key: family.lesson_ids[0],
+      title: "Katrin Becker",
+      lessonIds: family.lesson_ids,
+    },
+    {
+      key: selfPaying.lesson_ids[0],
+      title: "Elif Yılmaz",
+      lessonIds: selfPaying.lesson_ids,
+    },
+  ]);
+  expect(asked).toEqual([
+    "/api/v1/billing/billable-payers?state=ready&limit=50&offset=0",
+    "/api/v1/billing/billable-payers?state=ready&limit=50&offset=3",
   ]);
 });
