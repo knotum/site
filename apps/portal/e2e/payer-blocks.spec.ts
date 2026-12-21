@@ -8,29 +8,32 @@ import { collectProblems, logIn } from "./helpers";
 const amounts = (block: Locator) =>
   block.getByRole("row").getByRole("cell").filter({ hasText: "€" });
 
-// L4's check against the stub's blocks (docs/specs/admin-app.md, L4): read-only, the same for every login.
+// L4's check against the stub's blocks (docs/specs/admin-app.md, L4), as each login starts with them.
 test("A2 shows each payer's block with the API's sum and marks, the blocked ones after the ready ones, and the deferred ones apart", async ({
   page,
 }) => {
   const problems = await collectProblems(page);
   await logIn(page, adminAccount);
 
-  await expect(page.getByText("2 bereit")).toBeVisible();
+  await expect(page.getByText("3 bereit")).toBeVisible();
   await expect(page.getByRole("main")).toContainText(
-    "2 bereit · 165,00 € · 1 zurückgestellt",
+    "3 bereit · 205,00 € · 1 zurückgestellt",
   );
   await expect(
     page.getByRole("region", { name: "Bereit zum Abrechnen" }),
-  ).toContainText(/165,00\s€\s*2 Rechnungen/);
+  ).toContainText(/205,00\s€\s*3 Rechnungen/);
 
   const ready = page.getByRole("region", { name: "Bereit", exact: true });
   await expect(ready.getByRole("heading", { level: 3 })).toHaveText([
     "Katrin Becker",
     "Elif Yılmaz",
+    "Paul Neumann",
     "Landratsamt Musterkreis",
     "Petra Schulz",
+    "Lea Becker",
     "Katrin Becker",
     "Sandra Schneider",
+    "Monika Fischer",
     "Nora Klein",
   ]);
 
@@ -53,7 +56,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   ).toContainText("Summe 60,00 €");
   const but = ready.getByRole("region", { name: "Landratsamt Musterkreis" });
   await expect(but.getByRole("list", { name: "Hinweise" })).toHaveText(
-    /BuT\s*Zurückgestellt bis Do\., 31\.12\.\s*Wird von Hand abgerechnet/,
+    /BuT\s*Zurückgestellt bis Do\., 31\.12\.(?:2026)?\s*Wird von Hand abgerechnet/,
   );
   await expect(
     ready
@@ -67,6 +70,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   // A lesson without a payer: its own block under its student.
   const noPayer = ready.getByRole("region", { name: "Nora Klein" });
   await expect(noPayer).toContainText("Kein Zahler hinterlegt");
+  await expect(noPayer).toContainText("Mehrere Zahler");
   await expect(noPayer).toContainText("90 Min.geplant 60 Min.");
 
   const deferred = page.getByRole("region", { name: "Zurückgestellt" });

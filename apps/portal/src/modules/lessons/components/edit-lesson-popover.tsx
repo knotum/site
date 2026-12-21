@@ -1,0 +1,481 @@
+"use client";
+
+import { X } from "lucide-react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+
+import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
+import { Field, Input, Textarea } from "@knotum/ui/forms/field";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@knotum/ui/overlays/popover";
+import { Button } from "@knotum/ui/primitives/button";
+import { IconButton } from "@knotum/ui/primitives/icon-button";
+import { Heading } from "@knotum/ui/typography/heading";
+import { Text } from "@knotum/ui/typography/text";
+import { cn } from "@knotum/ui/utils/cn";
+import {
+  editLesson as copy,
+  recordCancellation as cancelCopy,
+} from "@/content/lessons";
+import { formatCents } from "@/lib/format";
+
+import { DURATION_CHIPS } from "../model/add-lesson";
+import {
+  endTime,
+  inputsOf,
+  pricedInputsChanged,
+  type EditableLesson,
+  type EditLessonState,
+  type ResolvePayerState,
+} from "../model/edit-lesson";
+import { editLesson, resolveLessonPayer } from "../server/actions";
+import { RecordCancellationDialog } from "./record-cancellation-dialog";
+import { useQuote } from "./use-quote";
+import { WriteAlert } from "./write-alert";
+
+/**
+ * "Neu ermitteln" (`resolve-payer`): its own form and server action, offered only on a row of a `payer_missing`
+ * block. The row moves to its payer's block once the page is read again; a student who still has several payers
+ * leaves it where it is, and the popover says so. After an open answer it is not offered again (`locked`): the
+ * write is never retried.
+ */
+function ResolvePayer({
+  lessonId,
+  locked,
+  onResolved,
+  onUncertain,
+  onPendingChange,
+}: {
+  lessonId: string;
+  locked: boolean;
+  onResolved: () => void;
+  onUncertain: () => void;
+  onPendingChange: (pending: boolean) => void;
+}) {
+  const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
+    resolveLessonPayer,
+    { status: "idle" },
+  );
+  useEffect(() => {
+    onPendingChange(pending);
+  }, [pending, onPendingChange]);
+  useEffect(() => {
+    if (state.status === "resolved") onResolved();
+    if (state.status === "uncertain") onUncertain();
+  }, [state, onResolved, onUncertain]);
+
+  return (
+    <form
+      action={resolve}
+      onSubmit={(event) => {
+        if (pending) event.preventDefault();
+      }}
+      className="flex flex-col items-start gap-2"
+    >
+      <input type="hidden" name="lessonId" value={lessonId} />
+      {locked ? null : (
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          aria-disabled={pending || undefined}
+          className="aria-disabled:opacity-60"
+        >
+          {copy.resolvePayer}
+        </Button>
+      )}
+      {state.status === "idle" || state.status === "resolved" ? null : (
+        <WriteAlert>{state.message}</WriteAlert>
+      )}
+    </form>
+  );
+}
+
+/**
+ * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
+ * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
+ * as they were, the quote's for an unsaved change. "Speichern" sends once per click; while it runs, a further
+ * submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
+ * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
+ * starts from the lesson as stored, never from what this one opened with. "Absage eintragen" opens B4 (L6) in
+ * the popover's place, except on a read-only lesson.
+ */
+function EditLessonForm({
+  lesson,
+  titleId,
+  resolvePayer,
+  onDone,
+  onRecordCancellation,
+  onPendingChange,
+}: {
+  lesson: EditableLesson;
+  titleId: string;
+  resolvePayer: boolean;
+  /** Closes the popover: after a save, a resolved payer, "Abbrechen" or "Schließen". */
+  onDone: () => void;
+  /** Closes the popover and opens B4. */
+  onRecordCancellation: () => void;
+  /** Tells the popover while a write runs, so it stays open until the answer. */
+  onPendingChange: (pending: boolean) => void;
+}) {
+  // The lesson as the popover opened it: what a save compares against, and what the action is bound to.
+  const [start] = useState(() => inputsOf(lesson));
+  const [save] = useState(() =>
+    editLesson.bind(null, { lessonId: lesson.id, ...start }),
+  );
+  const [state, submit, pending] = useActionState<EditLessonState, FormData>(
+    save,
+    { status: "idle" },
+  );
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const startsOnChip = DURATION_CHIPS.includes(lesson.minutes);
+  const [chip, setChip] = useState(startsOnChip ? start.minutes : "");
+  const [otherMinutes, setOtherMinutes] = useState(
+    startsOnChip ? "" : start.minutes,
+  );
+  const [rate, setRate] = useState(start.rate);
+  const [note, setNote] = useState(start.note);
+  const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
+
+  const [resolveUncertain, setResolveUncertain] = useState(false);
+  const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
+  const readOnly =
+    lesson.charged || state.status === "uncertain" || resolveUncertain;
+  const changed = pricedInputsChanged(start, {
+    date,
+    time,
+    minutes,
+    rate,
+    note,
+  });
+  const quote = useQuote(
+    { studentId: lesson.studentId, date, time, minutes, rate },
+    changed && !readOnly,
+  );
+  const amountCents = !changed
+    ? lesson.amountCents
+    : typeof quote === "object" && quote.status === "quoted"
+      ? quote.amountCents
+      : undefined;
+
+  const id = useId();
+  /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
+  const inFlight = useRef(false);
+  useEffect(() => {
+    if (!pending) inFlight.current = false;
+  }, [pending]);
+  useEffect(() => {
+    onPendingChange(pending);
+  }, [pending, onPendingChange]);
+  useEffect(() => {
+    if (state.status === "saved") onDone();
+  }, [state, onDone]);
+
+  return (
+    <>
+      {resolvePayer && !lesson.charged ? (
+        <ResolvePayer
+          lessonId={lesson.id}
+          locked={readOnly}
+          onResolved={onDone}
+          onUncertain={onResolveUncertain}
+          onPendingChange={onPendingChange}
+        />
+      ) : null}
+      <form
+        action={submit}
+        aria-labelledby={titleId}
+        onSubmit={(event) => {
+          if (readOnly || inFlight.current || pending) {
+            event.preventDefault();
+            return;
+          }
+          inFlight.current = true;
+        }}
+        className="flex flex-col gap-3"
+      >
+        <input type="hidden" name="minutes" value={minutes} />
+        <div className="grid grid-cols-3 gap-3">
+          <Field label={copy.date} htmlFor={`${id}-date`}>
+            <Input
+              id={`${id}-date`}
+              name="date"
+              type="date"
+              readOnly={readOnly}
+              value={date}
+              onChange={(event) => setDate(event.currentTarget.value)}
+            />
+          </Field>
+          <Field label={copy.time} htmlFor={`${id}-time`}>
+            <Input
+              id={`${id}-time`}
+              name="time"
+              type="time"
+              readOnly={readOnly}
+              value={time}
+              onChange={(event) => setTime(event.currentTarget.value)}
+            />
+          </Field>
+          <Field label={copy.end} htmlFor={`${id}-end`}>
+            <output
+              id={`${id}-end`}
+              className="flex min-h-10 items-center text-small tabular-nums"
+            >
+              {endTime(time, minutes)}
+            </output>
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <ChoiceChips
+            variant="segmented"
+            label={copy.duration}
+            disabled={readOnly}
+            value={otherMinutes.trim() === "" ? chip : ""}
+            onChange={(value) => {
+              setChip(value);
+              setOtherMinutes("");
+            }}
+            options={DURATION_CHIPS.map((choice) => ({
+              value: String(choice),
+              label:
+                String(choice) === chip && otherMinutes.trim() === ""
+                  ? copy.minutes.replace("{minutes}", String(choice))
+                  : String(choice),
+            }))}
+          />
+          <Field
+            label={copy.otherDuration}
+            htmlFor={`${id}-other`}
+            hint={copy.otherDurationHint}
+          >
+            <Input
+              id={`${id}-other`}
+              type="number"
+              inputMode="numeric"
+              min={15}
+              max={1440}
+              step={15}
+              readOnly={readOnly}
+              value={otherMinutes}
+              onChange={(event) => setOtherMinutes(event.currentTarget.value)}
+              className="w-24"
+            />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label={copy.rate}
+            htmlFor={`${id}-rate`}
+            hint={copy.rateHint}
+            error={
+              typeof quote === "object" && quote.status === "failed"
+                ? quote.rateMessage
+                : undefined
+            }
+          >
+            <Input
+              id={`${id}-rate`}
+              name="rate"
+              inputMode="decimal"
+              autoComplete="off"
+              readOnly={readOnly}
+              value={rate}
+              onChange={(event) => setRate(event.currentTarget.value)}
+            />
+          </Field>
+          <Field label={copy.amount} htmlFor={`${id}-amount`}>
+            <output
+              id={`${id}-amount`}
+              aria-live="polite"
+              className="flex min-h-10 items-center text-small font-semibold tabular-nums"
+            >
+              {amountCents === undefined ? null : formatCents(amountCents)}
+            </output>
+          </Field>
+        </div>
+        <Field label={copy.note} htmlFor={`${id}-note`}>
+          <Textarea
+            id={`${id}-note`}
+            name="note"
+            rows={2}
+            maxLength={2000}
+            readOnly={readOnly}
+            value={note}
+            onChange={(event) => setNote(event.currentTarget.value)}
+          />
+        </Field>
+        {lesson.charged ? (
+          <Text size="small" tone="muted">
+            {copy.charged}
+          </Text>
+        ) : null}
+        {state.status === "refused" || state.status === "uncertain" ? (
+          <WriteAlert>{state.message}</WriteAlert>
+        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {readOnly ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (!inFlight.current && !pending) onRecordCancellation();
+              }}
+              className="me-auto"
+            >
+              {cancelCopy.open}
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+            {readOnly ? copy.close : copy.cancel}
+          </Button>
+          {readOnly ? null : (
+            <Button
+              type="submit"
+              variant="secondary"
+              size="sm"
+              aria-disabled={pending || undefined}
+              className="aria-disabled:opacity-60"
+            >
+              {copy.submit}
+            </Button>
+          )}
+        </div>
+      </form>
+    </>
+  );
+}
+
+/**
+ * "Termin bearbeiten" on a row A2 lists (docs/specs/admin-app.md, A2 and L2, Q9): the trigger holds what the row
+ * shows (`children`) and opens the popover beside it; each opening starts from the lesson as the page last read
+ * it. Escape, "Abbrechen", "Schließen" and a click outside close it, sending nothing; while a write runs, it does
+ * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only. "Absage eintragen"
+ * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger.
+ */
+export function EditLessonPopover({
+  lesson,
+  resolvePayer = false,
+  className,
+  children,
+}: {
+  lesson: EditableLesson;
+  resolvePayer?: boolean;
+  /** The trigger's layout in its row. */
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState(0);
+  const titleId = useId();
+  /** While a write runs, closing is ignored: its answer shows in the popover. */
+  const writing = useRef(false);
+  const close = useCallback(() => {
+    if (!writing.current) setOpen(false);
+  }, []);
+  const trackWrite = useCallback((pending: boolean) => {
+    writing.current = pending;
+  }, []);
+
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelOpening, setCancelOpening] = useState(0);
+  /** While B4's write runs, closing it is ignored: its answer shows in the dialog. */
+  const recording = useRef(false);
+  const openCancellation = useCallback(() => {
+    if (writing.current) return;
+    setOpen(false);
+    setCancelOpening((count) => count + 1);
+    setCancelling(true);
+  }, []);
+  const closeCancellation = useCallback(() => {
+    if (!recording.current) setCancelling(false);
+  }, []);
+  const trackRecording = useCallback((pending: boolean) => {
+    recording.current = pending;
+  }, []);
+
+  return (
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) return close();
+          setOpening((count) => count + 1);
+          setOpen(true);
+        }}
+      >
+        <PopoverTrigger>
+          <Button
+            ref={trigger}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "-mx-2 min-w-0 justify-start rounded-lg px-2 text-start font-normal text-ink",
+              className,
+            )}
+          >
+            <span className="sr-only">{copy.open}: </span>
+            {children}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          label={copy.title}
+          align="start"
+          // B4 takes focus when it opens from here, and gives it back to the trigger when it closes.
+          onCloseAutoFocus={(event) => {
+            if (cancelling) event.preventDefault();
+          }}
+          className="flex w-md flex-col gap-3 p-4 whitespace-normal"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <Heading as="h2" size="title" id={titleId}>
+                {copy.title}
+              </Heading>
+              <Text size="caption" tone="muted" className="tabular-nums">
+                {copy.planned
+                  .replace("{name}", lesson.studentName)
+                  .replace("{time}", lesson.planned)}
+              </Text>
+            </div>
+            <IconButton size="sm" aria-label={copy.close} onClick={close}>
+              <X aria-hidden className="size-4" />
+            </IconButton>
+          </div>
+          {/* Keyed by the opening: each one starts from the lesson as the page last read it. */}
+          <EditLessonForm
+            key={opening}
+            lesson={lesson}
+            titleId={titleId}
+            resolvePayer={resolvePayer}
+            onDone={close}
+            onRecordCancellation={openCancellation}
+            onPendingChange={trackWrite}
+          />
+        </PopoverContent>
+      </Popover>
+      <RecordCancellationDialog
+        lesson={lesson}
+        open={cancelling}
+        opening={cancelOpening}
+        onClose={closeCancellation}
+        onPendingChange={trackRecording}
+        returnFocusRef={trigger as RefObject<HTMLElement | null>}
+      />
+    </>
+  );
+}

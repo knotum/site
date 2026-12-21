@@ -1,0 +1,104 @@
+import "server-only";
+
+import * as z from "zod/mini";
+
+import type { KnotumApiClient } from "@knotum/api-client";
+import { formatCalendarDay } from "@/lib/format";
+
+import type { PayerBlock } from "../model/blocks";
+import type {
+  DeferralChoice,
+  DeferralOffer,
+  DeferralOption,
+} from "../model/deferral";
+import { sortOut, type WriteOutcome } from "./writes";
+
+/** A calendar day as midnight UTC: days are counted on it, so no time zone or clock change shifts one. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const asUtc = (day: string) => new Date(`${day}T00:00:00Z`);
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+const addDays = (day: string, days: number) =>
+  dayOf(new Date(asUtc(day).getTime() + days * DAY_MS));
+
+/** The week's Sunday, as the mockup's "Bis Ende der Woche" (Tuesday 08.12. offers Sunday 13.12.). */
+function endOfWeek(day: string): string {
+  return addDays(day, (7 - asUtc(day).getUTCDay()) % 7);
+}
+
+/** The month's last day. */
+function endOfMonth(day: string): string {
+  const date = asUtc(day);
+  return dayOf(
+    new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)),
+  );
+}
+
+/**
+ * What "Zurückstellen" offers on `block` when today is `today` in Berlin (docs/specs/admin-app.md, L7, A-B20):
+ * nothing on a block without a payer, and nothing off route `invoice`: the deferral is the payer's and holds only
+ * its invoice block, so one put from a `manual` or `prepaid` block would defer the payer's invoice block unseen.
+ * "Nächster Termin" with the block's `until_next_lesson` exactly as the API sent it, which the API never refuses on
+ * the day it was read, and only while it is not `null`; the week's and the month's end only when that day is after
+ * today, as the API refuses any other (`deferral_not_after_today`). A day outside today's year shows its year.
+ */
+export function deferralOffer(
+  block: PayerBlock,
+  today: string,
+): DeferralOffer | null {
+  if (block.payerId === null || block.route !== "invoice") return null;
+  const candidates: [DeferralChoice, string | null][] = [
+    ["nextLesson", block.untilNextLesson],
+    ["endOfWeek", after(today, endOfWeek(today))],
+    ["endOfMonth", after(today, endOfMonth(today))],
+  ];
+  return {
+    partyId: block.payerId,
+    options: candidates.flatMap(([choice, until]): DeferralOption[] =>
+      until === null
+        ? []
+        : [{ choice, until, day: formatCalendarDay(until, today) ?? until }],
+    ),
+    earliest: addDays(today, 1),
+  };
+}
+
+/** `day` when it is after `today`, else null. ISO days compare as strings. */
+const after = (today: string, day: string) => (day > today ? day : null);
+
+/** How a deferral write ended, with what its log line needs. */
+export type DeferralOutcome = WriteOutcome;
+
+/** The fields of the API's `DeferralResponse` a `PUT` is checked against. */
+const Deferral = z.object({ party_id: z.string(), until: z.iso.date() });
+
+const party = (partyId: string) => ({ path: { party_id: partyId } });
+
+/** L7's two writes, one API operation each. */
+export const deferralWrites = {
+  /** "Zurückstellen": one `PUT` with the day as given; the API's answer must name that party and day. */
+  defer: (api: KnotumApiClient, partyId: string, until: string) =>
+    sortOut(
+      () =>
+        api.PUT("/api/v1/billing/parties/{party_id}/deferral", {
+          params: party(partyId),
+          body: { until },
+        }),
+      (data) => {
+        const stored = Deferral.safeParse(data);
+        return stored.success &&
+          stored.data.party_id === partyId &&
+          stored.data.until === until
+          ? {}
+          : null;
+      },
+    ),
+  /** "Jetzt abrechnen": one `DELETE`; the API answers 204 also for a party without a deferral. */
+  release: (api: KnotumApiClient, partyId: string) =>
+    sortOut(
+      () =>
+        api.DELETE("/api/v1/billing/parties/{party_id}/deferral", {
+          params: party(partyId),
+        }),
+      () => ({}),
+    ),
+};

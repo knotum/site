@@ -4,6 +4,7 @@
  * (AD-03).
  */
 import type { billing } from "@/content/billing";
+import type { EditableLesson } from "@/modules/lessons";
 
 /** A code the API sent without a label here (an API ahead of the vendored contract): the generic mark. */
 export const UNKNOWN_CODE = "unknown";
@@ -36,6 +37,8 @@ export type BlockRow = Readonly<{
   cancellation: RowCancellation | null;
   /** The API's `amount_cents`. */
   amountCents: number;
+  /** The lesson as its popover edits it (L2). */
+  edit: EditableLesson;
 }>;
 
 /** One block: one payer's open lessons on one route, or the lessons of one student without a stored payer. */
@@ -54,6 +57,16 @@ export type PayerBlock = Readonly<{
   totalCents: number;
   /** The payer's deferral, as "Do., 31.12."; null without one. */
   deferredUntil: string | null;
+  /**
+   * The API's `until_next_lesson` ("2026-12-10"): the day "Nächster Termin" defers to, sent as is (L7, A-B20);
+   * null without a next lesson or a payer.
+   */
+  untilNextLesson: string | null;
+  /**
+   * The API's `prepaid_account_id`: the open credit account a `prepaid` block is settled to (L11), sent as is;
+   * null on every other route.
+   */
+  prepaidAccountId: string | null;
   blockers: readonly Mark<BlockerCode>[];
   warnings: readonly Mark<WarningCode>[];
   /** The rows of `lessonIds` the API still lists as open; a deferred block reads none. */
