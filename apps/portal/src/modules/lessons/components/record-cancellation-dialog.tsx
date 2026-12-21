@@ -5,6 +5,7 @@ import {
   useActionState,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -21,6 +22,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
 import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import {
   CANCELLATION_CHANNELS,
@@ -211,7 +213,8 @@ function CancellationForm({
       ?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
       ?.focus();
   }, []);
-  useEffect(() => {
+  // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
+  useLayoutEffect(() => {
     if (!pending) inFlight.current = false;
   }, [pending]);
   useEffect(() => {
@@ -231,6 +234,7 @@ function CancellationForm({
           return;
         }
         inFlight.current = true;
+        submitKeepingFields(event, submit);
       }}
       className="flex flex-col gap-4"
     >
