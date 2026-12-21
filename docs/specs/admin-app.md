@@ -429,9 +429,9 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] A PR touching only `apps/portal` runs the portal steps, not the full suite.
-  - [ ] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
-  - [ ] The website's image and deploy are unchanged; nothing deploys.
+  - [x] A PR touching only `apps/portal` runs the portal steps, not the full suite.
+  - [x] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
+  - [x] The website's image and deploy are unchanged; nothing deploys.
 
 **S4 - API client.** _(now)_
 
