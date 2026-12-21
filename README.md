@@ -74,11 +74,13 @@ docker logs <container> 2>&1 | grep -F "[payment] rejected"
 
 ## Releasing
 
-Merging the release PR (`chore(main): release X.Y.Z`) is the release: tag, image and deploy follow.
+Merging the release PR (`chore(main): release X.Y.Z`) is the release: tag, images and deploy follow.
 Never bump the version or tag by hand - the conventional commits on `main` (`feat`, `fix`, `!`) drive
-both, and [`compose.yml`](compose.yml) records the version prod runs. The host and HTTPS are the
-Dokploy domain entry; Dokploy strips every label aimed at the routers it generates, so router
-settings do not belong in `compose.yml`. That only Cloudflare reaches the server is the server's
+both, and [`compose.yml`](compose.yml) records the version prod runs. One release ships both apps: the
+website's image `ghcr.io/knotum/site` (service `app`) and the portal's `ghcr.io/knotum/site-portal` (service
+`portal`, its variables in Dokploy's file mount `portal.env`), both tagged with the release, deployed together.
+The hosts and HTTPS are the Dokploy domain entries, one per service; Dokploy strips every label aimed at
+the routers it generates, so router settings do not belong in `compose.yml`. That only Cloudflare reaches the server is the server's
 Traefik configuration (Authenticated Origin Pulls as the default TLS option, for every host; see
 #303), not this repo.
 
