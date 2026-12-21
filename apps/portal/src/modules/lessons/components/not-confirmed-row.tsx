@@ -7,6 +7,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import {
   durationChoices,
@@ -58,6 +59,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
         action={confirm}
         onSubmit={(event) => {
           if (pending) event.preventDefault();
+          else submitKeepingFields(event, confirm);
         }}
         className="flex flex-wrap items-center gap-x-4 gap-y-2"
       >
@@ -94,41 +96,44 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
             {notConfirmed.marks[mark]}
           </Tag>
         ))}
-        <ChoiceChips
-          variant="segmented"
-          label={notConfirmed.duration}
-          hideLabel
-          disabled={pending}
-          value={String(minutes)}
-          onChange={(value) => setMinutes(Number(value))}
-          options={durationChoices(lesson.minutes).map((choice) => ({
-            value: String(choice),
-            label:
-              choice === lesson.minutes
-                ? notConfirmed.minutes.replace("{minutes}", String(choice))
-                : String(choice),
-          }))}
-        />
-        <div
-          role="group"
-          aria-label={notConfirmed.outcome}
-          className="flex flex-wrap gap-1"
-        >
-          {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
-            <Button
-              key={outcome}
-              type="submit"
-              name="outcome"
-              value={outcome}
-              variant={variant}
-              size="sm"
-              aria-describedby={describedBy}
-              aria-disabled={pending || undefined}
-              className="aria-disabled:opacity-60"
-            >
-              {label}
-            </Button>
-          ))}
+        {/* One group, so a mark never moves the chips alone to the next line: every row breaks at the same place. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ChoiceChips
+            variant="segmented"
+            label={notConfirmed.duration}
+            hideLabel
+            disabled={pending}
+            value={String(minutes)}
+            onChange={(value) => setMinutes(Number(value))}
+            options={durationChoices(lesson.minutes).map((choice) => ({
+              value: String(choice),
+              label:
+                choice === lesson.minutes
+                  ? notConfirmed.minutes.replace("{minutes}", String(choice))
+                  : String(choice),
+            }))}
+          />
+          <div
+            role="group"
+            aria-label={notConfirmed.outcome}
+            className="flex flex-wrap gap-1"
+          >
+            {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
+              <Button
+                key={outcome}
+                type="submit"
+                name="outcome"
+                value={outcome}
+                variant={variant}
+                size="sm"
+                aria-describedby={describedBy}
+                aria-disabled={pending || undefined}
+                className="aria-disabled:opacity-60"
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </div>
         {state.message ? (
           <Text
