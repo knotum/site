@@ -121,7 +121,10 @@ test("the admin's session ends at logout, revoked by the client that logged in",
 });
 
 test("a login without the admin role looks like a wrong password and is revoked", async () => {
+  const startedAt = performance.now();
   const wrong = await login({}, form({ ...adminAccount, password: "wrong" }));
+  // The answer's time does not tell them apart either: the quicker refusal waits for the floor (500 ms).
+  expect(performance.now() - startedAt).toBeGreaterThan(490);
   const tutor = await login({}, form(scopedTutorAccount));
 
   expect(wrong.message).toBeDefined();
