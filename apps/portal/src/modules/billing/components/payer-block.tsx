@@ -112,7 +112,9 @@ function Row({ row }: { row: BlockRow }) {
       </TableCell>
       <TableCell>
         {row.cancellation === null ? null : (
-          <Tag tone="caution">{copy.cancellation[row.cancellation]}</Tag>
+          <Tag tone="caution" className="whitespace-nowrap">
+            {copy.cancellation[row.cancellation]}
+          </Tag>
         )}
       </TableCell>
       <TableCell numeric align="end">
@@ -161,7 +163,7 @@ export function PayerBlockCard({
         </div>
         <Table
           label={`${title}: ${copy.block.lessons(block.lessonCount)}`}
-          columns={["md", "lg", "fill", "md", "lg", "lg", "md"]}
+          columns={["md", "lg", "fill", "md", "lg", "xl", "md"]}
           className="border-t border-line"
         >
           {/* The header row stays in the table's layout, so every browser ties the cells to their column; only
