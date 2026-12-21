@@ -10,7 +10,7 @@ import {
   type BlockPage,
   type PayerBlock,
 } from "../model/blocks";
-import { blockTitle, PayerBlockCard } from "./payer-block";
+import { BlockMarks, blockTitle, PayerBlockCard } from "./payer-block";
 
 const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
@@ -98,6 +98,7 @@ function DeferredBlock({ block }: { block: PayerBlock }) {
             <span className="sr-only">{copy.block.sum} </span>
             {formatCents(block.totalCents)}
           </Text>
+          <BlockMarks block={block} />
         </div>
         {block.deferredUntil === null ? null : (
           <Text size="small" tone="muted" className="tabular-nums">
@@ -110,8 +111,8 @@ function DeferredBlock({ block }: { block: PayerBlock }) {
 }
 
 /**
- * "Zurückgestellt" (A2): the `deferred` blocks with their payer, lesson count, sum and the deferral's day, all the
- * API's. Not rendered without one. "Jetzt abrechnen" is L7's.
+ * "Zurückgestellt" (A2): the `deferred` blocks with their payer, lesson count, sum, marks and the deferral's day,
+ * all the API's. Not rendered without one. "Jetzt abrechnen" is L7's.
  */
 export function DeferredBlocks({
   deferred,

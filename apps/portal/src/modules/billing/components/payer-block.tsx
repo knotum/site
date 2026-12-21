@@ -47,8 +47,11 @@ export function blockTitle(block: PayerBlock): string {
   return block.payerName ?? block.students.join(", ");
 }
 
-/** The API's marks of a block: its route, the payer's deferral on a blocked block, its blockers and warnings. */
-function BlockMarks({ block }: { block: PayerBlock }) {
+/**
+ * The API's marks of a block: its route, the payer's deferral on a blocked block, its blockers and warnings. A
+ * deferred block shows them too: its blockers wait until the deferral ends.
+ */
+export function BlockMarks({ block }: { block: PayerBlock }) {
   const route = labelOf(copy.routes, block.route);
   const deferred =
     block.state !== "deferred" && block.deferredUntil !== null

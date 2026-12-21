@@ -482,6 +482,10 @@ export const payers = {
     id: "00000000-0000-4000-8000-000000000607",
     display_name: "Thomas Wagner",
   },
+  monikaWagner: {
+    id: "00000000-0000-4000-8000-000000000608",
+    display_name: "Monika Wagner",
+  },
 } as const;
 
 /** A student of the blocks the CRM's student list does not name: a prepaid family's child. */
@@ -494,7 +498,7 @@ type Payer = (typeof payers)[keyof typeof payers];
 
 /**
  * Who pays for a student (`GET /billing/students/{id}/payer`, the quote's payer): one party, or two (`ambiguous`,
- * the Klein children); a student not listed pays for themselves.
+ * the Klein children, Mia Wagner); a student not listed pays for themselves.
  */
 export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.miaSchneider.id]: [payers.sandraSchneider],
@@ -502,7 +506,7 @@ export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.jonasBecker.id]: [payers.katrinBecker],
   [students.noahKlein.id]: [payers.janKlein, payers.evaKlein],
   [students.noraKlein.id]: [payers.janKlein, payers.evaKlein],
-  [students.miaWagner.id]: [payers.thomasWagner],
+  [students.miaWagner.id]: [payers.thomasWagner, payers.monikaWagner],
   [students.timHoffmann.id]: [payers.landratsamt],
   [benSchulz.id]: [payers.petraSchulz],
 };
@@ -758,6 +762,7 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("751") }],
   }),
+  /** Deferred, with a blocker that waits: the CRM names two payers now, though the lessons stored one. */
   deferred: block({
     ...blockPayers.thomasWagner,
     students: [studentOf(students.miaWagner)],
@@ -767,6 +772,9 @@ export const payerBlocks = {
     until_next_lesson: "2026-12-10",
     deferred_until: "2026-12-11",
     state: "deferred",
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("771", "772") },
+    ],
   }),
   /** A family with two children; one lesson's payer changed in the CRM since it was stored. */
   family: block({
