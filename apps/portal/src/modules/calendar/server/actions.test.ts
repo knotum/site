@@ -125,9 +125,14 @@ test("assigning sends the chosen student, subject and minutes with the ticked al
   ]);
   expect(refresh).toHaveBeenCalledOnce();
   expect(await listed()).not.toContain(event.id);
-  // The lesson is ended and nobody confirmed it: "Noch nicht bestätigt" lists it (L1).
+  // Nobody confirmed the lesson and it has started: L1's read ("Noch nicht bestätigt") lists it.
   const { data } = await client().GET("/api/v1/billing/lessons", {
-    params: { query: { ended: true, confirmed: false } },
+    params: {
+      query: {
+        starts_before: new Date(Date.now() + 30 * 60_000).toISOString(),
+        confirmed: false,
+      },
+    },
   });
   const created = data!.items.filter(
     (lesson) =>

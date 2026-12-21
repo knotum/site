@@ -1,8 +1,8 @@
 /**
  * The stub's invoice check and create (docs/specs/admin-app.md, L5; the API's SF5-4 and SF6-1): the preview of a
- * selection of open lessons, the create of its draft with the preview's fingerprint, and `resolve-payer`. Plain
- * functions over one login's `InvoiceCheckState`, which `server.ts` keeps per login: a create charges its lessons
- * for that login only, so its block leaves "Bereit" there and every other login still sees the fixtures.
+ * selection of open lessons and the create of its draft with the preview's fingerprint. Plain functions over one
+ * login's `LoginBooks` (`blocks.ts`): a create charges the login's own copies of its lessons, priced as its updates
+ * left them, so its block leaves "Bereit" there and every other login still sees the fixtures.
  *
  * The outcomes that need sevDesk or a race (a blocker turning up, a failed or unknown draft, the dry run, an
  * outdated preview, a server error) are reached through `POST /__stub/invoice-outcome`, a stub-only switch that
@@ -13,11 +13,10 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import type { components } from "../src/schema.ts";
-import { billableLessons, payerBlocks, payerBlockSummary } from "./fixtures.ts";
+import { byStart, leaveBlock, type LoginBooks } from "./blocks.ts";
 
 type Schemas = components["schemas"];
 type Lesson = Schemas["LessonResponse"];
-type PayerBlock = Schemas["PayerBlockResponse"];
 type Preview = Schemas["InvoicePreviewResponse"];
 type PlannedInvoice = Schemas["PlannedInvoiceResponse"];
 type Invoice = Schemas["InvoiceResponse"];
@@ -29,19 +28,15 @@ type BlockerItem = Schemas["PreviewBlockerItem"];
 export type StubAnswer = { status: number; body: unknown };
 
 /**
- * What one login did to the open lessons: lessons a create charged, lessons whose payer was resolved anew; every
- * create it sent (`GET /__stub/invoice-creates`), and the outcome its next preview and create answer with.
+ * What the stub keeps per login beside its books: every create it sent (`GET /__stub/invoice-creates`), and the
+ * outcome its next preview and create answer with.
  */
 export interface InvoiceCheckState {
-  charged: Set<string>;
-  resolved: Set<string>;
   creates: unknown[];
   next: { preview?: PreviewOutcome; create?: CreateOutcome };
 }
 
 export const newInvoiceCheckState = (): InvoiceCheckState => ({
-  charged: new Set(),
-  resolved: new Set(),
   creates: [],
   next: {},
 });
@@ -92,56 +87,6 @@ const error = (status: number, code: string): StubAnswer => ({
   status,
   body: { code, detail: `stub: ${code}` } satisfies ErrorBody,
 });
-
-const byStart = (a: Lesson, b: Lesson) =>
-  Date.parse(a.starts_at) - Date.parse(b.starts_at);
-
-/** A block as one login sees it: without the lessons it charged, its payer warning gone once resolved. */
-function listedBlock(
-  block: PayerBlock,
-  state: InvoiceCheckState,
-): PayerBlock | undefined {
-  const open = block.lesson_ids.filter((id) => !state.charged.has(id));
-  if (open.length === 0) return undefined;
-  return {
-    ...block,
-    lesson_ids: open,
-    lesson_count: open.length,
-    warnings: block.warnings.flatMap((warning) => {
-      const ids = warning.lesson_ids.filter((id) => !state.resolved.has(id));
-      return ids.length === 0 ? [] : [{ ...warning, lesson_ids: ids }];
-    }),
-  };
-}
-
-/** The blocks of `payerBlocks` one login still lists, in the fixtures' order. */
-export function listedBlocks(state: InvoiceCheckState): PayerBlock[] {
-  return Object.values(payerBlocks).flatMap((block) => {
-    const listed = listedBlock(block, state);
-    return listed ? [listed] : [];
-  });
-}
-
-/** The open lessons one login still lists: a charged lesson is no longer open. */
-export const openLessons = (state: InvoiceCheckState): Lesson[] =>
-  billableLessons.filter((lesson) => !state.charged.has(lesson.id));
-
-/** `GET /billing/billable-payers/summary` for one login: the fixture's numbers, less what its creates charged. */
-export function summaryFor(state: InvoiceCheckState) {
-  const blocks = listedBlocks(state);
-  const of = (blockState: PayerBlock["state"]) =>
-    blocks.filter((block) => block.state === blockState);
-  const total = (list: PayerBlock[]) =>
-    list.reduce((sum, block) => sum + block.total_cents, 0);
-  return {
-    ...payerBlockSummary,
-    ready_count: of("ready").length,
-    ready_total_cents: total(of("ready")),
-    deferred_count: of("deferred").length,
-    deferred_total_cents: total(of("deferred")),
-    blocked_count: of("blocked").length,
-  };
-}
 
 /** The lesson ids of a body, as the contract takes them (1 to 100, each once), or undefined. */
 function lessonIdsOf(body: unknown): string[] | undefined {
@@ -215,12 +160,12 @@ function plan(
 
 /**
  * The preview of a selection (`POST /billing/invoices/preview`), or the API's refusal: an unknown id is
- * `lesson_not_found`, lessons of two stored payers `mixed_payers`. Blockers and warnings come from the blocks the
- * lessons belong to; a lesson this login charged is `lesson_not_open`. The total of a selection that is exactly a
+ * `lesson_not_found`, lessons of two stored payers `mixed_payers`. Blockers and warnings come from the login's
+ * blocks the lessons belong to; a lesson no block names (charged, cancelled) is `lesson_not_open`. The total of a selection that is exactly a
  * block is the block's `total_cents`, which differs from its positions on purpose for the Becker family, as in L4.
  */
 function previewOf(
-  state: InvoiceCheckState,
+  books: LoginBooks,
   ids: string[],
   forced?: PreviewOutcome,
 ): { preview: Preview; lessons: Lesson[] } | StubAnswer {
@@ -230,7 +175,7 @@ function previewOf(
   }
   const lessons: Lesson[] = [];
   for (const id of ids) {
-    const lesson = billableLessons.find((open) => open.id === id);
+    const lesson = books.lessons.get(id);
     if (!lesson) return error(404, "lesson_not_found");
     lessons.push(lesson);
   }
@@ -249,11 +194,13 @@ function previewOf(
       blockers.set(code, [...(blockers.get(code) ?? []), ...list]);
     }
   };
-  block("lesson_not_open", selected([...state.charged]));
-  for (const fixture of Object.values(payerBlocks)) {
-    for (const blocker of fixture.blockers) {
-      block(blocker.code, selected(blocker.lesson_ids));
-    }
+  const open = new Set(books.blocks.flatMap((listed) => listed.lesson_ids));
+  block(
+    "lesson_not_open",
+    selected(ids).filter((id) => !open.has(id)),
+  );
+  for (const blocker of books.blocks.flatMap((listed) => listed.blockers)) {
+    block(blocker.code, selected(blocker.lesson_ids));
   }
   if (forced === "blocker") {
     block("subject_without_part", selected(ids));
@@ -262,20 +209,18 @@ function previewOf(
     const list = blockers.get(code);
     return list ? [{ code, lesson_ids: [...new Set(list)] }] : [];
   });
-  const warnings = Object.values(payerBlocks).flatMap((fixture) =>
-    fixture.warnings.flatMap((warning) => {
-      const list = selected(warning.lesson_ids).filter(
-        (id) => !state.resolved.has(id),
-      );
+  const warnings = books.blocks.flatMap((listed) =>
+    listed.warnings.flatMap((warning) => {
+      const list = selected(warning.lesson_ids);
       return list.length === 0 ? [] : [{ ...warning, lesson_ids: list }];
     }),
   );
 
   const lessonIds = lessons.map((lesson) => lesson.id);
-  const whole = Object.values(payerBlocks).find(
-    (fixture) =>
-      fixture.lesson_ids.length === lessonIds.length &&
-      fixture.lesson_ids.every((id) => lessonIds.includes(id)),
+  const whole = books.blocks.find(
+    (listed) =>
+      listed.lesson_ids.length === lessonIds.length &&
+      listed.lesson_ids.every((id) => lessonIds.includes(id)),
   );
   const totalCents =
     whole?.total_cents ??
@@ -284,7 +229,7 @@ function previewOf(
     blockerItems.length === 0
       ? plan(lessons, payer?.payer_name ?? "", totalCents)
       : null;
-  // Changes with the selection, its payer, the amounts and every payer resolved anew, as the API's does.
+  // Changes with the selection, its payer, the amounts and a changed payer resolved anew, as the API's does.
   const fingerprint =
     invoice === null
       ? null
@@ -293,7 +238,7 @@ function previewOf(
             JSON.stringify({
               lessonIds,
               payer: payer?.payer_id,
-              resolved: lessonIds.filter((id) => state.resolved.has(id)),
+              warnings,
               invoice,
             }),
           )
@@ -314,13 +259,13 @@ function previewOf(
 
 /** `POST /billing/invoices/preview`: stores nothing. */
 export function previewInvoice(
-  state: InvoiceCheckState,
+  books: LoginBooks,
   body: unknown,
   forced?: PreviewOutcome,
 ): StubAnswer {
   const ids = lessonIdsOf(body);
   if (!ids) return error(422, "validation_error");
-  const result = previewOf(state, ids, forced);
+  const result = previewOf(books, ids, forced);
   return "status" in result ? result : { status: 200, body: result.preview };
 }
 
@@ -331,7 +276,7 @@ export function previewInvoice(
  * nothing charged.
  */
 export function createInvoice(
-  state: InvoiceCheckState,
+  books: LoginBooks,
   body: unknown,
   forced?: CreateOutcome,
 ): StubAnswer {
@@ -356,10 +301,15 @@ export function createInvoice(
     case "server_error":
       return error(503, "service_unavailable");
   }
-  const result = previewOf(state, ids);
+  const result = previewOf(books, ids);
   if ("status" in result) return result;
   const { preview, lessons } = result;
-  if (preview.lesson_ids.some((id) => state.charged.has(id))) {
+  if (
+    lessons.some(
+      (lesson) =>
+        lesson.invoice_id !== null || lesson.prepaid_account_id !== null,
+    )
+  ) {
     return error(409, "lesson_charged");
   }
   if (preview.invoice === null || preview.fingerprint === null) {
@@ -385,10 +335,13 @@ export function createInvoice(
 
   const invoiceState =
     forced === "failed" || forced === "unknown" ? forced : "created";
-  if (invoiceState !== "failed") {
-    for (const id of preview.lesson_ids) state.charged.add(id);
-  }
   const id = randomUUID();
+  if (invoiceState !== "failed") {
+    for (const lesson of lessons) {
+      leaveBlock(books, lesson);
+      lesson.invoice_id = id;
+    }
+  }
   const invoice: Invoice = {
     id,
     state: invoiceState,
@@ -418,24 +371,4 @@ export function createInvoice(
     created_at: new Date().toISOString(),
   };
   return { status: 201, body: invoice };
-}
-
-/**
- * `POST /billing/lessons/{id}/resolve-payer`: the CRM's payer stored anew. The stub's payers stay who they are, so
- * it only clears the lesson's `payer_changed` and changes the fingerprint of every preview holding it.
- */
-export function resolvePayer(
-  state: InvoiceCheckState,
-  lessonId: string,
-): StubAnswer {
-  const lesson = billableLessons.find((open) => open.id === lessonId);
-  if (!lesson) return error(404, "lesson_not_found");
-  state.resolved.add(lessonId);
-  const answer: Schemas["LessonPayerResponse"] = {
-    lesson_id: lesson.id,
-    student_id: lesson.student_id,
-    billable: lesson.billable,
-    payer_id: lesson.payer_id,
-  };
-  return { status: 200, body: answer };
 }

@@ -4,29 +4,32 @@ import * as z from "zod/mini";
 
 import type { KnotumApiClient } from "@knotum/api-client";
 import { formatBerlinDay, formatBerlinTimeRange } from "@/lib/format";
+import { readAllPages } from "@/lib/read-pages";
 
 import type {
   NotConfirmedLesson,
   NotConfirmedList,
   NotConfirmedMark,
 } from "../model/not-confirmed";
+import { EditableLessonFields, toEditableLesson } from "./edit-lesson";
 
-/** The fields a row reads of the API's `LessonResponse`; an answer without them is off the contract. */
-const Lesson = z.object({
-  id: z.string(),
-  student_name: z.string(),
-  subject: z.string(),
-  starts_at: z.iso.datetime({ offset: true }),
-  ends_at: z.iso.datetime({ offset: true }),
-  minutes: z.int(),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
+/**
+ * The fields a row and its popover read of the API's `LessonResponse`; an answer without them is off the
+ * contract.
+ */
+const Lesson = z.extend(EditableLessonFields, {
   calendar_state: z.enum(["none", "in_calendar", "changed", "vanished"]),
 });
-const LessonPage = z.object({ items: z.array(Lesson), total: z.int() });
 type Lesson = z.infer<typeof Lesson>;
 
-/** The most rows the region asks for, the API's page limit; its count is the API's `total` either way. */
+/** The rows one page asks for: the API's page limit. */
 const LIMIT = 100;
+
+/**
+ * How long before its start the API takes a lesson as held (knotum/api SF2-8). The API keeps the rule; the site
+ * only asks for the lessons that already fall in it.
+ */
+const HELD_WINDOW_MS = 30 * 60_000;
 
 function marksOf(lesson: Lesson): NotConfirmedMark[] {
   const marks: NotConfirmedMark[] = [];
@@ -50,25 +53,42 @@ function toRow(lesson: Lesson): NotConfirmedLesson {
     subject: lesson.subject,
     minutes: lesson.minutes,
     marks: marksOf(lesson),
+    edit: toEditableLesson(lesson),
   };
 }
 
 /**
- * Ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`, docs/specs/admin-app.md, L1):
- * past `planned` lessons and the `cancelled` ones the import made from "Abgesagt", in the API's order. A refusal or
- * an answer off the contract throws, and the region shows its error state, never a default.
+ * Lessons nobody confirmed that can be ticked (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`,
+ * docs/specs/admin-app.md, L1): `planned` lessons from 30 minutes before their start and the `cancelled` ones the
+ * import made from "Abgesagt", in the API's order. Every page is read (`readAllPages`: 100 rows a page, at most 20
+ * pages), so each row the count shows is shown: the lessons that start now come last in the API's order. "Now" is
+ * this server's clock at the read, taken once and sent as an exact instant in UTC (`Z`, as the contract asks), so
+ * all pages ask the same question. The count is the API's `total` of the last page read. A refusal or an answer off
+ * the contract throws, and the region shows its error state, never a default.
  */
 export async function readNotConfirmed(
   api: KnotumApiClient,
 ): Promise<NotConfirmedList> {
-  const { data, error, response } = await api.GET("/api/v1/billing/lessons", {
-    params: { query: { ended: true, confirmed: false, limit: LIMIT } },
-  });
-  if (error) {
-    throw new Error(
-      `GET /api/v1/billing/lessons answered ${response.status} ${error.code}.`,
-    );
-  }
-  const page = LessonPage.parse(data);
-  return { total: page.total, lessons: page.items.map(toRow) };
+  const startsBefore = new Date(Date.now() + HELD_WINDOW_MS).toISOString();
+  let total = 0;
+  const lessons = await readAllPages(
+    "GET /billing/lessons",
+    async (offset) => {
+      const answer = await api.GET("/api/v1/billing/lessons", {
+        params: {
+          query: {
+            starts_before: startsBefore,
+            confirmed: false,
+            limit: LIMIT,
+            offset,
+          },
+        },
+      });
+      const page = z.safeParse(z.object({ total: z.int() }), answer.data);
+      if (page.success) total = page.data.total;
+      return answer;
+    },
+    Lesson,
+  );
+  return { total, lessons: lessons.map(toRow) };
 }
