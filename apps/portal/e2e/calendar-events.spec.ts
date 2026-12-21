@@ -35,6 +35,11 @@ test('a refused assign stays on its row; an assigned, a dismissed and an acknowl
     "Der Schüler hat zu dieser Zeit schon einen Termin.",
   );
 
+  // What was chosen stays for the correction.
+  await expect(
+    ambiguous.getByRole("combobox", { name: "Schüler" }),
+  ).toContainText("Lea Becker");
+
   await chooseStudent("Jonas Becker");
   await ambiguous.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(ambiguous).toHaveCount(0);
@@ -55,6 +60,9 @@ test('a refused assign stays on its row; an assigned, a dismissed and an acknowl
   await changed.getByRole("button", { name: "Gesehen" }).click();
   await expect(changed).toHaveCount(0);
 
-  await expect(region(page).getByRole("listitem")).toHaveCount(2);
+  // What still differs from its lesson stays, each with what the calendar says.
+  await expect(region(page).getByRole("listitem")).toHaveCount(3);
+  await expect(row(page, "Elif Yılmaz")).toContainText("Verschwunden");
+  await expect(row(page, "Mia Wagner")).toContainText("Abgesagt");
   expect(problems).toEqual([]);
 });
