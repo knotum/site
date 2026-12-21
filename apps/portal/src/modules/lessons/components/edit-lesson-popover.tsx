@@ -404,6 +404,7 @@ export function EditLessonPopover({
       <PopoverContent
         label={copy.title}
         align="start"
+        scrollable
         className="flex w-md flex-col gap-3 p-4 whitespace-normal"
       >
         <div className="flex items-start justify-between gap-3">
