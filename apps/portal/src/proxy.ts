@@ -13,6 +13,8 @@ const OPEN_PATHS = new Set<string>([
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",
+  // The navigation's logo: `/_next/image` fetches it from this server without the visitor's cookie.
+  "/logo-icon.png",
 ]);
 const OPEN_PREFIXES = ["/_next/static/", "/_next/image"];
 
