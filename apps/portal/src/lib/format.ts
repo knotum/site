@@ -11,6 +11,12 @@ const berlinDay = new Intl.DateTimeFormat("de-DE", {
   month: "2-digit",
 });
 
+const berlinShortDate = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  day: "2-digit",
+  month: "2-digit",
+});
+
 /** A `Date` of an API timestamp; undefined when it is not one. */
 function parseTimestamp(timestamp: string): Date | undefined {
   const date = new Date(timestamp);
@@ -37,17 +43,23 @@ const berlinDate = new Intl.DateTimeFormat("de-DE", {
 });
 
 /**
+ * The calendar day in Berlin at an instant, "2026-12-07". Built from the parts, not the formatted string: no
+ * locale's order or separators to rely on.
+ */
+function berlinDayAt(instant: number | Date): string {
+  const parts = berlinDate.formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
  * The day of an API timestamp in Berlin as a date input holds it, "2026-12-07"; undefined when it is not a
  * timestamp. The inverse of `berlinTimestamp`'s day.
  */
 export function formatBerlinDate(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
-  if (date === undefined) return undefined;
-  // From the parts, not the formatted string: no locale's order or separators to rely on.
-  const parts = berlinDate.formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((item) => item.type === type)?.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return date && berlinDayAt(date);
 }
 
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
@@ -58,6 +70,22 @@ export function formatBerlinTimeRange(
   const from = formatBerlinTime(start);
   const to = formatBerlinTime(end);
   return from && to && `${from}–${to}`;
+}
+
+/**
+ * An API timestamp in Berlin as read at `now`: the clock time alone on the same Berlin day ("15:04"), else with
+ * its date ("14.12., 15:04"); undefined when it is not a timestamp.
+ */
+export function formatBerlinMoment(
+  timestamp: string,
+  now: Date,
+): string | undefined {
+  const date = parseTimestamp(timestamp);
+  if (date === undefined) return undefined;
+  const time = berlinTime.format(date);
+  return berlinDayAt(date) === berlinDayAt(now)
+    ? time
+    : `${berlinShortDate.format(date)}, ${time}`;
 }
 
 const euros = new Intl.NumberFormat("de-DE", {

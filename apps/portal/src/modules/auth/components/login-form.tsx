@@ -40,7 +40,12 @@ export function LoginForm() {
         />
       </Field>
       {state.message ? (
-        <Text role="alert" size="small">
+        <Text
+          role="alert"
+          size="small"
+          tone="inherit"
+          className="font-semibold text-on-status-critical"
+        >
           {state.message}
         </Text>
       ) : null}

@@ -7,6 +7,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import {
   durationChoices,
@@ -96,12 +97,14 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
             {notConfirmed.marks[mark]}
           </Tag>
         ))}
+        {/* One group, so a mark never moves the chips alone to the next line: every row breaks at the same place. */}
         <form
           action={confirm}
           onSubmit={(event) => {
             if (pending) event.preventDefault();
+            else submitKeepingFields(event, confirm);
           }}
-          className="contents"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="minutes" value={minutes} />

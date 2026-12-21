@@ -48,8 +48,11 @@ export function blockTitle(block: PayerBlock): string {
   return block.payerName ?? block.students.join(", ");
 }
 
-/** The API's marks of a block: its route, the payer's deferral on a blocked block, its blockers and warnings. */
-function BlockMarks({ block }: { block: PayerBlock }) {
+/**
+ * The API's marks of a block: its route, the payer's deferral on a blocked block, its blockers and warnings. A
+ * deferred block shows them too: its blockers wait until the deferral ends.
+ */
+export function BlockMarks({ block }: { block: PayerBlock }) {
   const route = labelOf(copy.routes, block.route);
   const deferred =
     block.state !== "deferred" && block.deferredUntil !== null
@@ -126,7 +129,9 @@ function Row({ row, resolvePayer }: { row: BlockRow; resolvePayer: boolean }) {
       </TableCell>
       <TableCell>
         {row.cancellation === null ? null : (
-          <Tag tone="caution">{copy.cancellation[row.cancellation]}</Tag>
+          <Tag tone="caution" className="whitespace-nowrap">
+            {copy.cancellation[row.cancellation]}
+          </Tag>
         )}
       </TableCell>
       <TableCell numeric align="end">
@@ -175,7 +180,7 @@ export function PayerBlockCard({
         </div>
         <Table
           label={`${title}: ${copy.block.lessons(block.lessonCount)}`}
-          columns={["md", "lg", "fill", "md", "lg", "lg", "md"]}
+          columns={["md", "lg", "fill", "md", "lg", "xl", "md"]}
           className="border-t border-line"
         >
           {/* The header row stays in the table's layout, so every browser ties the cells to their column; only
