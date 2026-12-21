@@ -9,6 +9,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { calendarEvents as copy } from "@/content/calendar-events";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import type { AssignOptions, EventRow as Row } from "../model/event";
 import {
@@ -20,7 +21,13 @@ import {
 /** The API's message for a refused or open write, on the row it belongs to. */
 function Problem({ state }: { state: CalendarActionState }) {
   return state.message ? (
-    <Text as="p" size="small" role="alert" className="font-semibold">
+    <Text
+      as="p"
+      size="small"
+      tone="inherit"
+      role="alert"
+      className="font-semibold text-on-status-critical"
+    >
       {state.message}
     </Text>
   ) : null;
@@ -64,7 +71,7 @@ function AssignForm({
     <form
       ref={formRef}
       id={formId}
-      action={action}
+      onSubmit={(event) => submitKeepingFields(event, action)}
       aria-label={copy.actions.assign}
       className="flex w-full flex-col gap-3 rounded-xl bg-surface-2 p-4"
     >
