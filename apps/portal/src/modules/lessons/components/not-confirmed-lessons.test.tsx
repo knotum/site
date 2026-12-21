@@ -10,18 +10,20 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import type { NotConfirmedLesson } from "../model/not-confirmed";
 
-const { sent, pending } = vi.hoisted(() => ({
+const { sent, pending, answer } = vi.hoisted(() => ({
   /** The forms the row's action received. */
   sent: [] as Record<string, FormDataEntryValue>[],
   /** Set to hold the action's answer open, as a slow API would. */
   pending: { current: undefined as Promise<void> | undefined },
+  /** What the action answers. */
+  answer: { current: {} as { message?: string } },
 }));
 
 vi.mock("../server/actions", () => ({
   confirmLesson: async (_previous: unknown, form: FormData) => {
     sent.push(Object.fromEntries(form));
     await pending.current;
-    return {};
+    return answer.current;
   },
   // The row's popover (L2); these tests never open it.
   editLesson: async () => ({ status: "idle" }),
@@ -44,6 +46,7 @@ afterEach(() => {
   cleanup();
   sent.length = 0;
   pending.current = undefined;
+  answer.current = {};
 });
 
 const lesson: NotConfirmedLesson = {
@@ -108,6 +111,15 @@ test("after a re-read with other minutes, the chips and “Gehalten” follow th
   press("Gehalten");
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ outcome: "held", minutes: "60" });
+});
+
+test("a refused “Gehalten” keeps the chosen minutes for the next click", async () => {
+  answer.current = { message: "nope" };
+  render(list());
+  fireEvent.click(screen.getByRole("radio", { name: "45" }));
+  press("Gehalten");
+  await screen.findByRole("alert");
+  expect(checkedChip().textContent).toContain("45");
 });
 
 test("while a write runs, a second click sends nothing", async () => {
