@@ -2,9 +2,10 @@
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
 > knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
-> maintainer_](#decided-by-the-maintainer)). No slice started. Can start now: S1, S2a, S2b, S3, S4 and U1 to U4; S5
-> follows S2b and S4. Every billing slice waits for a knotum API release carrying its slices (Q1; the latest, 0.6.0, has
-> no `/billing`) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
+> maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
+> under #350); a slice's progress is its task and its ticked criteria. Every billing slice waits for a knotum API
+> release carrying its slices (Q1; the latest, 0.7.0, carries lessons, rates, payers and the calendar, no invoice
+> reads yet) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
 > API's own maintainer questions (M12 to M28); the maintainer's answers here to M12, M14 to M16, M19, M21 and M25 (Q10,
 > Q13, Q12, Q11, Q3) take effect once the maintainer confirms them in the knotum API's session. Still open with the
 > knotum API: A-U3 and A-U5 (before G1). B4's reason chips wait for its SF2-5b and M21 (A-B29, answered). G1 also waits
@@ -93,7 +94,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Tokens stay on the server.** No access token, refresh token or client secret in HTML, the RSC payload, a client
   component's props, a log line or browser storage. Only `modules/auth/server` and `@knotum/api-client`'s
   `service-token.ts` (both server-only) hold them. `requireSession()` returns a frozen `{ userId, partyId, roles }`;
-  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard.
+  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard, whose
+  presence the server checks at start. **Decided 2026-12-21 by the maintainer:** both stay until a replacement gives
+  the same protection.
 - **Every page, route handler and server action checks the session itself**, under `admin/` with the admin role.
   `proxy.ts` only redirects early, and a layout does not re-render on client navigation (Next's authentication guide,
   "Layouts and auth checks").
@@ -103,7 +106,8 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Branch on the error `code`**, never on `detail` (the API's ADR 0006); each code a screen meets has its German
   message in `content/` ([_Error codes_](#error-codes)).
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
-  by `reconcile` (`billing.md`, "Create").
+  by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
+  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it.
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -173,9 +177,12 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Store:** a `SessionStore` interface; v1 keeps sessions in process memory on `globalThis` under a `Symbol.for`
   key (Next bundles server code more than once); one replica. A restart ends every session (Q2).
 - **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`. In
-  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
-  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle; each
-  is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
+  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant` (a wrong
+  password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
+  count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
+  response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes no
+  sooner than 500 ms after the start, which hides the extra `/auth/me` of a login without the role. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -194,15 +201,18 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Throttle:** per client key (`clientIdFromHeaders`; trustworthy only behind Cloudflare's authenticated origin
   pulls, G1), 5 attempts a minute and 20 an hour, counted at the start. `forgive()` removes the attempt only when the
   password was never checked: the API unreachable, an answer off the contract, `invalid_client`,
-  `unauthorized_client`.
+  `unauthorized_client`; none of these depends on the account. **Decided 2026-12-21 by the maintainer:** the message
+  over the limit is the one in `content/login.ts`; it asks to wait a few minutes and does not compute the exact wait.
 - **Lockout and second factor:** the API locks a password login per account after 5 failures for up to 15 minutes.
   The admin account logs in with the provider's published address, so anyone who knows it can lock the account that
   long, which the maintainer accepts (Q3, A-U7). TOTP for the admin role comes later; turning sending on waits for it
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons; on prefetch requests it skips the redirect,
-  not the CSP.
+  `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
+  `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
+  redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
+  header.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -245,7 +255,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 | Header                                | ready blocks, their sum, deferred blocks (`GET /billing/billable-payers/summary`: `ready_count`, `ready_total_cents`, `deferred_count`)                                                                                                                                                                                                          | "Termin eintragen" (A4)                                                                                                                                                                                                                                                                        |
 | Noch nicht bestätigt                  | count (`total`); **Amended**: lessons nobody confirmed from 30 min before start (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`): day, time, full name, subject, minutes, status; "Abgesagt" on a `cancelled` row the import made from the calendar, a mark for a `calendar_state` of `vanished` or `changed` (Q16)         | duration chips; "Gehalten" (`held` with the minutes); "Ausgefallen" (`not_held`); "Absage < 24 h" (one click, AD-16); the row's day, time and name, as one button ("Termin bearbeiten"), open the popover (L2, Q9); the row itself is no button, as it holds the chips and the outcome buttons |
 | Bereit: one block per payer and route | blocks in state `ready` or `blocked`: payer (`payer_name`), students, marks from route and blockers; rows: day, time, full name, subject, minutes ("geplant N Min." when they differ), a cancellation chip, amount; block sum (`total_cents`)                                                                                                    | row opens the popover; "Zurückstellen" with until-date; "Rechnung erstellen · sum" (check, AD-14) on a `ready` block                                                                                                                                                                           |
-| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`                                                                                                                                                                                                                                                        | "Jetzt abrechnen" ends the deferral                                                                                                                                                                                                                                                            |
+| Zurückgestellt                        | blocks in state `deferred`: `payer_name`, `lesson_count`, `total_cents`, `deferred_until`, their marks                                                                                                                                                                                                                                           | "Jetzt abrechnen" ends the deferral                                                                                                                                                                                                                                                            |
 | Vorkasse bald aufgebraucht            | family (`payer_name`), balance (`balance_cents`) and top-up size (`default_topup_cents`) of each account from `GET /billing/prepaid-accounts?low_credit=true` (A-B21; an account with a top-up pending is not flagged and leaves the card); hours left and total after the API's M20 (A-B16); no date the credit lasts until (the API's P2; Q16) | "Neue Vorkasse-Rechnung" (top-up check, then create)                                                                                                                                                                                                                                           |
 | Aside                                 | ready sum and count (the summary); open invoices: count and outstanding sum (`GET /billing/invoices/summary`), the first items of the view `overdue`, a dunning level as their chip (I1, as the mockup)                                                                                                                                          | "Alle erstellen" (one check for every ready block, L8); "Alle Rechnungen" (A3)                                                                                                                                                                                                                 |
 
@@ -286,7 +296,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
-  `GET /billing/sync-status` (SF4-4).
+  `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"). The footer shows no `failure`; the API's codes for it
+  (`calendar_unavailable`) are a closed list, never a text to match.
 
 ### A4 and B4
 
@@ -295,7 +307,11 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   no payer means the student pays), Fach
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
   "Als gehalten abhaken" (on by default). "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
-  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown.
+  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown. **Decided 2026-12-21 by the
+  maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
+  copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
+  be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
+  That part waits for the quote's answer to it; until then the box always starts ticked.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
@@ -364,8 +380,8 @@ as the API refuses a young pending row with the same code and the site compares 
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
-`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `struck`
-(cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
+`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `neutral`
+with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
 
 ### Error codes
 
@@ -441,9 +457,9 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] A PR touching only `apps/portal` runs the portal steps, not the full suite.
-  - [ ] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
-  - [ ] The website's image and deploy are unchanged; nothing deploys.
+  - [x] A PR touching only `apps/portal` runs the portal steps, not the full suite.
+  - [x] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
+  - [x] The website's image and deploy are unchanged; nothing deploys.
 
 **S4 - API client.** _(now)_
 
@@ -556,7 +572,9 @@ SF2-8 for the held window)_
   count): `planned` lessons and the `cancelled`
   ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
   and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
-  `lesson_not_started` is shown on the row.
+  `lesson_not_started` is shown on the row. **Decided 2026-12-21 by the maintainer:** the labels of the
+  marks and the row errors are the ones in `content/lessons.ts`; which lessons can be confirmed is the API's rule
+  (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, a lesson that starts in 20 minutes, an API error.
 - _Tests:_ lesson writes, cancellation.
@@ -596,14 +614,16 @@ SF2-8 for the held window)_
   their rows from `GET /billing/billable-lessons` with the block's `lesson_ids` as the repeatable `lesson_id` (at most
   100 a call, `limit` set to their number; A-B19), so a block without a payer and a payer's two blocks read exactly
   their own rows, marks, sums, the header and the aside's ready part from the summary; read-only apart from the popover
-  (L2).
+  (L2). **Decided 2026-12-21 by the maintainer:** a block of route `invoice` with a deferral and a blocker stays under
+  "Zurückgestellt" with the blocker shown, and no bulk creation takes it (knotum/api#461). An ambiguous payer blocks
+  also where the lessons stored one (`payer_ambiguous`, knotum/api#457); the API decides both. The wording and tones
+  are the ones in `content/billing.ts` and `components/payer-block.tsx`.
 - _Check:_ `/admin/abrechnen` against the stub: a family with two children, a self-paying student, a BuT payer, a
   prepaid payer, a payer without a sevDesk contact, a blocked block, a lesson without a payer.
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [x] The fixture's block sum differs from the sum of its rows on purpose, and the screen shows the fixture's sum
-        (evidence: `modules/billing/components/block-lists.test.tsx`; `e2e/payer-blocks.spec.ts` has not run in a
-        browser yet).
+        (evidence: `modules/billing/components/block-lists.test.tsx`, `e2e/payer-blocks.spec.ts`).
 
 **L5 - Check and create.** _(after L4 and the API's preview and create, SF5-4 and SF6-1)_
 
@@ -678,8 +698,13 @@ upper bound after its M28)_
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
   domain keeps no unassigned list); an occurrence whose reason is `tentative` (`calendar-week.md` CW-1) gets its own
   label in `content/`. The minutes field starts at the occurrence's `minutes` and stays empty when it is null; a row
-  with a lesson names its `student_name` (SF4-6); the site computes neither.
-- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
+  with a lesson names its `student_name` (SF4-6); the site computes neither. **Decided 2026-12-21 by the maintainer:**
+  the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
+  vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
+  lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
+  lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
