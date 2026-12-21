@@ -13,6 +13,7 @@ import { Check, ChevronDown } from "lucide-react";
 
 import { Eyebrow } from "../typography/eyebrow";
 import { cn } from "../utils/cn";
+import { styleNonce } from "../utils/style-nonce";
 
 export type SelectOption<T extends string | number> = {
   value: T;
@@ -450,7 +451,8 @@ export function Select<T extends string | number>({
             t.panel,
           )}
         >
-          <SelectPrimitive.Viewport className="p-1.5">
+          {/* Radix hides the scrollbar with a `<style>` of its own beside the viewport. */}
+          <SelectPrimitive.Viewport nonce={styleNonce()} className="p-1.5">
             {options.map((option, index) => {
               const isSelected = index === selectedIndex;
               const hint = option.hint ? `${hintId}-${index}` : undefined;
