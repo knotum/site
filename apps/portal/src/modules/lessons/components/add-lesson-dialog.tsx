@@ -23,6 +23,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { addLesson as copy } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
+import { submitKeepingFields } from "@/lib/submit-form";
 
 import {
   DEFAULT_MINUTES,
@@ -124,7 +125,6 @@ function AddLessonForm({
 
   return (
     <form
-      action={submit}
       aria-labelledby={titleId}
       onSubmit={(event) => {
         if (inFlight.current || pending) {
@@ -132,6 +132,7 @@ function AddLessonForm({
           return;
         }
         inFlight.current = true;
+        submitKeepingFields(event, submit);
       }}
       className="flex flex-col gap-4"
     >

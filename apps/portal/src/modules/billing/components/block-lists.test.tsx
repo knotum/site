@@ -130,23 +130,24 @@ test("every amount, sum and count shown is the API's, never the rows or blocks a
 });
 
 // A code the API sends on a block shows its label, one without a label the generic mark (docs/specs/admin-app.md,
-// Error codes); that every code has a label is the typecheck's.
+// Error codes); that every code has a label is the typecheck's. A deferred block shows what will block it, also an
+// ambiguous payer of lessons that stored one.
 test.each([
-  ["route", "manual", "BuT"],
-  ["blocker", "no_sevdesk_contact", "Kein sevDesk-Kontakt"],
-  ["warning", "payer_changed", "Zahler geändert"],
-  ["blocker", "unknown", "Unbekannter Hinweis"],
-] as const)("a block's %s %s reads %s", (kind, code, label) => {
-  ready(
-    pageOf(),
-    pageOf({
-      ...family,
-      state: "blocked",
-      route: kind === "route" ? code : family.route,
-      blockers: kind === "blocker" ? [code] : [],
-      warnings: kind === "warning" ? [code] : [],
-    }),
-  );
+  ["blocked", "route", "manual", "BuT"],
+  ["blocked", "blocker", "no_sevdesk_contact", "Kein sevDesk-Kontakt"],
+  ["blocked", "warning", "payer_changed", "Zahler geändert"],
+  ["blocked", "blocker", "unknown", "Unbekannter Hinweis"],
+  ["deferred", "blocker", "payer_ambiguous", "Mehrere Zahler"],
+] as const)("a %s block's %s %s reads %s", (state, kind, code, label) => {
+  const list = pageOf({
+    ...family,
+    state,
+    route: kind === "route" ? code : family.route,
+    blockers: kind === "blocker" ? [code] : [],
+    warnings: kind === "warning" ? [code] : [],
+  });
+  if (state === "blocked") ready(pageOf(), list);
+  else render(<DeferredBlocks deferred={list} href={href} />);
   const marks = screen.getByRole("list", { name: "Hinweise" });
   expect(within(marks).getByRole("listitem").textContent).toBe(label);
 });

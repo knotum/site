@@ -37,7 +37,13 @@ export function Checkbox({
         {...props}
         type="checkbox"
         disabled={disabled}
-        onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
+        // Only with a callback: an always-attached handler cannot cross from
+        // a Server Component, which this field is rendered from in a form.
+        onChange={
+          onCheckedChange
+            ? (event) => onCheckedChange(event.currentTarget.checked)
+            : undefined
+        }
         className="m-0 size-5 shrink-0 cursor-pointer accent-coral disabled:cursor-not-allowed"
       />
       {label}
