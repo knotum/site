@@ -62,3 +62,11 @@ test("turbo passes TMPDIR through, so tasks write temp files where the environme
     "turbo.json must list TMPDIR in globalPassThroughEnv",
   );
 });
+
+test("turbo passes PLAYWRIGHT_BROWSERS_PATH through to browser tasks", () => {
+  // A populated default cache can hide a missing path until a sandbox runs the browser tests.
+  assert.ok(
+    turbo.globalPassThroughEnv?.includes("PLAYWRIGHT_BROWSERS_PATH"),
+    "turbo.json must list PLAYWRIGHT_BROWSERS_PATH in globalPassThroughEnv",
+  );
+});
