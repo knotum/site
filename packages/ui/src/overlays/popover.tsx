@@ -75,6 +75,12 @@ type PopoverContentProps = {
    * Otherwise the closing panel lets every pointer hit through to the page.
    */
   hitTestableExit?: boolean;
+  /**
+   * Keep a tall panel inside the viewport: it is no higher than the room beside
+   * its trigger and scrolls. Without it, a panel higher than that room runs out
+   * of the viewport.
+   */
+  scrollable?: boolean;
   /** Prevent default to let navigation choose its own focus destination. */
   onCloseAutoFocus?: (event: Event) => void;
   /**
@@ -99,6 +105,7 @@ export function PopoverContent({
   className,
   align = "center",
   hitTestableExit = false,
+  scrollable = false,
   onCloseAutoFocus,
   initialFocusRef,
 }: PopoverContentProps) {
@@ -144,18 +151,19 @@ export function PopoverContent({
     surface.inert = !open;
     if (open) content.removeAttribute("aria-hidden");
     else content.setAttribute("aria-hidden", "true");
-    // Only now is the panel entered and not inert, so it can take focus. Should
-    // a browser still count it hidden while its visibility transition starts,
-    // focus follows on the next frame.
+    // Only now is the panel entered and not inert, so it can take focus. While its
+    // visibility transition starts, a browser counts it hidden for some frames and
+    // drops the focus: it follows on the first frame that shows the panel.
     const target = initialFocusRef?.current;
     if (open && target && !content.contains(activeElement)) {
-      target.focus({ preventScroll: true });
-      if (content.ownerDocument.activeElement !== target) {
-        const frame = requestAnimationFrame(() =>
-          target.focus({ preventScroll: true }),
-        );
-        return () => cancelAnimationFrame(frame);
-      }
+      let frame = 0;
+      const focusOnceVisible = () => {
+        if (getComputedStyle(content).visibility === "visible")
+          target.focus({ preventScroll: true });
+        else frame = requestAnimationFrame(focusOnceVisible);
+      };
+      focusOnceVisible();
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, mountedContent, initialFocusRef]);
 
@@ -231,7 +239,11 @@ export function PopoverContent({
       // Reversible transitions, so an interrupted open or close turns around
       // smoothly; visibility turns hidden when the exit ends, however short.
       // presence-hold keeps closing content mounted for the full exit duration.
-      className="z-raised outline-none transition-[opacity,translate,visibility] duration-base ease-flow not-data-entered:invisible not-data-entered:translate-y-2 not-data-entered:opacity-0 data-[side=bottom]:pt-1.5 data-[side=top]:pb-1.5 data-[state=closed]:invisible data-[state=closed]:translate-y-2 data-[state=closed]:opacity-0 data-[state=closed]:animate-presence-hold"
+      className={cn(
+        "z-raised outline-none transition-[opacity,translate,visibility] duration-base ease-flow not-data-entered:invisible not-data-entered:translate-y-2 not-data-entered:opacity-0 data-[side=bottom]:pt-1.5 data-[side=top]:pb-1.5 data-[state=closed]:invisible data-[state=closed]:translate-y-2 data-[state=closed]:opacity-0 data-[state=closed]:animate-presence-hold",
+        scrollable &&
+          "flex max-h-(--radix-popover-content-available-height) flex-col",
+      )}
     >
       <div
         ref={surfaceRef}
@@ -244,6 +256,7 @@ export function PopoverContent({
         }}
         className={cn(
           "rounded-2xl border border-line bg-surface p-2 shadow-card",
+          scrollable && "min-h-0 overflow-y-auto",
           className,
         )}
       >

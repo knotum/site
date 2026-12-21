@@ -44,7 +44,7 @@ test("a ready row: “Abbrechen” sends nothing; start, duration and rate save 
     .getByRole("region", { name: "Bereit", exact: true })
     .getByRole("region", { name: "Elif Yılmaz" });
   await expect(amounts(block)).toHaveText(["30,00 €", "30,00 €"]);
-  const row = /^Termin bearbeiten: Elif Yılmaz, Mo\., 07\.12\./;
+  const row = /^Termin bearbeiten: Elif Yılmaz ?, Mo\., 07\.12\./;
   const storedBefore = (await storedLessons(request)).length;
 
   // An unsaved change shows the quote's amount; "Abbrechen" drops it.
@@ -132,7 +132,7 @@ test("“Neu ermitteln” moves a lesson to the payer the CRM names now; a stude
 
   let popover = await openPopover(
     page,
-    /^Termin bearbeiten: Lea Becker, Mi\., 02\.12\., 17:30/,
+    /^Termin bearbeiten: Lea Becker ?, Mi\., 02\.12\., 17:30/,
   );
   await popover.getByRole("button", { name: "Neu ermitteln" }).click();
   await expect(ready.getByRole("region", { name: "Lea Becker" })).toHaveCount(
