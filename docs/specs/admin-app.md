@@ -678,8 +678,13 @@ upper bound after its M28)_
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
   domain keeps no unassigned list); an occurrence whose reason is `tentative` (`calendar-week.md` CW-1) gets its own
   label in `content/`. The minutes field starts at the occurrence's `minutes` and stays empty when it is null; a row
-  with a lesson names its `student_name` (SF4-6); the site computes neither.
-- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
+  with a lesson names its `student_name` (SF4-6); the site computes neither. **Decided 2026-12-21 by the maintainer:**
+  the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
+  vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
+  lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
+  lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
