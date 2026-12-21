@@ -29,6 +29,41 @@ export function formatBerlinDay(timestamp: string): string | undefined {
   return date && berlinDay.format(date);
 }
 
+const berlinDate = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * The calendar day in Berlin at an instant, "2026-12-07". Built from the parts, not the formatted string: no
+ * locale's order or separators to rely on.
+ */
+function berlinDayAt(instant: number | Date): string {
+  const parts = berlinDate.formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * The day of an API timestamp in Berlin as a date input holds it, "2026-12-07"; undefined when it is not a
+ * timestamp. The inverse of `berlinTimestamp`'s day.
+ */
+export function formatBerlinDate(timestamp: string): string | undefined {
+  const date = parseTimestamp(timestamp);
+  return date && berlinDayAt(date);
+}
+
+/**
+ * The calendar day in Berlin at an instant of the server's clock, "2026-12-08": the "today" the API checks a
+ * deferral's `until` against (`DeferralPutRequest`), never the browser's.
+ */
+export function berlinToday(now = Date.now()): string {
+  return berlinDayAt(now);
+}
+
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
 export function formatBerlinTimeRange(
   start: string,
@@ -118,6 +153,13 @@ const calendarDay = new Intl.DateTimeFormat("de-DE", {
   day: "2-digit",
   month: "2-digit",
 });
+const calendarDayWithYear = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
 
 /** A day the API sent as a date ("2026-12-11") at midnight UTC; undefined when it is not one. */
 function parseCalendarDay(day: string): Date | undefined {
@@ -126,10 +168,19 @@ function parseCalendarDay(day: string): Date | undefined {
   return date && date.toISOString().startsWith(day) ? date : undefined;
 }
 
-/** A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. */
-export function formatCalendarDay(day: string): string | undefined {
+/**
+ * A day the API sent as a date ("2026-12-11"), as "Fr., 11.12."; undefined when it is not one. Given `today`
+ * ("2026-12-08"), a day in another year shows its year, "Mi., 12.01.2072", so two years never read alike.
+ */
+export function formatCalendarDay(
+  day: string,
+  today?: string,
+): string | undefined {
   const date = parseCalendarDay(day);
-  return date && calendarDay.format(date);
+  if (!date) return undefined;
+  return today !== undefined && today.slice(0, 4) !== day.slice(0, 4)
+    ? calendarDayWithYear.format(date)
+    : calendarDay.format(date);
 }
 
 const calendarDate = new Intl.DateTimeFormat("de-DE", {

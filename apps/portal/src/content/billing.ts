@@ -78,6 +78,174 @@ export const billing = {
   warnings: {
     payer_changed: "Zahler geändert",
   },
+  /**
+   * The check before a draft (docs/specs/admin-app.md, AD-14, A2 "The check" and L5): the API's preview, the create
+   * and each of its outcomes in its own words; a message per error code they meet (Error codes).
+   */
+  check: {
+    /** A ready block's button; the sum is the block's `total_cents`. */
+    button: "Rechnung erstellen · {sum}",
+    title: "Rechnung prüfen",
+    close: "Schließen",
+    cancel: "Abbrechen",
+    loading: "Die Vorschau wird geladen …",
+    payer: "Rechnung an {payer}",
+    invoiceDate: "Rechnungsdatum",
+    delivery: "Leistungszeitraum",
+    timeToPay: "Zahlungsziel",
+    days: (days: number) => (days === 1 ? "1 Tag" : `${days} Tage`),
+    positions: "Positionen",
+    columns: {
+      part: "Leistung",
+      description: "Termin",
+      minutes: "Dauer",
+      rate: "Satz",
+      amount: "Betrag",
+    },
+    rate: "{rate}/h",
+    total: "Summe",
+    blockers: "Das hält die Rechnung auf",
+    warnings: "Hinweise",
+    /** `payer_changed`: confirming keeps the stored payer; this asks the CRM anew and reloads the check. */
+    resolvePayer: "Neu ermitteln",
+    /** Confirming sends the previewed lessons with the preview's fingerprint (AD-14, AD-15). */
+    create: "Entwurf erstellen · {sum}",
+    creating: "Entwurf wird erstellt …",
+    retry: "Erneut laden",
+    /** The preview changed since it was shown: the check reloads and nothing was created. */
+    outdated:
+      "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    created: "Der Entwurf liegt in sevDesk.",
+    /** A created draft whose sum sevDesk reports otherwise, or that could not be read back (`drift`). */
+    drift:
+      "sevDesk zeigt eine andere Summe oder ließ sich nicht lesen: bitte den Entwurf dort prüfen.",
+    /** `unknown`: it is not known whether sevDesk got the draft; reconcile in A3 settles it, never a retry here. */
+    unknown:
+      "Ob sevDesk den Entwurf angelegt hat, wird geprüft. Bis dahin bleiben die Termine auf dieser Rechnung.",
+    /** `failed`: sevDesk refused the draft; its lessons are open again. */
+    failed:
+      "sevDesk hat den Entwurf nicht angelegt. Die Termine sind wieder offen.",
+    /** The API's dry run: the planned draft, nothing stored or sent; never shown as created. */
+    dryRun: "Probemodus: nichts angelegt und nichts an sevDesk gesendet.",
+    dryRunMark: "Probemodus",
+    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried. */
+    open: "Ob der Entwurf angelegt wurde, ist offen. Die Seite ist neu geladen; bitte unter „Rechnungen“ nachsehen.",
+    toInvoices: "Unter „Rechnungen“ ansehen",
+    /** "Neu ermitteln" without a sure answer: the check reloads. */
+    resolveOpen:
+      "Ob der Zahler neu ermittelt wurde, ist offen. Die Prüfung ist neu geladen.",
+    previewFailed: "Die Vorschau ließ sich nicht laden.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      lesson_not_found: "Einen dieser Termine gibt es nicht mehr.",
+      lesson_charged: "Ein Termin steht inzwischen auf einer anderen Rechnung.",
+      invoice_blocked: "Inzwischen hält etwas die Rechnung auf.",
+      mixed_payers: "Diese Termine gehören inzwischen zu mehreren Zahlern.",
+      validation_error: "Die API hat diese Angaben nicht angenommen.",
+      sevdesk_unavailable:
+        "sevDesk ist gerade nicht erreichbar. Angelegt wurde nichts.",
+      sevdesk_refused:
+        "Die API darf sevDesk gerade nicht nutzen. Angelegt wurde nichts.",
+    } as Readonly<Record<string, string>>,
+    generic: "Das hat nicht geklappt. Angelegt wurde nichts.",
+  },
+  /**
+   * "Alle erstellen" in the aside (docs/specs/admin-app.md, L8): one check of every ready block, each with its own
+   * preview, then one create per block in order, each block's outcome in the check's words (`check`). It creates
+   * drafts only; labels after the API's `sending_enabled` (AD-04) come with the send (I4).
+   */
+  createAll: {
+    button: "Alle erstellen",
+    title: "Alle Rechnungen prüfen",
+    /** The run's blocks, as a list. */
+    blocks: "Bereite Blöcke",
+    listing: "Die bereiten Blöcke werden geladen …",
+    listFailed: "Die bereiten Blöcke ließen sich nicht laden.",
+    empty: "Gerade ist nichts bereit.",
+    previewing: (count: number, total: number) =>
+      `Vorschau ${count} von ${total} wird geladen …`,
+    waiting: "Wartet auf die Vorschau",
+    confirm: "Entwürfe erstellen",
+    creating: (count: number, total: number) =>
+      `Entwurf ${count} von ${total} wird erstellt …`,
+    /** A block whose preview shows a blocker or failed: it is named and left out of the run. */
+    skipped: "Übersprungen",
+    /** The create answered `preview_outdated`: the block's check is reloaded, and this run creates nothing for it. */
+    outdated:
+      "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    /** Not created: the run stopped at an open outcome before this block. */
+    notRun: "Nicht erstellt: Der Lauf wurde vorher angehalten.",
+    /**
+     * How the run ended: every outcome settled; an `unknown` or open outcome on its last block; or one before others,
+     * which stops the run, as sevDesk may be slow or down.
+     */
+    ended: {
+      settled: "Fertig.",
+      open: "Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat.",
+      stopped:
+        "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+    },
+  },
+  /**
+   * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2
+   * and L7); a message per error code they meet (Error codes).
+   */
+  deferral: {
+    button: "Zurückstellen",
+    /** The popover's name. */
+    label: "Zurückstellen bis",
+    choices: {
+      nextLesson: "Bis zum nächsten Termin",
+      endOfWeek: "Bis Ende der Woche",
+      endOfMonth: "Bis Monatsende",
+    },
+    date: "Datum wählen",
+    dateSubmit: "Bis zu diesem Tag",
+    deferring: "Wird zurückgestellt …",
+    release: "Jetzt abrechnen",
+    releasing: "Wird freigegeben …",
+    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
+    open: "Ob der Block zurückgestellt ist, ist offen. Die Seite ist neu geladen.",
+    releaseOpen:
+      "Ob der Block freigegeben ist, ist offen. Die Seite ist neu geladen.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      deferral_not_after_today:
+        "Dieser Tag ist schon erreicht. Bitte einen späteren wählen.",
+      party_not_found: "Diesen Zahler gibt es nicht mehr.",
+      validation_error: "Die API hat dieses Datum nicht angenommen.",
+    } as Readonly<Record<string, string>>,
+    failed: "Das hat nicht geklappt. Zurückgestellt wurde nichts.",
+    releaseFailed: "Das hat nicht geklappt. Der Block bleibt zurückgestellt.",
+  },
+  /**
+   * "Mit Vorkasse verrechnen" on a prepaid block (docs/specs/admin-app.md, Q12 and L11): a confirmation naming the
+   * payer and what the API does, then one settle of the block's credit account; a message per error code it meets
+   * (Error codes).
+   */
+  settle: {
+    button: "Mit Vorkasse verrechnen",
+    title: "Mit Vorkasse verrechnen",
+    /** What the API's settle does: every open lesson in the account's window, and the balance may go negative. */
+    confirm: (payer: string) =>
+      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet. Das Guthaben kann dabei ins Minus gehen.`,
+    submit: "Verrechnen",
+    cancel: "Abbrechen",
+    settling: "Wird verrechnet …",
+    /** The API confirmed the settle and charged the block's lessons: the page is read again. */
+    done: "Mit Vorkasse verrechnet.",
+    close: "Schließen",
+    /** The API confirmed the settle but charged no lesson: the page is read again. */
+    nothing: "Verrechnet wurde kein Termin. Die Seite ist neu geladen.",
+    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
+    open: "Ob verrechnet wurde, ist offen. Die Seite ist neu geladen.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      prepaid_account_not_found: "Dieses Vorkasse-Konto gibt es nicht mehr.",
+      validation_error: "Die API hat dieses Vorkasse-Konto nicht angenommen.",
+    } as Readonly<Record<string, string>>,
+    failed: "Das hat nicht geklappt. Verrechnet wurde nichts.",
+  },
   /** The pagers' words. */
   pager: {
     previous: "Vorherige Seite",

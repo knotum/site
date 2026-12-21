@@ -5,8 +5,13 @@ import * as z from "zod/mini";
 import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { billing } from "@/content/billing";
-import { pageOf, readOne } from "@/lib/read-pages";
 import {
+  EditableLessonFields,
+  toEditableLesson,
+} from "@/modules/lessons/server";
+import { pageOf, readAllPages, readOne } from "@/lib/read-pages";
+import {
+  berlinToday,
   formatBerlinDay,
   formatBerlinTimeRange,
   formatCalendarDay,
@@ -25,6 +30,7 @@ import {
   type PayerBlock,
   type WarningCode,
 } from "../model/blocks";
+import type { RunBlock } from "../model/create-all";
 import { logBlocks } from "./log";
 
 type Schemas = components["schemas"];
@@ -41,10 +47,10 @@ function codesOf<Code extends string>(labels: Record<Code, unknown>) {
 const ROUTES = codesOf(
   billing.routes satisfies Record<Schemas["LessonRoute"], unknown>,
 ) satisfies Schemas["LessonRoute"][];
-const BLOCKERS = codesOf(
+export const BLOCKERS = codesOf(
   billing.blockers satisfies Record<Schemas["PreviewBlocker"], unknown>,
 ) satisfies Schemas["PreviewBlocker"][];
-const WARNINGS = codesOf(
+export const WARNINGS = codesOf(
   billing.warnings satisfies Record<Schemas["PreviewWarning"], unknown>,
 ) satisfies Schemas["PreviewWarning"][];
 const STATES = [
@@ -70,8 +76,11 @@ function known<Code extends string>(
   return UNKNOWN_CODE;
 }
 
-/** The labelled codes of a block's blockers or warnings, each once; every unknown one shares the generic mark. */
-function marksOf<Code extends string>(
+/**
+ * The labelled codes of a block's or a preview's blockers or warnings, each once; every unknown one shares the
+ * generic mark.
+ */
+export function marksOf<Code extends string>(
   codes: readonly Code[],
   field: "blocker" | "warning",
   items: readonly { code: string }[],
@@ -91,6 +100,8 @@ const Block = z.object({
   lesson_count: z.int(),
   total_cents: z.int(),
   deferred_until: z.nullable(day),
+  until_next_lesson: z.nullable(day),
+  prepaid_account_id: z.nullable(z.string()),
   state: z.enum(STATES),
   blockers: z.array(z.object({ code: z.string() })),
   warnings: z.array(z.object({ code: z.string() })),
@@ -104,21 +115,8 @@ const Summary = z.object({
   deferred_count: z.int(),
 });
 
-/** The fields a row reads of the API's `LessonResponse`. */
-const Lesson = z.object({
-  id: z.string(),
-  student_name: z.string(),
-  subject: z.string(),
-  starts_at: z.iso.datetime({ offset: true }),
-  ends_at: z.iso.datetime({ offset: true }),
-  minutes: z.int(),
-  planned_minutes: z.nullable(z.int()),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
-  cancellation: z.nullable(
-    z.object({ kind: z.enum(["family", "maintainer", "no_show"]) }),
-  ),
-  amount_cents: z.int(),
-});
+/** The fields a row and its popover (L2, B4) read of the API's `LessonResponse`: the popover's are the row's. */
+const Lesson = EditableLessonFields;
 const LessonList = pageOf(Lesson);
 type Lesson = z.infer<typeof Lesson>;
 
@@ -170,6 +168,7 @@ function toRow(lesson: Lesson): BlockRow {
         : null,
     cancellation: cancellationOf(lesson),
     amountCents: lesson.amount_cents,
+    edit: toEditableLesson(lesson),
   };
 }
 
@@ -203,11 +202,16 @@ async function readRows(
   );
 }
 
-function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
+function toBlock(
+  block: Block,
+  rows: Map<string, BlockRow>,
+  today: string,
+): PayerBlock {
+  // A deferral into another year shows its year (L7).
   const deferredUntil =
     block.deferred_until === null
       ? null
-      : formatCalendarDay(block.deferred_until);
+      : formatCalendarDay(block.deferred_until, today);
   if (deferredUntil === undefined) {
     throw new Error(`A block's deferral ${block.deferred_until} is no day.`);
   }
@@ -221,6 +225,8 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
     lessonCount: block.lesson_count,
     totalCents: block.total_cents,
     deferredUntil,
+    untilNextLesson: block.until_next_lesson,
+    prepaidAccountId: block.prepaid_account_id,
     blockers: marksOf(
       BLOCKERS,
       "blocker",
@@ -269,6 +275,7 @@ export async function readBlocks(
   requested: number,
   { withRows }: { withRows: boolean },
 ): Promise<BlockPage> {
+  const today = berlinToday();
   let page = requested;
   let list = await readBlockList(api, state, page);
   if (list.items.length === 0 && list.total > 0 && page > 1) {
@@ -284,6 +291,47 @@ export async function readBlocks(
   return {
     total: list.total,
     page,
-    blocks: list.items.map((block) => toBlock(block, rows)),
+    blocks: list.items.map((block) => toBlock(block, rows, today)),
   };
+}
+
+/**
+ * Every block in state `ready` (`GET /billing/billable-payers?state=ready`, page after page): what "Alle erstellen"
+ * previews and creates (L8). A block the API lists in another state is left out, never offered; a block that shares
+ * a lesson with one listed before (the list moved between two pages) is listed once, so no block is created twice
+ * in one run. A refusal or an answer off the contract throws.
+ */
+export async function readReadyBlocks(
+  api: KnotumApiClient,
+): Promise<RunBlock[]> {
+  const path = "/api/v1/billing/billable-payers";
+  const blocks = await readAllPages(
+    `GET ${path}`,
+    (offset) =>
+      api.GET(path, {
+        params: {
+          query: { state: "ready", limit: BLOCKS_PER_PAGE, offset },
+        },
+      }),
+    Block,
+  );
+  const listed = new Set<string>();
+  return blocks.flatMap((block) => {
+    if (
+      block.state !== "ready" ||
+      block.lesson_ids.some((id) => listed.has(id))
+    ) {
+      return [];
+    }
+    for (const id of block.lesson_ids) listed.add(id);
+    return [
+      {
+        key: block.lesson_ids[0]!,
+        title:
+          block.payer_name ??
+          block.students.map((student) => student.name).join(", "),
+        lessonIds: block.lesson_ids,
+      },
+    ];
+  });
 }

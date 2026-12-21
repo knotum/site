@@ -32,9 +32,11 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   const count = region.getByRole("status");
   const row = (name: string) =>
     region.getByRole("listitem").filter({ hasText: name });
-  await expect(region.getByRole("listitem")).toHaveCount(6);
-  await expect(count).toHaveText("6");
-  await expect(count).toHaveAccessibleName("6 nicht bestätigt");
+  await expect(region.getByRole("listitem")).toHaveCount(7);
+  await expect(count).toHaveText("7");
+  await expect(count).toHaveAccessibleName("7 nicht bestätigt");
+  // A lesson that starts in 20 minutes is listed: the API takes it as held from 30 minutes before its start.
+  await expect(row("Ben Schulz")).toHaveCount(1);
   await expect(row("Lea Becker")).toContainText("Mo., 07.12.");
   await expect(row("Lea Becker")).toContainText("16:00–17:30");
   await expect(row("Elif Yılmaz")).toContainText("Abgesagt");
@@ -49,7 +51,7 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   ).toBeChecked();
   await lea.getByRole("button", { name: "Gehalten" }).click();
   await expect(lea).toHaveCount(0);
-  await expect(count).toHaveText("5");
+  await expect(count).toHaveText("6");
   // Focus moves to the row now in its place.
   await expect(
     row("Mia Wagner").getByRole("button", { name: "Gehalten" }),
@@ -65,7 +67,7 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
     .getByRole("button", { name: "Absage < 24 h" })
     .click();
   await expect(row("Elif Yılmaz")).toHaveCount(0);
-  await expect(count).toHaveText("3");
+  await expect(count).toHaveText("4");
 
   // The API refuses: its message shows on the row, which stays.
   const noah = row("Noah Klein");
@@ -74,7 +76,7 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
     "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
   );
   await expect(noah).toHaveCount(1);
-  await expect(count).toHaveText("3");
+  await expect(count).toHaveText("4");
 
   // What the API stored: the minutes chosen, the outcomes pressed, a late family cancellation without a time.
   const stored = await storedLessons(request);

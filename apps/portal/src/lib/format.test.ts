@@ -30,7 +30,16 @@ test("an amount in cents shows as euros, as the API sent it", () => {
   expect(formatCents(3125)).toBe("31,25\u00a0€");
 });
 
-test("a day the API sent as a date shows as that day, whatever the time zone", () => {
-  expect(formatCalendarDay("2026-12-31")).toBe("Do., 31.12.");
+// A day the API sent as a date shows as that day, whatever the time zone; given today, another year shows its year.
+test.each([
+  ["a day", "2026-12-31", undefined, "Do., 31.12."],
+  ["a day of this year", "2026-12-31", "2026-12-08", "Do., 31.12."],
+  ["a day of next year", "2027-01-12", "2026-12-08", "Di., 12.01.2027"],
+  ["a day decades ahead", "2072-01-12", "2026-12-08", "Di., 12.01.2072"],
+])("the calendar day of %s", (_name, day, today, expected) => {
+  expect(formatCalendarDay(day, today)).toBe(expected);
+});
+
+test("a day the API sent as a date shows with its year, whatever the time zone", () => {
   expect(formatCalendarDate("2026-12-31")).toBe("31.12.2026");
 });
