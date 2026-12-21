@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { ArrowLink, NavLink, SmartLink, TextLink } from "./link";
+import { ArrowLink, NavLink, SmartLink, TabNav, TextLink } from "./link";
 
 // next/link renders an <a> too: the mock marks it, so a route rendered as a
 // plain anchor (a full page load) fails the attribute checks below.
@@ -114,4 +114,35 @@ test("NavLink shows the active entry per variant; aria-current is the caller's",
   expect(screen.getByRole("link", { name: "Abschnitt" }).className).toBe(
     "block rounded-lg px-2 py-1.5 transition-colors bg-surface-2 font-medium text-ink",
   );
+});
+
+test("the current side item and the current tab are marked aria-current=page", () => {
+  render(
+    <>
+      <NavLink variant="side" href="/admin/abrechnen" badge="2" active>
+        Abrechnen
+      </NavLink>
+      <NavLink variant="side" href="/admin/rechnungen">
+        Rechnungen
+      </NavLink>
+      <TabNav label="Filter">
+        <NavLink variant="tab" href="?status=offen" count={6} active>
+          Offen
+        </NavLink>
+        <NavLink variant="tab" href="?status=bezahlt" count={2}>
+          Bezahlt
+        </NavLink>
+      </TabNav>
+    </>,
+  );
+  const current = (name: RegExp) =>
+    screen.getByRole("link", { name }).getAttribute("aria-current");
+  expect(current(/^Abrechnen/)).toBe("page");
+  expect(current(/^Rechnungen/)).toBeNull();
+  expect(current(/^Offen/)).toBe("page");
+  expect(current(/^Bezahlt/)).toBeNull();
+  // The badge and the count are part of the link's name.
+  expect(screen.getByRole("link", { name: "Abrechnen 2" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Offen 6" })).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Filter" })).toBeTruthy();
 });
