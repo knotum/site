@@ -58,7 +58,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   // Elif Yılmaz's Monday lesson starts at 10:00; 13:00 the day before is 21 hours earlier.
   let dialog = await openB4(
     page,
-    /^Termin bearbeiten: Elif Yılmaz, Mo\., 07\.12\./,
+    /^Termin bearbeiten: Elif Yılmaz ?, Mo\., 07\.12\./,
   );
   await expect(
     dialog.getByRole("radio", { name: "Familie sagt ab" }),
@@ -68,9 +68,9 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   await expect(dialog.getByRole("status")).toContainText("unter 24 h");
   await checked(dialog, "verspätet");
   await checked(dialog, "Berechnen");
-  await expect(dialog.getByRole("radio", { name: "Berechnen" })).toContainText(
-    "30,00 €",
-  );
+  await expect(
+    dialog.getByRole("radio", { name: "Berechnen", exact: true }),
+  ).toContainText("30,00 €");
   await dialog.getByRole("radio", { name: "Kulanz – nicht berechnen" }).click();
   await save(dialog);
   await expect(
@@ -92,7 +92,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   // channel added keeps the reason.
   dialog = await openB4(
     page,
-    /^Termin bearbeiten: Elif Yılmaz, Di\., 08\.12\./,
+    /^Termin bearbeiten: Elif Yılmaz ?, Di\., 08\.12\./,
   );
   await dialog.getByLabel("Abgesagt am").fill("2026-12-07T13:00");
   await checked(dialog, "Berechnen");
@@ -101,7 +101,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   await expect(block).toContainText("Absage < 24 h");
   dialog = await openB4(
     page,
-    /^Termin bearbeiten: Elif Yılmaz, Di\., 08\.12\./,
+    /^Termin bearbeiten: Elif Yılmaz ?, Di\., 08\.12\./,
   );
   await expect(dialog.getByLabel("Abgesagt am")).toHaveValue(
     "2026-12-07T13:00",
