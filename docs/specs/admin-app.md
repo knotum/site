@@ -208,7 +208,8 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
+  `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
+  `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
   header.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
@@ -290,7 +291,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
-  `GET /billing/sync-status` (SF4-4).
+  `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"). The footer shows no `failure`; the API's codes for it
+  (`calendar_unavailable`) are a closed list, never a text to match.
 
 ### A4 and B4
 
