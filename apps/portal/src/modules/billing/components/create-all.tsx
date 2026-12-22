@@ -23,7 +23,7 @@ import { Tag } from "@knotum/ui/primitives/tag";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { holdWrites, useFreshOutcome } from "@/lib/list-change";
+import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
 
 import type { CheckView } from "../model/check";
 import {
@@ -389,6 +389,7 @@ export function CreateAllProvider({
     open: false,
     opening: 0,
   });
+  useHoldOnClose(state.open);
   const trigger = useRef<HTMLElement | null>(null);
   /** Set at once on opening: a second click before the dialog renders starts no second run. */
   const isOpen = useRef(false);
@@ -406,8 +407,6 @@ export function CreateAllProvider({
   const close = useCallback(() => {
     if (busy.current) return;
     isOpen.current = false;
-    // The page below comes under the pointer: the second click of a double click writes to none of its rows.
-    holdWrites();
     setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackBusy = useCallback((now: boolean) => {
