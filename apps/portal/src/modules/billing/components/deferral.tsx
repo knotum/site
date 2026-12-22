@@ -11,6 +11,7 @@ import {
 } from "@knotum/ui/overlays/popover";
 import { Button } from "@knotum/ui/primitives/button";
 import { billing } from "@/content/billing";
+import { holdWrites, useSettling } from "@/lib/list-change";
 
 import type { DeferralOffer } from "../model/deferral";
 import { deferBlock, releaseBlock } from "../server/actions";
@@ -39,11 +40,13 @@ export function DeferButton({
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  /** Closes the popover: the page below it comes under the pointer, so writes wait a moment. */
+  const close = () => {
+    holdWrites();
+    setOpen(false);
+  };
   const defer = (until: string) =>
-    run(
-      () => deferBlock(offer.partyId, until),
-      () => setOpen(false),
-    );
+    run(() => deferBlock(offer.partyId, until), close);
 
   return (
     <Popover
@@ -139,15 +142,18 @@ export function ReleaseButton({
   fallbackFocusId: string;
 }) {
   const { busy, message, run } = useWrite(copy.releaseOpen, fallbackFocusId);
+  const held = useSettling() || busy;
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        aria-disabled={busy || undefined}
+        aria-disabled={held || undefined}
         className="aria-disabled:opacity-60"
-        onClick={() => run(() => releaseBlock(partyId))}
+        onClick={() => {
+          if (!held) void run(() => releaseBlock(partyId));
+        }}
       >
         {copy.release}
       </Button>

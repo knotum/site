@@ -317,12 +317,23 @@ test("any other refusal of the detail is the aside's error state", async () => {
   ).rejects.toThrow("403 forbidden");
 });
 
-// A top-up's use is its section of the statement; the hours only while it is the account's current top-up (Q16).
+// A top-up's use is its section of the statement; the hours only while it is the account's current top-up (Q16), and
+// a negative balance as the API's euros, never as its rounded hours.
 test.each([
   [
     "the current top-up",
     topupStatement,
+    topupAccount,
     { left: "7", total: "10", leftText: "7", totalText: "10" },
+    null,
+    2,
+  ],
+  [
+    "the current top-up of an account in the red",
+    topupStatement,
+    { ...topupAccount, balance_cents: -3750, hours_left: "-1" },
+    null,
+    -3750,
     2,
   ],
   [
@@ -331,18 +342,20 @@ test.each([
       ...topupStatement,
       sections: [...topupStatement.sections, topupStatement.sections[0]!],
     },
+    topupAccount,
+    null,
     null,
     1,
   ],
 ])(
   "%s shows its lessons and hours as the API sent them",
-  async (_name, statement, hours, requests) => {
+  async (_name, statement, account, hours, deficit, requests) => {
     asked.length = 0;
     const accountPath = `/api/v1/billing/prepaid-accounts/${topupAccount.id}`;
     const usage = await readTopupUsage(
       apiAnswering({
         [`${accountPath}/statement`]: [200, statement],
-        [accountPath]: [200, topupAccount],
+        [accountPath]: [200, account],
       }),
       {
         id: invoiceCases.topup.id,
@@ -351,6 +364,7 @@ test.each([
       },
     );
     expect(usage?.hours).toEqual(hours);
+    expect(usage?.deficitCents).toBe(deficit);
     expect(usage?.lessons.map((lesson) => lesson.amountCents)).toEqual([
       -4000, -4000, -4000,
     ]);

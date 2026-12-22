@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,37 +9,49 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
-import { editLesson as copy } from "@/content/lessons";
+import { addLesson as addCopy, editLesson as copy } from "@/content/lessons";
 
 import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
 import type { NotConfirmedLesson } from "../model/not-confirmed";
 
-const { saves, quotes, resolves, answer } = vi.hoisted(() => ({
+const { saves, quotes, quote, resolves, confirms, answer } = vi.hoisted(() => ({
   /** Each "Speichern": the lesson the popover opened with, and its form. */
   saves: [] as { start: unknown; form: Record<string, FormDataEntryValue> }[],
   /** The inputs each quote was asked for. */
   quotes: [] as unknown[],
+  /** What the quote answers. */
+  quote: { current: "quoted" as "quoted" | "failed" },
   /** The lessons "Neu ermitteln" was sent for. */
   resolves: [] as FormDataEntryValue[],
-  answer: { current: { status: "saved" } as EditLessonState },
+  /** The outcomes a not-confirmed row sent. */
+  confirms: [] as number[],
+  /** What a save answers; `lost` when its answer never arrives. */
+  answer: { current: { status: "saved" } as EditLessonState | "lost" },
 }));
 
 vi.mock("../server/actions", () => ({
   editLesson: async (start: unknown, _previous: unknown, form: FormData) => {
     saves.push({ start, form: Object.fromEntries(form) });
+    if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
   // 31,25 € is no product of the minutes and any rate on screen: an amount the popover worked out would differ.
   quoteLesson: async (input: unknown) => {
     quotes.push(input);
-    return { status: "quoted", amountCents: 3125, payerName: null };
+    return { status: quote.current, amountCents: 3125, payerName: null };
+  },
+  recordCancellation: async () => ({ status: "idle" }),
+  confirmLesson: async () => {
+    confirms.push(1);
+    return {};
   },
   resolveLessonPayer: async (_previous: unknown, form: FormData) => {
     resolves.push(form.get("lessonId")!);
     return { status: "resolved" };
   },
-  confirmLesson: async () => ({}),
 }));
+
+vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
@@ -53,9 +66,15 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // A popover that closes holds writes back for a moment; the next test starts after it.
+  vi.useFakeTimers();
   cleanup();
+  vi.runAllTimers();
+  vi.useRealTimers();
+  confirms.length = 0;
   saves.length = 0;
   quotes.length = 0;
+  quote.current = "quoted";
   resolves.length = 0;
   answer.current = { status: "saved" };
 });
@@ -96,6 +115,19 @@ async function open(
 
 const amountOf = (popover: HTMLElement) =>
   within(popover).getByLabelText(copy.amount).textContent;
+const quoted = (popover: HTMLElement) =>
+  waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
+
+const row: NotConfirmedLesson = {
+  id: lesson.id,
+  day: "Mo., 07.12.",
+  time: "18:00–19:30",
+  studentName: "Nora Klein",
+  subject: "Mathe",
+  minutes: 90,
+  marks: [],
+  edit: lesson,
+};
 
 test("“Betrag” is the lesson's API amount, and the quote's for an unsaved change of the inputs it depends on", async () => {
   const popover = await open();
@@ -110,8 +142,8 @@ test("“Betrag” is the lesson's API amount, and the quote's for an unsaved ch
 
   fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
   // Until its own quote came, a changed input shows no amount.
-  expect(amountOf(popover)).toBe("");
-  await waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
+  expect(amountOf(popover)).toBe(addCopy.amountPending);
+  await quoted(popover);
   expect(quotes).toEqual([
     {
       studentId: lesson.studentId,
@@ -130,6 +162,7 @@ test("“Speichern” sends the inputs on screen with the lesson as it opened, a
     within(popover).getByLabelText(copy.otherDuration, { exact: false }),
     { target: { value: "75" } },
   );
+  await quoted(popover);
   fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0]).toEqual({
@@ -167,15 +200,19 @@ test.each([
     { status: "uncertain", message: copy.uncertain },
     false,
   ],
+  ["a save whose answer is lost counts as uncertain", "lost", false],
 ] as const)("%s", async (_name, state, savesAgain) => {
   answer.current = state;
   const popover = await open();
   fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
+  await quoted(popover);
   const submit = within(popover).getByRole("button", { name: copy.submit });
   submit.focus();
   fireEvent.click(submit);
   const alert = await within(popover).findByRole("alert");
-  expect(alert.textContent).toBe(state.message);
+  expect(alert.textContent).toBe(
+    state === "lost" ? copy.uncertain : state.message,
+  );
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
   for (const name of [copy.submit, copy.cancel]) {
     expect(within(popover).queryByRole("button", { name }) !== null).toBe(
@@ -198,6 +235,26 @@ test.each([
   expect(await within(popover).findByRole("alert")).not.toBe(alert);
 });
 
+test("a changed duration is saved only with its own quote on screen; a failed quote says so and loads again", async () => {
+  quote.current = "failed";
+  const popover = await open();
+  const form = within(popover).getByRole("form");
+  fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(amountOf(popover)).toContain(addCopy.amountFailed),
+  );
+  fireEvent.submit(form);
+
+  quote.current = "quoted";
+  fireEvent.click(within(popover).getByText(addCopy.amountRetry));
+  fireEvent.submit(form);
+  await quoted(popover);
+  expect(saves).toHaveLength(0);
+  fireEvent.submit(form);
+  await waitFor(() => expect(saves).toHaveLength(1));
+});
+
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
   const popover = await open({ lesson: { ...lesson, charged: true } });
   expect(within(popover).queryByRole("button", { name: copy.submit })).toBe(
@@ -216,6 +273,24 @@ test("a lesson charged on an invoice opens read-only: no “Speichern”, no quo
   expect(quotes).toEqual([]);
 });
 
+// The popover lies over the rows below: the second click of a double click hits "Gehalten" there.
+test.each([copy.cancel, copy.submit])(
+  "a second click after “%s” closed the popover confirms no row below it",
+  async (name) => {
+    render(<NotConfirmedLessons total={1} lessons={[row]} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(copy.open) }),
+    );
+    const popover = await screen.findByRole("dialog", { name: copy.title });
+    fireEvent.click(within(popover).getByRole("button", { name }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Gehalten" }));
+    });
+    expect(confirms).toEqual([]);
+  },
+);
+
 test("“Neu ermitteln” is offered on a row of a block without a payer and sends its lesson, never on a not-confirmed row", async () => {
   const popover = await open({ resolvePayer: true });
   fireEvent.click(
@@ -224,16 +299,6 @@ test("“Neu ermitteln” is offered on a row of a block without a payer and sen
   await waitFor(() => expect(resolves).toEqual([lesson.id]));
   cleanup();
 
-  const row: NotConfirmedLesson = {
-    id: lesson.id,
-    day: "Mo., 07.12.",
-    time: "18:00–19:30",
-    studentName: "Nora Klein",
-    subject: "Mathe",
-    minutes: 90,
-    marks: [],
-    edit: lesson,
-  };
   render(<NotConfirmedLessons total={1} lessons={[row]} />);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(copy.open) }));
   const fromRow = await screen.findByRole("dialog", { name: copy.title });

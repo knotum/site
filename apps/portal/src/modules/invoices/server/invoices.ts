@@ -355,12 +355,16 @@ const Statement = z.object({
   ),
 });
 
-const Account = z.object({ hours_left: z.nullable(z.string()) });
+const Account = z.object({
+  balance_cents: z.int(),
+  hours_left: z.nullable(z.string()),
+});
 
 /**
  * A top-up's use (A3, Detail; SFP-1c): the lessons of the statement's section its top-up starts, and while it is
  * the account's current top-up (the last section) the account's `hours_left` of the top-up's `hours_total`; the
- * hours of an earlier top-up are not shown (Q16). Null while the statement holds no section of it (a top-up not
+ * hours of an earlier top-up are not shown (Q16). A negative balance shows as the API's euros, never as its rounded
+ * hours. Null while the statement holds no section of it (a top-up not
  * credited yet). Nothing is added up: the lessons and hours are the API's.
  */
 export async function readTopupUsage(
@@ -392,19 +396,21 @@ export async function readTopupUsage(
       amountCents: row.amount_cents,
     }));
   const total = invoice.hoursTotal;
-  if (index !== statement.sections.length - 1 || total === null) {
-    return { lessons, hours: null };
+  if (index !== statement.sections.length - 1) {
+    return { lessons, hours: null, deficitCents: null };
   }
   const accountPath = "/api/v1/billing/prepaid-accounts/{account_id}";
-  const { hours_left: left } = await readOne(
+  const { balance_cents: balance, hours_left: left } = await readOne(
     `GET ${accountPath}`,
     api.GET(accountPath, { params: { path: { account_id: accountId } } }),
     Account,
   );
+  if (balance < 0) return { lessons, hours: null, deficitCents: balance };
   return {
     lessons,
+    deficitCents: null,
     hours:
-      left === null
+      left === null || total === null
         ? null
         : { left, total, leftText: hoursOf(left), totalText: hoursOf(total) },
   };

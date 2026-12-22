@@ -130,12 +130,12 @@ export type CreditLesson = Readonly<{
   amountCents: number;
 }>;
 
-/** A top-up's use (SFP-1c): the lessons of its section of the statement and, for the current one, the hours. */
+/** A top-up's use (SFP-1c): the lessons of its section of the statement and, for the current one, its hours or deficit. */
 export type TopupUsage = Readonly<{
   lessons: readonly CreditLesson[];
   /**
    * The account's `hours_left` of the top-up's `hours_total`, each as the API sent it and formatted ("7", "10");
-   * null unless the top-up is the account's current one and the API sends both (Q16).
+   * null unless the top-up is the account's current one, its balance is not negative and the API sends both (Q16).
    */
   hours: Readonly<{
     left: string;
@@ -143,6 +143,8 @@ export type TopupUsage = Readonly<{
     leftText: string;
     totalText: string;
   }> | null;
+  /** The account's `balance_cents` while it is negative and the top-up is its current one: then `hours` is null. */
+  deficitCents: number | null;
 }>;
 
 /**

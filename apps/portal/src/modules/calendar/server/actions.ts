@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import * as z from "zod/mini";
 
 import { KnotumApiError, type components } from "@knotum/api-client";
@@ -79,6 +80,8 @@ async function write(
   try {
     answer = await send();
   } catch (error) {
+    // A session that ended before the call: nothing was sent, and the login's redirect goes on.
+    unstable_rethrow(error);
     logAdmin(
       `${operation} failed`,
       error instanceof KnotumApiError
@@ -145,7 +148,8 @@ export async function assignCalendarEvent(
 
 /**
  * "Ausblenden" and "Gesehen": `POST /billing/calendar/events/{id}/dismiss`. Without a lesson the occurrence is
- * not proposed again; with one, its change is acknowledged until it changes again.
+ * not proposed again; with one, the occurrence as last seen is acknowledged and stays quiet until it changes again.
+ * A title that names another student or subject is never acknowledged: the next import lists it again.
  */
 export async function dismissCalendarEvent(
   eventId: string,
