@@ -108,7 +108,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
   such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
-  the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
+  the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so. From the submit until
+  the answer no field of a lesson's dialogs or of the deferral changes, so an answer never stands beside values that
+  were not sent; the fields are `readOnly`, never `disabled`, which would take the focus.
 - **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
   one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
   (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
@@ -718,6 +720,8 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   - [x] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
         probe; the vendored contract carries SF2-5b's `reason`; evidence: `modules/lessons/server/actions.test.ts`,
         `record-cancellation-dialog.test.tsx`, `e2e/record-cancellation.spec.ts`).
+  - [x] From "Absage speichern" until the answer no field changes and the focus stays; a refusal frees the fields with
+        the values sent (mutation probe; evidence: `record-cancellation-dialog.test.tsx`).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 

@@ -98,6 +98,7 @@ function OptionalChips<T extends string>({
   value,
   onChange,
   disabled,
+  readOnly,
 }: {
   label: string;
   values: readonly T[];
@@ -105,12 +106,14 @@ function OptionalChips<T extends string>({
   value: T | "";
   onChange: (value: T | "") => void;
   disabled: boolean;
+  readOnly: boolean;
 }) {
   return (
     <ChoiceChips
       multiple
       label={label}
       disabled={disabled}
+      readOnly={readOnly}
       value={value === "" ? [] : [value]}
       onChange={(pressed) =>
         onChange((pressed.find((choice) => choice !== value) ?? "") as T | "")
@@ -220,7 +223,7 @@ function Banner({
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
  * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
  * checked another choice. Nor does a pick while the preview for a new time is on its way: whether it fits that time is
- * not on screen yet. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and
+ * not on screen yet. While the write runs no field changes, so its answer stands beside what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and
  * offers only "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
@@ -371,6 +374,7 @@ function CancellationForm({
           label={copy.kind}
           hideLabel
           disabled={readOnly}
+          readOnly={pending}
           value={kind}
           onChange={(next) => {
             setKind(next as CancellationKind);
@@ -390,7 +394,7 @@ function CancellationForm({
               id={`${id}-at`}
               name="cancelledAt"
               type="datetime-local"
-              readOnly={readOnly}
+              readOnly={readOnly || pending}
               aria-describedby={timeUnknown ? `${id}-unknown` : undefined}
               value={cancelledAt}
               onChange={(event) => setCancelledAt(event.currentTarget.value)}
@@ -409,6 +413,7 @@ function CancellationForm({
             value={channel}
             onChange={setChannel}
             disabled={readOnly}
+            readOnly={pending}
           />
         </>
       ) : null}
@@ -424,6 +429,7 @@ function CancellationForm({
           label={copy.notice}
           hideLabel
           disabled={readOnly}
+          readOnly={pending}
           value={status}
           onChange={(next) =>
             setPicked((current) => ({
@@ -442,6 +448,7 @@ function CancellationForm({
           <RadioGroup
             label={copy.billing}
             disabled={readOnly}
+            readOnly={pending}
             value={billing}
             onChange={(next) =>
               // Only a late cancellation is billed or waived: the pick stands for "verspätet" too.
@@ -466,6 +473,7 @@ function CancellationForm({
             value={reason}
             onChange={setReason}
             disabled={readOnly}
+            readOnly={pending}
           />
         </>
       ) : null}
