@@ -265,6 +265,27 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
 ];
 
+/** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
+export const closedAccountId = "00000000-0000-4000-8000-000000000809";
+
+/** A held lesson charged to the closed account: a write to it is `prepaid_account_closed`. */
+export const settledLesson: Lesson = {
+  ...importedLesson({
+    id: "00000000-0000-4000-8000-000000000309",
+    ...of(students.timHoffmann),
+    subject: "Physik",
+    starts_at: "2026-10-20T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-10-20T14:00:00+00:00",
+    status: "held",
+  }),
+  billable: true,
+  confirmed_at: "2026-10-20T14:05:00+00:00",
+  payer_id: students.timHoffmann.id,
+  payer_name: students.timHoffmann.display_name,
+  prepaid_account_id: closedAccountId,
+};
+
 /**
  * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
  * meets `subject_without_part` at the invoice preview.

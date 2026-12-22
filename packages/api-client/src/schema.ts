@@ -476,13 +476,59 @@ export interface paths {
         /**
          * List Billable Lessons
          * @description List the open lessons by start - billable, ended and not charged yet - each once, with its stored payer and
-         *     its name, its route (`invoice`, or `manual` for a payer billed by hand) and its price as the invoice preview
-         *     would freeze it now. A lesson leaves the list when it is charged. Calls no sevDesk.
+         *     its name, its route (`invoice`, `manual` for a payer billed by hand, or `prepaid` inside the window of the payer's
+         *     open credit account) and its price as the invoice preview would freeze it now. A lesson leaves the list when it is
+         *     charged. Calls no sevDesk.
          *
          *     `lesson_id`, repeated, reads the rows of a block: the open lessons among the ids, also of a block without a
          *     payer; more than 100 ids are a `422`.
          */
         get: operations["billing_list_billable_lessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/billable-payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Payer Blocks
+         * @description List the open lessons as blocks, one per payer and route - one block is one invoice - ordered by the block's
+         *     oldest lesson. A lesson without a stored payer forms a block of its own under its student.
+         *
+         *     Each block carries its lessons' ids and total, its next lesson, its deferral and its state: `ready`, `deferred`
+         *     or `blocked`, with the invoice preview's blockers and warnings that need no sevDesk read. Calls no sevDesk.
+         */
+        get: operations["billing_list_payer_blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/billable-payers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payer Block Summary
+         * @description The numbers above the blocks: the `ready` blocks and their total, the `deferred` blocks and their total, the
+         *     `blocked` blocks, and the lessons not confirmed yet. Calls no sevDesk.
+         */
+        get: operations["billing_get_payer_block_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -618,15 +664,59 @@ export interface paths {
          *     A new occurrence becomes a `planned` lesson, a `cancelled` one for a late cancellation, or none: a phone call, an
          *     all-day entry or a first meeting is kept with its reason and not listed; any other occurrence without a lesson
          *     waits for an assignment. An untouched lesson - `planned`, no note, no own rate, at the start and length of its
-         *     occurrence as last seen - goes when its occurrence vanishes before the lesson starts, and follows a moved, resized
+         *     occurrence as last seen, which was not cancelled -
+         *     goes when its occurrence vanishes before the lesson starts, and follows a moved, resized
          *     or cancelled appointment only while the title rules still give this student and this subject. Otherwise the lesson
          *     never changes and its occurrence is flagged `changed`; a vanished one is flagged `vanished` too, and only marked
-         *     `vanished` for a `not_held` lesson. Importing an unchanged
-         *     range again changes nothing. Answers with counts only; a calendar that cannot be read is `calendar_unavailable`,
-         *     and nothing is imported. A successful import counts as the calendar's last sync (`GET /sync-status`); a failing
-         *     one changes nothing there - the import job runs by itself every 15 minutes and records an outage.
+         *     `vanished` for a `not_held` lesson. Only the import that first misses an appointment removes its lesson. Importing
+         *     an unchanged range again changes nothing. Answers with counts only; a calendar that cannot be read is
+         *     `calendar_unavailable`, and nothing is imported. A successful import counts as the calendar's last sync (`GET
+         *     /sync-status`); a failing one changes nothing there - the import job runs by itself every 15 minutes and records an
+         *     outage.
          */
         post: operations["billing_import_calendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoices
+         * @description List the invoices of one view, newest first: by invoice date, then by when they were stored, then by id, so
+         *     paging is stable. Each carries its kind, its payer's name, its lesson count - a top-up's minutes instead -, and its
+         *     display state and open amount as of today in Berlin; the view selects by that same display state, so a view, its
+         *     count in `GET /invoices/summary` and its items agree. Only the invoices the knotum API created are listed. Calls no
+         *     sevDesk.
+         */
+        get: operations["billing_list_invoices"];
+        put?: never;
+        /**
+         * Create Invoice
+         * @description Create the sevDesk draft for the lessons of a preview, with that preview's fingerprint.
+         *
+         *     The preview is repeated: a blocker is `invoice_blocked`, a lesson charged meanwhile - by another create, say -
+         *     `lesson_charged`, and a selection that would make another invoice now - a changed rate, duration, payer, part
+         *     name or day - `preview_outdated`; none of them stores or sends anything. Then the invoice and one charge per lesson
+         *     are stored as `pending` before `saveInvoice` is sent, exactly once. The answer is `201` with the invoice in the
+         *     state the call proved: `created` - read back, `drift` set when sevDesk's sum or number of positions differs
+         *     from what was sent or could not be read -, `failed` when sevDesk rejected the draft or it was never sent (the
+         *     lessons are open again), or `unknown` when the outcome is not proven (the lessons stay charged until a reconcile
+         *     decides). In `dry_run` it answers `200` with the planned draft and the request it would have sent, and stores
+         *     nothing. The `Location` header of a `201` points to the invoice.
+         *
+         *     A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a configuration that is refused -
+         *     no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database that is not
+         *     local - `sevdesk_refused`.
+         */
+        post: operations["billing_create_invoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -659,6 +749,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/invoices/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice Summary
+         * @description The invoice list at a glance: the number of invoices in each view - each the `total` of `GET /invoices` with
+         *     that `view` -, the open sum over the view `open` with a part payment counted by what is left, when the invoice
+         *     refresh last succeeded, and whether the knotum API sends invoices. As of today in Berlin; calls no sevDesk.
+         */
+        get: operations["billing_get_invoice_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice
+         * @description One invoice as listed, with its positions - every charge by the lesson's start, voided ones included, each naming
+         *     its student; a top-up's positions per child and subject, in the order they were sent - and a history derived from
+         *     stored columns only: created, sent, partly paid, paid, overdue, cancelled or discarded. Calls no sevDesk.
+         */
+        get: operations["billing_get_invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}/accept-sevdesk-amount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Sevdesk Amount
+         * @description Accept the sum sevDesk shows for an issued top-up as its credit: the answer to `sevdesk_amount_differs`.
+         *
+         *     Reads the top-up from sevDesk first - the invoice and its positions, as a refresh does, without holding any lock
+         *     while sevDesk answers - and stores what it read. Then, if the gross sum read differs from the active credit, the
+         *     credit is voided (the row stays) and one with the sum read is posted, in one transaction; the same sum changes
+         *     nothing. Afterwards the top-up carries neither `drift` nor `sevdesk_amount_differs` and leaves `attention`. Two
+         *     calls at once leave one active credit. Only reads sevDesk: up to three requests.
+         *
+         *     An invoice that is no issued top-up, or one sevDesk does not know or no longer reports issued, is `invoice_state`,
+         *     and so is a sum of 0 or below; a closed account, which stays at balance 0, is `prepaid_account_closed`; a read
+         *     that fails or does not parse is `sevdesk_unavailable`, a refused configuration `sevdesk_refused`. Each changes
+         *     nothing.
+         */
+        post: operations["billing_accept_sevdesk_amount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Invoice
+         * @description Record that a draft was deleted in sevDesk: `discarded`, and its lessons are open again.
+         *
+         *     Only after sevDesk answers that the draft does not exist. A draft that still exists, and any invoice that is no
+         *     draft - an issued one, whatever sevDesk says - are `invoice_state`; a sevDesk read that fails is
+         *     `sevdesk_unavailable`. Neither changes a charge.
+         */
+        post: operations["billing_discard_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}/mark-cancelled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Invoice Cancelled
+         * @description Record that an issued invoice was cancelled in sevDesk (Storno): `cancelled`, and its lessons are open again.
+         *
+         *     Only when the invoices of the sevDesk contact frozen on the invoice, read whole, hold exactly one cancellation
+         *     (`SR`) that names the invoice as its origin and whose sum is the invoice's sum negated, to the cent. A partial
+         *     cancellation, none, and an invoice that is not issued are `invoice_state`; a sevDesk read that fails or lists less
+         *     than it counts is `sevdesk_unavailable`. Neither changes a charge. This is the one way an issued invoice's charges
+         *     change. A cancelled top-up's credit is voided; on a closed account, which stays at balance 0, that is
+         *     `prepaid_account_closed` and changes nothing.
+         */
+        post: operations["billing_mark_invoice_cancelled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reconcile Invoice
+         * @description Resolve a `pending` or `unknown` invoice: is its draft in sevDesk?
+         *
+         *     Reads every invoice of the sevDesk contact frozen on the invoice - not the payer's contact now - and looks for
+         *     invoices of type `RE` sevDesk created at most five minutes before the invoice was stored that no other invoice
+         *     names. Exactly one whose sum and positions (quantity, price, description) equal the invoice's makes it `created`;
+         *     none at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it as it is,
+         *     and the answer lists them as `candidates` to compare in sevDesk.
+         *     A `pending` invoice stored less than three minutes ago (its create may still be running) and an `unknown` one stored
+         *     less than 15 minutes ago (sevDesk may still be saving its draft) are `invoice_reconcile_too_early`: try later. Any
+         *     other state is `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`
+         *     and changes nothing.
+         */
+        post: operations["billing_reconcile_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices/{invoice_id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Invoice
+         * @description Read a draft or an issued invoice from sevDesk: its status, number, positions, sums and payment state.
+         *
+         *     A draft sevDesk reports issued (status 200 or more) becomes `issued`. What sevDesk reports paid, its gross sum,
+         *     the day it was paid, the due day and when it was sent are stored, and the display state follows from them.
+         *     `drift` is set when the sum or the positions differ from what was sent, and `differences` names which; it is
+         *     cleared when they agree again. An invoice sevDesk does not know - a draft deleted there, which `discard` then
+         *     records - is flagged `sevdesk_missing` and keeps everything else as last read, with empty `differences`; the next
+         *     successful read clears the flag. A refresh never changes a lesson's charge, and the scheduled refresh does exactly
+         *     the same once a day.
+         *
+         *     A top-up sevDesk reports issued gets its credit: one entry on its account with sevDesk's gross sum and invoice
+         *     date, posted once - a second refresh posts nothing. Its `drift` stays `false`, whatever its positions:
+         *     `sevdesk_amount_differs` shows when sevDesk's sum and the credit differ later, or when its account closed before
+         *     the issue and it got none. An invoice without a sevDesk draft is `invoice_state`; a sevDesk read that fails is
+         *     `sevdesk_unavailable` and stores nothing, and so is an issued invoice's read that lacks the invoice date, the gross
+         *     sum or the paid amount, or reports a paid amount below 0 or a payment term that is no whole number of days; a
+         *     draft's such read stores no payment state and answers as usual.
+         */
+        post: operations["billing_refresh_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/lessons": {
         parameters: {
             query?: never;
@@ -675,8 +957,10 @@ export interface paths {
         put?: never;
         /**
          * Create Lesson
-         * @description Add a lesson by hand. It starts `planned` - tick it with `PATCH` - or, with `status` `held`, ticked at once.
-         *     The `Location` header points to it.
+         * @description Add a lesson by hand. It starts `planned` - tick it with `PATCH` - or, with `status` `held`, ticked at once:
+         *     a ticked lesson that routes to `prepaid` is charged to its payer's credit account. A lesson can be `held` only
+         *     from 30 minutes before its start: one that starts later is `lesson_not_started`. The `Location` header points to
+         *     it.
          */
         post: operations["billing_create_lesson"];
         delete?: never;
@@ -697,8 +981,16 @@ export interface paths {
         /**
          * Quote Lesson
          * @description What a lesson would have, were it added now: its rate with its source, its amount, the payer as the CRM
-         *     resolves it now and its route - through the rules of the lesson reads and the invoice preview. Stores nothing
-         *     and calls no sevDesk. The amount is shown, never sent back: an own rate is the only override.
+         *     resolves it now, its route - through the rules of the lesson reads and the invoice preview - and whether it could
+         *     be `held` now. Stores nothing and calls no sevDesk. The amount is shown, never sent back: an own rate is the only
+         *     override.
+         *
+         *     With `lesson_id` it answers what `PATCH /lessons/{lesson_id}` with the same values would leave that lesson at: a
+         *     lesson charged to a credit account keeps the charge's rate for new minutes and takes the rate valid now for a new
+         *     student, day or own rate. A change the `PATCH` would refuse is refused alike: `lesson_charged` for a lesson charged
+         *     on an invoice, `prepaid_account_closed` for one charged on a closed credit account; without a change such a lesson
+         *     answers the price frozen on its charge. Only `lesson_already_exists` is the `PATCH`'s alone: a start at which the
+         *     student already has a lesson is quoted.
          */
         post: operations["billing_quote_lesson"];
         delete?: never;
@@ -731,6 +1023,15 @@ export interface paths {
          *     Only the fields that are sent change; an empty body changes nothing. A `status` other than `planned`, or a
          *     `billable`, confirms the lesson even when unchanged; `planned` takes the confirmation back. A lesson charged on an
          *     invoice cannot be changed until its invoice is discarded or cancelled.
+         *
+         *     A lesson can be `held` only from 30 minutes before its start: a change that leaves it `held` with a later start -
+         *     the tick, a move ahead, any other change of such a lesson - is `lesson_not_started`. Setting `planned`,
+         *     `cancelled` or `not_held`, and the cancellation route, are never refused for the time.
+         *
+         *     A billable lesson that routes to `prepaid` is charged to its payer's credit account, never refused for lack of
+         *     credit, and its charge follows a correction: new minutes keep the charge's rate, a new student, day or own rate
+         *     takes the rate valid now, and a lesson no longer billable or routed elsewhere has its charge voided. A charge on a
+         *     closed credit account is frozen: a change that would void, rebook or re-rate it is `prepaid_account_closed`.
          */
         patch: operations["billing_update_lesson"];
         trace?: never;
@@ -747,15 +1048,15 @@ export interface paths {
          * Record Cancellation
          * @description Record a cancellation: who cancelled, when, through which channel and the reason given, with the status and
          *     `billable`, in one write. It confirms the lesson. `billable` is what is sent - a late cancellation or a no-show is
-         *     never billable by itself. Recording the same cancellation again changes nothing; setting the status through
-         *     `PATCH` takes it back. A lesson charged on an invoice cannot be changed until its invoice is discarded or
-         *     cancelled.
+         *     never billable by itself, and a billable one that routes to `prepaid` is charged to the credit account like any
+         *     lesson. Recording the same cancellation again changes nothing; setting the status through `PATCH` takes it back.
+         *     A lesson charged on an invoice cannot be changed until its invoice is discarded or cancelled, and a change that
+         *     would void, rebook or re-rate a charge on a closed credit account is `prepaid_account_closed`.
          *
          *     A `cancelled` lesson whose appointment is in the lesson calendar gets the category `Abgesagt` there, shortly
          *     after and keeping its other categories; no other cancellation writes to the calendar. Taking the cancellation
-         *     back leaves the category, which is removed in Outlook. Until then the calendar import flags a lesson set to
-         *     `held`, or set to `planned` with a note, its own rate or another start or length than its appointment; one set
-         *     back to `planned` as the import made it is not flagged.
+         *     back leaves the category, which is removed in Outlook. Until then the calendar import flags the lesson,
+         *     set to `held` or to `planned`, and never cancels it again; dismissing the event acknowledges it.
          */
         put: operations["billing_record_cancellation"];
         post?: never;
@@ -800,10 +1101,41 @@ export interface paths {
          * @description Resolve the payer of a billable lesson afresh and store it, replacing the payer it got when it became billable.
          *
          *     A lesson that is not billable has no payer and stays as it is. A lesson charged on an invoice keeps the payer it
-         *     was billed to.
+         *     was billed to. A lesson charged to a credit account follows the new payer's route: charged to its account at the
+         *     same rate, or its charge voided; a charge on a closed credit account is frozen, and a new payer is then
+         *     `prepaid_account_closed`.
          */
         post: operations["billing_resolve_lesson_payer"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/parties/{party_id}/deferral": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Deferral
+         * @description Defer the payer's block until a day, or move its deferral there. Idempotent.
+         *
+         *     `until` is a day in `Europe/Berlin` after today, else `deferral_not_after_today`. The block shows as `deferred`
+         *     until the day before and is `ready` again on that day; a new open lesson of the payer joins it meanwhile. A
+         *     deferral only groups: the invoice preview and the create ignore it. The deferral keeps the party from being
+         *     deleted until it is deleted.
+         */
+        put: operations["billing_put_deferral"];
+        post?: never;
+        /**
+         * Delete Deferral
+         * @description Release the payer's block ("bill now"). Idempotent: a party without a deferral answers 204 too.
+         */
+        delete: operations["billing_delete_deferral"];
         options?: never;
         head?: never;
         patch?: never;
@@ -820,6 +1152,8 @@ export interface paths {
         /**
          * Put Manual Billing
          * @description Mark the party as a payer billed by hand: their lessons never reach a draft. Idempotent.
+         *
+         *     A payer with an open credit account is `prepaid_account_already_open`: its lessons are settled to the account.
          */
         put: operations["billing_put_manual_billing"];
         post?: never;
@@ -880,6 +1214,244 @@ export interface paths {
         get: operations["billing_get_payment_request"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Prepaid Accounts
+         * @description List credit accounts, newest `opened_on` first, each with its balance at the time of the request, the students
+         *     its payer pays for, `topup_pending` and `low_credit`. The filter `low_credit` selects the item's own flag, so the
+         *     two cannot disagree.
+         */
+        get: operations["billing_list_prepaid_accounts"];
+        put?: never;
+        /**
+         * Open Prepaid Account
+         * @description Open a credit account for a payer, at balance 0. From `opened_on` on, the payer's ticked lessons are charged to
+         *     it, not invoiced: those ticked already that have no active charge are charged now and listed in
+         *     `charged_lesson_ids`, and the balance counts them. A payer has one open account at a time, and a new one starts on
+         *     or after the day the last one closed. A payer billed by hand is `payer_billed_by_hand`: remove the mark first
+         *     (`DELETE /parties/{party_id}/manual-billing`). The `Location` header points to it.
+         */
+        post: operations["billing_open_prepaid_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Prepaid Account
+         * @description Read a credit account with its balance at the time of the request, the students its payer pays for,
+         *     `topup_pending` and `low_credit`.
+         */
+        get: operations["billing_get_prepaid_account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Prepaid Account
+         * @description Change a credit account's default top-up or note. Only the fields that are sent change; an empty body changes
+         *     nothing.
+         */
+        patch: operations["billing_update_prepaid_account"];
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Prepaid Account
+         * @description Close a credit account at balance 0. While a lesson after today in `Europe/Berlin` is charged to it, the close
+         *     is `prepaid_account_charged_ahead`: untick the lesson, or wait for its day. While a top-up of it is `pending`,
+         *     `created` or `unknown`, it is `prepaid_account_topup_outstanding`: issue it in sevDesk and refresh it, discard it,
+         *     or reconcile it; an issued, cancelled, failed or discarded one never blocks. Any balance other than 0 is
+         *     `prepaid_account_not_settled`: settle it with an adjustment or, a minus, with a top-up. `closed_on` becomes today -
+         *     tomorrow if a lesson of today is charged - or the day the account opens, if that is later. From then on the
+         *     payer's lessons go to the invoice, those found later inside the closed window included, and a new account may open
+         *     on or after `closed_on`. A closed account is answered as it is.
+         */
+        post: operations["billing_close_prepaid_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Prepaid Adjustment
+         * @description Post an adjustment to an open credit account: a correction by hand with its sign and a mandatory note, the one
+         *     way to correct a balance. A top-up invoice written by hand in sevDesk is entered this way, named in the note. A
+         *     closed account stays at balance 0: an adjustment to it is `prepaid_account_closed`.
+         */
+        post: operations["billing_add_prepaid_adjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/entries/{entry_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Prepaid Entry
+         * @description Void an adjustment of an open credit account: it stops counting, and the row stays with its reason. Only an
+         *     adjustment is voided here: a top-up's credit or a lesson's charge - by the `id` the statement shows - is
+         *     `prepaid_entry_not_voidable`; it follows its invoice or its lesson. On a closed account it is
+         *     `prepaid_account_closed`.
+         */
+        post: operations["billing_void_prepaid_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Prepaid Account
+         * @description Charge every lesson in the account's window that is ticked and has no active charge - a `prepaid` block's
+         *     lessons - and list them in `charged_lesson_ids`. A tick charges its lesson itself, and opening the account charges
+         *     the lessons ticked before; this settles any lesson left over, such as one ticked while the account was opened.
+         *     Idempotent: a second call charges nothing. A closed account charges nothing: its lessons go to the invoice.
+         */
+        post: operations["billing_settle_prepaid_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Prepaid Statement
+         * @description Read a credit account's statement: its top-ups, adjustments and lessons by day - credits before lessons on the
+         *     same day, then by when they were posted - with a running balance, in sections. Each top-up starts a section with
+         *     the carry-over from the one before (negative included), the lessons per child and the remainder; rows before the
+         *     first top-up form a section without one if one of them is active. Computed at the request; voided rows only with
+         *     `include_voided`, and the sections are the same with them and without.
+         */
+        get: operations["billing_get_prepaid_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/topups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Topup
+         * @description Create the sevDesk draft of a top-up with a preview's positions and fingerprint. The draft carries no credit:
+         *     no balance changes until sevDesk issues it.
+         *
+         *     The preview is repeated: its errors answer as there, a blocker is `invoice_blocked`, and a top-up that would
+         *     differ now - a rate, a part name, the payer's contact or the day changed, or a top-up of the account was stored
+         *     since, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores or sends
+         *     anything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly once.
+         *     The answer is `201` with the invoice in the state the call proved: `created` (`drift` when sevDesk's sum or number
+         *     of positions differs or could not be read back), `failed` (rejected or never sent) or `unknown` (not proven: a
+         *     reconcile decides). In `dry_run` it answers `200` with the planned draft and stores nothing. The `Location` header
+         *     of a `201` points to the invoice. A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a
+         *     refused configuration - no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a
+         *     database that is not local - `sevdesk_refused`.
+         */
+        post: operations["billing_create_topup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/prepaid-accounts/{account_id}/topups/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Topup
+         * @description Preview a top-up invoice for the account: one position per child and subject - the subject's part, the minutes
+         *     as hours, the child's rate valid today in Berlin, no date -, the sum beside the account's default top-up, the
+         *     texts and a fingerprint - or its blockers, with no invoice. Stores nothing and changes no balance.
+         *
+         *     Without `positions` it proposes the children, subjects and minutes of the last top-up in whole hours at today's
+         *     rates (`proposed`) - a remainder top-up in quarter hours is skipped; without one, as before the account's first
+         *     top-up, it proposes none, with a total of 0, and no error. `minutes` are whole hours; quarter hours only when the
+         *     total pays the account's minus exactly - else, or with a total below 1 cent,
+         *     `topup_amount_out_of_range`. A child the account's payer does not pay for now - not among the account's `students`
+         *     - is `mixed_payers`. A closed account takes no top-up: `prepaid_account_closed`. Only a top-up without a
+         *     blocker reads sevDesk, for the parts' names: a read that fails is `sevdesk_unavailable`, a refused configuration
+         *     `sevdesk_refused`.
+         */
+        post: operations["billing_preview_topup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -986,10 +1558,11 @@ export interface paths {
         /**
          * Get Sync Status
          * @description How current billing's copies are: when the calendar import and the invoice refresh last succeeded and last
-         *     ran, the failing run's error class and the last success's counts. A source that never ran answers `null` times.
+         *     ran, the failing run's code and the last success's counts. A source that never ran answers `null` times.
          *
          *     The calendar import runs by itself every 15 minutes; a successful `POST /calendar/import` counts too, a failing
-         *     one changes nothing here.
+         *     one changes nothing here. The invoice refresh runs by itself once a day at 09:00 Berlin; the refresh route
+         *     changes nothing here.
          */
         get: operations["billing_get_sync_status"];
         put?: never;
@@ -1708,6 +2281,12 @@ export interface components {
              */
             label: string;
         };
+        /**
+         * BlockState
+         * @description Where a block stands (decision AN).
+         * @enum {string}
+         */
+        BlockState: "ready" | "deferred" | "blocked";
         /** Body_auth_create_token */
         Body_auth_create_token: {
             /**
@@ -1836,7 +2415,8 @@ export interface components {
         CalendarEventResponse: {
             /**
              * Cancelled
-             * @description Cancelled in the calendar or by the late-cancellation category.
+             * @description Cancelled in the calendar or by the late-cancellation category; also `true` from taking its lesson's
+             *     cancellation back until the next import reads the calendar.
              */
             cancelled: boolean;
             /**
@@ -1844,9 +2424,9 @@ export interface components {
              * @description The maintainer has to look: the title names another student or subject than the lesson's (flagged at every
              *     import until the lesson, the title or an alias settles it; a dismiss then clears it); the rules give no lesson;
              *     the appointment of a lesson the import does not change moved, was resized, cancelled or vanished; a lesson could
-             *     not follow; or the occurrence could not get its lesson. A `not_held` lesson's vanished appointment is only
-             *     `vanished`, never `changed`. Dismissing acknowledges all but another student or subject, until the occurrence
-             *     changes again.
+             *     not follow; or the occurrence could not get its lesson. The vanishing of a `not_held` lesson's
+             *     appointment sets only `vanished`; a flag from before stays. Dismissing acknowledges all but another student or
+             *     subject, until the occurrence changes again.
              */
             changed: boolean;
             /**
@@ -1989,10 +2569,11 @@ export interface components {
             /** @description What the last successful run did; `null` before the first. */
             counts: components["schemas"]["CalendarImportResponse"] | null;
             /**
-             * Failure
-             * @description The failing run's error class, such as `CalendarUnavailableError`; `null` after a success.
+             * @description Why the last run failed, as a stable code: the calendar import's `calendar_unavailable`; the invoice refresh's
+             *     `sevdesk_unavailable`, or `sevdesk_refused` when the configuration or the account could not be confirmed.
+             *     `null` after a success.
              */
-            failure: string | null;
+            failure: components["schemas"]["SyncFailure"] | null;
             /**
              * Source
              * @description The copy: `calendar_import`, billing's import of the lesson calendar.
@@ -2310,6 +2891,51 @@ export interface components {
             client_secret: string;
             secret: components["schemas"]["ApplicationClientSecretResponse"];
         };
+        /**
+         * DeferralPutRequest
+         * @description Body of `PUT /parties/{party_id}/deferral`: the day the payer's block is ready again. The same day again
+         *     changes nothing.
+         */
+        DeferralPutRequest: {
+            /**
+             * Until
+             * Format: date
+             * @description A day in `Europe/Berlin` after today: the block shows as `deferred` until the day before and is `ready` again
+             *     on this day by itself. To defer "until the next lesson", send the block's `until_next_lesson`.
+             */
+            until: string;
+        };
+        /**
+         * DeferralResponse
+         * @description A payer's block held back until a day. From `until` on the deferral no longer holds the block; it stays until
+         *     it is deleted or replaced.
+         */
+        DeferralResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the party was first deferred.
+             */
+            created_at: string;
+            /**
+             * Party Id
+             * Format: uuid
+             * @description ID of the payer's party.
+             */
+            party_id: string;
+            /**
+             * Until
+             * Format: date
+             * @description The day in `Europe/Berlin` the block is ready again.
+             */
+            until: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description When `until` last changed.
+             */
+            updated_at: string;
+        };
         /** DependenciesHealthCheckResponse */
         DependenciesHealthCheckResponse: {
             /** Checks */
@@ -2396,6 +3022,12 @@ export interface components {
             party_id: string;
         };
         /**
+         * DisplayState
+         * @description What an invoice shows: its state, or - once issued - its payment state as sevDesk last reported it.
+         * @enum {string}
+         */
+        DisplayState: "pending" | "unknown" | "failed" | "draft" | "cancelled" | "discarded" | "paid" | "overdue" | "partly_paid" | "open" | "needs_check";
+        /**
          * ErrorResponse
          * @description Body of every non-2xx response (ADR 0006).
          */
@@ -2452,6 +3084,294 @@ export interface components {
          */
         HealthStatus: "ok" | "unhealthy" | "error";
         /**
+         * InvoiceCreateRequest
+         * @description Body of `POST /invoices`: the selection of a preview without a blocker and that preview's fingerprint.
+         */
+        InvoiceCreateRequest: {
+            /**
+             * Fingerprint
+             * @description The `fingerprint` of the preview of these lessons: a create whose selection would make another invoice now is
+             *     `preview_outdated`.
+             */
+            fingerprint: string;
+            /**
+             * Lesson Ids
+             * @description IDs of the lessons, each once, at most 100.
+             */
+            lesson_ids: string[];
+        };
+        /**
+         * InvoiceDetailResponse
+         * @description An invoice with its positions and its history.
+         */
+        InvoiceDetailResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the invoice was stored.
+             */
+            created_at: string;
+            /**
+             * Delivery From
+             * Format: date
+             * @description The first lesson's Berlin day; a top-up's is the day of its draft.
+             */
+            delivery_from: string;
+            /**
+             * Delivery Until
+             * @description The last lesson's Berlin day; `null` when every lesson falls on `delivery_from`, and for a top-up.
+             */
+            delivery_until: string | null;
+            /**
+             * @description What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as
+             *     its state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something
+             *     paid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),
+             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross
+             *     sum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of
+             *     its own.
+             */
+            display_state: components["schemas"]["DisplayState"];
+            /**
+             * Drift
+             * @description sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the
+             *     maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.
+             */
+            drift: boolean;
+            /**
+             * Due On
+             * @description The day the invoice is due, as of the last refresh: sevDesk's invoice date plus its payment term (`timeToPay`),
+             *     or plus 14 days while sevDesk reports none; `null` until a refresh read it.
+             */
+            due_on: string | null;
+            /**
+             * History
+             * @description What its stored columns say, in this order: created, sent, partly paid, paid, overdue, cancelled or
+             *     discarded.
+             */
+            history: components["schemas"]["InvoiceHistoryEntryResponse"][];
+            /**
+             * Hours Total
+             * @description A top-up's hours from its positions as the knotum API sent them, as an exact decimal string (`2`, `1.25`):
+             *     `topup_minutes` / 60; `null` for `lessons`. A sum accepted from sevDesk (`accept-sevdesk-amount`) changes the
+             *     credit, not these hours. The credit left in hours is the account's `hours_left`.
+             */
+            hours_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the invoice.
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             * @description The invoice's date, a Berlin day.
+             */
+            invoice_date: string;
+            /** @description What the invoice bills: `lessons`, or `topup` - credit for a credit account, with no lesson. */
+            kind: components["schemas"]["InvoiceKind"];
+            /**
+             * Lesson Count
+             * @description The invoice's lessons: its charges, voided ones included - a cancelled invoice still counts its lessons; 0 for a
+             *     top-up.
+             */
+            lesson_count: number;
+            /**
+             * Open Cents
+             * @description What is left to pay (`sumGross` minus `paidAmount`), in cents, while the display state is `open`,
+             *     `partly_paid` or `overdue`; 0 when `paid`; `null` otherwise.
+             */
+            open_cents: number | null;
+            /**
+             * Paid Cents
+             * @description What sevDesk last reported paid (`paidAmount`), in cents, a part payment included; `null` until a refresh read
+             *     it.
+             */
+            paid_cents: number | null;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer, the invoice's recipient.
+             */
+            payer_id: string;
+            /**
+             * Payer Name
+             * @description The payer's name as the CRM shows it: first and last name of a person, or the company's name.
+             */
+            payer_name: string;
+            /**
+             * Positions
+             * @description Every charge of the invoice by the lesson's start, voided ones included; a top-up's positions in the order they
+             *     were sent.
+             */
+            positions: components["schemas"]["InvoicePositionResponse"][];
+            /**
+             * Prepaid Account Id
+             * @description ID of the credit account a top-up adds credit to - its statement's section shows the top-up's use; `null` for
+             *     `lessons`.
+             */
+            prepaid_account_id: string | null;
+            /**
+             * Sevdesk Amount Differs
+             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its
+             *     account having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk
+             *     shows. `false` for any other invoice.
+             */
+            sevdesk_amount_differs: boolean;
+            /**
+             * Sevdesk Invoice Id
+             * @description sevDesk's id of the invoice, for the link into sevDesk; `null` until the draft is known to exist.
+             */
+            sevdesk_invoice_id: string | null;
+            /**
+             * Sevdesk Missing
+             * @description sevDesk's last read answered that it does not know the invoice: a draft deleted there waits for `discard`, an
+             *     issued one for the maintainer. Nothing is voided by it; the next successful refresh clears it.
+             */
+            sevdesk_missing: boolean;
+            /**
+             * Sevdesk Number
+             * @description sevDesk's invoice number; `null` until sevDesk assigns one, final once the invoice is issued.
+             */
+            sevdesk_number: string | null;
+            /**
+             * Sevdesk Total Cents
+             * @description The sum sevDesk last reported (`sumNet`), in cents; `null` until read.
+             */
+            sevdesk_total_cents: number | null;
+            /**
+             * @description `pending` (stored, the sevDesk call has no outcome yet), `created` (the draft exists in sevDesk), `failed`
+             *     (sevDesk rejected it or it was never sent: its lessons are open again), `unknown` (the draft may exist: its
+             *     lessons stay charged until a reconcile decides), `issued`, `cancelled` or `discarded`.
+             */
+            state: components["schemas"]["InvoiceState"];
+            /**
+             * Topup Minutes
+             * @description A top-up's positions' minutes summed - the credit bought, in minutes; `null` for `lessons`.
+             */
+            topup_minutes: number | null;
+            /**
+             * Total Cents
+             * @description The sum of the invoice's positions as the knotum API sent them, in cents.
+             */
+            total_cents: number;
+            /**
+             * Unpaid Over 14 Days
+             * @description A top-up still owed - display state `open`, `partly_paid` or `overdue` - more than 14 days after its invoice
+             *     date. `false` for any other invoice.
+             */
+            unpaid_over_14_days: boolean;
+        };
+        /**
+         * InvoiceDifference
+         * @description What a refresh found to differ from the invoice as the knotum API sent it (``drift``).
+         * @enum {string}
+         */
+        InvoiceDifference: "sum" | "positions";
+        /**
+         * InvoiceEvent
+         * @description An entry of an invoice's history, each derived from stored columns.
+         * @enum {string}
+         */
+        InvoiceEvent: "created" | "sent" | "partly_paid" | "paid" | "overdue" | "cancelled" | "discarded";
+        /**
+         * InvoiceHistoryEntryResponse
+         * @description What happened to the invoice, as far as its stored columns say; no event log is kept.
+         */
+        InvoiceHistoryEntryResponse: {
+            /**
+             * At
+             * @description The instant of `created`, `sent`, `cancelled` and `discarded`; `null` for the others.
+             */
+            at: string | null;
+            /**
+             * @description `created` (stored, `at`), `sent` (sevDesk's send time, `at`), `partly_paid` (`paid_cents`; sevDesk reports no
+             *     day for a part payment), `paid` (sevDesk's payment day, `on`, and `paid_cents`), `overdue` (due on `on` and not
+             *     paid since), `cancelled` or `discarded` (when its charges were voided, `at`).
+             */
+            event: components["schemas"]["InvoiceEvent"];
+            /**
+             * On
+             * @description The Berlin day of `paid` (`null` when sevDesk reports none) and the due day of `overdue`; `null` for the
+             *     others.
+             */
+            on: string | null;
+            /**
+             * Paid Cents
+             * @description What sevDesk reports paid, in cents, on `partly_paid` and `paid`; `null` for the others.
+             */
+            paid_cents: number | null;
+        };
+        /**
+         * InvoiceKind
+         * @description What an invoice bills (billing spec, "Tables"; SFP-2a).
+         * @enum {string}
+         */
+        InvoiceKind: "lessons" | "topup";
+        /**
+         * InvoicePositionResponse
+         * @description A lesson of the invoice as its charge froze it at the create; a voided charge stays, with `voided_at`. On a
+         *     top-up: a child's and subject's position as sent, with no lesson.
+         */
+        InvoicePositionResponse: {
+            /**
+             * Amount Cents
+             * @description The position's amount as frozen, in cents.
+             */
+            amount_cents: number;
+            /**
+             * Description
+             * @description The position's description as sent: the lesson's day and time; on a top-up, the prepayment's text.
+             */
+            description: string;
+            /**
+             * Lesson Id
+             * @description ID of the lesson; `null` on a top-up.
+             */
+            lesson_id: string | null;
+            /**
+             * Minutes
+             * @description The lesson's minutes as charged; on a top-up, the minutes bought (whole hours, quarter hours in a remainder
+             *     top-up).
+             */
+            minutes: number;
+            /**
+             * Part Name
+             * @description The position's name as sent: the sevDesk part's name.
+             */
+            part_name: string;
+            /**
+             * Starts At
+             * @description When the lesson starts now: a charge stores no start. While the charge counts, the lesson cannot be edited;
+             *     once it is voided - the invoice cancelled, discarded or failed - the lesson may move, and this shows the new start
+             *     while `description` keeps the text that was sent. `null` on a top-up.
+             */
+            starts_at: string | null;
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the lesson's student when it was charged; on a top-up, the child the credit is bought for.
+             */
+            student_id: string;
+            /**
+             * Student Name
+             * @description The student's name as the CRM shows it.
+             */
+            student_name: string;
+            /**
+             * Subject
+             * @description The lesson's subject label (`Mathe`) now: a charge stores no subject, so after a void it may differ from what
+             *     was sent, as `starts_at` may. On a top-up, the label as requested.
+             */
+            subject: string;
+            /**
+             * Voided At
+             * @description When the charge stopped counting - the invoice failed, was discarded or cancelled; `null` while it counts, and
+             *     always on a top-up, whose positions are never voided.
+             */
+            voided_at: string | null;
+        };
+        /**
          * InvoicePreviewRequest
          * @description Body of `POST /invoices/preview`: the lessons of one payer for one invoice - a block's `lesson_ids`, or some
          *     of them.
@@ -2503,8 +3423,64 @@ export interface components {
             warnings: components["schemas"]["PreviewWarningItem"][];
         };
         /**
+         * InvoiceReconcileResponse
+         * @description An invoice as a reconcile left it, and the drafts it could not decide between.
+         */
+        InvoiceReconcileResponse: {
+            /**
+             * Candidates
+             * @description While the invoice stays `pending` or `unknown`: every draft that may be its own - several that match, or ones
+             *     that differ - for the maintainer to compare in sevDesk. Empty once it is `created` or `failed`.
+             */
+            candidates: components["schemas"]["ReconcileCandidateResponse"][];
+            /** @description The invoice as stored after the reconcile: `created` with its draft, `failed`, or as it was. */
+            invoice: components["schemas"]["InvoiceResponse"];
+        };
+        /**
+         * InvoiceRefreshCountsResponse
+         * @description What a run of the scheduled refresh did, in counts only.
+         */
+        InvoiceRefreshCountsResponse: {
+            /**
+             * Failed
+             * @description Invoices whose read failed or could not be stored: nothing stored for them.
+             */
+            failed: number;
+            /**
+             * Missing
+             * @description Invoices sevDesk answered `404` for: flagged `sevdesk_missing`, nothing voided.
+             */
+            missing: number;
+            /**
+             * Refreshed
+             * @description Invoices read and stored.
+             */
+            refreshed: number;
+        };
+        /**
+         * InvoiceRefreshResponse
+         * @description An invoice as a refresh read it from sevDesk, and what differs from what the knotum API sent.
+         */
+        InvoiceRefreshResponse: {
+            /**
+             * Differences
+             * @description What differs: `sum` - sevDesk's `sumNet` is not `total_cents`, or its positions' sums do not add up to it -
+             *     and `positions` - the positions differ from the lessons charged in number, quantity, price or description. Empty
+             *     when the draft is as it was sent.
+             */
+            differences: components["schemas"]["InvoiceDifference"][];
+            /**
+             * @description The invoice as stored after the refresh: `issued` once sevDesk reports it so, with the payment state sevDesk
+             *     reports, `drift` set exactly when `differences` is not empty - or, when sevDesk does not know it, flagged
+             *     `sevdesk_missing` with everything else as the last read left it.
+             */
+            invoice: components["schemas"]["InvoiceResponse"];
+        };
+        /**
          * InvoiceRefreshStatus
-         * @description The invoice refresh's state: `null` times until the scheduled refresh runs.
+         * @description The scheduled invoice refresh's state: once a day at 09:00 Berlin, at most 50 invoices a run, the rest in the
+         *     runs that follow at once. A run fails only when sevDesk's account cannot be confirmed or every read it tried
+         *     failed. `null` times until it first runs; `POST /invoices/{invoice_id}/refresh` changes nothing here.
          */
         InvoiceRefreshStatus: {
             /**
@@ -2512,18 +3488,14 @@ export interface components {
              * @description The last run, whatever its outcome; `null` for a source that never ran.
              */
             attempted_at: string | null;
+            /** @description What the last successful run did; `null` before the first. */
+            counts: components["schemas"]["InvoiceRefreshCountsResponse"] | null;
             /**
-             * Counts
-             * @description What the last successful run did; `null` before the first.
+             * @description Why the last run failed, as a stable code: the calendar import's `calendar_unavailable`; the invoice refresh's
+             *     `sevdesk_unavailable`, or `sevdesk_refused` when the configuration or the account could not be confirmed.
+             *     `null` after a success.
              */
-            counts: {
-                [key: string]: number;
-            } | null;
-            /**
-             * Failure
-             * @description The failing run's error class; `null` after a success.
-             */
-            failure: string | null;
+            failure: components["schemas"]["SyncFailure"] | null;
             /**
              * Source
              * @description The copy: `invoice_refresh`, billing's read of the invoices' state in sevDesk.
@@ -2535,6 +3507,237 @@ export interface components {
              * @description The last run that read everything; `null` before the first.
              */
             succeeded_at: string | null;
+        };
+        /**
+         * InvoiceResponse
+         * @description An invoice of one payer as the knotum API stored it, with what sevDesk last reported.
+         */
+        InvoiceResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the invoice was stored.
+             */
+            created_at: string;
+            /**
+             * Delivery From
+             * Format: date
+             * @description The first lesson's Berlin day; a top-up's is the day of its draft.
+             */
+            delivery_from: string;
+            /**
+             * Delivery Until
+             * @description The last lesson's Berlin day; `null` when every lesson falls on `delivery_from`, and for a top-up.
+             */
+            delivery_until: string | null;
+            /**
+             * @description What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as
+             *     its state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something
+             *     paid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),
+             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross
+             *     sum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of
+             *     its own.
+             */
+            display_state: components["schemas"]["DisplayState"];
+            /**
+             * Drift
+             * @description sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the
+             *     maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.
+             */
+            drift: boolean;
+            /**
+             * Due On
+             * @description The day the invoice is due, as of the last refresh: sevDesk's invoice date plus its payment term (`timeToPay`),
+             *     or plus 14 days while sevDesk reports none; `null` until a refresh read it.
+             */
+            due_on: string | null;
+            /**
+             * Hours Total
+             * @description A top-up's hours from its positions as the knotum API sent them, as an exact decimal string (`2`, `1.25`):
+             *     `topup_minutes` / 60; `null` for `lessons`. A sum accepted from sevDesk (`accept-sevdesk-amount`) changes the
+             *     credit, not these hours. The credit left in hours is the account's `hours_left`.
+             */
+            hours_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the invoice.
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             * @description The invoice's date, a Berlin day.
+             */
+            invoice_date: string;
+            /** @description What the invoice bills: `lessons`, or `topup` - credit for a credit account, with no lesson. */
+            kind: components["schemas"]["InvoiceKind"];
+            /**
+             * Lesson Count
+             * @description The invoice's lessons: its charges, voided ones included - a cancelled invoice still counts its lessons; 0 for a
+             *     top-up.
+             */
+            lesson_count: number;
+            /**
+             * Open Cents
+             * @description What is left to pay (`sumGross` minus `paidAmount`), in cents, while the display state is `open`,
+             *     `partly_paid` or `overdue`; 0 when `paid`; `null` otherwise.
+             */
+            open_cents: number | null;
+            /**
+             * Paid Cents
+             * @description What sevDesk last reported paid (`paidAmount`), in cents, a part payment included; `null` until a refresh read
+             *     it.
+             */
+            paid_cents: number | null;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer, the invoice's recipient.
+             */
+            payer_id: string;
+            /**
+             * Payer Name
+             * @description The payer's name as the CRM shows it: first and last name of a person, or the company's name.
+             */
+            payer_name: string;
+            /**
+             * Prepaid Account Id
+             * @description ID of the credit account a top-up adds credit to - its statement's section shows the top-up's use; `null` for
+             *     `lessons`.
+             */
+            prepaid_account_id: string | null;
+            /**
+             * Sevdesk Amount Differs
+             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its
+             *     account having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk
+             *     shows. `false` for any other invoice.
+             */
+            sevdesk_amount_differs: boolean;
+            /**
+             * Sevdesk Invoice Id
+             * @description sevDesk's id of the invoice, for the link into sevDesk; `null` until the draft is known to exist.
+             */
+            sevdesk_invoice_id: string | null;
+            /**
+             * Sevdesk Missing
+             * @description sevDesk's last read answered that it does not know the invoice: a draft deleted there waits for `discard`, an
+             *     issued one for the maintainer. Nothing is voided by it; the next successful refresh clears it.
+             */
+            sevdesk_missing: boolean;
+            /**
+             * Sevdesk Number
+             * @description sevDesk's invoice number; `null` until sevDesk assigns one, final once the invoice is issued.
+             */
+            sevdesk_number: string | null;
+            /**
+             * Sevdesk Total Cents
+             * @description The sum sevDesk last reported (`sumNet`), in cents; `null` until read.
+             */
+            sevdesk_total_cents: number | null;
+            /**
+             * @description `pending` (stored, the sevDesk call has no outcome yet), `created` (the draft exists in sevDesk), `failed`
+             *     (sevDesk rejected it or it was never sent: its lessons are open again), `unknown` (the draft may exist: its
+             *     lessons stay charged until a reconcile decides), `issued`, `cancelled` or `discarded`.
+             */
+            state: components["schemas"]["InvoiceState"];
+            /**
+             * Topup Minutes
+             * @description A top-up's positions' minutes summed - the credit bought, in minutes; `null` for `lessons`.
+             */
+            topup_minutes: number | null;
+            /**
+             * Total Cents
+             * @description The sum of the invoice's positions as the knotum API sent them, in cents.
+             */
+            total_cents: number;
+            /**
+             * Unpaid Over 14 Days
+             * @description A top-up still owed - display state `open`, `partly_paid` or `overdue` - more than 14 days after its invoice
+             *     date. `false` for any other invoice.
+             */
+            unpaid_over_14_days: boolean;
+        };
+        /**
+         * InvoiceState
+         * @description Where an invoice stands (billing spec, "Invoice states").
+         * @enum {string}
+         */
+        InvoiceState: "pending" | "created" | "failed" | "unknown" | "issued" | "cancelled" | "discarded";
+        /**
+         * InvoiceSummaryResponse
+         * @description The invoice list at a glance.
+         */
+        InvoiceSummaryResponse: {
+            /** @description The number of invoices in each view. */
+            counts: components["schemas"]["InvoiceViewCounts"];
+            /**
+             * Open Cents
+             * @description The sum of `open_cents` over the view `open` - the display states `open`, `partly_paid` and `overdue` - so a
+             *     part payment counts by what is left to pay; in cents. An overpaid invoice is `needs_check`, in the view `attention`,
+             *     and never lowers the sum.
+             */
+            open_cents: number;
+            /**
+             * Refresh Succeeded At
+             * @description When the scheduled invoice refresh last succeeded (`GET /sync-status`'s `invoice_refresh`): how old the payment
+             *     states are, at most. It runs once a day at 09:00 Berlin; `null` before the first run.
+             */
+            refresh_succeeded_at: string | null;
+            /**
+             * Sending Enabled
+             * @description Whether the knotum API sends invoices (`BILLING__SEND_INVOICES`): `false` while it only creates drafts, so the
+             *     admin labels its button "create", not "create and send".
+             */
+            sending_enabled: boolean;
+        };
+        /**
+         * InvoiceView
+         * @description A view of the invoice list (billing spec, "The invoice list"): which display states and flags it holds.
+         * @enum {string}
+         */
+        InvoiceView: "all" | "draft" | "open" | "overdue" | "paid" | "cancelled" | "attention";
+        /**
+         * InvoiceViewCounts
+         * @description The number of invoices in each view of `GET /invoices`: each equals that view's `total`.
+         */
+        InvoiceViewCounts: {
+            /**
+             * All
+             * @description Every invoice.
+             */
+            all: number;
+            /**
+             * Attention
+             * @description What waits for a person: `pending`, `unknown`, `needs_check`, and a `created` or `issued` invoice with
+             *     `drift` or `sevdesk_missing`.
+             */
+            attention: number;
+            /**
+             * Cancelled
+             * @description The display states `cancelled` and `discarded`.
+             */
+            cancelled: number;
+            /**
+             * Draft
+             * @description The drafts (`created`).
+             */
+            draft: number;
+            /**
+             * Open
+             * @description The display states `open`, `partly_paid` and `overdue`.
+             */
+            open: number;
+            /**
+             * Overdue
+             * @description The display state `overdue`.
+             */
+            overdue: number;
+            /**
+             * Paid
+             * @description The display state `paid`.
+             */
+            paid: number;
         };
         /**
          * LessonCancellation
@@ -2651,8 +3854,8 @@ export interface components {
         };
         /**
          * LessonQuote
-         * @description What a lesson would have, were it added now. Nothing is stored; the amount is never sent back - an own rate is
-         *     the only override.
+         * @description What a lesson would have, were it added or edited now. Nothing is stored; the amount is never sent back - an own
+         *     rate is the only override.
          */
         LessonQuote: {
             /**
@@ -2661,9 +3864,17 @@ export interface components {
              */
             amount_cents: number;
             /**
+             * Holdable
+             * @description Whether a lesson with the sent `starts_at` can be `held` at the request's time: it starts at most 30 minutes
+             *     later, exactly 30 minutes included, or has started. While `false`, a write that would leave it `held` is
+             *     `lesson_not_started`.
+             */
+            holdable: boolean;
+            /**
              * Payer Id
              * @description ID of the student's payer as the CRM resolves it now: the one party that pays for the student, else the
-             *     student; `null` when several parties do.
+             *     student; `null` when several parties do. A billable lesson whose student and Berlin day stay keeps its stored
+             *     payer.
              */
             payer_id: string | null;
             /**
@@ -2673,20 +3884,30 @@ export interface components {
             payer_name: string | null;
             /**
              * Rate Cents Per Hour
-             * @description The rate in cents per hour: the own rate sent, else the student's rate valid on the Berlin day of `starts_at`,
-             *     else the default.
+             * @description The rate in cents per hour: the own rate, else the student's rate valid on the Berlin day of `starts_at`, else
+             *     the default. A lesson charged to a credit account keeps the rate frozen on its charge while its student, Berlin day
+             *     and own rate stay.
              */
             rate_cents_per_hour: number;
-            /** @description Where the rate comes from: `lesson` (the own rate sent), `student` or `default`. */
+            /** @description Where the rate comes from: `lesson` (the own rate), `student` or `default`. */
             rate_source: components["schemas"]["RateSource"];
-            /** @description How the lesson would be billed: `invoice`, or `manual` when the payer is billed by hand. */
+            /**
+             * @description The path the lesson would take, not being charged: `prepaid` when the payer's open credit account was opened on
+             *     or before the lesson's day in `Europe/Berlin`, else `manual` when the payer is billed by hand, else `invoice`.
+             */
             route: components["schemas"]["LessonRoute"];
         };
         /**
          * LessonQuoteRequest
-         * @description Body of `POST /lessons/quote`: a lesson not yet added.
+         * @description Body of `POST /lessons/quote`: a lesson not yet added, or - with `lesson_id` - an edit not yet saved.
          */
         LessonQuoteRequest: {
+            /**
+             * Lesson Id
+             * @description The lesson an edit would change: the quote is then what `PATCH /lessons/{lesson_id}` with these values would
+             *     leave it at.
+             */
+            lesson_id?: string | null;
             /**
              * Minutes
              * @description The duration, a multiple of 15.
@@ -2695,16 +3916,16 @@ export interface components {
             minutes: number;
             /**
              * Rate Cents Per Hour
-             * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it for the student's rate or the
-             *     default. For a lesson that exists, send its read's `own_rate_cents_per_hour`, never its resolved
-             *     `rate_cents_per_hour`.
+             * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it, or send `null`, for the student's
+             *     rate or the default. With `lesson_id` it is read as by `PATCH /lessons/{lesson_id}`: omitted it keeps the lesson's
+             *     own rate, `null` clears it. Never send a read's resolved `rate_cents_per_hour`.
              */
             rate_cents_per_hour?: number | null;
             /**
              * Starts At
              * Format: date-time
              * @description When the lesson would start, with its UTC offset (`Z` or `+01:00`), on a whole minute: its Berlin day picks
-             *     the student's rate.
+             *     the student's rate and the route.
              * @example 2026-11-02T16:00:00+01:00
              */
             starts_at: string;
@@ -2812,8 +4033,10 @@ export interface components {
             planned_starts_at: string | null;
             /**
              * Prepaid Account Id
-             * @description ID of the credit account the lesson's active charge settles to; `null` without one - always, until credit
-             *     accounts exist.
+             * @description ID of the credit account the lesson's active charge is settled to; `null` without one. A charge is on an
+             *     invoice or on a credit account, never both: at most one of `invoice_id` and `prepaid_account_id` is set. A
+             *     `prepaid` lesson without one waits for `POST /prepaid-accounts/{account_id}/settle`, with its block's
+             *     `prepaid_account_id`.
              */
             prepaid_account_id: string | null;
             /**
@@ -2830,8 +4053,11 @@ export interface components {
              */
             rate_source: components["schemas"]["RateSource"];
             /**
-             * @description How the lesson is billed, by its stored payer: `invoice` (on an invoice the knotum API creates in sevDesk; also
-             *     a lesson without a stored payer), or `manual` (the payer is billed by hand, so it never reaches a draft).
+             * @description The path the lesson takes while it has no active charge, by its stored payer and its day in `Europe/Berlin`:
+             *     `prepaid` (the payer's open credit account was opened on or before that day: the lesson is settled to the account,
+             *     not invoiced), else `manual` (the payer is billed by hand, so it never reaches a draft), else `invoice` (on an
+             *     invoice the knotum API creates in sevDesk; also a lesson without a stored payer). It does not say where a charged
+             *     lesson was billed: `invoice_id` or `prepaid_account_id` does.
              */
             route: components["schemas"]["LessonRoute"];
             /**
@@ -2870,10 +4096,10 @@ export interface components {
         };
         /**
          * LessonRoute
-         * @description How a lesson is billed.
+         * @description The path a lesson without an active charge takes; a charged lesson's charge says where it was billed.
          * @enum {string}
          */
-        LessonRoute: "invoice" | "manual";
+        LessonRoute: "invoice" | "manual" | "prepaid";
         /**
          * LessonStatus
          * @enum {string}
@@ -3227,6 +4453,29 @@ export interface components {
              */
             total: number;
         };
+        /** Page[InvoiceResponse] */
+        Page_InvoiceResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["InvoiceResponse"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
         /** Page[LessonResponse] */
         Page_LessonResponse_: {
             /**
@@ -3280,6 +4529,52 @@ export interface components {
              * @description The items of this page, in the order of the list.
              */
             items: components["schemas"]["PartyListItem"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
+        /** Page[PayerBlockResponse] */
+        Page_PayerBlockResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["PayerBlockResponse"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
+        /** Page[PrepaidAccountResponse] */
+        Page_PrepaidAccountResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["PrepaidAccountResponse"][];
             /**
              * Limit
              * @description The page size that was applied.
@@ -3460,6 +4755,143 @@ export interface components {
          */
         PayPalPermission: "allowed" | "blocked";
         /**
+         * PayerBlockResponse
+         * @description One payer's open lessons on one route - one invoice - or the open lessons of one student without a stored
+         *     payer.
+         */
+        PayerBlockResponse: {
+            /**
+             * Blockers
+             * @description The blockers of the invoice preview that need no sevDesk read, with their lessons: `payer_ambiguous`,
+             *     `payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer` or `subject_without_part`.
+             */
+            blockers: components["schemas"]["PreviewBlockerItem"][];
+            /**
+             * Deferred Until
+             * @description The `until` of the payer's deferral while it is active - also on a `manual` block, which stays `blocked`;
+             *     `null` without one, and from its day on.
+             */
+            deferred_until: string | null;
+            /**
+             * Lesson Count
+             * @description The number of `lesson_ids`.
+             */
+            lesson_count: number;
+            /**
+             * Lesson Ids
+             * @description IDs of the open lessons, by start: what `GET /billable-lessons?lesson_id=...` reads and
+             *     `POST /invoices/preview` previews.
+             */
+            lesson_ids: string[];
+            /**
+             * Next Lesson On
+             * @description The day in `Europe/Berlin` of the next `planned` lesson of any of the block's students that has not started;
+             *     `null` without one.
+             */
+            next_lesson_on: string | null;
+            /**
+             * Payer Id
+             * @description ID of the lessons' stored payer; `null` for a block of lessons without one, which is `blocked` with
+             *     `payer_missing` until `resolve-payer` stores their payer, and then joins that payer's block.
+             */
+            payer_id: string | null;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it; `null` without a payer.
+             */
+            payer_name: string | null;
+            /**
+             * Prepaid Account Id
+             * @description ID of the open credit account a `prepaid` block is settled to; `null` on every other route.
+             */
+            prepaid_account_id: string | null;
+            /**
+             * @description How the lessons are billed: `invoice`, `manual` when the payer is billed by hand, or `prepaid` when they lie in
+             *     the window of the payer's open credit account.
+             */
+            route: components["schemas"]["LessonRoute"];
+            /**
+             * @description `blocked` on route `manual` or `prepaid`, deferred or not; on route `invoice`: `deferred` while the payer's
+             *     deferral is active (its blockers are still listed), else `blocked` with a blocker, else `ready`.
+             */
+            state: components["schemas"]["BlockState"];
+            /**
+             * Students
+             * @description The students of the block's lessons, by name.
+             */
+            students: components["schemas"]["PayerBlockStudent"][];
+            /**
+             * Total Cents
+             * @description The sum of the lessons' `amount_cents`, as `GET /billable-lessons` prices them.
+             */
+            total_cents: number;
+            /**
+             * Until Next Lesson
+             * @description The `until` to send to defer the block "until the next lesson": `next_lesson_on`, at the earliest tomorrow -
+             *     a `PUT` with it on the day it was read is never refused. `null` without a next lesson or without a payer.
+             */
+            until_next_lesson: string | null;
+            /**
+             * Warnings
+             * @description The preview's warnings, with their lessons: `payer_changed`.
+             */
+            warnings: components["schemas"]["PreviewWarningItem"][];
+        };
+        /**
+         * PayerBlockStudent
+         * @description A student of a block.
+         */
+        PayerBlockStudent: {
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the student's party.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            name: string;
+        };
+        /**
+         * PayerBlockSummaryResponse
+         * @description The numbers above the blocks. Every count counts blocks - one block is one invoice - except
+         *     `unconfirmed_count`, which counts lessons.
+         */
+        PayerBlockSummaryResponse: {
+            /**
+             * Blocked Count
+             * @description The `blocked` blocks.
+             */
+            blocked_count: number;
+            /**
+             * Deferred Count
+             * @description The `deferred` blocks.
+             */
+            deferred_count: number;
+            /**
+             * Deferred Total Cents
+             * @description The sum of the `deferred` blocks' `total_cents`.
+             */
+            deferred_total_cents: number;
+            /**
+             * Ready Count
+             * @description The `ready` blocks: what "Create all" creates.
+             */
+            ready_count: number;
+            /**
+             * Ready Total Cents
+             * @description The sum of the `ready` blocks' `total_cents`.
+             */
+            ready_total_cents: number;
+            /**
+             * Unconfirmed Count
+             * @description The lessons not confirmed yet: ended, and nobody decided their outcome (`ended=true&confirmed=false`).
+             */
+            unconfirmed_count: number;
+        };
+        /**
          * PaymentRequest
          * @description The payment state of one invoice - nothing about the person it is for: no name, contact or customer number.
          */
@@ -3602,6 +5034,32 @@ export interface components {
             lastname?: string;
         };
         /**
+         * PlannedDraftResponse
+         * @description What a create in `dry_run` answers: the draft it would have created, with nothing stored and nothing sent.
+         */
+        PlannedDraftResponse: {
+            /**
+             * Fingerprint
+             * @description The fingerprint the create compared.
+             */
+            fingerprint: string;
+            /** @description The planned invoice. */
+            invoice: components["schemas"]["PlannedInvoiceResponse"];
+            /**
+             * Lesson Ids
+             * @description IDs of the selection, by start.
+             */
+            lesson_ids: string[];
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer, the invoice's recipient.
+             */
+            payer_id: string;
+            /** @description The `saveInvoice` request it would have sent. */
+            request: components["schemas"]["PlannedRequestResponse"];
+        };
+        /**
          * PlannedInvoiceResponse
          * @description The invoice a create would send, texts as sevDesk receives them: sevDesk fills its `[%...%]` placeholders
          *     when it renders.
@@ -3715,10 +5173,691 @@ export interface components {
             student_id: string;
         };
         /**
+         * PlannedRequestResponse
+         * @description A request to sevDesk that was planned and not sent.
+         */
+        PlannedRequestResponse: {
+            /**
+             * Body
+             * @description The JSON body it would have carried: the invoice with its positions, as sevDesk receives it.
+             */
+            body: {
+                [key: string]: unknown;
+            };
+            /**
+             * Method
+             * @description The HTTP method: `POST`.
+             */
+            method: string;
+            /**
+             * Url
+             * @description The URL it would have gone to: sevDesk's `saveInvoice`.
+             */
+            url: string;
+        };
+        /**
+         * PlannedTopupDraftResponse
+         * @description What a top-up's create in `dry_run` answers: the draft it would have created, nothing stored or sent.
+         */
+        PlannedTopupDraftResponse: {
+            /**
+             * Account Id
+             * Format: uuid
+             * @description ID of the credit account.
+             */
+            account_id: string;
+            /**
+             * Fingerprint
+             * @description The fingerprint the create compared.
+             */
+            fingerprint: string;
+            /** @description The planned top-up. */
+            invoice: components["schemas"]["PlannedTopupResponse"];
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer, the invoice's recipient.
+             */
+            payer_id: string;
+            /** @description The `saveInvoice` request it would have sent. */
+            request: components["schemas"]["PlannedRequestResponse"];
+        };
+        /**
+         * PlannedTopupPositionResponse
+         * @description One child's and subject's position of a planned top-up, its rate frozen; it carries no date.
+         */
+        PlannedTopupPositionResponse: {
+            /**
+             * Amount Cents
+             * @description The position's amount in cents: `minutes // 15 * (rate_cents_per_hour // 4)`.
+             */
+            amount_cents: number;
+            /**
+             * Description
+             * @description The position's text: the prepayment, with the child's first name when the top-up holds several children.
+             */
+            description: string;
+            /**
+             * Minutes
+             * @description The minutes bought.
+             */
+            minutes: number;
+            /**
+             * Part Name
+             * @description The position's name: the sevDesk part's name for the subject, as sevDesk holds it now.
+             */
+            part_name: string;
+            /**
+             * Quantity
+             * @description Hours as an exact decimal string (`3`, `1.25`): `minutes` / 60.
+             */
+            quantity: string;
+            /**
+             * Rate Cents Per Hour
+             * @description The child's rate on the draft's Berlin day, frozen on the position, in cents per hour.
+             */
+            rate_cents_per_hour: number;
+            /** @description Where the rate comes from: `student` (the child's rate valid on the draft's Berlin day) or `default`. */
+            rate_source: components["schemas"]["RateSource"];
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the child.
+             */
+            student_id: string;
+            /**
+             * Subject
+             * @description The subject's label as requested.
+             */
+            subject: string;
+        };
+        /**
+         * PlannedTopupResponse
+         * @description The top-up invoice a create would send, texts as sevDesk receives them.
+         */
+        PlannedTopupResponse: {
+            /**
+             * Delivery From
+             * Format: date
+             * @description The day of the draft, as `invoice_date`.
+             */
+            delivery_from: string;
+            /**
+             * Delivery Until
+             * @description Always `null`: a top-up has no delivery range.
+             */
+            delivery_until: null;
+            /**
+             * Foot Text
+             * @description The text below the positions: the payment request with due date and invoice number, as HTML.
+             */
+            foot_text: string;
+            /**
+             * Head Text
+             * @description The text above the positions, as HTML.
+             */
+            head_text: string;
+            /**
+             * Header
+             * @description The document title.
+             */
+            header: string;
+            /**
+             * Invoice Date
+             * Format: date
+             * @description The Berlin day of the preview: a create on another day plans another top-up.
+             */
+            invoice_date: string;
+            /**
+             * Positions
+             * @description One per child and subject: by the child's first name, then the subject.
+             */
+            positions: components["schemas"]["PlannedTopupPositionResponse"][];
+            /**
+             * Tax Text
+             * @description The section 19 line sevDesk requires with tax rule 11.
+             */
+            tax_text: string;
+            /**
+             * Time To Pay Days
+             * @description The payment term in days.
+             */
+            time_to_pay_days: number;
+            /**
+             * Total Cents
+             * @description The sum of the positions' amounts, in cents.
+             */
+            total_cents: number;
+        };
+        /**
          * PreferredMeetingTool
          * @enum {string}
          */
         PreferredMeetingTool: "discord" | "in_person" | "microsoft_teams" | "phone";
+        /**
+         * PrepaidAccountCreateRequest
+         * @description Body of `POST /prepaid-accounts`: a credit account for a payer, from a day on. It starts at balance 0 - nothing
+         *     is carried over from before.
+         */
+        PrepaidAccountCreateRequest: {
+            /**
+             * Default Topup Cents
+             * @description The family's usual top-up in cents, 1 to 500000; leaving it out takes 10000 (100 EUR).
+             */
+            default_topup_cents?: number | null;
+            /**
+             * Note
+             * @description Free-text note.
+             */
+            note?: string | null;
+            /**
+             * Opened On
+             * Format: date
+             * @description The first day in `Europe/Berlin` whose lessons are settled to the account: on or after the day the payer's last
+             *     account closed.
+             */
+            opened_on: string;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer's party: a person or a company. Its account covers every student it pays for.
+             */
+            payer_id: string;
+        };
+        /**
+         * PrepaidAccountResponse
+         * @description A payer's credit account: credit is money, not hours. Its window is `[opened_on, closed_on)`; while it is open,
+         *     a ticked lesson of the payer on or after `opened_on` is charged to it, not invoiced.
+         */
+        PrepaidAccountResponse: {
+            /**
+             * Balance Cents
+             * @description The balance in cents, computed at the request and never stored: the account's credits that count (top-ups and
+             *     adjustments not voided) minus its lessons' active charges. It may be negative: a tick is never refused for lack of
+             *     credit.
+             */
+            balance_cents: number;
+            /**
+             * Closed On
+             * @description The first day in `Europe/Berlin` after the window; `null` while the account is open.
+             */
+            closed_on: string | null;
+            /**
+             * Default Topup Cents
+             * @description The family's usual top-up in cents.
+             */
+            default_topup_cents: number;
+            /**
+             * Hours Left
+             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `0`): whole
+             *     quarter hours rounded down, so it never shows more than the balance pays. `null` when the balance is negative - the
+             *     debt is `balance_cents`, in euros - or when that rate is 0. Computed at the request, never stored; `balance_cents`
+             *     stays the account's money. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
+             *     `low_credit` compares the balance, not these hours, so `1` can come with `low_credit` false.
+             */
+            hours_left: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the credit account.
+             */
+            id: string;
+            /**
+             * Low Credit
+             * @description The hint to remind the family of a top-up: the balance is one hour or less at the highest rate valid today in
+             *     `Europe/Berlin` among `students` (the default rate for a student without one, and without students). Never while a
+             *     top-up is pending, never on a closed account. No threshold is stored.
+             */
+            low_credit: boolean;
+            /**
+             * Note
+             * @description Free-text note.
+             */
+            note: string | null;
+            /**
+             * Opened On
+             * Format: date
+             * @description The first day in `Europe/Berlin` of the window.
+             */
+            opened_on: string;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer's party.
+             */
+            payer_id: string;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it.
+             */
+            payer_name: string;
+            /**
+             * Students
+             * @description Every student whose payer the CRM resolves to the account's payer now, by name, then id: the children a
+             *     top-up of the account accepts. A student with a second payer is not listed.
+             */
+            students: components["schemas"]["PrepaidAccountStudent"][];
+            /**
+             * Topup Pending
+             * @description A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is
+             *     posted once sevDesk issued it.
+             */
+            topup_pending: boolean;
+        };
+        /**
+         * PrepaidAccountStudent
+         * @description A student whose lessons the account's payer pays for.
+         */
+        PrepaidAccountStudent: {
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the student's party.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            name: string;
+        };
+        /**
+         * PrepaidAccountUpdateRequest
+         * @description Body of `PATCH /prepaid-accounts/{account_id}`: only the fields that are sent change; an empty body changes
+         *     nothing. The window does not change here.
+         */
+        PrepaidAccountUpdateRequest: {
+            /**
+             * Default Topup Cents
+             * @description The family's usual top-up in cents, 1 to 500000.
+             * @example 10000
+             */
+            default_topup_cents?: number;
+            /**
+             * Note
+             * @description Free-text note; `null` clears it.
+             */
+            note?: string | null;
+        };
+        /**
+         * PrepaidAdjustmentRequest
+         * @description Body of `POST /prepaid-accounts/{account_id}/entries`: an adjustment, the one way to correct a balance by hand.
+         *     A top-up invoice written by hand in sevDesk is entered as an adjustment that names it in the note.
+         */
+        PrepaidAdjustmentRequest: {
+            /**
+             * Amount Cents
+             * @description The correction in cents, with its sign: positive credits the account, negative debits it; never 0.
+             * @example -1500
+             */
+            amount_cents: number;
+            /**
+             * Effective On
+             * @description The day in `Europe/Berlin` the adjustment counts from, which places it in the statement; leaving it out takes
+             *     today.
+             */
+            effective_on?: string | null;
+            /**
+             * Note
+             * @description Why the balance is corrected; mandatory.
+             */
+            note: string;
+        };
+        /**
+         * PrepaidEntryKind
+         * @description What a credit entry is (billing spec, PD12).
+         * @enum {string}
+         */
+        PrepaidEntryKind: "topup" | "adjustment";
+        /**
+         * PrepaidEntryResponse
+         * @description A credit entry of an account: a top-up's credit or an adjustment. It is never deleted; a void stops it
+         *     counting and the row stays.
+         */
+        PrepaidEntryResponse: {
+            /**
+             * Account Id
+             * Format: uuid
+             * @description ID of its credit account.
+             */
+            account_id: string;
+            /**
+             * Amount Cents
+             * @description The credit in cents: above 0 for a top-up, either sign for an adjustment.
+             */
+            amount_cents: number;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the entry was posted.
+             */
+            created_at: string;
+            /**
+             * Effective On
+             * Format: date
+             * @description The day in `Europe/Berlin` the entry counts from.
+             */
+            effective_on: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the credit entry.
+             */
+            id: string;
+            /**
+             * Invoice Id
+             * @description The top-up invoice; `null` for an adjustment.
+             */
+            invoice_id: string | null;
+            /** @description `topup`: the credit of a top-up invoice; `adjustment`: a correction by hand with its note. */
+            kind: components["schemas"]["PrepaidEntryKind"];
+            /**
+             * Note
+             * @description An adjustment's note.
+             */
+            note: string | null;
+            /**
+             * Void Reason
+             * @description Why it was voided.
+             */
+            void_reason: string | null;
+            /**
+             * Voided At
+             * @description When the entry stopped counting; `null` while it counts.
+             */
+            voided_at: string | null;
+        };
+        /**
+         * PrepaidEntryVoidRequest
+         * @description Body of `POST /prepaid-accounts/{account_id}/entries/{entry_id}/void`.
+         */
+        PrepaidEntryVoidRequest: {
+            /**
+             * Reason
+             * @description Why the adjustment is voided; stored on it and shown with the voided rows of the statement.
+             */
+            reason: string;
+        };
+        /**
+         * PrepaidSettlementResponse
+         * @description A credit account after a write that charges lessons to it - opening it, or settling it - with the lessons that
+         *     write charged.
+         */
+        PrepaidSettlementResponse: {
+            /**
+             * Balance Cents
+             * @description The balance in cents, computed at the request and never stored: the account's credits that count (top-ups and
+             *     adjustments not voided) minus its lessons' active charges. It may be negative: a tick is never refused for lack of
+             *     credit.
+             */
+            balance_cents: number;
+            /**
+             * Charged Lesson Ids
+             * @description IDs of the lessons this request charged to the account, by start: lessons in its window that were ticked and
+             *     had no active charge. Empty when there were none; a second request charges none.
+             */
+            charged_lesson_ids: string[];
+            /**
+             * Closed On
+             * @description The first day in `Europe/Berlin` after the window; `null` while the account is open.
+             */
+            closed_on: string | null;
+            /**
+             * Default Topup Cents
+             * @description The family's usual top-up in cents.
+             */
+            default_topup_cents: number;
+            /**
+             * Hours Left
+             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `0`): whole
+             *     quarter hours rounded down, so it never shows more than the balance pays. `null` when the balance is negative - the
+             *     debt is `balance_cents`, in euros - or when that rate is 0. Computed at the request, never stored; `balance_cents`
+             *     stays the account's money. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
+             *     `low_credit` compares the balance, not these hours, so `1` can come with `low_credit` false.
+             */
+            hours_left: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the credit account.
+             */
+            id: string;
+            /**
+             * Low Credit
+             * @description The hint to remind the family of a top-up: the balance is one hour or less at the highest rate valid today in
+             *     `Europe/Berlin` among `students` (the default rate for a student without one, and without students). Never while a
+             *     top-up is pending, never on a closed account. No threshold is stored.
+             */
+            low_credit: boolean;
+            /**
+             * Note
+             * @description Free-text note.
+             */
+            note: string | null;
+            /**
+             * Opened On
+             * Format: date
+             * @description The first day in `Europe/Berlin` of the window.
+             */
+            opened_on: string;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the payer's party.
+             */
+            payer_id: string;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it.
+             */
+            payer_name: string;
+            /**
+             * Students
+             * @description Every student whose payer the CRM resolves to the account's payer now, by name, then id: the children a
+             *     top-up of the account accepts. A student with a second payer is not listed.
+             */
+            students: components["schemas"]["PrepaidAccountStudent"][];
+            /**
+             * Topup Pending
+             * @description A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is
+             *     posted once sevDesk issued it.
+             */
+            topup_pending: boolean;
+        };
+        /**
+         * PrepaidStatementChild
+         * @description One child's lessons in a section: the active charges only.
+         */
+        PrepaidStatementChild: {
+            /**
+             * Amount Cents
+             * @description What they cost, in cents (positive).
+             */
+            amount_cents: number;
+            /**
+             * Lesson Count
+             * @description How many lessons were charged.
+             */
+            lesson_count: number;
+            /**
+             * Minutes
+             * @description Their minutes.
+             */
+            minutes: number;
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the student's party.
+             */
+            student_id: string;
+            /**
+             * Student Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            student_name: string;
+        };
+        /**
+         * PrepaidStatementResponse
+         * @description A credit account's statement: its rows with a running balance, in sections started by each top-up. Computed at
+         *     the request; nothing of it is stored.
+         */
+        PrepaidStatementResponse: {
+            /**
+             * Account Id
+             * Format: uuid
+             * @description ID of the credit account.
+             */
+            account_id: string;
+            /**
+             * Balance Cents
+             * @description The balance after the last row: the account's balance, as its read shows it.
+             */
+            balance_cents: number;
+            /**
+             * Sections
+             * @description Oldest first; empty for an account without rows.
+             */
+            sections: components["schemas"]["PrepaidStatementSection"][];
+        };
+        /**
+         * PrepaidStatementRow
+         * @description One row of a statement: a credit entry or a lesson's charge, with the balance after it.
+         */
+        PrepaidStatementRow: {
+            /**
+             * Amount Cents
+             * @description Signed: a credit entry's amount as posted, a lesson's charge negated.
+             */
+            amount_cents: number;
+            /**
+             * Balance Cents
+             * @description The running balance after the row. A voided row counts nothing: its balance is the one before it.
+             */
+            balance_cents: number;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the row was posted; it orders the rows of one day after their kind.
+             */
+            created_at: string;
+            /**
+             * Day
+             * Format: date
+             * @description The day in `Europe/Berlin` that places the row: an entry's `effective_on`, a lesson's day. A voided lesson
+             *     row takes its lesson's current day, start and subject: a charge stores none; it counts nothing.
+             */
+            day: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the credit entry, or of the lesson's charge. An adjustment's is the `entry_id` its void takes.
+             */
+            id: string;
+            /**
+             * @description A top-up's payment badge: its invoice's `display_state` today in `Europe/Berlin` - `paid` (sevDesk's status
+             *     1000) and `partly_paid` (750) among them; `null` for an adjustment and a lesson.
+             */
+            invoice_display_state: components["schemas"]["DisplayState"] | null;
+            /**
+             * Invoice Id
+             * @description A top-up's invoice.
+             */
+            invoice_id: string | null;
+            /**
+             * Invoice Number
+             * @description A top-up's sevDesk invoice number, once sevDesk gave it one.
+             */
+            invoice_number: string | null;
+            /** @description `topup`, `adjustment` or `lesson`. */
+            kind: components["schemas"]["StatementRowKind"];
+            /**
+             * Lesson Id
+             * @description A lesson row's lesson.
+             */
+            lesson_id: string | null;
+            /**
+             * Minutes
+             * @description The minutes charged.
+             */
+            minutes: number | null;
+            /**
+             * Note
+             * @description An adjustment's note.
+             */
+            note: string | null;
+            /**
+             * Rate Cents Per Hour
+             * @description The rate charged, frozen at the charge.
+             */
+            rate_cents_per_hour: number | null;
+            /**
+             * Starts At
+             * @description When the lesson starts.
+             */
+            starts_at: string | null;
+            /**
+             * Student Id
+             * @description A lesson row's student, as charged.
+             */
+            student_id: string | null;
+            /**
+             * Student Name
+             * @description The student's display name, as the CRM shows it.
+             */
+            student_name: string | null;
+            /**
+             * Subject
+             * @description A lesson row's subject label.
+             */
+            subject: string | null;
+            /**
+             * Unpaid Over 14 Days
+             * @description A top-up still owed more than 14 days after its invoice date; `false` for any other row.
+             */
+            unpaid_over_14_days: boolean;
+            /**
+             * Void Reason
+             * @description Why it was voided.
+             */
+            void_reason: string | null;
+            /**
+             * Voided At
+             * @description When the row stopped counting; `null` while it counts. Voided rows show only with `include_voided`.
+             */
+            voided_at: string | null;
+        };
+        /**
+         * PrepaidStatementSection
+         * @description A section of a statement: started by a top-up, or the rows before the first one.
+         */
+        PrepaidStatementSection: {
+            /**
+             * Carry Over Cents
+             * @description The balance before the section: the remainder of the one before, negative included; 0 for the first.
+             */
+            carry_over_cents: number;
+            /**
+             * Children
+             * @description The lessons per child in this section, by name: the same with and without voided rows.
+             */
+            children: components["schemas"]["PrepaidStatementChild"][];
+            /**
+             * Remainder Cents
+             * @description The balance after the section's last row: the next section's carry-over.
+             */
+            remainder_cents: number;
+            /**
+             * Rows
+             * @description The section's other rows: by day, credits before lessons on the same day, then by when they were posted. The
+             *     first section's may begin with voided rows that come before its top-up.
+             */
+            rows: components["schemas"]["PrepaidStatementRow"][];
+            /**
+             * @description The top-up that starts the section; `null` for the rows before the first top-up when one of them is active. A
+             *     voided top-up starts no section.
+             */
+            topup: components["schemas"]["PrepaidStatementRow"] | null;
+        };
         /**
          * PreviewBlocker
          * @description The closed list of what stops a selection from becoming an invoice; reported all at once, in this order.
@@ -3733,7 +5872,7 @@ export interface components {
             /**
              * @description `lesson_not_open` (not billable, or charged already), `lesson_not_ended`, `payer_ambiguous` (the student has
              *     several payers in the CRM), `payer_missing` (billable without a stored payer: `resolve-payer`),
-             *     `no_sevdesk_contact`, `manual_payer` (billed by hand), `prepaid_payer` (a credit account's lesson; from SFP-1a) or
+             *     `no_sevdesk_contact`, `manual_payer` (billed by hand), `prepaid_payer` (a credit account's lesson, settled to it) or
              *     `subject_without_part` (no sevDesk part for the subject).
              */
             code: components["schemas"]["PreviewBlocker"];
@@ -3831,6 +5970,32 @@ export interface components {
          */
         RateSource: "default" | "student" | "lesson";
         /**
+         * ReconcileCandidateResponse
+         * @description A sevDesk draft a reconcile considered, as sevDesk lists it.
+         */
+        ReconcileCandidateResponse: {
+            /**
+             * Sevdesk Created At
+             * @description When sevDesk created it; `null` when sevDesk reports no time.
+             */
+            sevdesk_created_at: string | null;
+            /**
+             * Sevdesk Invoice Id
+             * @description sevDesk's id of the draft, for the link into sevDesk.
+             */
+            sevdesk_invoice_id: string;
+            /**
+             * Sevdesk Number
+             * @description sevDesk's invoice number; `null` when it has none.
+             */
+            sevdesk_number: string | null;
+            /**
+             * Sevdesk Total Cents
+             * @description Its sum (`sumNet`), in cents; `null` when sevDesk reports none.
+             */
+            sevdesk_total_cents: number | null;
+        };
+        /**
          * RefreshTokenRevokeRequest
          * @description Body of `POST /revoke`: the refresh token of the session to end.
          */
@@ -3911,6 +6076,11 @@ export interface components {
              */
             sevdesk_contact_id: string;
         };
+        /**
+         * StatementRowKind
+         * @enum {string}
+         */
+        StatementRowKind: "topup" | "adjustment" | "lesson";
         /**
          * StudentPayerResponse
          * @description Who pays for a student's lessons: what a lesson that becomes billable now stores (PD1).
@@ -4018,6 +6188,12 @@ export interface components {
             title?: string;
         };
         /**
+         * SyncFailure
+         * @description Why a run failed, as a closed set of stable codes (billing spec, decision AJ).
+         * @enum {string}
+         */
+        SyncFailure: "calendar_unavailable" | "sevdesk_unavailable" | "sevdesk_refused";
+        /**
          * SyncStatusResponse
          * @description How current billing's copy of the lesson calendar and of sevDesk is, one entry per source.
          */
@@ -4034,6 +6210,149 @@ export interface components {
             /** Version */
             version: string;
             workers: components["schemas"]["WorkersHealthCheckResponse"];
+        };
+        /**
+         * TopupBlocker
+         * @description What stops a top-up from being created; reported all at once, in this order.
+         * @enum {string}
+         */
+        TopupBlocker: "no_sevdesk_contact" | "subject_without_part";
+        /**
+         * TopupCreateRequest
+         * @description Body of `POST /prepaid-accounts/{account_id}/topups`: a preview's positions and its fingerprint.
+         */
+        TopupCreateRequest: {
+            /**
+             * Fingerprint
+             * @description The `fingerprint` of the preview of these positions: a top-up that would differ now is `preview_outdated`.
+             */
+            fingerprint: string;
+            /** @description The positions of the preview, one per child and subject. */
+            positions: components["schemas"]["TopupPositions"];
+        };
+        /**
+         * TopupPositionRequest
+         * @description A top-up's position: a child of the credit account, a subject and the minutes bought.
+         */
+        TopupPositionRequest: {
+            /**
+             * Minutes
+             * @description The minutes bought: whole hours (a multiple of 60; 60 is "1 x"); quarter hours only in a remainder top-up,
+             *     whose total equals the account's minus exactly.
+             */
+            minutes: number;
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the child: one of the account read's `students`.
+             */
+            student_id: string;
+            /**
+             * Subject
+             * @description A subject's label, as `GET /subjects` lists it (`Mathe`).
+             */
+            subject: string;
+        };
+        TopupPositions: components["schemas"]["TopupPositionRequest"][];
+        /**
+         * TopupPreviewPosition
+         * @description A position of the preview as the create takes it back, with the child's name.
+         */
+        TopupPreviewPosition: {
+            /**
+             * Minutes
+             * @description The minutes bought: whole hours (a multiple of 60; 60 is "1 x"); quarter hours only in a remainder top-up,
+             *     whose total equals the account's minus exactly.
+             */
+            minutes: number;
+            /**
+             * Student Id
+             * Format: uuid
+             * @description ID of the child: one of the account read's `students`.
+             */
+            student_id: string;
+            /**
+             * Student Name
+             * @description The child's name as the CRM shows it.
+             */
+            student_name: string;
+            /**
+             * Subject
+             * @description A subject's label, as `GET /subjects` lists it (`Mathe`).
+             */
+            subject: string;
+        };
+        /**
+         * TopupPreviewRequest
+         * @description Body of `POST /prepaid-accounts/{account_id}/topups/preview`: the positions, or none for the proposal.
+         */
+        TopupPreviewRequest: {
+            /**
+             * @description One per child and subject, at most 100; leave it out for the proposal: the positions of the last top-up in
+             *     whole hours, at today's rates.
+             */
+            positions?: components["schemas"]["TopupPositions"] | null;
+        };
+        /**
+         * TopupPreviewResponse
+         * @description What a top-up would make: its positions, its sum beside the account's default top-up, and the planned invoice
+         *     with its fingerprint - or its blockers.
+         */
+        TopupPreviewResponse: {
+            /**
+             * Account Id
+             * Format: uuid
+             * @description ID of the credit account.
+             */
+            account_id: string;
+            /**
+             * Blockers
+             * @description Every blocker, in this order: `no_sevdesk_contact` (the payer has no sevDesk contact), `subject_without_part`
+             *     (no sevDesk part for a position's subject). Empty when the top-up can be created.
+             */
+            blockers: components["schemas"]["TopupBlocker"][];
+            /**
+             * Default Topup Cents
+             * @description The account's default top-up, shown beside the sum; it is never applied.
+             */
+            default_topup_cents: number;
+            /**
+             * Fingerprint
+             * @description What the create compares to refuse an outdated preview: it changes with the payer, its sevDesk contact, any
+             *     rate, minutes, part name, text or the day, and with any top-up of the account stored since - so one preview
+             *     creates one top-up. `null` without an invoice.
+             */
+            fingerprint: string | null;
+            /** @description The planned top-up; `null` without positions or while a blocker is reported. */
+            invoice: components["schemas"]["PlannedTopupResponse"] | null;
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description ID of the account's payer, the invoice's recipient.
+             */
+            payer_id: string;
+            /**
+             * Payer Name
+             * @description The payer's display name, as the CRM shows it.
+             */
+            payer_name: string;
+            /**
+             * Positions
+             * @description What a create sends back with the fingerprint: one per child and subject, by the child's first name, then the
+             *     subject. Empty for a proposal without a last top-up.
+             */
+            positions: components["schemas"]["TopupPreviewPosition"][];
+            /**
+             * Proposed
+             * @description `true` when the request named no positions: `positions` is the proposal - the children, subjects and
+             *     minutes of the last top-up in whole hours, priced at today's rates; none without such a top-up.
+             */
+            proposed: boolean;
+            /**
+             * Total Cents
+             * @description The positions priced at today's rates, in cents; 0 without positions.
+             */
+            total_cents: number;
         };
         /**
          * TutorRole
@@ -6258,6 +8577,114 @@ export interface operations {
             };
         };
     };
+    billing_list_payer_blocks: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+                /** @description Only blocks in this state: `ready`, `deferred` or `blocked`. */
+                state?: components["schemas"]["BlockState"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PayerBlockResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_get_payer_block_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerBlockSummaryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_list_calendar_aliases: {
         parameters: {
             query?: {
@@ -6748,6 +9175,169 @@ export interface operations {
             };
         };
     };
+    billing_list_invoices: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+                /** @description Only the invoices of this view: `all`; `draft`; `open` (display states `open`, `partly_paid` and `overdue`); `overdue`; `paid`; `cancelled` (`cancelled` and `discarded`); `attention` - what waits for a person: `pending`, `unknown`, `needs_check`, and a `created` or `issued` invoice with `drift` or `sevdesk_missing` - an issued top-up with `sevdesk_amount_differs`. A `failed`, `cancelled` or `discarded` invoice is never in `attention`, whatever its flags. */
+                view?: components["schemas"]["InvoiceView"];
+                /** @description Search text, split on whitespace: an invoice matches when every word appears, ignoring case, in its sevDesk number, or when every word matches its payer as `GET /crm/parties?q=` matches a party - the first name, the last name, the company name or a contact value. Students are not searched. */
+                q?: string | null;
+                /** @description Only the invoices of this payer's party. */
+                payer_id?: string | null;
+                /** @description Only the invoices of this kind: `lessons`, or `topup` - a credit account's top-ups. */
+                kind?: components["schemas"]["InvoiceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_InvoiceResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_create_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description In `dry_run`: the draft it would have created; nothing stored, nothing sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedDraftResponse"];
+                };
+            };
+            /** @description The invoice as stored: `created`, `failed` or `unknown`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lesson has an active charge / The invoice would differ from its preview: preview it again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lessons belong to more than one payer / The lessons cannot be invoiced: their preview reports a blocker */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_preview_invoice: {
         parameters: {
             query?: never;
@@ -6817,6 +9407,584 @@ export interface operations {
             };
         };
     };
+    billing_get_invoice_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSummaryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_get_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDetailResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_accept_sevdesk_amount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The invoice's state does not allow this action / The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_discard_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The invoice's state does not allow this action */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_mark_invoice_cancelled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The invoice's state does not allow this action / The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_reconcile_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReconcileResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The invoice's state does not allow this action / The invoice cannot be reconciled yet: sevDesk may still be saving its draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_refresh_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the invoice. */
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRefreshResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The invoice's state does not allow this action */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_list_lessons: {
         parameters: {
             query?: {
@@ -6840,6 +10008,8 @@ export interface operations {
                 ended?: boolean | null;
                 /** @description Only lessons a person decided (`true`) or nobody did (`false`). `ended=true&confirmed=false` is "not confirmed yet". */
                 confirmed?: boolean | null;
+                /** @description Only lessons that can be `held` at the request's time (`true`: the start is at most 30 minutes later, exactly 30 minutes included, or past) or not yet (`false`), whatever their status. `holdable=true&confirmed=false` lists the lessons that can be ticked and nobody decided. */
+                holdable?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -6950,7 +10120,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 */
+            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / A lesson can be held only from 30 minutes before its start */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6994,6 +10164,24 @@ export interface operations {
             };
             /** @description Missing required scope: billing:read */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lesson has an active charge / The credit account is closed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7139,7 +10327,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The student already has a lesson at this start / The lesson is charged on an invoice */
+            /** @description The student already has a lesson at this start / The lesson has an active charge / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7148,7 +10336,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / Only a held or cancelled lesson can be billable */
+            /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 / Only a held or cancelled lesson can be billable / A lesson can be held only from 30 minutes before its start */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7211,7 +10399,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lesson is charged on an invoice */
+            /** @description The lesson has an active charge / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7374,8 +10562,144 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lesson is charged on an invoice */
+            /** @description The lesson has an active charge / The credit account is closed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_put_deferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the party: a person or a company. */
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeferralPutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeferralResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A deferral must end on a day after today */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_delete_deferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the party: a person or a company. */
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Party not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7455,6 +10779,15 @@ export interface operations {
             };
             /** @description Party not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payer already has an open credit account */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7793,6 +11126,887 @@ export interface operations {
                      *       ]
                      *     }
                      */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_list_prepaid_accounts: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+                /** @description Only the accounts of this payer's party, closed ones included. */
+                payer_id?: string | null;
+                /** @description Only the accounts whose `low_credit` is this value - `true`: those to remind of a top-up. The filter selects the item's own flag. */
+                low_credit?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PrepaidAccountResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_open_prepaid_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepaidAccountCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidSettlementResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payer is billed by hand / The payer already has an open credit account / A new credit account must start on or after the day the last one closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_get_prepaid_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidAccountResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_update_prepaid_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepaidAccountUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidAccountResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_close_prepaid_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidAccountResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A lesson after today is charged to the credit account / A top-up of the credit account is still outstanding / A credit account closes only at balance 0 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_add_prepaid_adjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepaidAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidEntryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_void_prepaid_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+                /** @description ID of the credit entry, as the statement shows it. */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepaidEntryVoidRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidEntryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found / Credit entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credit entry is voided already / The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Only an adjustment can be voided here */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_settle_prepaid_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidSettlementResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_get_prepaid_statement: {
+        parameters: {
+            query?: {
+                /** @description Also show the voided rows, each with the balance before it; they change no sum. */
+                include_voided?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepaidStatementResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_create_topup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopupCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description In `dry_run`: the draft it would have created; nothing stored, nothing sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedTopupDraftResponse"];
+                };
+            };
+            /** @description The top-up invoice as stored: `created`, `failed` or `unknown`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credit account is closed / The invoice would differ from its preview: preview it again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly / The lessons cannot be invoiced: their preview reports a blocker */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_preview_topup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the credit account. */
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopupPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopupPreviewResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Credit account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };

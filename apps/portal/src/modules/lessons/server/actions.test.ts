@@ -138,6 +138,14 @@ test.each([
     notConfirmed.errors.lesson_charged,
   ],
   [
+    '"Ausgefallen" on a lesson settled to a closed credit account',
+    row("not_held"),
+    refusal(409, "prepaid_account_closed"),
+    [{ ...PATCH, body: { status: "not_held" } }],
+    false,
+    notConfirmed.errors.prepaid_account_closed,
+  ],
+  [
     '"Ausgefallen" on a lesson that is gone',
     row("not_held"),
     refusal(404, "lesson_not_found"),

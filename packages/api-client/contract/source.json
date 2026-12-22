@@ -1,6 +1,6 @@
 {
   "unreleased": true,
-  "branch": "feat/sf4-6-calendar-minutes",
-  "commit": "55057731f72bcf90ac4e308508e8eb61dd962a02",
-  "sha256": "3c25df3ab7f6562a2ab90e9bf4ffed5f4a36de851816decadf4504cbafabb095"
+  "branch": "feat/sf2-8-held-window",
+  "commit": "9ca4848d11e2bea984c748a453882260f6b8bf7d",
+  "sha256": "c07fcf0b91cfe8f81cb65fe103b2da94f1fb838d72a17b5d709f24cf6355f497"
 }
