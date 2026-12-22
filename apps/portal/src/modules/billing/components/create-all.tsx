@@ -22,6 +22,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
 import {
+  useCloseOnceSeen,
   useFallbackFocus,
   useFreshOutcome,
   useHoldOnClose,
@@ -450,6 +451,7 @@ export function CreateAllProvider({
     isOpen.current = false;
     setState((previous) => ({ ...previous, open: false }));
   }, []);
+  const dismiss = useCloseOnceSeen(state.open, close);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
     setRunning(now);
@@ -461,7 +463,7 @@ export function CreateAllProvider({
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger}
         fallbackFocusRef={fallback}
@@ -482,7 +484,7 @@ export function CreateAllProvider({
             aria-label={billing.check.close}
             aria-disabled={running || undefined}
             className="aria-disabled:opacity-60"
-            onClick={close}
+            onClick={dismiss}
           >
             <X aria-hidden className="size-4" />
           </IconButton>
@@ -490,7 +492,7 @@ export function CreateAllProvider({
         {state.opening === 0 ? null : (
           <CreateAllCheck
             key={state.opening}
-            onClose={close}
+            onClose={dismiss}
             onBusyChange={trackBusy}
           />
         )}
