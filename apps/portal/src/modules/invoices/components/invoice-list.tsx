@@ -105,11 +105,11 @@ function RecipientCell({ row }: { row: InvoiceRow }) {
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
   ["status", "xl", "start"],
-  ["number", "md", "start"],
-  ["date", "lg", "start"],
+  ["number", "xl", "start"],
+  ["date", "md", "start"],
   ["recipient", "fill", "start"],
   ["lessons", "sm", "end"],
-  ["due", "lg", "start"],
+  ["due", "md", "start"],
   ["amount", "lg", "end"],
 ] as const satisfies readonly (readonly [
   keyof typeof copy.columns,
