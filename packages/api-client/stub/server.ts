@@ -47,6 +47,7 @@ import {
   stubLifetimes,
   studentList,
   syncStatus,
+  upcomingLesson,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 import { studentPayers, studentRates } from "./fixtures.ts";
@@ -367,9 +368,12 @@ export function startStub({
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
-        [...notConfirmedLessons, ...calendarLessons, settledLesson].map(
-          (lesson) => [lesson.id, structuredClone(lesson)],
-        ),
+        [
+          ...notConfirmedLessons,
+          upcomingLesson(Date.now()),
+          ...calendarLessons,
+          settledLesson,
+        ].map((lesson) => [lesson.id, structuredClone(lesson)]),
       ),
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
