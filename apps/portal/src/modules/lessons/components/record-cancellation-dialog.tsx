@@ -26,7 +26,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
 import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
-import { holdWrites, useFreshOutcome } from "@/lib/list-change";
+import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -518,6 +518,7 @@ export function RecordCancellationProvider({
     lesson?: EditableLesson;
     listHeadingId?: string;
   }>({ open: false, opening: 0 });
+  useHoldOnClose(state.open);
   const trigger = useRef<HTMLElement | null>(null);
   /** Closes nothing while the write runs: its answer shows in the dialog. */
   const recording = useRef(false);
@@ -536,10 +537,8 @@ export function RecordCancellationProvider({
     [],
   );
   const close = useCallback(() => {
-    if (recording.current) return;
-    // The rows below come under the pointer: the second click of a double click writes to none of them.
-    holdWrites();
-    setState((previous) => ({ ...previous, open: false }));
+    if (!recording.current)
+      setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackRecording = useCallback((pending: boolean) => {
     recording.current = pending;
