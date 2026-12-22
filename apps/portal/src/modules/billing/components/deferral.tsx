@@ -11,7 +11,7 @@ import {
 } from "@knotum/ui/overlays/popover";
 import { Button } from "@knotum/ui/primitives/button";
 import { billing } from "@/content/billing";
-import { holdWrites, useSettling } from "@/lib/list-change";
+import { useHoldOnClose, useSettling } from "@/lib/list-change";
 
 import type { DeferralOffer } from "../model/deferral";
 import { deferBlock, releaseBlock } from "../server/actions";
@@ -34,19 +34,18 @@ export function DeferButton({
   fallbackFocusId: string;
 }) {
   const [open, setOpen] = useState(false);
+  useHoldOnClose(open);
   const [day, setDay] = useState("");
   const { busy, message, run, clear } = useWrite(copy.open, fallbackFocusId);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  /** Closes the popover: the page below it comes under the pointer, so writes wait a moment. */
-  const close = () => {
-    holdWrites();
-    setOpen(false);
-  };
   const defer = (until: string) =>
-    run(() => deferBlock(offer.partyId, until), close);
+    run(
+      () => deferBlock(offer.partyId, until),
+      () => setOpen(false),
+    );
 
   return (
     <Popover
