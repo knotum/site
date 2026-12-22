@@ -724,7 +724,7 @@ const settlement = (
     students: [{ id: id("209"), name: "Ben Schulz" }],
     topup_pending: false,
     low_credit: balanceCents <= 4000,
-    hours_left: "1",
+    hours_left: balanceCents < 0 ? null : "1",
     charged_lesson_ids: charged,
   });
 const settle = () => settlePrepaid(ACCOUNT);
