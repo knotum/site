@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type SubmitEvent,
 } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
@@ -34,6 +35,7 @@ import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 import { DURATION_CHIPS } from "../model/add-lesson";
 import {
   endTime,
+  inputsChanged,
   inputsOf,
   pricedInputsChanged,
   type EditableLesson,
@@ -66,34 +68,24 @@ const resolveOrUncertain = uncertainWhenLost(
 function ResolvePayer({
   lessonId,
   locked,
-  onResolved,
-  onUncertain,
-  onPendingChange,
+  busy,
+  resolve,
+  onSubmit,
+  message,
 }: {
   lessonId: string;
   locked: boolean;
-  onResolved: () => void;
-  onUncertain: () => void;
-  onPendingChange: (pending: boolean) => void;
+  /** One of the popover's two writes runs. */
+  busy: boolean;
+  resolve: (form: FormData) => void;
+  /** Prevents the submit while it may not go out. */
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  message: string | undefined;
 }) {
-  const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
-    resolveOrUncertain,
-    { status: "idle" },
-  );
-  useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
-  useEffect(() => {
-    if (state.status === "resolved") onResolved();
-    if (state.status === "uncertain") onUncertain();
-  }, [state, onResolved, onUncertain]);
-
   return (
     <form
       action={resolve}
-      onSubmit={(event) => {
-        if (pending) event.preventDefault();
-      }}
+      onSubmit={onSubmit}
       className="flex flex-col items-start gap-2"
     >
       <input type="hidden" name="lessonId" value={lessonId} />
@@ -102,17 +94,13 @@ function ResolvePayer({
           type="submit"
           variant="outline"
           size="sm"
-          aria-disabled={pending || undefined}
+          aria-disabled={busy || undefined}
           className="aria-disabled:opacity-60"
         >
           {copy.resolvePayer}
         </Button>
       )}
-      {pending ||
-      state.status === "idle" ||
-      state.status === "resolved" ? null : (
-        <WriteAlert>{state.message}</WriteAlert>
-      )}
+      {message === undefined ? null : <WriteAlert>{message}</WriteAlert>}
     </form>
   );
 }
@@ -121,8 +109,9 @@ function ResolvePayer({
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
  * as they were, the quote's for an unsaved change; such a change is saved only while the quote for exactly these
- * inputs is on screen, so nobody bills an amount they did not see. "Speichern" sends once per click; while it runs,
- * a further submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
+ * inputs is on screen, so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
+ * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
+ * "Neu ermitteln" closes the popover, so it asks to save or undo a change first. A lesson charged on an invoice shows read-only, without "Speichern".
  * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
  * starts from the lesson as stored, never from what this one opened with. "Absage eintragen" opens B4 (L6) in
  * the popover's place, except on a read-only lesson.
@@ -165,17 +154,20 @@ function EditLessonForm({
   const [note, setNote] = useState(start.note);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const [resolveUncertain, setResolveUncertain] = useState(false);
-  const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
-  const uncertain = state.status === "uncertain" || resolveUncertain;
+  const [resolved, resolve, resolving] = useActionState<
+    ResolvePayerState,
+    FormData
+  >(resolveOrUncertain, { status: "idle" });
+  /** One of the two writes runs: the other waits for its answer. */
+  const busy = pending || resolving;
+  const uncertain =
+    state.status === "uncertain" || resolved.status === "uncertain";
   const readOnly = lesson.charged || uncertain;
-  const changed = pricedInputsChanged(start, {
-    date,
-    time,
-    minutes,
-    rate,
-    note,
-  });
+  const inputs = { date, time, minutes, rate, note };
+  const changed = pricedInputsChanged(start, inputs);
+  const unsaved = inputsChanged(start, inputs);
+  /** "Neu ermitteln" was pressed over an unsaved change, which it would lose: nothing is sent until it is gone. */
+  const [heldBack, setHeldBack] = useState(false);
   const quote = useQuote(
     { studentId: lesson.studentId, date, time, minutes, rate },
     changed && !readOnly,
@@ -185,18 +177,18 @@ function EditLessonForm({
     quote.pending || quote.failed || quote.refusedRate !== undefined;
 
   const id = useId();
-  /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
+  /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
   useLayoutEffect(() => {
-    if (!pending) inFlight.current = false;
-  }, [pending]);
+    if (!busy) inFlight.current = false;
+  }, [busy]);
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(busy);
+  }, [busy, onPendingChange]);
   useEffect(() => {
-    if (state.status === "saved") onDone();
-  }, [state, onDone]);
+    if (state.status === "saved" || resolved.status === "resolved") onDone();
+  }, [state, resolved, onDone]);
   // An open answer takes the pressed button away: the focus it held stays in the popover.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -210,16 +202,30 @@ function EditLessonForm({
         <ResolvePayer
           lessonId={lesson.id}
           locked={readOnly}
-          onResolved={onDone}
-          onUncertain={onResolveUncertain}
-          onPendingChange={onPendingChange}
+          busy={busy}
+          resolve={resolve}
+          onSubmit={(event) => {
+            if (inFlight.current || busy || unsaved) {
+              event.preventDefault();
+              setHeldBack(unsaved);
+              return;
+            }
+            inFlight.current = true;
+          }}
+          message={
+            heldBack && unsaved
+              ? copy.unsaved
+              : resolving || !("message" in resolved)
+                ? undefined
+                : resolved.message
+          }
         />
       ) : null}
       <form
         action={submit}
         aria-labelledby={titleId}
         onSubmit={(event) => {
-          if (readOnly || inFlight.current || pending || unquoted) {
+          if (readOnly || inFlight.current || busy || unquoted) {
             event.preventDefault();
             return;
           }
@@ -229,7 +235,7 @@ function EditLessonForm({
         className="flex flex-col gap-3"
       >
         <input type="hidden" name="minutes" value={minutes} />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-wrap gap-3">
           <Field label={copy.date} htmlFor={`${id}-date`}>
             <Input
               id={`${id}-date`}
@@ -355,7 +361,7 @@ function EditLessonForm({
               size="sm"
               aria-haspopup="dialog"
               onClick={() => {
-                if (!inFlight.current && !pending) onRecordCancellation();
+                if (!inFlight.current && !busy) onRecordCancellation();
               }}
               className="me-auto"
             >
@@ -377,7 +383,7 @@ function EditLessonForm({
               variant="secondary"
               size="sm"
               aria-describedby={unquoted ? `${id}-amount` : undefined}
-              aria-disabled={pending || unquoted || undefined}
+              aria-disabled={busy || unquoted || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.submit}
@@ -482,7 +488,12 @@ export function EditLessonPopover({
                 .replace("{time}", lesson.planned)}
             </Text>
           </div>
-          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+          <IconButton
+            size="sm"
+            aria-label={copy.close}
+            onClick={close}
+            className="shrink-0"
+          >
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>

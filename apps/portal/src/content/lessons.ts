@@ -132,6 +132,8 @@ export const editLesson = {
   charged: lessonCharged,
   /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
   resolvePayer: "Neu ermitteln",
+  /** "Neu ermitteln" closes the popover: it waits while a typed change is not stored yet. */
+  unsaved: "Bitte erst die Änderungen speichern oder zurücknehmen.",
   /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
   payerAmbiguous:
     "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
