@@ -207,7 +207,7 @@ test.each<[string, ConfirmState, string]>([
   async (_name, state, text) => {
     answer.current = state;
     const region = (rows: NotConfirmedLesson[]) => (
-      <main tabIndex={-1}>
+      <main>
         <ConfirmOutcomeProvider
           headingId="not-confirmed-heading"
           fallbackFocusId="ready"
