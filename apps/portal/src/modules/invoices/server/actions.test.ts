@@ -229,7 +229,7 @@ test.each<{
     name: "a young pending invoice's reconcile",
     recording: "reconcile",
     invoice: invoiceCases.pending,
-    code: "invoice_state",
+    code: "invoice_reconcile_too_early",
     status: 409,
   },
   {
@@ -244,6 +244,14 @@ test.each<{
     recording: "discard",
     invoice: invoiceCases.draftWithDrift,
     code: "invoice_state",
+    status: 409,
+  },
+  {
+    name: "a top-up of a credit account closed meanwhile",
+    recording: "acceptSevdeskAmount",
+    invoice: invoiceCases.topup,
+    failure: { status: 409, code: "prepaid_account_closed" },
+    code: "prepaid_account_closed",
     status: 409,
   },
   {
