@@ -86,7 +86,7 @@ export type InvoicePosition = Readonly<{
 /** An entry of the history the API stores. */
 export type InvoiceHistoryEntry = Readonly<{
   event: Mark<InvoiceEvent>;
-  /** "Mo., 07.12., 18:04" for an instant, "Mo., 07.12." for a day; null when the API names neither. */
+  /** "07.12.2026, 18:04" for an instant, "07.12.2026" for a day; null when the API names neither. */
   when: string | null;
   /** What sevDesk reports paid, on a part payment and a payment; null on any other entry. */
   paidCents: number | null;

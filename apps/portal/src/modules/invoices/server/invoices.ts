@@ -6,6 +6,7 @@ import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { invoices } from "@/content/invoices";
 import {
+  formatBerlinDate,
   formatBerlinDay,
   formatBerlinTime,
   formatCalendarDate,
@@ -270,10 +271,12 @@ const Detail = z.extend(Invoice, {
 });
 type Detail = z.infer<typeof Detail>;
 
-/** When an entry happened: its instant in Berlin, else its day; off the contract is an error state. */
+/** When an entry happened, with its year: its instant in Berlin, else its day; off the contract is an error state. */
 function whenOf({ at, on }: z.infer<typeof HistoryEntry>): string | null {
-  if (at !== null) return `${formatBerlinDay(at)}, ${formatBerlinTime(at)}`;
-  return on === null ? null : (formatCalendarDay(on) ?? null);
+  if (at !== null) {
+    return `${dateOf(formatBerlinDate(at) ?? at)}, ${formatBerlinTime(at)}`;
+  }
+  return on === null ? null : dateOf(on);
 }
 
 /** Hours the API sent as a decimal string, formatted; one that is none is an error state, never a blank. */
