@@ -164,22 +164,31 @@ test.each([
   answer.current = state;
   const popover = await open();
   fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
-  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
-  expect((await within(popover).findByRole("alert")).textContent).toBe(
-    state.message,
-  );
+  const submit = within(popover).getByRole("button", { name: copy.submit });
+  submit.focus();
+  fireEvent.click(submit);
+  const alert = await within(popover).findByRole("alert");
+  expect(alert.textContent).toBe(state.message);
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
   for (const name of [copy.submit, copy.cancel]) {
     expect(within(popover).queryByRole("button", { name }) !== null).toBe(
       savesAgain,
     );
   }
-  if (!savesAgain) return;
+  if (!savesAgain) {
+    // "Speichern" is gone with the focus it held: the focus stays in the popover.
+    expect(document.activeElement).toBe(
+      within(popover).getAllByRole("button", { name: copy.close }).at(-1),
+    );
+    return;
+  }
   // Every field keeps what was entered: a second click sends the same change.
   fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
   await waitFor(() => expect(saves).toHaveLength(2));
   expect(saves[1]).toEqual(saves[0]);
   expect(saves[1]!.form.minutes).toBe("45");
+  // The same refusal is a new alert, so it is announced again.
+  expect(await within(popover).findByRole("alert")).not.toBe(alert);
 });
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
