@@ -21,8 +21,10 @@ import { parseArgs } from "node:util";
 
 import type { components, paths } from "../src/schema.ts";
 import {
+  closedAccountId,
   notConfirmedLessons,
   refusedLessonId,
+  settledLesson,
   serviceOnlyClient,
   stubAccounts,
   stubClient,
@@ -111,6 +113,13 @@ const LESSON_STATUSES: readonly LessonStatus[] = [
   "not_held",
 ];
 
+/** How long before its start the API takes a lesson as held (knotum/api SF2-8). */
+const HELD_WINDOW_MS = 30 * 60_000;
+
+/** Whether a lesson starting then is too far ahead to be held now: the API's `lesson_not_started`. */
+const notStarted = (startsAt: string) =>
+  Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
+
 /** `/api/v1/billing/lessons/{id}` and its `/cancellation`. */
 const LESSON_WRITE = /^\/api\/v1\/billing\/lessons\/([^/]+)(\/cancellation)?$/;
 
@@ -194,7 +203,7 @@ export function startStub({
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
-        notConfirmedLessons.map((lesson) => [
+        [...notConfirmedLessons, settledLesson].map((lesson) => [
           lesson.id,
           structuredClone(lesson),
         ]),
@@ -326,7 +335,7 @@ export function startStub({
     return caller.session;
   }
 
-  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `limit`, `offset`. */
+  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `holdable`, `limit`, `offset`. */
   function handleLessons(req: IncomingMessage, res: ServerResponse, url: URL) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
@@ -335,6 +344,7 @@ export function startStub({
       query.has(name) ? query.get(name) === "true" : undefined;
     const ended = flag("ended");
     const confirmed = flag("confirmed");
+    const holdable = flag("holdable");
     const limit = Number(query.get("limit") ?? 50);
     const offset = Number(query.get("offset") ?? 0);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -347,7 +357,9 @@ export function startStub({
           (ended === undefined ||
             Date.parse(lesson.ends_at) <= now === ended) &&
           (confirmed === undefined ||
-            (lesson.confirmed_at !== null) === confirmed),
+            (lesson.confirmed_at !== null) === confirmed) &&
+          (holdable === undefined ||
+            !notStarted(lesson.starts_at) === holdable),
       )
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
     const body: LessonPage = {
@@ -387,6 +399,11 @@ export function startStub({
     }
     if (lessonId === refusedLessonId) {
       fail(res, 409, "lesson_charged");
+      return undefined;
+    }
+    // The screens' writes all touch the charge: they change the status, the length or `billable`.
+    if (lesson.prepaid_account_id === closedAccountId) {
+      fail(res, 409, "prepaid_account_closed");
       return undefined;
     }
     return { lesson, body: body as Record<string, unknown> };
@@ -430,6 +447,9 @@ export function startStub({
       (nextStatus === "planned" || nextStatus === "not_held")
     ) {
       return fail(res, 422, "lesson_not_billable");
+    }
+    if (nextStatus === "held" && notStarted(lesson.starts_at)) {
+      return fail(res, 422, "lesson_not_started");
     }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
