@@ -21,18 +21,19 @@ const MAX_USERNAME = 254;
 const MAX_PASSWORD = 128;
 
 /**
- * The neutral message comes no sooner than this after the login's start. A right password on an account without
- * access takes one API call more (`/auth/me`) than a wrong one; without the floor, the time would tell them apart.
+ * The neutral message of an attempt the API answered comes at a multiple of this after the login's start. A right
+ * password on an account without access takes one API call more (`/auth/me`) than a wrong one. The step narrows
+ * what the time tells; it does not remove it: a slow API can push only the longer attempt into the next step.
+ * Empty or over-long input is refused at once, as no API is asked, and `me_failed` is a technical error with its
+ * own message.
  */
-const REFUSAL_FLOOR_MS = 500;
+const REFUSAL_STEP_MS = 500;
 
-const refusalFloor = (startedAt: number) =>
-  new Promise((resolve) =>
-    setTimeout(
-      resolve,
-      Math.max(0, startedAt + REFUSAL_FLOOR_MS - performance.now()),
-    ),
-  );
+const nextRefusalStep = (startedAt: number) => {
+  const elapsed = performance.now() - startedAt;
+  const until = Math.ceil(elapsed / REFUSAL_STEP_MS) * REFUSAL_STEP_MS;
+  return new Promise((resolve) => setTimeout(resolve, until - elapsed));
+};
 
 const text = (value: FormDataEntryValue | null) =>
   typeof value === "string" ? value : "";
@@ -87,7 +88,7 @@ export async function login(
     const { revoke: refreshToken } = result;
     if (refreshToken) after(() => revoke(refreshToken, config.clientId));
     logAuth(result.outcome, result.context);
-    if (message === "invalidCredentials") await refusalFloor(startedAt);
+    if (message === "invalidCredentials") await nextRefusalStep(startedAt);
     return { message: loginPage.messages[message], username };
   }
 

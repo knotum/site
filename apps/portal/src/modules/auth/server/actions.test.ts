@@ -56,7 +56,7 @@ vi.mock("@/lib/env", () => ({
 import { loginPage } from "@/content/login";
 
 import { login, logout } from "./actions";
-import { requireSession } from "./session";
+import { apiFor, requireSession } from "./session";
 import { sessionStore } from "./session-store";
 
 const COOKIE = "knotum-portal";
@@ -121,7 +121,12 @@ test("the admin's session ends at logout, revoked by the client that logged in",
     roles: ["admin"],
   });
 
+  const api = apiFor(await requireSession());
   await expect(logout()).rejects.toMatchObject({ path: "/login" });
+  // A call that comes after the end sends nothing and ends on /login; it never reads as one that may have arrived.
+  await expect(api.GET("/api/v1/auth/me")).rejects.toMatchObject({
+    path: "/login",
+  });
   expect(jar.get(COOKIE)?.options).toMatchObject({ maxAge: 0, path: "/" });
   await settle();
   expect(revocations()).toEqual([
@@ -138,11 +143,26 @@ test("the admin's session ends at logout, revoked by the client that logged in",
 });
 
 test("a login without the admin role looks like a wrong password and is revoked", async () => {
-  const startedAt = performance.now();
-  const wrong = await login({}, form({ ...adminAccount, password: "wrong" }));
-  // The answer's time does not tell them apart either: the quicker refusal waits for the floor (500 ms).
-  expect(performance.now() - startedAt).toBeGreaterThan(490);
-  const tutor = await login({}, form(scopedTutorAccount));
+  const timed = async (credentials: { username: string; password: string }) => {
+    const startedAt = performance.now();
+    const state = await login({}, form(credentials));
+    return { state, elapsed: performance.now() - startedAt };
+  };
+  // Both answers come at a multiple of 500 ms, also when `/auth/me` alone takes longer than the first one.
+  const send = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (input instanceof Request && input.url.endsWith("/auth/me")) {
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    }
+    return send(input, init);
+  });
+  const { state: wrong, elapsed: wrongTook } = await timed({
+    ...adminAccount,
+    password: "wrong",
+  });
+  const { state: tutor, elapsed: tutorTook } = await timed(scopedTutorAccount);
+  expect(wrongTook).toBeGreaterThan(490);
+  expect(tutorTook).toBeGreaterThan(990);
 
   expect(wrong.message).toBeDefined();
   expect(tutor).toEqual({
