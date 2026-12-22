@@ -1,5 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
 import type { InvoiceAddress } from "../model/address";
 import {
@@ -158,6 +164,38 @@ test("a tab or a search lands on page 1, and a page keeps the tab and the search
   expect(screen.getByRole("link", { name: "RE-1" }).getAttribute("href")).toBe(
     "/admin/rechnungen?status=offen&q=Becker&seite=3&rechnung=1",
   );
+});
+
+test("a click anywhere on a row follows its number once, the row's one link; marking text or a modifier key does not", () => {
+  const followed: (string | null)[] = [];
+  // Taken before the link sees it, as there is no router here.
+  const take = (event: MouseEvent) => {
+    const link = (event.target as Element).closest("a");
+    if (link === null) return;
+    event.preventDefault();
+    followed.push(link.getAttribute("href"));
+  };
+  window.addEventListener("click", take, true);
+  onTestFinished(() => window.removeEventListener("click", take, true));
+  const list = { total: 1, page: 1, rows: [row("1", {})] };
+  render(<InvoiceList list={list} address={address()} />);
+  const recipient = screen.getByText("Katrin Becker");
+  const click = (target: Element, to: MouseEventInit = {}) => {
+    fireEvent.mouseDown(target, { clientX: 10 });
+    fireEvent.click(target, { detail: 1, clientX: 10, ...to });
+  };
+
+  click(recipient, { clientX: 40 });
+  click(recipient, { metaKey: true });
+  expect(followed).toEqual([]);
+  click(recipient);
+  expect(followed).toEqual(["/admin/rechnungen?rechnung=1"]);
+  click(within(screen.getByRole("table")).getByRole("link"));
+  expect(followed).toHaveLength(2);
+  // Assistive technology clicks without a press of its own; one released elsewhere came before.
+  fireEvent.mouseDown(recipient, { clientX: 90 });
+  fireEvent.click(recipient);
+  expect(followed).toHaveLength(3);
 });
 
 // The API's own display state `unknown` keeps its label; only a state without a label is the generic mark.

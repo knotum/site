@@ -379,7 +379,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `kind` `topup`, "BuT" for `kind` `manual` from SF6-9), Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig
   (`due_on`), Betrag (`total_cents`); newest first; 50 per page with the pager at the bottom (`?seite=n` is
   `offset=(n-1)*50`, `limit=50`; the pager reads `total`). The number is a link to `?rechnung=<id>`, which opens the
-  detail in the aside (below 1024 px it follows the list); the selected row carries `aria-current="true"`. Beside the
+  detail in the aside (below 1024 px it follows the list). **Decided 2026-12-22 by the maintainer:** a click anywhere
+  on the row opens it as well, and the row shows a hover state; the number stays the row's one link and its one tab
+  stop, and a click with a modifier key (a new tab) counts on it alone. The selected row carries `aria-current="true"`. Beside the
   detail the list gives up "Datum" and "Fällig" below 1280 px and "Termine" below 1536 px, so that status, number,
   recipient and amount stay whole without scrolling sideways; closing gives the focus back to the number. The list
   holds the invoices the knotum API created; older ones stay in sevDesk (`billing.md` M18; Q16).
@@ -815,6 +817,8 @@ SF6-7)_
   invoice.
 - _Tests:_ money display.
 - _Acceptance criteria:_
+  - [x] A click anywhere on a row opens its invoice as its number does (evidence:
+        `modules/invoices/components/invoice-list.test.tsx`, `e2e/invoices.spec.ts`).
   - [ ] A draft shows no number; the PDF route checks the session itself. (The first half holds, also for a number
         sevDesk gave the draft: `modules/invoices/server/invoices.test.ts`, `e2e/invoices.spec.ts`. The PDF route and the dunning level wait for the API's SF6-7 and SF6-6.)
 
@@ -888,7 +892,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | Throttle       | Per client key, counted at the start, forgiven only when the password was never checked                                                                                                                                                                                                            | logic                                                                                                            |
 | Contract       | The generated schema matches the vendored contract; a wrong path, method or body fails the typecheck                                                                                                                                                                                               | logic, typecheck                                                                                                 |
 | Money display  | Every amount, sum and count is the API's value, formatted; nothing is added up                                                                                                                                                                                                                     | component (the fixture's sums differ from their rows); logic (formatters)                                        |
-| Invoice list   | Each tab reads the API's view and a search its `q`, 50 a page; a tab or a search opens the first page and a page keeps both; a page past the last shows the last; every amount, sum, count and state is the API's; a code without a label shows the generic mark and is logged                     | logic (reads, codes), component (links, labels), page (tabs, search, paging and A2's box against the stub)       |
+| Invoice list   | Each tab reads the API's view and a search its `q`, 50 a page; a tab or a search opens the first page, a page keeps both; a row opens by click; a page past the last shows the last; every amount, sum, count and state is the API's; a code without a label shows the generic mark and is logged  | logic (reads, codes), component (links, labels), page (tabs, search, paging and A2's box against the stub)       |
 | Invoice detail | The aside shows the invoice's number (none for a draft), state, amounts, part payment, positions, history and a top-up's use as the API sent them, sevDesk's sum while the API marks a difference; an unknown id is its not-found state; a failed read leaves the list; no session, no read        | logic (read, codes, use), component (amounts), page (refused session; each state of I2's check against the stub) |
 | Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible                                                                                                         | logic (action), component (check)                                                                                |
 | Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success                                                                                                                                                                                        | logic, component                                                                                                 |
