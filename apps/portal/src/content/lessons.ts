@@ -42,11 +42,15 @@ export const notConfirmed = {
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-  /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
-  uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+  /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
+  uncertain:
+    "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
   /** The same, but the list could not be read again either. */
   uncertainStale:
     "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
+  /** Above the list after the API confirmed a row, which leaves it; `{outcome}` is the button pressed. */
+  saved: "Gespeichert: {lesson} – {outcome}",
+  close: "Schließen",
 };
 
 /**
@@ -137,7 +141,7 @@ export const editLesson = {
   charged: lessonCharged,
   /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
   resolvePayer: "Neu ermitteln",
-  /** "Neu ermitteln" closes the popover: it waits while a typed change is not stored yet. */
+  /** "Neu ermitteln" and "Absage eintragen" close the popover: they wait while a typed change is not stored yet. */
   unsaved: "Bitte erst die Änderungen speichern oder zurücknehmen.",
   /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
   payerAmbiguous:
@@ -162,8 +166,85 @@ export const editLesson = {
   invalidRate: "Den eigenen Satz bitte in Euro angeben, etwa 40 oder 40,50.",
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
-  uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+  uncertain:
+    "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
   /** The same, but the page could not be read again either. */
   uncertainStale:
     "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
+};
+
+/**
+ * The dialog "Absage eintragen" (B4, docs/specs/admin-app.md, "A4 and B4" and L6), opened from the popover: its
+ * fields, the preview's banner, and a message per error code the cancellation meets (Error codes).
+ */
+export const recordCancellation = {
+  /** The popover's button that opens B4. */
+  open: "Absage eintragen",
+  title: "Absage eintragen",
+  close: "Schließen",
+  /** The subtitle: full name, subject, the lesson's day and time. */
+  lesson: "{name} · {subject} · {day} · {time}",
+  kind: "Wer sagt ab",
+  kinds: {
+    family: "Familie sagt ab",
+    maintainer: "Ich sage ab",
+    no_show: "Nicht erschienen",
+  },
+  cancelledAt: "Abgesagt am",
+  /** Under the time of a family's cancellation stored without one: it is saved without, unless one is known. */
+  timeUnknown: "Ohne Zeitpunkt eingetragen. Nur ergänzen, wenn er bekannt ist.",
+  channel: "Über",
+  channels: { whatsapp: "WhatsApp", phone: "Telefon", email: "E-Mail" },
+  /** The accessible name of "verspätet" and "rechtzeitig", a family's choice. */
+  notice: "Frist",
+  statuses: { cancelled: "verspätet", not_held: "rechtzeitig" },
+  /** The banner: the preview's `minutes_before`, worded in its unit; the singular for a value of 1. */
+  span: {
+    minutes: { one: "Minute", many: "Minuten" },
+    hours: { one: "Stunde", many: "Stunden" },
+    days: { one: "Tag", many: "Tage" },
+  },
+  /** The preview for the current kind and time: on its way, or not read; the button asks again. */
+  previewPending: "Wird geladen …",
+  previewFailed: "Frist und Betrag nicht geladen",
+  previewRetry: "Erneut laden",
+  before: "{value} {unit} vorher",
+  after: "{value} {unit} nach Beginn",
+  /** The preview's `notice`, beside the time. */
+  notices: { late: "unter 24 h", in_time: "kostenlos" },
+  /** What is chosen does not fit the preview's `notice` of "Abgesagt am"; nothing is changed for the maintainer. */
+  conflicts: {
+    late: "Nach „Abgesagt am“ ist die Absage verspätet, gewählt ist „rechtzeitig“.",
+    in_time:
+      "Nach „Abgesagt am“ ist die Absage rechtzeitig, gewählt ist „verspätet“.",
+  },
+  billing: "Abrechnung",
+  billings: { bill: "Berechnen", waive: "Kulanz – nicht berechnen" },
+  reason: "Grund",
+  reasons: { emergency: "Notfall", school: "Schule", other: "Sonstiges" },
+  cancel: "Abbrechen",
+  submit: "Absage speichern",
+  /** The API stored it: the page is read again behind the dialog. */
+  recorded: "Absage gespeichert.",
+  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  errors: {
+    lesson_charged: lessonCharged,
+    prepaid_account_closed: lessonSettled,
+    lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    validation_error: "Diese Angaben passen für die API nicht zusammen.",
+  } as Readonly<Record<string, string>>,
+  /** The form misses a choice or holds a field the site cannot send; nothing was sent. */
+  missing: {
+    missing_time: "Bitte angeben, wann abgesagt wurde.",
+    missing_status: "Bitte „verspätet“ oder „rechtzeitig“ wählen.",
+    missing_billing: "Bitte die Abrechnung wählen.",
+    invalid: "Diese Angaben lassen sich nicht senden. Bitte prüfen.",
+  },
+  failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
+  uncertain:
+    "Unklar, ob die Absage gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Unklar, ob die Absage gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };

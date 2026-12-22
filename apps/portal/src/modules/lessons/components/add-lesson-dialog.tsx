@@ -38,6 +38,8 @@ import {
 import { addLesson, readStudentPayer } from "../server/actions";
 import { QuoteAmount } from "./quote-amount";
 import { useQuote, type Quote } from "./use-quote";
+import { useShownAnswer } from "./use-shown-answer";
+import { WriteAlert } from "./write-alert";
 
 const addOrUncertain = uncertainWhenLost(
   addLesson,
@@ -143,8 +145,7 @@ function AddLessonForm({
     undecided ||
     (held && (quote.pending || quote.failed || refusedRate !== undefined));
 
-  /** A refusal is about what was entered, so it goes once that changes; an open outcome stays. */
-  const inputs = JSON.stringify([
+  const answered = useShownAnswer(state, pending, [
     studentId,
     subject,
     date,
@@ -154,14 +155,6 @@ function AddLessonForm({
     note,
     chosenHeld,
   ]);
-  const [shown, setShown] = useState({ state, inputs });
-  if (shown.state !== state) setShown({ state, inputs });
-  const answered =
-    !pending &&
-    (state.status === "uncertain" ||
-      (state.status === "refused" && shown.inputs === inputs))
-      ? state
-      : undefined;
 
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);
@@ -345,16 +338,11 @@ function AddLessonForm({
         label={copy.held}
       />
       {answered ? (
-        <Text
-          role="alert"
-          size="small"
-          tone="inherit"
-          className="font-semibold text-on-status-critical"
-        >
+        <WriteAlert>
           {answered.status === "uncertain" && stale
             ? copy.uncertainStale
             : answered.message}
-        </Text>
+        </WriteAlert>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>

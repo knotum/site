@@ -7,12 +7,12 @@ import { formatCents } from "@/lib/format";
 
 import {
   BLOCKS_PER_PAGE,
+  READY_HEADING_ID,
   type BlockPage,
   type PayerBlock,
 } from "../model/blocks";
 import { BlockMarks, blockTitle, PayerBlockCard } from "./payer-block";
 
-const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
 
 /** The address of a list's page; the page keeps the other lists' pages. */
@@ -57,7 +57,7 @@ export function ReadyBlocks({
 }) {
   return (
     <section aria-labelledby={READY_HEADING_ID} className="flex flex-col gap-3">
-      <Heading as="h2" size="title" id={READY_HEADING_ID}>
+      <Heading as="h2" size="title" id={READY_HEADING_ID} tabIndex={-1}>
         {copy.ready.title}
       </Heading>
       {ready.total === 0 && blocked.total === 0 ? (

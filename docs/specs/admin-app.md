@@ -340,7 +340,14 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 
   The banner shows the preview's `minutes_before`, worded as hours or days, and the API's suggestion (its M12, Q10); the
   preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the maintainer
-  decides. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
+  decides. **Decided 2026-12-21 by the maintainer:** a new time asks for the suggestion anew, also over a stored
+  decision; a choice made in this dialog holds ("Berechnen" or "Kulanz" together with the "verspätet" it needs), and
+  B4 flags it when it does not fit the new `notice`. A new
+  cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
+  supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
+  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
+  A choice made here is not sent either while the preview for a new time is on its way, as only that says whether it fits.
+  For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
   late family cancellation or a no-show), as the API takes a reason only then; they come with its SF2-5b once the
@@ -348,7 +355,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `PUT /billing/lessons/{id}/cancellation` with `kind`, `cancelled_at`, `channel`, `status`, `billable` and, from
   SF2-5b, `reason` in one call (a `PUT` without it clears it). B4 opened on a lesson with a recorded cancellation starts
   from its stored `cancellation` (kind, `cancelled_at`, channel, status, `billable` and, from SF2-5b, `reason`), as the
-  `PUT` replaces them all; these are stored values, not a preselection (L6). A recorded `cancelled` (late or a no-show)
+  `PUT` replaces them all; these are stored values, not a preselection (L6). The outcome stays in the dialog until
+  "Schließen", also when the lesson's row left its list; focus then goes to that list's heading (#433). A recorded `cancelled` (late or a no-show)
   makes the API set "Abgesagt" in Outlook once its job is live (SF2-7); any other cancellation writes nothing there, and
   the maintainer deletes that appointment. Hidden in goal 1: "Ersatztermin anbieten" (goal 2) and "Betrifft" (goal 3).
 
@@ -404,7 +412,7 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
 `prepaid_account_closed`, `lesson_not_found`, `lesson_not_started`, `validation_error`); the popover and A4
 (`lesson_already_exists`, `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `prepaid_account_closed`, `unknown_student`, from the
-create's and the PATCH's contract `lesson_not_started`, and from the create's `validation_error`); B4 (`lesson_charged`, and the
+create's and the PATCH's contract `lesson_not_started`, and from the create's `validation_error`); B4 (`lesson_charged`, `prepaid_account_closed`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
@@ -591,7 +599,8 @@ SF2-8 for the held window)_
   lessons and the `cancelled`
   ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
   and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
-  `lesson_not_started` is shown on the row. **Decided 2026-12-21 by the maintainer:** the labels of the
+  `lesson_not_started` is shown on the row. How a confirmed or open write ended shows above the list until
+  "Schließen", as its row may have left (#433). **Decided 2026-12-21 by the maintainer:** the labels of the
   marks and the row errors are the ones in `content/lessons.ts`; which lessons can be confirmed is the API's rule
   (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
@@ -612,6 +621,8 @@ SF2-8 for the held window)_
   names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
   screen, as in A4. The quote names the lesson and, like the `PATCH`, the own rate only when it changed, so it is the
   amount the save stores, also for a frozen rate; an edit the `PATCH` would refuse is refused there with its reason.
+  An open answer whose row left with the page read again shows above both lists until "Schließen", like a
+  not-confirmed row's outcome, or until the lesson's next write is confirmed: from its row, the popover or B4.
   For half a second after that answer "Speichern" sends nothing, and nothing goes out again while the popover closes
   after a stored write.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
@@ -673,12 +684,15 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
 - _Check:_ B4 from the popover of a block row and of a not-confirmed row: a family cancelling 21 hours before
   ("verspätet", "Berechnen" and "Kulanz"), a family cancelling in time, "Ich sage ab", "Nicht erschienen" (no time, no
   channel); after SF2-5b a no-show with "Notfall", a late family cancellation without a reason, and no chips for
-  "rechtzeitig" or "Ich sage ab"; re-opening B4 on a no-show with "Notfall" and adding a channel keeps the reason.
+  "rechtzeitig" or "Ich sage ab"; re-opening B4 on a late family cancellation with "Notfall" and adding a channel
+  keeps the reason (a no-show takes no channel).
 - _Tests:_ cancellation.
 - _Acceptance criteria:_
-  - [ ] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`.
-  - [ ] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
-        probe).
+  - [x] No preselection until the API's SF2-6; from then it follows the preview's `notice` and `suggest_billable`
+        (the vendored contract carries SF2-6; evidence: `modules/lessons/components/record-cancellation-dialog.test.tsx`).
+  - [x] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
+        probe; the vendored contract carries SF2-5b's `reason`; evidence: `modules/lessons/server/actions.test.ts`,
+        `record-cancellation-dialog.test.tsx`, `e2e/record-cancellation.spec.ts`).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 

@@ -17,7 +17,8 @@ async function NotConfirmedRead({ session }: { session: Session }) {
 
 /**
  * The region "Noch nicht bestätigt" of A2, self-contained: it reads its rows itself, behind its own error
- * boundary and `Suspense`, so a failed read takes only this region down.
+ * boundary and `Suspense`, so a failed read takes only this region down. A row's outcome shows above the boundary, in
+ * the page's `ConfirmOutcomeProvider`: it stays when the row, or the whole list, leaves.
  */
 export function NotConfirmedRegion({ session }: { session: Session }) {
   return (

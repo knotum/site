@@ -58,6 +58,8 @@ vi.mock("../server/actions", () => ({
   // The row's popover imports them; no test here opens it.
   editLesson: async () => ({}),
   resolveLessonPayer: async () => ({}),
+  recordCancellation: async () => ({}),
+  previewCancellation: async () => ({}),
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
@@ -397,6 +399,13 @@ test("a double click: the one that opens the dialog does not close it, the one o
       note: "",
       amountCents: 6000,
       charged: false,
+      cancellation: {
+        subject: "Physik",
+        day: "Mo., 07.12.",
+        time: "16:00–17:30",
+        started: true,
+        stored: null,
+      },
     },
   };
   render(
@@ -408,7 +417,6 @@ test("a double click: the one that opens the dialog does not close it, the one o
   fireEvent.click(screen.getByRole("button", { name: copy.open }));
   const dialog = await screen.findByRole("dialog", { name: copy.title });
   // The second click falls on whatever of the dialog, or its backdrop, lies over the button.
-  fireEvent.keyDown(dialog, { key: "Escape" });
   fireEvent.click(screen.getByText(copy.cancel));
   expect(screen.queryByRole("dialog", { name: copy.title })).toBe(dialog);
   await waitFor(() => {

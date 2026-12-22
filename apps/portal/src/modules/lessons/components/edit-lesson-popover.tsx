@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import {
+  startTransition,
   useActionState,
   useCallback,
   useEffect,
@@ -24,9 +25,16 @@ import { IconButton } from "@knotum/ui/primitives/icon-button";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { cn } from "@knotum/ui/utils/cn";
-import { editLesson as copy } from "@/content/lessons";
+import {
+  editLesson as copy,
+  recordCancellation as cancelCopy,
+} from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { useHoldOnClose } from "@/lib/list-change";
+import {
+  fallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
@@ -40,8 +48,12 @@ import {
   type ResolvePayerState,
 } from "../model/edit-lesson";
 import { editLesson, resolveLessonPayer } from "../server/actions";
+import { useReportOutcome, type Outcome } from "./confirm-outcome";
 import { QuoteAmount } from "./quote-amount";
+import { useOpenCancellation } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
+import { useShownAnswer } from "./use-shown-answer";
+import { WriteAlert } from "./write-alert";
 
 /** What a write answers whose own answer never reached the browser. */
 const lost = (reread: boolean) => ({
@@ -53,20 +65,6 @@ const resolveOrUncertain = uncertainWhenLost(
   resolveLessonPayer,
   (reread): ResolvePayerState => lost(reread),
 );
-
-/** A message of the API's answer, in the popover. */
-function Alert({ children }: { children: React.ReactNode }) {
-  return (
-    <Text
-      role="alert"
-      size="small"
-      tone="inherit"
-      className="font-semibold text-on-status-critical"
-    >
-      {children}
-    </Text>
-  );
-}
 
 /**
  * "Neu ermitteln" (`resolve-payer`): its own form and server action, offered only on a row of a `payer_missing`
@@ -109,7 +107,7 @@ function ResolvePayer({
           {copy.resolvePayer}
         </Button>
       )}
-      {message === undefined ? null : <Alert>{message}</Alert>}
+      {message === undefined ? null : <WriteAlert>{message}</WriteAlert>}
     </form>
   );
 }
@@ -122,31 +120,46 @@ function ResolvePayer({
  * (`settling`), so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
  * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
  * Neither goes out again once one was stored, while the popover closes.
- * "Neu ermitteln" closes the popover, so it asks to save or undo a change first. A lesson charged on an invoice
- * shows read-only, without "Speichern"; one on a closed credit account stays open, as the API refuses only a change
- * of its charge.
- * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
- * starts from the lesson as stored, never from what this one opened with.
+ * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson
+ * charged on an invoice shows read-only, without "Speichern"; one on a closed credit account stays open, as the API
+ * refuses only a change of its charge.
+ * After an open answer (uncertain) it offers only "Schließen", which a double click on "Speichern" does not reach:
+ * the page was read again, so the next opening starts from the lesson as stored, never from what this one opened
+ * with. "Absage eintragen" opens B4 (L6) in the popover's place, except on a read-only lesson.
  */
 function EditLessonForm({
   lesson,
   titleId,
   resolvePayer,
   onDone,
+  onRecordCancellation,
   onPendingChange,
+  onAnswered,
 }: {
   lesson: EditableLesson;
   titleId: string;
   resolvePayer: boolean;
   /** Closes the popover: after a save, a resolved payer, "Abbrechen" or "Schließen". */
   onDone: () => void;
-  /** Tells the popover while a write runs, so it stays open until the answer. */
+  /** Closes the popover and opens B4. */
+  onRecordCancellation: () => void;
+  /** Tells the popover while a write runs and just after an open answer, so it stays open until that is seen. */
   onPendingChange: (pending: boolean) => void;
+  /** Tells the popover each write's answer as it comes, also when the row left meanwhile. */
+  onAnswered: (answer: EditLessonState | ResolvePayerState) => void;
 }) {
   // The lesson as the popover opened it: what a save compares against, and what the action is bound to.
   const [start] = useState(() => inputsOf(lesson));
-  const [save] = useState(() =>
-    saveOrUncertain.bind(null, { lessonId: lesson.id, ...start }),
+  const [save] = useState(
+    () => async (previous: EditLessonState, form: FormData) => {
+      const answer = await saveOrUncertain(
+        { lessonId: lesson.id, ...start },
+        previous,
+        form,
+      );
+      onAnswered(answer);
+      return answer;
+    },
   );
   const [state, submit, pending] = useActionState<EditLessonState, FormData>(
     save,
@@ -166,7 +179,14 @@ function EditLessonForm({
   const [resolved, resolve, resolving] = useActionState<
     ResolvePayerState,
     FormData
-  >(resolveOrUncertain, { status: "idle" });
+  >(
+    async (previous, form) => {
+      const answer = await resolveOrUncertain(previous, form);
+      onAnswered(answer);
+      return answer;
+    },
+    { status: "idle" },
+  );
   /** One of the two writes runs: the other waits for its answer. */
   const busy = pending || resolving;
   const uncertain =
@@ -175,18 +195,10 @@ function EditLessonForm({
   const inputs = { date, time, minutes, rate, note };
   const changed = pricedInputsChanged(start, inputs);
   const unsaved = inputsChanged(start, inputs);
-  /** A refusal is about what was entered, so it goes once that changes; an open outcome stays. */
-  const entered = JSON.stringify(inputs);
-  const [shown, setShown] = useState({ state, entered });
-  if (shown.state !== state) setShown({ state, entered });
-  const answered =
-    !pending &&
-    (state.status === "uncertain" ||
-      (state.status === "refused" && shown.entered === entered))
-      ? state
-      : undefined;
-  /** "Neu ermitteln" was pressed over an unsaved change, which it would lose: nothing is sent until it is gone. */
-  const [heldBack, setHeldBack] = useState(false);
+  const answered = useShownAnswer(state, pending, Object.values(inputs));
+  /** The button that was pressed over an unsaved change, which it would lose: it does nothing until that is gone. */
+  const [heldBack, setHeldBack] = useState<"resolve" | "cancellation">();
+  const fresh = useFreshOutcome(uncertain);
   const quote = useQuote(
     {
       studentId: lesson.studentId,
@@ -205,15 +217,19 @@ function EditLessonForm({
   const id = useId();
   /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
-  const stored = state.status === "saved" || resolved.status === "resolved";
+  /** The popover is done: a write was stored, or there was nothing to store. */
+  const stored =
+    state.status === "saved" ||
+    state.status === "unchanged" ||
+    resolved.status === "resolved";
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
   // Not after a stored write: the popover is still there for a moment while it closes.
   useLayoutEffect(() => {
     if (!busy && !stored) inFlight.current = false;
   }, [busy, stored]);
   useEffect(() => {
-    onPendingChange(busy);
-  }, [busy, onPendingChange]);
+    onPendingChange(busy || fresh);
+  }, [busy, fresh, onPendingChange]);
   useEffect(() => {
     if (stored) onDone();
   }, [stored, onDone]);
@@ -235,13 +251,13 @@ function EditLessonForm({
           onSubmit={(event) => {
             if (inFlight.current || busy || unsaved) {
               event.preventDefault();
-              setHeldBack(unsaved);
+              if (unsaved) setHeldBack("resolve");
               return;
             }
             inFlight.current = true;
           }}
           message={
-            heldBack && unsaved
+            heldBack === "resolve" && unsaved
               ? copy.unsaved
               : resolving || !("message" in resolved)
                 ? undefined
@@ -382,14 +398,34 @@ function EditLessonForm({
             {copy.charged}
           </Text>
         ) : null}
-        {/* Gone while a save runs, so the same refusal again is a new alert, announced again. */}
-        {answered ? <Alert>{answered.message}</Alert> : null}
+        {answered ? <WriteAlert>{answered.message}</WriteAlert> : null}
+        {heldBack === "cancellation" && unsaved ? (
+          <WriteAlert>{copy.unsaved}</WriteAlert>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
+          {readOnly ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (inFlight.current || busy) return;
+                if (unsaved) setHeldBack("cancellation");
+                else onRecordCancellation();
+              }}
+              className="me-auto"
+            >
+              {cancelCopy.open}
+            </Button>
+          )}
           <Button
             ref={closeRef}
             type="button"
             variant="ghost"
             size="sm"
+            aria-disabled={fresh || undefined}
+            className="aria-disabled:opacity-60"
             onClick={onDone}
           >
             {readOnly ? copy.close : copy.cancel}
@@ -416,32 +452,92 @@ function EditLessonForm({
  * "Termin bearbeiten" on a row A2 lists (docs/specs/admin-app.md, A2 and L2, Q9): the trigger holds what the row
  * shows (`children`) and opens the popover beside it; each opening starts from the lesson as the page last read
  * it. Escape, "Abbrechen", "Schließen" and a click outside close it, sending nothing; while a write runs, it does
- * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only.
+ * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only. "Absage eintragen"
+ * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger, or to
+ * `listHeadingId` once the row has left its list. A write's answer that its row took off the page unseen shows above
+ * the lists (`ConfirmOutcomeProvider`), and the focus that left with it goes to `listHeadingId`.
  */
 export function EditLessonPopover({
   lesson,
   resolvePayer = false,
+  listHeadingId,
   className,
   children,
 }: {
   lesson: EditableLesson;
   resolvePayer?: boolean;
+  /** The heading of the row's list; without one, B4's provider names where focus goes. */
+  listHeadingId?: string;
   /** The trigger's layout in its row. */
   className?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const report = useReportOutcome();
+  /** An open answer the popover shows, until it is closed; and whether the row, with the popover, has left. */
+  const openAnswer = useRef<Outcome>(undefined);
+  const left = useRef(false);
+  /** Set once a write ran: the row may leave with the page read again and take the focus with it. */
+  const wrote = useRef(false);
   useHoldOnClose(open);
   const [opening, setOpening] = useState(0);
   const titleId = useId();
   /** While a write runs, closing is ignored: its answer shows in the popover. */
   const writing = useRef(false);
   const close = useCallback(() => {
-    if (!writing.current) setOpen(false);
+    if (writing.current) return;
+    openAnswer.current = undefined;
+    setOpen(false);
   }, []);
   const trackWrite = useCallback((pending: boolean) => {
     writing.current = pending;
+    if (pending) wrote.current = true;
   }, []);
+  const onAnswered = (answer: EditLessonState | ResolvePayerState) => {
+    if (!("message" in answer)) {
+      // Nothing was sent for an unchanged lesson: what is open about it stays open.
+      if (answer.status !== "unchanged")
+        startTransition(() => report?.({ lessonId: lesson.id }));
+      return;
+    }
+    const outcome = {
+      lessonId: lesson.id,
+      lesson: [
+        lesson.studentName,
+        lesson.cancellation.day,
+        lesson.cancellation.time,
+      ].join(", "),
+      message: answer.message,
+      uncertain: true,
+    };
+    if (left.current) startTransition(() => report?.(outcome));
+    else if (answer.status === "uncertain") openAnswer.current = outcome;
+  };
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      if (openAnswer.current) report?.(openAnswer.current);
+      if (!wrote.current) return;
+      // After the effects of the same commit: a list that moves the focus to the next row comes first.
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (active === null || active === document.body)
+          fallbackFocus(listHeadingId)?.focus({ preventScroll: true });
+      });
+    };
+  }, [report, listHeadingId]);
+
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openB4 = useOpenCancellation();
+  /** Set while the popover closes for B4, which takes the focus. */
+  const cancelling = useRef(false);
+  const openCancellation = () => {
+    if (writing.current) return;
+    cancelling.current = true;
+    setOpen(false);
+    openB4(lesson, trigger.current, listHeadingId);
+  };
 
   return (
     <Popover
@@ -454,6 +550,7 @@ export function EditLessonPopover({
     >
       <PopoverTrigger>
         <Button
+          ref={trigger}
           type="button"
           variant="ghost"
           size="sm"
@@ -469,6 +566,11 @@ export function EditLessonPopover({
       <PopoverContent
         label={copy.title}
         align="start"
+        // B4 takes focus when it opens from here, and gives it back to the trigger when it closes.
+        onCloseAutoFocus={(event) => {
+          if (cancelling.current) event.preventDefault();
+          cancelling.current = false;
+        }}
         scrollable
         className="flex w-md flex-col gap-3 p-4 whitespace-normal"
       >
@@ -499,7 +601,9 @@ export function EditLessonPopover({
           titleId={titleId}
           resolvePayer={resolvePayer}
           onDone={close}
+          onRecordCancellation={openCancellation}
           onPendingChange={trackWrite}
+          onAnswered={onAnswered}
         />
       </PopoverContent>
     </Popover>

@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
-import { addLesson as addCopy, editLesson as copy } from "@/content/lessons";
+import {
+  addLesson as addCopy,
+  editLesson as copy,
+  recordCancellation as cancelCopy,
+} from "@/content/lessons";
 
 import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
 import type { NotConfirmedLesson } from "../model/not-confirmed";
@@ -45,6 +49,7 @@ vi.mock("../server/actions", () => ({
     quotes.push(input);
     return { status: quote.current, amountCents: 3125, payerName: null };
   },
+  recordCancellation: async () => ({ status: "idle" }),
   confirmLesson: async () => {
     confirms.push(1);
     return {};
@@ -52,12 +57,15 @@ vi.mock("../server/actions", () => ({
   resolveLessonPayer: async (_previous: unknown, form: FormData) => {
     resolves.push(form.get("lessonId")!);
     await held.current;
-    return { status: "resolved" };
+    return answer.current === "lost"
+      ? Promise.reject(new TypeError("Failed to fetch"))
+      : { status: "resolved" };
   },
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
+import { ConfirmOutcomeProvider } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
@@ -98,6 +106,13 @@ const lesson: EditableLesson = {
   note: "",
   amountCents: 6000,
   charged: false,
+  cancellation: {
+    subject: "Mathe",
+    day: "Mo., 07.12.",
+    time: "18:00–19:30",
+    started: true,
+    stored: null,
+  },
 };
 
 /** Renders a row's trigger and opens its popover. */
@@ -254,9 +269,13 @@ test.each([
   }
   if (!savesAgain) {
     // "Speichern" is gone with the focus it held: the focus stays in the popover.
-    expect(document.activeElement).toBe(
-      within(popover).getAllByRole("button", { name: copy.close }).at(-1),
-    );
+    const close = within(popover)
+      .getAllByRole("button", { name: copy.close })
+      .at(-1)!;
+    expect(document.activeElement).toBe(close);
+    // It stands where "Speichern" was: a second click does not take the answer away unread.
+    fireEvent.click(close);
+    expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
     return;
   }
   // Every field keeps what was entered: a second click sends the same change.
@@ -294,15 +313,17 @@ test("a changed duration is saved only with its own quote on screen; a failed qu
   await waitFor(() => expect(saves).toHaveLength(1));
 });
 
-test("“Neu ermitteln” drops no unsaved change, and neither write starts while the other runs", async () => {
+test("“Neu ermitteln” and “Absage eintragen” drop no unsaved change, and neither write starts while the other runs", async () => {
   answer.current = { status: "refused", message: copy.errors.lesson_charged! };
   const popover = await open({ resolvePayer: true });
   const button = (name: string) =>
     within(popover).getByRole("button", { name });
   const note = within(popover).getByLabelText(copy.note);
   fireEvent.change(note, { target: { value: "Länger gemacht" } });
-  fireEvent.click(button(copy.resolvePayer));
-  expect(within(popover).getByRole("alert").textContent).toBe(copy.unsaved);
+  for (const name of [copy.resolvePayer, cancelCopy.open]) {
+    fireEvent.click(button(name));
+    expect(within(popover).getByRole("alert").textContent).toBe(copy.unsaved);
+  }
   expect(note).toHaveProperty("value", "Länger gemacht");
 
   let release = () => {};
@@ -327,6 +348,71 @@ test("“Neu ermitteln” drops no unsaved change, and neither write starts whil
   await act(async () => release());
   expect([saves.length, resolves.length]).toEqual([1, 1]);
 });
+
+// The row leaves with the page read again, before the answer or once the popover shows it: a stored duration answered
+// with an error starts the row afresh, and a list that could not be read again is gone.
+test.each([
+  [copy.submit, "before"],
+  [copy.resolvePayer, "after"],
+])(
+  "an open answer to “%s” whose row left %s it stays above the lists, and the focus moves to its list's heading",
+  async (name, when) => {
+    answer.current = "lost";
+    const page = (shown: boolean) => (
+      <main>
+        <ConfirmOutcomeProvider headingId="ready" fallbackFocusId="ready">
+          <h2 id="ready" tabIndex={-1}>
+            Bereit
+          </h2>
+          {shown ? (
+            <EditLessonPopover
+              lesson={lesson}
+              resolvePayer
+              listHeadingId="ready"
+            >
+              Nora Klein
+            </EditLessonPopover>
+          ) : null}
+        </ConfirmOutcomeProvider>
+      </main>
+    );
+    const { rerender } = render(page(true));
+    fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+    const popover = await screen.findByRole("dialog", { name: copy.title });
+    let release = () => {};
+    held.current = new Promise((resolve) => (release = resolve));
+    const button = within(popover).getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    if (when === "before") rerender(page(false));
+    await act(async () => release());
+    if (when === "after") {
+      await within(popover).findByRole("alert");
+      rerender(page(false));
+    }
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Nora Klein, Mo., 07.12., 18:00–19:30: ${copy.uncertain}`,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Bereit" }),
+    );
+    held.current = undefined;
+    rerender(page(true));
+    const press = async (pressed: string) => {
+      fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+      fireEvent.click(await screen.findByRole("button", { name: pressed }));
+    };
+    // "Speichern" without a change sends nothing, so it settles nothing.
+    answer.current = { status: "unchanged" };
+    await press(copy.submit);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("alert")).toBeDefined();
+    // The lesson's next write is confirmed: nothing about it is open any more.
+    answer.current = { status: "saved" };
+    await press(name);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  },
+);
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
   const popover = await open({ lesson: { ...lesson, charged: true } });

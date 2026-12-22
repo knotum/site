@@ -4,6 +4,8 @@
  * every amount comes from the API (AD-03).
  */
 
+import type { CancellableLesson } from "./cancellation";
+
 /** One lesson A2 lists, as its popover edits it: the inputs' values as the API's read gave them. */
 export type EditableLesson = Readonly<{
   id: string;
@@ -25,6 +27,8 @@ export type EditableLesson = Readonly<{
   amountCents: number;
   /** Charged on an invoice (its active charge names an `invoice_id`): the popover opens read-only. */
   charged: boolean;
+  /** What "Absage eintragen" (B4, L6) starts from. */
+  cancellation: CancellableLesson;
 }>;
 
 /** What the server action compares and sends: the inputs as the popover holds them, strings as the form has them. */
@@ -78,12 +82,13 @@ export function endTime(time: string, minutes: string): string | undefined {
 }
 
 /**
- * What the popover shows after "Speichern": `saved` closes it (the page is read again); any other answer keeps it
- * open with its message, and nothing claims success.
+ * What the popover shows after "Speichern": `saved` closes it (the page is read again), and so does `unchanged`,
+ * which sent nothing and so settles nothing; any other answer keeps it open with its message, and nothing claims
+ * success.
  */
 export type EditLessonState =
   | Readonly<{ status: "idle" }>
-  | Readonly<{ status: "saved" }>
+  | Readonly<{ status: "saved" | "unchanged" }>
   | Readonly<{ status: "refused" | "uncertain"; message: string }>;
 
 /**

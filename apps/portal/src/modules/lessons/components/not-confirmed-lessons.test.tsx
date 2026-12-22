@@ -9,9 +9,10 @@ import {
 import { redirect } from "next/navigation";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
+import { notConfirmed as copy } from "@/content/lessons";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
-import type { NotConfirmedLesson } from "../model/not-confirmed";
+import type { ConfirmState, NotConfirmedLesson } from "../model/not-confirmed";
 
 const { sent, pending, answer } = vi.hoisted(() => ({
   /** The forms the row's action received. */
@@ -19,7 +20,7 @@ const { sent, pending, answer } = vi.hoisted(() => ({
   /** Set to hold the action's answer open, as a slow API would. */
   pending: { current: undefined as Promise<void> | undefined },
   /** What the action answers. */
-  answer: { current: {} as { message?: string } | "lost" },
+  answer: { current: {} as ConfirmState | "lost" },
 }));
 
 vi.mock("../server/actions", () => ({
@@ -31,6 +32,7 @@ vi.mock("../server/actions", () => ({
   },
   // The row's popover (L2); these tests never open it.
   editLesson: async () => ({ status: "idle" }),
+  recordCancellation: async () => ({ status: "idle" }),
   resolveLessonPayer: async () => ({ status: "idle" }),
   quoteLesson: async () => ({ status: "failed" }),
 }));
@@ -38,6 +40,7 @@ vi.mock("../server/actions", () => ({
 const rereadPage = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/reread-page", () => ({ rereadPage }));
 
+import { ConfirmOutcomeProvider } from "./confirm-outcome";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
 beforeAll(() => {
@@ -80,6 +83,13 @@ const lesson: NotConfirmedLesson = {
     note: "",
     amountCents: 6000,
     charged: false,
+    cancellation: {
+      subject: "Physik",
+      day: "Mo., 07.12.",
+      time: "16:00–17:30",
+      started: true,
+      stored: null,
+    },
   },
 };
 const list = (minutes = lesson.minutes) => (
@@ -149,9 +159,7 @@ test("an answer the browser lost says the outcome is open and reads the page aga
   answer.current = "lost";
   render(list());
   press("Gehalten");
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
-  );
+  expect((await screen.findByRole("alert")).textContent).toBe(copy.uncertain);
   expect(rereadPage).toHaveBeenCalledOnce();
 });
 
@@ -182,3 +190,58 @@ test("while a write runs, a second click sends nothing", async () => {
   await act(async () => answer());
   expect(sent).toHaveLength(1);
 });
+
+// The row leaves with the page read again (#433): how its write ended stays above the list until "Schließen", which
+// moves focus to the list's heading. When the last row leaves, the message takes the focus the row held.
+test.each<[string, ConfirmState, string]>([
+  ["a confirmed “Gehalten”", {}, "Gehalten"],
+  [
+    "an open answer",
+    { message: copy.uncertain, uncertain: true },
+    copy.uncertain,
+  ],
+])(
+  "%s stays shown after its row left, until “Schließen”",
+  async (_name, state, text) => {
+    answer.current = state;
+    const region = (rows: NotConfirmedLesson[]) => (
+      <main>
+        <ConfirmOutcomeProvider
+          headingId="not-confirmed-heading"
+          fallbackFocusId="ready"
+        >
+          {rows.length === 0 ? null : (
+            <NotConfirmedLessons total={rows.length} lessons={rows} />
+          )}
+        </ConfirmOutcomeProvider>
+      </main>
+    );
+    const { rerender } = render(region([lesson]));
+    screen.getByRole("button", { name: "Gehalten" }).focus();
+    press("Gehalten");
+    const close = await screen.findByRole("button", { name: copy.close });
+    rerender(region([]));
+    const shown = close.parentElement!;
+    expect(shown.textContent).toContain(lesson.studentName);
+    expect(shown.textContent).toContain(text);
+    expect(document.activeElement).toBe(shown);
+
+    // Another row's success later takes no open answer away.
+    answer.current = {};
+    const other = {
+      ...lesson,
+      id: "00000000-0000-4000-8000-000000000302",
+      studentName: "Mia Wagner",
+    };
+    rerender(region([other]));
+    await usable("Gehalten");
+    press("Gehalten");
+    await waitFor(() => expect(shown.textContent).toContain("Mia Wagner"));
+    expect(shown.textContent).toContain(text);
+    fireEvent.click(close);
+    expect(shown.textContent).toBe("");
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: copy.title }),
+    );
+  },
+);

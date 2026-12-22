@@ -14,14 +14,15 @@ const LEVELS: Record<WriteResult, LogLevel> = {
 };
 
 /**
- * The module's writes: a not-confirmed row's three outcomes (L1), A4's create (L3), and the popover's update and
- * "Neu ermitteln" (L2).
+ * The module's writes: a not-confirmed row's three outcomes (L1), A4's create (L3), the popover's update and
+ * "Neu ermitteln" (L2), and B4's cancellation (L6).
  */
 const OPERATIONS = [
   ...LESSON_OUTCOMES,
   "lesson_create",
   "lesson_update",
   "lesson_resolve_payer",
+  "lesson_cancellation",
 ] as const;
 type Operation = (typeof OPERATIONS)[number];
 
@@ -31,6 +32,7 @@ type LessonWriteLine =
   | "lesson_create invalid_input"
   | "lesson_update invalid_input"
   | "lesson_resolve_payer invalid_input"
+  | "lesson_cancellation invalid_input"
   | "lesson_options failed";
 
 /**
@@ -51,5 +53,6 @@ export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   "lesson_create invalid_input": "warn",
   "lesson_update invalid_input": "warn",
   "lesson_resolve_payer invalid_input": "warn",
+  "lesson_cancellation invalid_input": "warn",
   "lesson_options failed": "error",
 });

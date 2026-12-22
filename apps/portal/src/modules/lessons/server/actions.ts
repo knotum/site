@@ -7,6 +7,7 @@ import {
   addLesson as addCopy,
   editLesson as editCopy,
   notConfirmed,
+  recordCancellation as cancelCopy,
 } from "@/content/lessons";
 import { apiFor, requireSession } from "@/modules/auth/server";
 
@@ -16,6 +17,12 @@ import type {
   QuoteInput,
   QuoteView,
 } from "../model/add-lesson";
+import {
+  CANCELLATION_KINDS,
+  type CancellationPreviewInput,
+  type CancellationPreviewView,
+  type RecordCancellationState,
+} from "../model/cancellation";
 import type {
   EditLessonState,
   LessonInputs,
@@ -29,6 +36,11 @@ import {
   readQuote,
   type InputProblem,
 } from "./add-lesson";
+import {
+  cancellationRequest,
+  previewRequest,
+  readCancellationPreview,
+} from "./cancellation";
 import { updateRequest } from "./edit-lesson";
 import { logLessonWrite } from "./log";
 import { lessonWrites, type WriteOutcome } from "./writes";
@@ -77,7 +89,7 @@ function messageFor(outcome: Exclude<WriteOutcome, { result: "confirmed" }>) {
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. A refusal leaves the list
- * as it is and shows its message on the row; an uncertain answer reads the list again and says so.
+ * as it is and shows its message on the row; an uncertain answer reads the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -101,7 +113,14 @@ export async function confirmLesson(
   logLessonWrite(`${outcome} ${result}`, { lessonId, ...context });
 
   if (written.result !== "refused") refresh();
-  return written.result === "confirmed" ? {} : { message: messageFor(written) };
+  switch (written.result) {
+    case "confirmed":
+      return {};
+    case "uncertain":
+      return { message: messageFor(written), uncertain: true };
+    case "refused":
+      return { message: messageFor(written) };
+  }
 }
 
 const inputMessage = (problem: InputProblem) =>
@@ -226,7 +245,7 @@ export async function editLesson(
         body === "invalid_rate" ? editCopy.invalidRate : editCopy.invalid,
     };
   }
-  if (Object.keys(body).length === 0) return { status: "saved" };
+  if (Object.keys(body).length === 0) return { status: "unchanged" };
 
   const { lessonId } = opened.data;
   const written = await lessonWrites.update(apiFor(session), lessonId, body);
@@ -286,4 +305,84 @@ export async function resolveLessonPayer(
     case "refused":
       return { status: "refused", message: editMessage(written.code) };
   }
+}
+
+/**
+ * "Absage speichern" in B4 (docs/specs/admin-app.md, B4 and L6): one `PUT /billing/lessons/{id}/cancellation` with
+ * kind, time, channel, status, the billing decision and the reason as the dialog shows them, then the page is read
+ * again: the lesson is confirmed and its row shows the API's record. A refusal keeps the dialog open with its
+ * message by code and changes nothing; an answer that leaves it open whether the cancellation is stored reads the
+ * page again and is never retried.
+ */
+export async function recordCancellation(
+  lessonId: string,
+  _previous: RecordCancellationState,
+  form: FormData,
+): Promise<RecordCancellationState> {
+  const session = await requireSession({ role: "admin" });
+  const id = z.guid().safeParse(lessonId);
+  const body = id.success
+    ? cancellationRequest({
+        kind: field(form, "kind"),
+        cancelledAt: field(form, "cancelledAt"),
+        channel: field(form, "channel"),
+        status: field(form, "status"),
+        billing: field(form, "billing"),
+        reason: field(form, "reason"),
+        timeUnknown: field(form, "timeUnknown"),
+      })
+    : "invalid";
+  if (!id.success || typeof body === "string") {
+    logLessonWrite("lesson_cancellation invalid_input", {});
+    return {
+      status: "refused",
+      message: cancelCopy.missing[body as keyof typeof cancelCopy.missing],
+    };
+  }
+
+  const written = await lessonWrites.cancellation(
+    apiFor(session),
+    id.data,
+    body,
+  );
+  const { result, ...context } = written;
+  logLessonWrite(`lesson_cancellation ${result}`, {
+    lessonId: id.data,
+    ...context,
+  });
+
+  switch (written.result) {
+    case "confirmed":
+      refresh();
+      return { status: "recorded" };
+    case "uncertain":
+      refresh();
+      return { status: "uncertain", message: cancelCopy.uncertain };
+    case "refused":
+      return {
+        status: "refused",
+        message: Object.hasOwn(cancelCopy.errors, written.code)
+          ? cancelCopy.errors[written.code]!
+          : cancelCopy.failed,
+      };
+  }
+}
+
+/**
+ * B4's banner and suggestion for its kind and "Abgesagt am": the API's preview
+ * (`POST /billing/lessons/{id}/cancellation/preview`), a read that stores nothing, so no refresh and no log line.
+ */
+export async function previewCancellation(
+  input: CancellationPreviewInput,
+): Promise<CancellationPreviewView> {
+  const session = await requireSession({ role: "admin" });
+  const lessonId = z.guid().safeParse(input?.lessonId);
+  const kind = z.enum(CANCELLATION_KINDS).safeParse(input?.kind);
+  if (!lessonId.success || !kind.success) return { status: "failed" };
+  const body = previewRequest({
+    kind: kind.data,
+    cancelledAt: String(input.cancelledAt ?? ""),
+  });
+  if (body === undefined) return { status: "failed" };
+  return readCancellationPreview(apiFor(session), lessonId.data, body);
 }
