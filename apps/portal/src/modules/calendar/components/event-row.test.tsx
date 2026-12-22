@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,13 +13,15 @@ import { calendarEvents as copy } from "@/content/calendar-events";
 
 import { eventRow, type EventRow as Row } from "../model/event";
 
-const { sent, dismissed, answer } = vi.hoisted(() => ({
+const { sent, dismissed, answer, dismissal } = vi.hoisted(() => ({
   /** The forms the assign action received. */
   sent: [] as Record<string, FormDataEntryValue>[],
   /** The occurrences the dismiss action received. */
   dismissed: [] as string[],
   /** What the assign action answers, held open by a promise as a slow API would. */
   answer: { current: {} as { message?: string } | Promise<never> },
+  /** Holds the dismiss action's answer open. */
+  dismissal: { current: undefined as Promise<void> | undefined },
 }));
 
 vi.mock("../server/actions", () => ({
@@ -32,6 +35,7 @@ vi.mock("../server/actions", () => ({
   },
   dismissCalendarEvent: async (eventId: string) => {
     dismissed.push(eventId);
+    await dismissal.current;
     return {};
   },
 }));
@@ -56,6 +60,7 @@ afterEach(() => {
   sent.length = 0;
   dismissed.length = 0;
   answer.current = {};
+  dismissal.current = undefined;
 });
 
 const row: Row = {
@@ -78,6 +83,8 @@ const list = (...rows: Row[]) => (
   />
 );
 const button = (name: string) => screen.getByRole("button", { name });
+const usable = (name: string) =>
+  waitFor(() => expect(button(name).getAttribute("aria-disabled")).toBeNull());
 const submitAssign = async () => {
   fireEvent.click(button(copy.actions.assign));
   fireEvent.submit(screen.getByRole("form", { name: copy.actions.assign }));
@@ -116,10 +123,6 @@ test("a second click right after a row left, or on the confirmation it just open
   expect(document.activeElement).toBe(screen.getAllByRole("listitem")[0]);
   fireEvent.click(button(copy.actions.acknowledge));
 
-  const usable = (name: string) =>
-    waitFor(() =>
-      expect(button(name).getAttribute("aria-disabled")).toBeNull(),
-    );
   await usable(copy.actions.acknowledge);
   fireEvent.click(button(copy.actions.dismiss));
   fireEvent.click(button(copy.actions.confirmDismiss));
@@ -128,12 +131,29 @@ test("a second click right after a row left, or on the confirmation it just open
   expect(dismissed).toEqual(["seen"]);
 });
 
-test("a refusal outlives its stale row, the region's last one too", async () => {
+test("“Abbrechen” in the assign form holds the writes back: its second click reaches the row that moves up", async () => {
+  render(list(row, { ...row, id: "seen", hasLesson: true }));
+  fireEvent.click(button(copy.actions.assign));
+  fireEvent.click(button(copy.actions.cancel));
+  fireEvent.click(button(copy.actions.acknowledge));
+  await usable(copy.actions.acknowledge);
+  expect(dismissed).toEqual([]);
+});
+
+test("a refusal outlives its stale row, the region's last one too, and another row's later success", async () => {
   answer.current = {
     message: copy.errors.byCode.calendar_event_already_assigned,
   };
-  const { rerender } = render(list(row));
-  await submitAssign();
+  let finish = () => {};
+  dismissal.current = new Promise((resolve) => (finish = resolve));
+  const seen = { ...row, id: "seen", hasLesson: true };
+  const { rerender } = render(list(row, seen));
+  // Both writes run and the refusal comes first; React shows neither answer before both are there.
+  fireEvent.click(button(copy.actions.assign));
+  fireEvent.click(button(copy.actions.acknowledge));
+  fireEvent.submit(screen.getByRole("form", { name: copy.actions.assign }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  await act(async () => finish());
   await screen.findByRole("alert");
   rerender(list());
   expect(screen.queryAllByRole("listitem")).toHaveLength(0);

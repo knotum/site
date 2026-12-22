@@ -16,7 +16,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { calendarEvents as copy } from "@/content/calendar-events";
-import { holdWrites, useSettling } from "@/lib/list-change";
+import { holdWrites, useHoldOnClose, useSettling } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import type { AssignOptions, EventRow as Row } from "../model/event";
@@ -40,7 +40,7 @@ const uncertain = (reread: boolean): CalendarActionState => ({
   message: reread ? copy.errors.unknown : copy.errors.unknownStale,
 });
 
-/** Sends one of the row's writes and tells the region its answer, which outlives the row. */
+/** Sends one of the row's writes and tells the region the answer's message, which outlives the row. */
 function useWrite(
   write: (
     previous: CalendarActionState,
@@ -53,7 +53,8 @@ function useWrite(
     FormData
   >(async (previous, form) => {
     const answer = await uncertainWhenLost(write, uncertain)(previous, form);
-    onAnswer(answer.message);
+    // A success says nothing here: another row's message stays.
+    if (answer.message) onAnswer(answer.message);
     return answer;
   }, {});
   return { state, action, pending };
@@ -185,7 +186,7 @@ function AssignForm({
           size="sm"
           aria-describedby={describedBy}
           aria-disabled={write.pending || undefined}
-          className={write.pending ? "opacity-60" : undefined}
+          className="aria-disabled:opacity-60"
           onClick={onCancel}
         >
           {copy.actions.cancel}
@@ -197,7 +198,7 @@ function AssignForm({
           disabled={studentId === ""}
           aria-describedby={describedBy}
           aria-disabled={write.held || undefined}
-          className={write.pending ? "opacity-60" : undefined}
+          className="aria-disabled:opacity-60"
         >
           {copy.assign.submit}
         </Button>
@@ -221,6 +222,7 @@ function DismissForm({
   describedBy: string;
 }) {
   const [confirming, setConfirming] = useState(false);
+  useHoldOnClose(confirming);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   /** Where focus goes after the next switch: to "Abbrechen", or back to "Ausblenden". */
@@ -267,7 +269,7 @@ function DismissForm({
           size="sm"
           aria-describedby={describedBy}
           aria-disabled={write.pending || undefined}
-          className={write.pending ? "opacity-60" : undefined}
+          className="aria-disabled:opacity-60"
           onClick={() => confirm(false)}
         >
           {copy.actions.cancel}
@@ -279,7 +281,7 @@ function DismissForm({
         size="sm"
         aria-describedby={describedBy}
         aria-disabled={write.held || undefined}
-        className={write.pending ? "opacity-60" : undefined}
+        className="aria-disabled:opacity-60"
       >
         {row.hasLesson ? copy.actions.acknowledge : copy.actions.confirmDismiss}
       </Button>
@@ -322,6 +324,7 @@ export function EventRow({
     },
   });
   const [assigning, setAssigning] = useState(false);
+  useHoldOnClose(assigning);
   const assignRef = useRef<HTMLButtonElement>(null);
   const formId = useId();
 

@@ -14,18 +14,24 @@ import { EventRow } from "./event-row";
 const HEADING_ID = "calendar-events-heading";
 
 /**
- * "Aus dem Kalender": the API's count, one row per occurrence and a status line for the answer of a write whose
+ * "Aus dem Kalender": the API's count, one row per occurrence and a status line for each answer of a write whose
  * row has left: a refusal that says the row was stale would otherwise look like a success. An empty region is not
  * rendered (docs/specs/admin-app.md, A2, Regions) unless it still has such an answer to show.
  */
 export function CalendarEvents({ total, rows, options }: CalendarEventsView) {
-  const list = useRowList(rows.map(({ id }) => id));
-  /** The last write's message with its row; the row itself shows it while it is listed. */
-  const [answer, setAnswer] = useState<{ row: Row; message: string }>();
-  const orphan =
-    answer && !rows.some(({ id }) => id === answer.row.id) ? answer : undefined;
+  /** The messages since the last write began, each with its row; the row itself shows it while it is listed. */
+  const [answers, setAnswers] = useState<{ row: Row; message: string }[]>([]);
+  const orphans = answers.filter(
+    (answer) => !rows.some(({ id }) => id === answer.row.id),
+  );
+  // A status line that comes or goes moves the rows as well.
+  const list = useRowList([
+    ...rows.map(({ id }) => id),
+    "status",
+    ...orphans.map(({ row }) => row.id),
+  ]);
 
-  if (total === 0 && orphan === undefined) return null;
+  if (total === 0 && orphans.length === 0) return null;
   return (
     <Card asChild surface="flat">
       <section aria-labelledby={HEADING_ID} className="flex flex-col px-5 pt-2">
@@ -45,18 +51,17 @@ export function CalendarEvents({ total, rows, options }: CalendarEventsView) {
           </Text>
         </div>
         <div role="status">
-          {orphan ? (
+          {orphans.map(({ row, message }) => (
             <Text
+              key={row.id}
               size="small"
               tone="inherit"
               className="pb-3 font-semibold text-on-status-critical"
             >
-              {[orphan.row.day, orphan.row.time, orphan.row.name]
-                .filter(Boolean)
-                .join(" · ")}
-              : {orphan.message}
+              {[row.day, row.time, row.name].filter(Boolean).join(" · ")}:{" "}
+              {message}
             </Text>
-          ) : null}
+          ))}
         </div>
         <ul {...list}>
           {rows.map((row) => (
@@ -65,7 +70,9 @@ export function CalendarEvents({ total, rows, options }: CalendarEventsView) {
               row={row}
               options={options}
               onAnswer={(message) =>
-                setAnswer(message === undefined ? undefined : { row, message })
+                setAnswers((earlier) =>
+                  message === undefined ? [] : [...earlier, { row, message }],
+                )
               }
             />
           ))}
