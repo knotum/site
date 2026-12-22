@@ -4,6 +4,8 @@
  */
 export const calendarEvents = {
   title: "Aus dem Kalender",
+  /** The count's name for screen readers; the count itself is the API's `total`. */
+  count: "{count} Kalendertermine",
   /** Why the import made no lesson of an occurrence, one label per `NoLessonReason` of the API. */
   reasons: {
     all_day: "Ganztägig",
@@ -52,6 +54,9 @@ export const calendarEvents = {
     },
     /** After a timeout or a server error: the write may have happened, the list is read again. */
     unknown: "Ob das geklappt hat, ist offen. Die Liste ist neu geladen.",
+    /** The same, but the list could not be read again either. */
+    unknownStale:
+      "Ob das geklappt hat, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
     /** Any code without a message of its own. */
     generic: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   },

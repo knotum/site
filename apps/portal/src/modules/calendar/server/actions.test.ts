@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { createKnotumApiClient } from "@knotum/api-client";
+import { createKnotumApiClient, RequestNotSent } from "@knotum/api-client";
 import { startStub, type RunningStub } from "@knotum/api-client/stub";
 import {
   adminAccount,
@@ -12,7 +13,7 @@ import { calendarEvents as copy } from "@/content/calendar-events";
 
 const { api, refresh, requireSession } = vi.hoisted(() => ({
   /** The stub and the access token of this test's own login: each login has its own copy of the data. */
-  api: { url: "", token: "" },
+  api: { url: "", token: "", ended: undefined as unknown },
   /** `refresh()` re-reads the page: the only way a row leaves the region. */
   refresh: vi.fn(),
   requireSession: vi.fn(async () => ({
@@ -28,7 +29,8 @@ vi.mock("@/modules/auth/server", () => ({
   apiFor: () =>
     createKnotumApiClient({
       baseUrl: api.url,
-      fetch: (request) => {
+      fetch: async (request) => {
+        if (api.ended) throw new RequestNotSent(api.ended);
         request.headers.set("Authorization", `Bearer ${api.token}`);
         return fetch(request);
       },
@@ -204,6 +206,19 @@ test("dismissing an event sends one dismiss and it leaves the list", async () =>
   expect(stub.dismissals.slice(sent)).toEqual([event.id]);
   expect(refresh).toHaveBeenCalledOnce();
   expect(await listed()).not.toContain(event.id);
+});
+
+test("a session that ends before the call goes on to the login, not to an open outcome", async () => {
+  try {
+    redirect("/login");
+  } catch (error) {
+    api.ended = error;
+  }
+  await expect(dismissCalendarEvent(calendarEvents.unmatched.id)).rejects.toBe(
+    api.ended,
+  );
+  api.ended = undefined;
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 test("an action without an admin session sends nothing", async () => {
