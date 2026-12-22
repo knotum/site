@@ -145,10 +145,8 @@ const HIDDEN_BESIDE_DETAIL: Partial<Record<keyof typeof copy.columns, string>> =
     lessons: "lg:max-2xl:hidden",
   };
 
-/** The columns that hold short figures get narrower there, which leaves the recipient the room of a whole word. */
-const WIDTH_BESIDE_DETAIL: Partial<
-  Record<keyof typeof copy.columns, "sm" | "md">
-> = { number: "sm", date: "md", due: "md" };
+/** Beside the detail and below 1280 px a long number wraps, which leaves the recipient the room of a whole word. */
+const numberWidth = (detail: boolean) => (detail ? "w-20" : "max-xl:w-24");
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
@@ -255,8 +253,8 @@ export function InvoiceList({
         <Table
           label={copy.list.title}
           columns={COLUMNS.map(([name, width]) => ({
-            width: (detail && WIDTH_BESIDE_DETAIL[name]) || width,
-            className: hidden[name],
+            width,
+            className: name === "number" ? numberWidth(detail) : hidden[name],
           }))}
           className={detail ? "lg:min-w-0" : undefined}
         >
