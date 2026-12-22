@@ -43,6 +43,8 @@ vi.mock("../server/actions", () => {
 });
 
 import { DeferButton, ReleaseButton } from "./deferral";
+import { useWrite } from "./write";
+import { releaseBlock } from "../server/actions";
 
 beforeAll(() => {
   // jsdom lacks the layout APIs Radix calls.
@@ -161,6 +163,37 @@ test("the popover focuses its choices, none of them, a double click defers once,
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: copy.button }));
   expect(screen.getByRole("alert").textContent).toBe("");
+  // The refused deferral is over: the next choice goes out.
+  answer.current = { status: "done" };
+  const again = screen.getByRole("button", {
+    name: new RegExp(copy.choices.endOfMonth),
+  });
+  await waitFor(() => expect(again.getAttribute("aria-disabled")).toBeNull());
+  fireEvent.click(again);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+// A2's buttons also check `busy`; this one leaves it all to the write's own guard (`write.tsx`).
+test("a write drops a click until its answer is on screen, then takes the next one", async () => {
+  let reply!: (view: DeferralView) => void;
+  answer.current = new Promise((resolve) => (reply = resolve));
+  function Bare() {
+    const { run } = useWrite(copy.open, "ready");
+    return <button onClick={() => void run(() => releaseBlock(PARTY))} />;
+  }
+  render(<Bare />);
+  const button = screen.getByRole("button");
+  fireEvent.click(button);
+  // The answer is there, React has not drawn it yet.
+  await act(async () => {
+    reply({ status: "done" });
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    button.click();
+  });
+  expect(sent).toHaveLength(1);
+  await act(async () => button.click());
+  expect(sent).toHaveLength(2);
 });
 
 test("a second click right after a block left releases no block now in its place", async () => {
