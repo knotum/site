@@ -45,6 +45,15 @@ export const inputsOf = (lesson: EditableLesson): LessonInputs => ({
   note: lesson.note,
 });
 
+/** Whether any input differs from where it started: closing the popover would lose it. */
+export const inputsChanged = (
+  start: LessonInputs,
+  inputs: LessonInputs,
+): boolean =>
+  (Object.keys(start) as (keyof LessonInputs)[]).some(
+    (name) => inputs[name] !== start[name],
+  );
+
 /** Whether an input the amount depends on (day, start, duration, own rate) differs from where it started. */
 export function pricedInputsChanged(
   start: LessonInputs,
