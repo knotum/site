@@ -206,7 +206,7 @@ function importedLesson(
 export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 
 /**
- * Ended lessons nobody confirmed yet (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`), in the
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?holdable=true&confirmed=false`), in the
  * week before the fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import
  * made `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused
  * one; each login adds `upcomingLesson`. Each stub login gets its own copy, so a write in one session leaves the
