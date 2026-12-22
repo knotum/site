@@ -25,6 +25,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { RegionFailed } from "@/components/layout/region-boundary";
 import { addLesson as copy } from "@/content/lessons";
+import { useHoldOnClose } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -75,12 +76,15 @@ function usePayer(studentId: string): PayerView | "failed" | undefined {
 function AddLessonForm({
   titleId,
   options,
+  stale,
   onCreated,
   onCancel,
   onPendingChange,
 }: {
   titleId: string;
   options: AddLessonOptions;
+  /** The page could not be read again, so no answer claims that it was. */
+  stale: boolean;
   onCreated: () => void;
   onCancel: () => void;
   /** Tells the dialog while a create runs, so it stays open until the answer. */
@@ -296,7 +300,9 @@ function AddLessonForm({
           tone="inherit"
           className="font-semibold text-on-status-critical"
         >
-          {state.message}
+          {state.status === "uncertain" && stale
+            ? copy.uncertainStale
+            : state.message}
         </Text>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
@@ -333,7 +339,11 @@ export function AddLessonDialog({
 }) {
   const [options, setOptions] = useState(latest);
   if (latest !== undefined && latest !== options) setOptions(latest);
-  return options ? <AddLesson options={options} /> : <AddLessonFailed />;
+  return options ? (
+    <AddLesson options={options} stale={latest === undefined} />
+  ) : (
+    <AddLessonFailed />
+  );
 }
 
 function AddLessonFailed() {
@@ -341,8 +351,15 @@ function AddLessonFailed() {
   return <RegionFailed title={copy.open} retry={() => router.refresh()} />;
 }
 
-function AddLesson({ options }: { options: AddLessonOptions }) {
+function AddLesson({
+  options,
+  stale,
+}: {
+  options: AddLessonOptions;
+  stale: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  useHoldOnClose(open);
   const [opening, setOpening] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -387,6 +404,7 @@ function AddLesson({ options }: { options: AddLessonOptions }) {
           key={opening}
           titleId={titleId}
           options={options}
+          stale={stale}
           onCreated={close}
           onCancel={close}
           onPendingChange={trackCreate}
