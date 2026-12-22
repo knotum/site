@@ -375,6 +375,7 @@ test("from “Speichern” until the answer no field changes: an open answer loc
   }
   await act(async () => release());
   await within(popover).findByRole("alert");
+  fireEvent.click(minutes("45"));
   expect(saves.map(({ form }) => form.minutes)).toEqual(["60"]);
   expect(minutes("60").getAttribute("aria-checked")).toBe("true");
 });

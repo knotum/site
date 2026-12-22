@@ -323,8 +323,8 @@ function EditLessonForm({
           <ChoiceChips
             variant="segmented"
             label={copy.duration}
-            disabled={readOnly}
-            readOnly={busy}
+            disabled={lesson.charged}
+            readOnly={busy || uncertain}
             value={otherMinutes.trim() === "" ? chip : ""}
             onChange={(value) => {
               setChip(value);
