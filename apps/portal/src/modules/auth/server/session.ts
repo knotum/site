@@ -19,7 +19,16 @@ import { routes } from "@/lib/routes";
 
 import { logAuth } from "./log";
 import type { SessionGrant } from "./login";
-import { sessionStore, type StoredSession } from "./session-store";
+import {
+  REFRESH_BEFORE_MS,
+  refreshTokens,
+  type RefreshResult,
+} from "./refresh";
+import {
+  sessionStore,
+  touchSession,
+  type StoredSession,
+} from "./session-store";
 
 /** What a page, route handler or action learns about the person: no token, no session id. */
 export type Session = Readonly<{
@@ -155,13 +164,67 @@ export function endSession(jar: CookieJar): StoredSession | undefined {
 const sessionIds = new WeakMap<Session, string>();
 
 /**
+ * Renews the session's tokens, once for all concurrent requests of the session. A refresh that fails ends the
+ * session; one that failed after the API answered revokes the refresh token the session held.
+ */
+function renew(id: string, stored: StoredSession): Promise<boolean> {
+  stored.refreshing ??= (async () => {
+    const config = serverEnv().knotumApi;
+    // Only the client that opened the session may renew it; a changed configuration ends it.
+    const result: RefreshResult =
+      config?.clientId === stored.clientId
+        ? await refreshTokens(apiClient(config.url), config, stored)
+        : { ok: false, reason: "failed", context: { cause: "client_changed" } };
+    if (result.ok) {
+      // A logout while the refresh was under way: the rotated token belongs to no session any more.
+      if (sessionStore().get(id) !== stored) {
+        const { refreshToken } = result;
+        after(() => revoke(refreshToken, stored.clientId));
+        return false;
+      }
+      stored.accessToken = result.accessToken;
+      stored.accessExpiresAt = Date.now() + result.accessExpiresIn * 1000;
+      stored.refreshToken = result.refreshToken;
+      taintTokens(stored);
+      return true;
+    }
+    sessionStore().delete(id);
+    const { revoke: refreshToken } = result;
+    if (refreshToken) after(() => revoke(refreshToken, stored.clientId));
+    logAuth("session_ended", {
+      userId: stored.userId,
+      reason: result.reason,
+      ...result.context,
+    });
+    return false;
+  })().finally(() => {
+    stored.refreshing = undefined;
+  });
+  return stored.refreshing;
+}
+
+/**
  * The session of the request, or a redirect to `/login`. Every page, route handler and server action calls it
- * itself (docs/specs/admin-app.md, Rules of the arc): `proxy.ts` only redirects early.
+ * itself (docs/specs/admin-app.md, Rules of the arc): `proxy.ts` only redirects early. It enforces the lifetime
+ * (24 hours idle, never past the API session) and renews the access token when a minute or less is left.
  */
 export async function requireSession(): Promise<Session> {
   const id = (await cookies()).get(sessionCookieName())?.value;
   const stored = id === undefined ? undefined : sessionStore().get(id);
   if (id === undefined || stored === undefined) redirect(routes.login);
+
+  const now = Date.now();
+  if (!touchSession(stored, now)) {
+    sessionStore().delete(id);
+    logAuth("session_expired", { userId: stored.userId });
+    redirect(routes.login);
+  }
+  if (
+    stored.accessExpiresAt - now <= REFRESH_BEFORE_MS &&
+    !(await renew(id, stored))
+  ) {
+    redirect(routes.login);
+  }
 
   const session: Session = Object.freeze({
     userId: stored.userId,

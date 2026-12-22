@@ -20,6 +20,8 @@ export const loginPage = {
     failed:
       "Die Anmeldung hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.",
     notConfigured: "Das Portal ist noch nicht eingerichtet.",
+    rateLimited:
+      "Zu viele Anmeldeversuche. Bitte warte ein paar Minuten und versuch es dann noch einmal.",
   },
 };
 
