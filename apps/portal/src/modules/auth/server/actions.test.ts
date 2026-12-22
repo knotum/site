@@ -220,9 +220,13 @@ test("a wrong password counts against the throttle; an attempt the API never che
       loginPage.messages.invalidCredentials,
     );
   }
+  // Counted at the start: over the limit, not even the right password reaches the API. The form keeps the e-mail.
+  const send = vi.spyOn(globalThis, "fetch");
   expect(await login({}, form(adminAccount))).toEqual({
     message: loginPage.messages.rateLimited,
+    username: adminAccount.username,
   });
+  expect(send).not.toHaveBeenCalled();
 });
 
 test("concurrent requests renew a session's token once, a minute before it expires", async () => {
@@ -243,6 +247,29 @@ test("concurrent requests renew a session's token once, a minute before it expir
   expect(authLines().filter((line) => line.includes("session_ended"))).toEqual(
     [],
   );
+});
+
+test("a logout while the refresh is under way ends the session and revokes the rotated token too", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await expect(login({}, form(adminAccount))).rejects.toMatchObject({
+    path: "/",
+  });
+  vi.setSystemTime(
+    sessionStore().get(jar.get(COOKIE)!.value)!.accessExpiresAt - 60_000,
+  );
+  // The logout falls between the refresh grant and the answer of `/auth/me`.
+  const send = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (input instanceof Request && input.url.endsWith("/auth/me")) {
+      await expect(logout()).rejects.toMatchObject({ path: "/login" });
+    }
+    return send(input, init);
+  });
+
+  await expect(requireSession()).rejects.toMatchObject({ path: "/login" });
+  await settle();
+  // The logout's own, and the one of the token the refresh brought after it.
+  expect(revocations()).toHaveLength(2);
 });
 
 test("a session ends with the API session it holds", async () => {

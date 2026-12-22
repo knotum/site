@@ -53,16 +53,19 @@ export async function login(
     return { message: loginPage.messages.notConfigured };
   }
 
+  const username = text(form.get("username")).trim();
   const attempt = countLoginAttempt(await headers());
   if (!attempt.ok) {
     logAuth("rate_limited", {});
-    return { message: loginPage.messages.rateLimited };
+    return {
+      message: loginPage.messages.rateLimited,
+      username: username.slice(0, MAX_USERNAME),
+    };
   }
 
   const jar = await cookies();
   endSession(jar);
 
-  const username = text(form.get("username")).trim();
   const password = text(form.get("password"));
   if (
     !username ||
