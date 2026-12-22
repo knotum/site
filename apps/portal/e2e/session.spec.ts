@@ -33,6 +33,14 @@ test("no cookie and a forged cookie both land on /login", async ({
     await page.goto(path);
     await expect(page).toHaveURL("/login");
   }
+
+  // The proxy lets a server action's request through without a cookie: its header, forged, opens nothing.
+  await context.clearCookies();
+  const forged = await context.request.post("/admin/abrechnen", {
+    headers: { "next-action": "0".repeat(42), origin: baseURL! },
+    maxRedirects: 0,
+  });
+  expect(await forged.text()).not.toContain("Abmelden");
 });
 
 // The admin layout does not render again while a tab stays open, so the browser itself has to notice the new day.
@@ -75,6 +83,18 @@ test("login, the admin's pages with their navigation and logout: no token reache
   // A cookie added the way the forged one is reaches the server: the session's own opens `/`, which sends the
   // admin on to A2.
   await context.clearCookies();
+  await context.addCookies([session!]);
+  await page.goto("/");
+  await expect(page).toHaveURL("/admin/abrechnen");
+  // The cookie expired while the page was open: the action itself answers with the login. The proxy's own
+  // redirect (307) would reach the page as a lost answer.
+  await context.clearCookies();
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST"),
+    page.getByRole("button", { name: "Abmelden" }).click(),
+  ]);
+  expect(answer.headers()["x-action-redirect"]).toMatch(/^\/login/);
+  await expect(page).toHaveURL("/login");
   await context.addCookies([session!]);
   await page.goto("/");
   await expect(page).toHaveURL("/admin/abrechnen");
