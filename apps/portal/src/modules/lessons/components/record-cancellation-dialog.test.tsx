@@ -237,7 +237,8 @@ test.each([
   [
     "a family's cancellation picked “rechtzeitig” against a late suggestion",
     suggesting("late", true),
-    (dialog: HTMLElement) => {
+    async (dialog: HTMLElement) => {
+      await unlocked(dialog);
       at(dialog, "2026-12-06T13:00");
       // Nothing is checked yet, and the preview is about to: the save waits for it.
       save(dialog);
@@ -256,7 +257,8 @@ test.each([
   [
     "“Nicht erschienen”: no time and no channel, billed as suggested, with “Schule”",
     suggesting(null, true),
-    (dialog: HTMLElement) => {
+    async (dialog: HTMLElement) => {
+      await unlocked(dialog);
       fireEvent.click(radio(dialog, copy.kinds.no_show));
       save(dialog);
     },
@@ -282,7 +284,7 @@ test.each([
 ])("B4 sends what it shows: %s", async (_name, answers, fill, pick, sent) => {
   preview.current = answers;
   const dialog = await openB4();
-  fill(dialog);
+  await fill(dialog);
   // The suggestion is checked once the preview answered.
   await waitFor(() => expect(previews).toHaveLength(1));
   if (sent.kind !== "maintainer") {

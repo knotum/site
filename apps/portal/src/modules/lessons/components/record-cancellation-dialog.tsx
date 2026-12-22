@@ -222,10 +222,11 @@ function Banner({
  * anew. A pick made here holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or
  * "Kulanz" holds with the "verspätet" it needs; a new kind drops it. What is checked on screen is what the hidden
  * inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for exactly this kind and
- * time is on screen, and nothing goes out right after an answer (`settling`), which may have checked another choice. Nor while a preview is on its way does a choice still open, which it may check, or a pick:
- * whether that fits a new time is not on screen yet. While the write runs no field changes, so its answer stands beside
- * what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers
- * only "Schließen", which a double click on "Absage speichern" does not reach.
+ * time is on screen, and nothing goes out right after an answer (`settling`), which may have checked another choice.
+ * Nor while a preview is on its way does a choice still open, which it may check, or a pick: whether that fits a new
+ * time is not on screen yet. While the write runs no field changes, so its answer stands beside what was sent. Once
+ * recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers only "Schließen",
+ * which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,
