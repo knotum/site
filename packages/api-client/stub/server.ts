@@ -895,8 +895,8 @@ export function startStub({
 
   /**
    * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
-   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. It
-   * stores nothing.
+   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. A
+   * charged lesson answers its frozen price while nothing changes, else the refusal of the edit. It stores nothing.
    */
   async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:read");
@@ -905,20 +905,30 @@ export function startStub({
     if (typeof fields === "string") return fail(res, 422, fields);
     const lessonId = fields.body.lesson_id ?? null;
     let { ownRate } = fields;
+    /** A lesson whose charge nothing changes: its own frozen price is the quote's. */
+    let charged: Lesson | undefined;
     if (lessonId !== null) {
       if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
         return fail(res, 422, "validation_error");
       }
       const lesson = session.lessons.get(lessonId);
       if (!lesson) return fail(res, 404, "lesson_not_found");
-      const frozen = frozenCode(lesson);
-      if (frozen) return fail(res, 409, frozen);
       if (!("rate_cents_per_hour" in fields.body)) {
         ownRate = lesson.own_rate_cents_per_hour;
       }
+      const frozen = frozenCode(lesson);
+      if (frozen) {
+        const changed =
+          fields.studentId !== lesson.student_id ||
+          Date.parse(fields.startsAt) !== Date.parse(lesson.starts_at) ||
+          fields.minutes !== lesson.minutes ||
+          ownRate !== lesson.own_rate_cents_per_hour;
+        if (changed) return fail(res, 409, frozen);
+        charged = lesson;
+      }
     }
     const { payer } = payerOf(fields.studentId);
-    const price = priced(fields.studentId, fields.minutes, ownRate);
+    const price = charged ?? priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {
       rate_cents_per_hour: price.rate_cents_per_hour,
       rate_source: price.rate_source,

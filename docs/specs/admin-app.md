@@ -313,15 +313,16 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `payer_name` once student, date and duration are set; `ambiguous` from `GET /billing/students/{id}/payer` is a mark;
   no payer means the student pays), Fach
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
-  "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
-  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown. **Decided 2026-12-21 by the
-  maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
-  copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
-  be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves
-  at the first click. "Eintragen" waits for that answer; without one it stays unticked. A tick set by hand counts for its start only, and a box
-  unticked by hand stays so. A lesson ticked as held is billed as it is, so it is sent only while the quote for exactly
-  these inputs is on screen; until then the dialog says that the amount loads or could not be loaded, and loads it
-  again on request.
+  "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the box is on
+  (SF2-4); `lesson_already_exists` says so, and any other refusal is shown until an input changes. **Decided 2026-12-21
+  by the maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular
+  rate); its copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the
+  lesson can be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future
+  lesson saves at the first click. "Eintragen" waits for that answer; without one the box stays unticked. A tick set by
+  hand counts for its start only, and a box unticked by hand stays so. For half a second after an answer of the quote
+  "Eintragen" sends nothing, so the second click of a double click never stores a tick or an amount nobody saw. A lesson
+  ticked as held is billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until
+  then the dialog says that the amount loads or could not be loaded, and loads it again on request.
   A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
