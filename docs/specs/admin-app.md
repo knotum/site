@@ -425,6 +425,9 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 (`no_invoice_recipient` shows only in the check and the send). A code without a message shows the generic error and is
 logged.
 
+For a lesson, the message for `prepaid_account_closed` refuses the change, not the lesson: the API still takes what leaves
+its charge as it is, such as a note or another time on the same day.
+
 ## Requirements
 
 ### Phase S - Platform
