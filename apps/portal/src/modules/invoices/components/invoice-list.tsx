@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { Pager } from "@knotum/ui/data/pager";
 import {
   Table,
@@ -121,6 +123,16 @@ function RecipientCell({ row, detail }: { row: InvoiceRow; detail: boolean }) {
   );
 }
 
+/** An invoice number that may wrap after its hyphens, so a long one never runs into the next column. */
+function InvoiceNumber({ number }: { number: string }) {
+  return number.split(/(?<=-)/).map((part, index) => (
+    <Fragment key={index}>
+      {index === 0 ? null : <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 /**
  * What gives way to the detail beside the list, so that status, number, recipient and amount stay whole without
  * scrolling sideways: "Datum" and "Fällig" below 1280 px, "Termine" below 1536 px. Below 1024 px the detail follows
@@ -167,7 +179,7 @@ function InvoiceTableRow({
       <TableCell>
         <StatusCell row={row} />
       </TableCell>
-      <TableCell numeric className="font-semibold">
+      <TableCell className="font-semibold tabular-nums">
         <TextLink
           id={invoiceLinkId(row.id)}
           variant="underline"
@@ -181,7 +193,7 @@ function InvoiceTableRow({
               : undefined
           }
         >
-          {row.number ?? "–"}
+          {row.number === null ? "–" : <InvoiceNumber number={row.number} />}
         </TextLink>
       </TableCell>
       <TableCell numeric className={hidden.date}>
