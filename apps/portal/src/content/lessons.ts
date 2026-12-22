@@ -2,7 +2,7 @@
 const lessonNotStarted =
   "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.";
 
-/** Charged to a credit account that is closed: the API freezes its charge, in L1's row and in the popover. */
+/** Charged to a credit account that is closed: the API freezes its charge, in L1's row, the popover and B4. */
 const lessonSettled =
   "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.";
 
@@ -226,6 +226,7 @@ export const recordCancellation = {
   /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
   errors: {
     lesson_charged: lessonCharged,
+    prepaid_account_closed: lessonSettled,
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
     validation_error: "Diese Angaben passen für die API nicht zusammen.",
   } as Readonly<Record<string, string>>,

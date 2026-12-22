@@ -409,7 +409,7 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
 `prepaid_account_closed`, `lesson_not_found`, `lesson_not_started`, `validation_error`); the popover and A4
 (`lesson_already_exists`, `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `prepaid_account_closed`, `unknown_student`, from the
-create's and the PATCH's contract `lesson_not_started`, and from the create's `validation_error`); B4 (`lesson_charged`, and the
+create's and the PATCH's contract `lesson_not_started`, and from the create's `validation_error`); B4 (`lesson_charged`, `prepaid_account_closed`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,

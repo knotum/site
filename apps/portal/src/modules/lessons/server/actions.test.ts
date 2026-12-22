@@ -818,6 +818,14 @@ test.each([
     { status: "refused", message: cancelCopy.errors.lesson_charged },
   ],
   [
+    "a lesson settled to a closed credit account",
+    lesson.id,
+    refusal(409, "prepaid_account_closed"),
+    1,
+    false,
+    { status: "refused", message: cancelCopy.errors.prepaid_account_closed },
+  ],
+  [
     "a server error",
     lesson.id,
     refusal(503, "unavailable"),
