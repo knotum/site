@@ -4,6 +4,7 @@ import { cache, Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { invoices as copy } from "@/content/invoices";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { apiFor, type Session } from "@/modules/auth/server";
 
 import { DetailAside } from "../components/detail-aside";
@@ -162,7 +163,14 @@ async function TopupUsageRead({
   invoice: Invoice;
 }) {
   const usage = await readTopupUsage(apiFor(session), invoice);
-  return usage === null ? null : <TopupUsageBox usage={usage} />;
+  if (usage === null) return null;
+  return (
+    <>
+      {/* The recordings below move down now. */}
+      <HoldWritesOnAppear />
+      <TopupUsageBox usage={usage} />
+    </>
+  );
 }
 
 /** A top-up's use, from its account: a failed read takes only this box down, the invoice stays. */
