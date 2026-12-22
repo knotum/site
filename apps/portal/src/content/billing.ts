@@ -258,10 +258,10 @@ export const billing = {
     /** The API confirmed the settle and charged the block's lessons: the page is read again. */
     done: "Mit Vorkasse verrechnet.",
     close: "Schließen",
-    /** The API confirmed the settle but charged no lesson: the page is read again. */
-    nothing: "Verrechnet wurde kein Termin. Die Seite ist neu geladen.",
-    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
-    open: "Ob verrechnet wurde, ist offen. Die Seite ist neu geladen.",
+    /** The API confirmed the settle but charged no lesson. */
+    nothing: "Verrechnet wurde kein Termin.",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob verrechnet wurde, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
     errors: {
       prepaid_account_not_found: "Dieses Vorkasse-Konto gibt es nicht mehr.",
