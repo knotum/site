@@ -602,12 +602,15 @@ SF2-8 for the held window)_
 
 - _Technique:_ the popover of [_A2_](#a2-abrechnen) in `modules/lessons/components/`, opened from a row of a ready or a
   blocked block or of "Noch nicht bestätigt" (Q9); one `PATCH` with the changed fields; a lesson charged on an invoice
-  opens read-only, and a refusal (`lesson_charged`, `prepaid_account_closed`) is shown; on a row of a `payer_missing` block, "Neu ermitteln"
+  opens read-only, while one on a closed credit account opens as any other, as the API refuses only a change of its
+  charge; a refusal (`lesson_charged`, `prepaid_account_closed`) is shown until an input changes; on a row of a `payer_missing` block, "Neu ermitteln"
   (`resolve-payer`) as its own server action. **Decided 2026-12-21 by the maintainer:** a change of the duration alone
   keeps the lesson's frozen rate, an explicit change of the rate prices it anew; the API applies both, as the `PATCH`
   names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
   screen, as in A4. The quote names the lesson and, like the `PATCH`, the own rate only when it changed, so it is the
   amount the save stores, also for a frozen rate; an edit the `PATCH` would refuse is refused there with its reason.
+  For half a second after that answer "Speichern" sends nothing, and nothing goes out again while the popover closes
+  after a stored write.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
   its popover saves a new duration and the row stays in "Noch nicht bestätigt" (a `PATCH` without a status confirms
   nothing, `billing.md` decision AA), and it offers no "Neu ermitteln"; a lesson without a payer resolved, and one whose
