@@ -233,8 +233,9 @@ export function InvoiceDetail({
   const { invoice } = read;
   return (
     <>
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+      {/* The marks go to a line of their own before they would squeeze the number or the name. */}
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="flex max-w-full flex-col gap-0.5">
           <Text size="caption" tone="muted" className="tabular-nums">
             {invoice.number === null
               ? invoice.date
@@ -244,7 +245,7 @@ export function InvoiceDetail({
             {invoice.payerName}
           </Heading>
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+        <div className="flex flex-wrap gap-1">
           <StateTag state={invoice.state} />
           <KindTag kind={invoice.kind} />
         </div>
