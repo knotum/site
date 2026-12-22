@@ -6,7 +6,8 @@ import { LESSON_OUTCOMES } from "../model/not-confirmed";
 
 /**
  * How a write ended: the API confirmed it, refused it, or gave no sure answer (the list is read again); or it was not
- * sent, as the lesson was confirmed meanwhile (`outdated`) or could not be read before (`unchecked`).
+ * sent, as the lesson was confirmed or its duration changed meanwhile (`outdated`) or could not be read before
+ * (`unchecked`).
  */
 export type WriteResult =
   "confirmed" | "refused" | "uncertain" | "outdated" | "unchecked";

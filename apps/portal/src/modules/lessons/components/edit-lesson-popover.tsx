@@ -255,6 +255,7 @@ function EditLessonForm({
               return;
             }
             inFlight.current = true;
+            onPendingChange(true);
           }}
           message={
             heldBack === "resolve" && unsaved
@@ -280,6 +281,8 @@ function EditLessonForm({
             return;
           }
           inFlight.current = true;
+          // Not left to the effect: the row behind holds its own writes back from the same render on.
+          onPendingChange(true);
           submitKeepingFields(event, submit);
         }}
         className="flex flex-col gap-3"

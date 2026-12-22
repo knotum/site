@@ -887,7 +887,8 @@ const decided = json(200, {
 });
 
 // A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
-// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it.
+// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it; “Gehalten” only
+// while its duration is still the one shown (#448).
 test.each([
   [
     "“Gehalten” on a lesson confirmed meanwhile",
