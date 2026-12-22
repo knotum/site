@@ -4,8 +4,8 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -17,6 +17,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
+import { holdWrites, useFreshOutcome } from "@/lib/list-change";
 
 import type { SettleOffer } from "../model/settle";
 import { settlePrepaid } from "../server/actions";
@@ -26,10 +27,11 @@ const copy = billing.settle;
 
 /**
  * The confirmation and its outcome (docs/specs/admin-app.md, Q12 and L11): the payer and what the API does (every
- * open lesson in the account's window, the balance may go negative; the contract offers no preview), then one
- * settle of the account the server offered, and nothing else. While it runs a second click sends nothing. A
- * refusal stays with its message and may be confirmed again; a settle the API confirmed, one that charged nothing
- * and an open answer end the dialog's work: it says so and offers only "Schließen".
+ * open lesson in the account's window), a warning that the balance may go negative (the contract offers no preview of
+ * it), then one settle of the account the server offered, and nothing else. While it runs a second click sends
+ * nothing. A refusal stays with its message and may be confirmed again; a settle the API confirmed, one that charged nothing
+ * and an open answer end the dialog's work: it says so and offers only "Schließen", which takes the place of the
+ * button just pressed and so waits a moment.
  */
 function SettleConfirm({
   offer,
@@ -49,7 +51,9 @@ function SettleConfirm({
   const { busy, message, run } = useWrite(copy.open, fallbackFocusId);
   const [ended, setEnded] = useState<"done" | "other" | null>(null);
 
-  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+  const fresh = useFreshOutcome(ended !== null);
+  const holdsOpen = busy || fresh;
+  useLayoutEffect(() => onBusyChange(holdsOpen), [holdsOpen, onBusyChange]);
 
   async function settle() {
     const view = await run(() => settlePrepaid(offer.accountId));
@@ -62,7 +66,17 @@ function SettleConfirm({
       <Heading as="h2" size="title" id={titleId}>
         {copy.title}
       </Heading>
-      <Text id={textId}>{copy.confirm(offer.payerName)}</Text>
+      <div id={textId} className="flex flex-col gap-3">
+        <Text>{copy.confirm(offer.payerName)}</Text>
+        {ended === null ? (
+          <Text
+            tone="inherit"
+            className="rounded-xl bg-status-caution px-3 py-2 font-semibold text-on-status-caution"
+          >
+            {copy.warning}
+          </Text>
+        ) : null}
+      </div>
       <LiveMessages
         progress={
           busy ? copy.settling : ended === "done" ? copy.done : undefined
@@ -94,7 +108,14 @@ function SettleConfirm({
             </Button>
           </>
         ) : (
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={fresh || undefined}
+            className="aria-disabled:opacity-60"
+            onClick={onClose}
+          >
             {copy.close}
           </Button>
         )}
@@ -140,7 +161,10 @@ export function SettleProvider({
     }));
   }, []);
   const close = useCallback(() => {
-    if (!busy.current) setState((previous) => ({ ...previous, open: false }));
+    if (busy.current) return;
+    // The page below comes under the pointer: the second click of a double click writes to none of its rows.
+    holdWrites();
+    setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;

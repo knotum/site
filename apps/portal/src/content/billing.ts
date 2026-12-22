@@ -237,9 +237,12 @@ export const billing = {
   settle: {
     button: "Mit Vorkasse verrechnen",
     title: "Mit Vorkasse verrechnen",
-    /** What the API's settle does: every open lesson in the account's window, and the balance may go negative. */
+    /** What the API's settle does: every open lesson in the account's window. */
     confirm: (payer: string) =>
-      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet. Das Guthaben kann dabei ins Minus gehen.`,
+      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet.`,
+    /** The API settles beyond the credit too, and offers no preview of the balance: so this shows before each one. */
+    warning:
+      "Achtung: Reicht das Guthaben nicht, wird trotzdem verrechnet und das Guthaben geht ins Minus.",
     submit: "Verrechnen",
     cancel: "Abbrechen",
     settling: "Wird verrechnet …",
