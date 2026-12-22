@@ -53,12 +53,15 @@ vi.mock("../server/actions", () => ({
   resolveLessonPayer: async (_previous: unknown, form: FormData) => {
     resolves.push(form.get("lessonId")!);
     await held.current;
-    return { status: "resolved" };
+    return answer.current === "lost"
+      ? Promise.reject(new TypeError("Failed to fetch"))
+      : { status: "resolved" };
   },
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
+import { ConfirmOutcomeProvider } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
@@ -294,6 +297,56 @@ test("“Neu ermitteln” drops no unsaved change, and neither write starts whil
   await act(async () => release());
   expect([saves.length, resolves.length]).toEqual([1, 1]);
 });
+
+// The row leaves with the page read again, before the answer or once the popover shows it: a stored duration answered
+// with an error starts the row afresh, and a list that could not be read again is gone.
+test.each([
+  [copy.submit, "before"],
+  [copy.resolvePayer, "after"],
+])(
+  "an open answer to “%s” whose row left %s it stays above the lists, and the focus moves to its list's heading",
+  async (name, when) => {
+    answer.current = "lost";
+    const page = (shown: boolean) => (
+      <main>
+        <ConfirmOutcomeProvider headingId="ready" fallbackFocusId="ready">
+          <h2 id="ready" tabIndex={-1}>
+            Bereit
+          </h2>
+          {shown ? (
+            <EditLessonPopover
+              lesson={lesson}
+              resolvePayer
+              listHeadingId="ready"
+            >
+              Nora Klein
+            </EditLessonPopover>
+          ) : null}
+        </ConfirmOutcomeProvider>
+      </main>
+    );
+    const { rerender } = render(page(true));
+    fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+    const popover = await screen.findByRole("dialog", { name: copy.title });
+    let release = () => {};
+    held.current = new Promise((resolve) => (release = resolve));
+    const button = within(popover).getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    if (when === "before") rerender(page(false));
+    await act(async () => release());
+    if (when === "after") {
+      await within(popover).findByRole("alert");
+      rerender(page(false));
+    }
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Nora Klein, Mo., 07.12., 18:00–19:30: ${copy.uncertain}`,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Bereit" }),
+    );
+  },
+);
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
   const popover = await open({ lesson: { ...lesson, charged: true } });
