@@ -10,6 +10,7 @@ import * as React from "react";
 import {
   createKnotumApiClient,
   KnotumApiError,
+  RequestNotSent,
   type KnotumApiClient,
 } from "@knotum/api-client";
 import { createServiceTokens } from "@knotum/api-client/service-token";
@@ -171,7 +172,20 @@ export async function requireSession(): Promise<Session> {
   return session;
 }
 
-/** The API client of a session: each call carries the session's current access token. */
+/** What `redirect()` throws, to hand on instead of throwing it here. */
+function redirectToLogin(): unknown {
+  try {
+    redirect(routes.login);
+  } catch (error) {
+    return error;
+  }
+}
+
+/**
+ * The API client of a session: each call carries the session's current access token. A session that ended since
+ * `requireSession()` (a logout in another tab, a failed refresh) sends nothing more: the call throws the redirect
+ * to `/login`, as `requireSession()` does. Whoever catches a call's errors lets it through.
+ */
 export function apiFor(session: Session): KnotumApiClient {
   const id = sessionIds.get(session);
   const config = serverEnv().knotumApi;
@@ -183,7 +197,7 @@ export function apiFor(session: Session): KnotumApiClient {
     fetch: (request) => {
       const stored = sessionStore().get(id);
       if (stored === undefined) {
-        return Promise.reject(new Error("The session has ended."));
+        return Promise.reject(new RequestNotSent(redirectToLogin()));
       }
       request.headers.set("Authorization", `Bearer ${stored.accessToken}`);
       return fetch(request);

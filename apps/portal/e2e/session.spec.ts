@@ -72,9 +72,10 @@ test("login, landing page with a dialog and logout: no token reaches the browser
   await page.goto("/");
   await expect(page).toHaveURL("/login");
 
-  for (const body of await Promise.all(bodies)) {
-    expect(body).not.toMatch(SECRETS);
-  }
+  const received = await Promise.all(bodies);
+  // The scan read the logged-in page itself, not only bodies the browser had dropped.
+  expect(received.some((body) => body.includes("Abmelden"))).toBe(true);
+  for (const body of received) expect(body).not.toMatch(SECRETS);
   expect(stubClient.clientSecret).toMatch(SECRETS);
   expect(problems, "console errors and CSP violations").toEqual([]);
 });
