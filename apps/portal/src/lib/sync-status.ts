@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_rethrow } from "next/navigation";
 import * as z from "zod/mini";
 
 import type { KnotumApiClient } from "@knotum/api-client";
@@ -17,7 +18,7 @@ const TIMEOUT_MS = 3_000;
 /**
  * The instant of the last successful calendar import, for the navigation footer. Undefined when no import has
  * succeeded yet, the read fails or the answer is off the contract, a time without its offset included: the footer
- * is optional and never breaks the shell.
+ * is optional and never breaks the shell. Only the redirect of an ended session goes through (`apiFor`).
  */
 export async function lastCalendarSync(
   api: KnotumApiClient,
@@ -28,7 +29,9 @@ export async function lastCalendarSync(
     });
     const parsed = SyncStatus.safeParse(data);
     return parsed.data?.calendar_import.succeeded_at ?? undefined;
-  } catch {
+  } catch (error) {
+    // A session that ended meanwhile: the login's redirect goes on.
+    unstable_rethrow(error);
     return undefined;
   }
 }
