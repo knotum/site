@@ -71,8 +71,8 @@ const unreachable = () => Promise.reject(new TypeError("fetch failed"));
 const position = (lessonId: string, amountCents: number) => ({
   lesson_id: lessonId,
   student_id: id("201"),
-  part_name: "Nachhilfe Mathe",
-  description: "01.12.2026, 14:00 Uhr",
+  part_name: "Nachhilfe [%NEU%]",
+  description: "01.12.2026, [%NEU%]",
   minutes: 60,
   quantity: "1",
   rate_cents_per_hour: 4000,
@@ -88,7 +88,7 @@ const planned = {
   head_text: "[%VOLLEANREDE%],<br>\nNachhilfe &amp; Termine:",
   foot_text:
     "Bitte <strong>bis zum [%ZAHLUNGSZIEL%]</strong> mit [%RECHNUNGSNUMMER%] überweisen.<br>\n[%KONTAKTPERSON%] [%NEU%]",
-  tax_text: "Gemäß § 19 UStG keine Umsatzsteuer.",
+  tax_text: "Gemäß § 19 UStG [%NEU%].",
   time_to_pay_days: 14,
   positions: [position(JONAS, 4000), position(LEA, 6000)],
   total_cents: 10500,
@@ -193,6 +193,13 @@ test.each([
         headText: "[Anrede],\nNachhilfe & Termine:",
         footText:
           "Bitte bis zum [Fälligkeitsdatum] mit [Rechnungsnummer] überweisen.\n[Kontaktperson] [wird von sevDesk ergänzt]",
+        taxText: "Gemäß § 19 UStG [wird von sevDesk ergänzt].",
+        positions: Array(2).fill(
+          expect.objectContaining({
+            partName: "Nachhilfe [wird von sevDesk ergänzt]",
+            description: "01.12.2026, [wird von sevDesk ergänzt]",
+          }),
+        ),
         totalCents: 10500,
       }),
     },
