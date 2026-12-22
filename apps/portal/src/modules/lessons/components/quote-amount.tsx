@@ -8,13 +8,18 @@ import { formatCents } from "@/lib/format";
 
 import type { Quote } from "./use-quote";
 
-/** "Betrag" of a quote: the API's amount for the current inputs, that it loads, why the API refuses it, or that it failed, with a retry. */
+/**
+ * "Betrag" of a quote: the API's amount for the current inputs, that it loads, why the API refuses it, or that it
+ * failed, with a retry. `locked` while a write runs, as the quote also ticks "Als gehalten abhaken".
+ */
 export function QuoteAmount({
   id,
   quote: { quoted, pending, failed, refused, retry },
+  locked = false,
 }: {
   id: string;
   quote: Quote;
+  locked?: boolean;
 }) {
   const amount = useRef<HTMLOutputElement>(null);
   return (
@@ -35,7 +40,9 @@ export function QuoteAmount({
           type="button"
           variant="outline"
           size="sm"
+          aria-disabled={locked || undefined}
           onClick={() => {
+            if (locked) return;
             // The button leaves while the quote loads, so focus moves to where the answer shows.
             amount.current?.focus();
             retry();

@@ -8,6 +8,11 @@ type CheckboxProps = Omit<
   label: string;
   /** Called with the new state; the checkbox itself is controlled by `checked`. */
   onCheckedChange?: (checked: boolean) => void;
+  /**
+   * Holds the state for now, while a form is being sent; unlike `disabled`, the box keeps its focus. Controlled only:
+   * the browser knows no read-only checkbox.
+   */
+  readOnly?: boolean;
   className?: string;
 };
 
@@ -23,13 +28,16 @@ export function Checkbox({
   onCheckedChange,
   className,
   disabled,
+  readOnly,
   ...props
 }: CheckboxProps) {
   return (
     <label
       className={cn(
         "inline-flex items-center gap-2.5 text-small font-medium text-ink",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+        disabled || readOnly
+          ? "cursor-not-allowed opacity-60"
+          : "cursor-pointer",
         className,
       )}
     >
@@ -37,14 +45,17 @@ export function Checkbox({
         {...props}
         type="checkbox"
         disabled={disabled}
+        aria-disabled={readOnly || undefined}
         // Only with a callback: an always-attached handler cannot cross from
         // a Server Component, which this field is rendered from in a form.
         onChange={
           onCheckedChange
-            ? (event) => onCheckedChange(event.currentTarget.checked)
+            ? (event) => {
+                if (!readOnly) onCheckedChange(event.currentTarget.checked);
+              }
             : undefined
         }
-        className="m-0 size-5 shrink-0 cursor-pointer accent-coral disabled:cursor-not-allowed"
+        className="m-0 size-5 shrink-0 cursor-pointer accent-coral disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
       />
       {label}
     </label>

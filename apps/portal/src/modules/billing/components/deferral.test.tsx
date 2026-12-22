@@ -143,6 +143,7 @@ test("the popover focuses its choices, none of them, a double click defers once,
   fireEvent.click(first);
   expect(screen.getByRole("status").textContent).toContain(copy.deferring);
   expect(first.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByLabelText(copy.date)).toHaveProperty("readOnly", true);
   // The answer is there, React has not drawn it yet: no other choice defers a second time.
   const last = screen.getByRole("button", {
     name: new RegExp(copy.choices.endOfMonth),

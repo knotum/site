@@ -41,6 +41,8 @@ type SelectProps<T extends string | number> = {
   icon?: React.ReactNode;
   tone?: SelectTone;
   disabled?: boolean;
+  /** Holds the value for now, while a form is being sent; unlike `disabled`, the trigger keeps its focus. */
+  readOnly?: boolean;
   className?: string;
 };
 
@@ -189,6 +191,7 @@ export function Select<T extends string | number>({
   icon,
   tone = "default",
   disabled,
+  readOnly,
   className,
 }: SelectProps<T>) {
   const t = tones[tone];
@@ -285,6 +288,7 @@ export function Select<T extends string | number>({
   const changeOpen = (next: boolean) => {
     // A press dragged off the open trigger left no click to consume this.
     pressClosedRef.current = false;
+    if (next && readOnly) return;
     if (next) setHovering(false);
     setOpen(next);
   };
@@ -314,6 +318,8 @@ export function Select<T extends string | number>({
         onOpenChange={changeOpen}
         value={selected ? optionKey(selected.value) : ""}
         onValueChange={(key) => {
+          // Typing on the closed trigger changes the value too.
+          if (readOnly) return;
           const option = options.find(
             (candidate) => optionKey(candidate.value) === key,
           );
@@ -324,6 +330,7 @@ export function Select<T extends string | number>({
         <SelectPrimitive.Trigger
           ref={triggerRef}
           aria-label={label}
+          aria-disabled={readOnly || undefined}
           // Radix makes the page, the trigger included, ignore the pointer while
           // the panel is open or leaving. The trigger stays hit-testable, as
           // before: it keeps its hover look, a click closes the open panel and a
@@ -359,6 +366,7 @@ export function Select<T extends string | number>({
             "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors in-data-[select-pointer]:outline-none",
             t.trigger,
             disabled ? "pointer-events-none opacity-60" : "pointer-events-auto",
+            "aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
           )}
         >
           {icon ? (
