@@ -31,7 +31,8 @@ const copy = billing.settle;
 /**
  * The confirmation and its outcome (docs/specs/admin-app.md, Q12 and L11): the payer and what the API does (every
  * open lesson in the account's window), a warning that the balance may go negative (the contract offers no preview of
- * it), then one settle of the account the server offered, and nothing else. While it runs a second click sends
+ * it), then one settle of the account the server offered, and nothing else. The question, and a refusal, may appear
+ * under the pointer, so for a moment they take no answer: a double click settles nothing unread. While it runs a second click sends
  * nothing. A refusal stays with its message and may be confirmed again; a settle the API confirmed, one that charged nothing
  * and an open answer end the dialog's work: it says so and offers only "Schließen", which takes the place of the
  * button just pressed and so waits a moment.
@@ -56,9 +57,11 @@ function SettleConfirm({
 
   const fresh = useFreshOutcome(ended !== null);
   const holdsOpen = busy || fresh;
+  const held = useFreshOutcome(ended === null && !busy) || busy || undefined;
   useLayoutEffect(() => onBusyChange(holdsOpen), [holdsOpen, onBusyChange]);
 
   async function settle() {
+    if (held) return;
     const view = await run(() => settlePrepaid(offer.accountId));
     if (view === undefined || view.status === "refused") return;
     setEnded(view.status === "done" ? "done" : "other");
@@ -103,7 +106,7 @@ function SettleConfirm({
               type="button"
               variant="secondary"
               size="sm"
-              aria-disabled={busy || undefined}
+              aria-disabled={held}
               className="aria-disabled:opacity-60"
               onClick={() => void settle()}
             >
