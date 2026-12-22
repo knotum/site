@@ -204,17 +204,6 @@ function flag(
   return value === "true" ? true : value === "false" ? false : null;
 }
 
-/** A date-time query parameter as epoch ms: undefined when absent, null when it is no instant with an offset. */
-function instant(
-  query: URLSearchParams,
-  name: string,
-): number | undefined | null {
-  const value = query.get(name);
-  if (value === null) return undefined;
-  const at = Date.parse(value);
-  return /(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(at) ? at : null;
-}
-
 /** The assign's body as the contract describes it, or undefined. */
 function assignBody(raw: string): AssignBody | undefined {
   let body: unknown;

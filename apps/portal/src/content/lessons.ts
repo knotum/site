@@ -1,3 +1,7 @@
+/** `held` on a lesson that starts more than 30 minutes ahead (SF2-8), ticked in L1's row or in A4. */
+const lessonNotStarted =
+  "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.";
+
 /**
  * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): lessons nobody confirmed, from 30
  * minutes before their start, their marks, the three outcomes and a message per error code the writes meet (Error codes).
@@ -26,9 +30,7 @@ export const notConfirmed = {
     lesson_charged:
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
-    /** "Gehalten" on a lesson that starts more than 30 minutes ahead, e.g. one moved ahead meanwhile (SF2-8). */
-    lesson_not_started:
-      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
+    lesson_not_started: lessonNotStarted,
     /** Settled to a credit account that is closed: the API freezes its charge. */
     prepaid_account_closed:
       "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.",
@@ -79,9 +81,7 @@ export const addLesson = {
   /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
   errors: {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
-    /** "Als gehalten abhaken" on a lesson that starts more than 30 minutes ahead (SF2-8). */
-    lesson_not_started:
-      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
+    lesson_not_started: lessonNotStarted,
     rate_not_quarter_hour:
       "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
     unknown_student: "Diesen Schüler gibt es nicht.",
