@@ -115,9 +115,9 @@ const ready = (checkId: string): CheckView => ({
 
 /**
  * Opens the run over four ready blocks: a and d preview ready, b's preview turns up a blocker meanwhile, c's
- * preview fails. Waits until every preview is shown.
+ * preview fails; `changes` replaces previews. Waits until every preview is shown.
  */
-async function openRun() {
+async function openRun(changes: Record<string, CheckView[]> = {}) {
   answer.preview = {
     a: [ready("check-a")],
     b: [
@@ -131,6 +131,7 @@ async function openRun() {
     ],
     c: [{ status: "failed", message: "Vorschau kaputt", retry: true }],
     d: [ready("check-d")],
+    ...changes,
   };
   const view = render(
     <CreateAllProvider fallbackFocusId="ready">
@@ -245,6 +246,25 @@ test("a create whose answer is lost stops the run, and later blocks are not crea
   expect(creates).toEqual(["check-a"]);
   expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
   expect(rereadPage).toHaveBeenCalledTimes(1);
+});
+
+test("an open outcome on the last block names the open draft in the title; with a block left out the run counts as stopped", async () => {
+  answer.create = { "check-d": "lost" };
+  const full = await openRun({ b: [ready("check-b")], c: [ready("check-c")] });
+  fireEvent.click(full.confirm);
+  await within(full.dialog).findByText(copy.ended.open);
+  expect(screen.getByRole("dialog", { name: copy.titles.open })).toBe(
+    full.dialog,
+  );
+  full.unmount();
+  creates.length = 0;
+
+  const partial = await openRun();
+  fireEvent.click(partial.confirm);
+  await within(partial.dialog).findByText(copy.ended.open);
+  expect(screen.getByRole("dialog", { name: copy.titles.stopped })).toBe(
+    partial.dialog,
+  );
 });
 
 test("leaving the page mid-run sends no further create", async () => {
