@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { Pager } from "@knotum/ui/data/pager";
 import {
   Table,
@@ -121,6 +123,16 @@ function RecipientCell({ row, detail }: { row: InvoiceRow; detail: boolean }) {
   );
 }
 
+/** An invoice number that may wrap after its hyphens, so a long one never runs into the next column. */
+function InvoiceNumber({ number }: { number: string }) {
+  return number.split(/(?<=-)/).map((part, index) => (
+    <Fragment key={index}>
+      {index === 0 ? null : <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 /**
  * What gives way to the detail beside the list, so that status, number, recipient and amount stay whole without
  * scrolling sideways: "Datum" and "Fällig" below 1280 px, "Termine" below 1536 px. Below 1024 px the detail follows
@@ -133,10 +145,8 @@ const HIDDEN_BESIDE_DETAIL: Partial<Record<keyof typeof copy.columns, string>> =
     lessons: "lg:max-2xl:hidden",
   };
 
-/** The columns that hold short figures get narrower there, which leaves the recipient the room of a whole word. */
-const WIDTH_BESIDE_DETAIL: Partial<
-  Record<keyof typeof copy.columns, "sm" | "md">
-> = { number: "sm", date: "md", due: "md" };
+/** Beside the detail and below 1280 px a long number wraps, which leaves the recipient the room of a whole word. */
+const numberWidth = (detail: boolean) => (detail ? "w-20" : "max-xl:w-24");
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
@@ -167,7 +177,7 @@ function InvoiceTableRow({
       <TableCell>
         <StatusCell row={row} />
       </TableCell>
-      <TableCell numeric className="font-semibold">
+      <TableCell className="font-semibold tabular-nums">
         <TextLink
           id={invoiceLinkId(row.id)}
           variant="underline"
@@ -181,7 +191,7 @@ function InvoiceTableRow({
               : undefined
           }
         >
-          {row.number ?? "–"}
+          {row.number === null ? "–" : <InvoiceNumber number={row.number} />}
         </TextLink>
       </TableCell>
       <TableCell numeric className={hidden.date}>
@@ -243,8 +253,8 @@ export function InvoiceList({
         <Table
           label={copy.list.title}
           columns={COLUMNS.map(([name, width]) => ({
-            width: (detail && WIDTH_BESIDE_DETAIL[name]) || width,
-            className: hidden[name],
+            width,
+            className: name === "number" ? numberWidth(detail) : hidden[name],
           }))}
           className={detail ? "lg:min-w-0" : undefined}
         >
