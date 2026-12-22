@@ -1,8 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Field, Input } from "@knotum/ui/forms/field";
 import {
@@ -13,6 +12,8 @@ import {
 import { Button } from "@knotum/ui/primitives/button";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
+import { holdWrites, useSettling } from "@/lib/list-change";
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { DeferralOffer, DeferralView } from "../model/deferral";
 import { deferBlock, releaseBlock } from "../server/actions";
@@ -30,19 +31,21 @@ function focusAfterLeaving(fallbackFocusId: string) {
 /**
  * Runs one write per click: while one runs, a further click is dropped (`inFlight` also catches a click before
  * React's next render) and the buttons say so (`aria-disabled`, still focusable). An answer lost on the way (a
- * dropped connection) may hide a write that happened: the page is read again and nothing is retried.
+ * dropped connection) may hide a write that happened: the page is read again and nothing is retried. Once the block
+ * left, another may lie under the pointer, so writes wait a moment (`lib/list-change.ts`).
  *
  * A confirmed or open write may move the block out of its list once the page is read again, before or after its
  * answer arrives: focus then goes to the element `fallbackFocusId` names, at once if the block is gone, else when
  * it unmounts. Only the last write counts; a refusal moves nothing.
  */
 function useWrite(lost: string, fallbackFocusId: string) {
-  const router = useRouter();
   const inFlight = useRef(false);
   const mayLeave = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
+  // The cleanup runs as the block leaves.
+  useLayoutEffect(() => holdWrites, []);
   useEffect(
     () => () => {
       if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
@@ -56,13 +59,10 @@ function useWrite(lost: string, fallbackFocusId: string) {
     mayLeave.current = false;
     setBusy(true);
     setMessage(undefined);
-    let view: DeferralView;
-    try {
-      view = await write();
-    } catch {
-      router.refresh();
-      view = { status: "open", message: lost };
-    }
+    const view = await uncertainWhenLost(write, (reread): DeferralView => ({
+      status: "open",
+      message: reread ? lost : billing.unclearStale,
+    }))();
     inFlight.current = false;
     setBusy(false);
     if (view.status !== "refused") {
@@ -123,11 +123,13 @@ export function DeferButton({
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  /** Closes the popover: the page below it comes under the pointer, so writes wait a moment. */
+  const close = () => {
+    holdWrites();
+    setOpen(false);
+  };
   const defer = (until: string) =>
-    run(
-      () => deferBlock(offer.partyId, until),
-      () => setOpen(false),
-    );
+    run(() => deferBlock(offer.partyId, until), close);
 
   return (
     <Popover
@@ -223,15 +225,18 @@ export function ReleaseButton({
   fallbackFocusId: string;
 }) {
   const { busy, message, run } = useWrite(copy.releaseOpen, fallbackFocusId);
+  const held = useSettling() || busy;
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        aria-disabled={busy || undefined}
+        aria-disabled={held || undefined}
         className="aria-disabled:opacity-60"
-        onClick={() => run(() => releaseBlock(partyId))}
+        onClick={() => {
+          if (!held) void run(() => releaseBlock(partyId));
+        }}
       >
         {copy.release}
       </Button>
