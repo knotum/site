@@ -56,6 +56,7 @@ vi.mock("../server/actions", () => ({
 }));
 
 import { EditLessonPopover } from "./edit-lesson-popover";
+import { RecordCancellationProvider } from "./record-cancellation-dialog";
 
 beforeAll(() => {
   // jsdom lacks the layout API Radix's positioning calls.
@@ -109,9 +110,18 @@ const suggesting =
     suggestBillable,
   });
 
-/** Opens the popover of the row, then B4 from it. */
+/** A list below B4's provider, as A2 holds them, with the lesson's row or, once it left, without it. */
+const page = (row: EditableLesson | null) => (
+  <RecordCancellationProvider fallbackFocusId="list">
+    {row && <EditLessonPopover lesson={row}>Elif Yılmaz</EditLessonPopover>}
+  </RecordCancellationProvider>
+);
+
+/** Opens the popover of the row, then B4 from it; `leave` takes the row out of its list, as a re-read does. */
+let leave = () => {};
 async function openB4(start: EditableLesson = lesson) {
-  render(<EditLessonPopover lesson={start}>Elif Yılmaz</EditLessonPopover>);
+  const { rerender } = render(page(start));
+  leave = () => rerender(page(null));
   fireEvent.click(screen.getByRole("button", { name: /Elif Yılmaz/ }));
   const popover = await screen.findByRole("dialog", { name: editCopy.title });
   fireEvent.click(within(popover).getByRole("button", { name: copy.open }));
@@ -126,6 +136,9 @@ const at = (dialog: HTMLElement, value: string) =>
   fireEvent.change(within(dialog).getByLabelText(copy.cancelledAt), {
     target: { value },
   });
+/** The preview's live region, above the one of the outcome. */
+const banner = (dialog: HTMLElement) =>
+  within(dialog).getAllByRole("status")[0]!;
 const save = (dialog: HTMLElement) =>
   fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
 
@@ -144,9 +157,7 @@ test.each([
       fireEvent.click(chip(dialog, "Notfall"));
       at(dialog, "2026-12-06T14:00");
       await waitFor(() => expect(previews).toHaveLength(2));
-      await waitFor(() =>
-        expect(within(dialog).getByRole("status").textContent).not.toBe(""),
-      );
+      await waitFor(() => expect(banner(dialog).textContent).not.toBe(""));
     },
     {
       kind: "family",
@@ -210,9 +221,7 @@ test.each([
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]).toEqual({ lessonId: lesson.id, form: sent });
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
-  );
+  await within(dialog).findByText(copy.recorded);
 });
 
 test("the preselection is the preview's, asked again for each new time; nothing is checked before its answer", async () => {
@@ -245,7 +254,7 @@ test("the preselection is the preview's, asked again for each new time; nothing 
   expect(radio(dialog, copy.billings.waive).getAttribute("aria-checked")).toBe(
     "true",
   );
-  expect(within(dialog).getByRole("status").textContent).toBe(
+  expect(banner(dialog).textContent).toBe(
     "21,5 Stunden vorher" + copy.notices.late,
   );
   expect(radio(dialog, copy.billings.bill).textContent).toContain("31,25");
@@ -264,6 +273,65 @@ const stored: CancellationInputs = {
   reason: "emergency",
 };
 
+// Option C of #432's first decision: a stored decision gives way to the suggestion once the time is corrected; a pick
+// made in this dialog holds, and B4 flags it when the new notice does not fit.
+test("a corrected time asks for the suggestion anew over the stored decision; a pick made here holds and is flagged", async () => {
+  preview.current = suggesting("late", true);
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: {
+      ...lesson.cancellation,
+      stored,
+    },
+  });
+  await waitFor(() => expect(previews).toHaveLength(1));
+  fireEvent.click(radio(dialog, copy.billings.bill));
+  preview.current = suggesting("in_time", false);
+  at(dialog, "2026-12-01T09:00");
+  await waitFor(() =>
+    expect(
+      radio(dialog, copy.statuses.not_held).getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
+  expect(banner(dialog).textContent).toContain(copy.conflicts.billing);
+
+  fireEvent.click(radio(dialog, copy.statuses.cancelled));
+  at(dialog, "2026-12-01T10:00");
+  await waitFor(() => expect(previews).toHaveLength(3));
+  await waitFor(() =>
+    expect(banner(dialog).textContent).toContain(copy.conflicts.in_time),
+  );
+  save(dialog);
+  await waitFor(() => expect(records).toHaveLength(1));
+  expect(records[0]!.form).toMatchObject({ status: "cancelled" });
+});
+
+// The one click "Absage < 24 h" stores no time: B4 adds the channel and says so, and makes no time up.
+test("a cancellation stored without a time is supplemented without one", async () => {
+  preview.current = suggesting(null, null);
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: {
+      ...lesson.cancellation,
+      started: false,
+      stored: { ...stored, cancelledAt: "" },
+    },
+  });
+  expect(within(dialog).getByLabelText(copy.cancelledAt)).toHaveProperty(
+    "value",
+    "",
+  );
+  fireEvent.click(chip(dialog, "Telefon"));
+  save(dialog);
+  await waitFor(() => expect(records).toHaveLength(1));
+  expect(records[0]!.form).toEqual({
+    ...stored,
+    cancelledAt: "",
+    channel: "phone",
+    timeUnknown: "stored",
+  });
+});
+
 test("a recorded cancellation opens with its stored values over the suggestion, and a new channel keeps the reason", async () => {
   preview.current = suggesting("late", true);
   const dialog = await openB4({
@@ -281,20 +349,29 @@ test("a recorded cancellation opens with its stored values over the suggestion, 
   expect(records[0]!.form).toEqual({ ...stored, channel: "phone" });
 });
 
-// A refusal keeps what was chosen, to correct and save again. After an open answer the page was read again, so B4
-// offers only "Schließen": the write is never retried.
+// A refusal keeps what was chosen, to correct and save again. After a recorded cancellation or an open answer the
+// page was read again and the row may have left its list (#433): the outcome stays until "Schließen", and the write is
+// never retried.
 test.each([
+  [
+    "a recorded cancellation says so while its row leaves, until “Schließen”",
+    { status: "recorded" },
+    copy.recorded,
+    false,
+  ],
   [
     "a refusal keeps B4 open with its message",
     { status: "refused", message: copy.errors.lesson_charged! },
+    copy.errors.lesson_charged!,
     true,
   ],
   [
-    "an uncertain answer keeps B4 open with its message and offers only “Schließen”",
+    "an uncertain answer keeps its message while its row leaves, until “Schließen”",
     { status: "uncertain", message: copy.uncertain },
+    copy.uncertain,
     false,
   ],
-] as const)("%s", async (_name, state, savesAgain) => {
+] as const)("%s", async (_name, state, message, savesAgain) => {
   answer.current = state;
   const dialog = await openB4({
     ...lesson,
@@ -303,8 +380,9 @@ test.each([
   fireEvent.click(radio(dialog, copy.billings.bill));
   chip(dialog, copy.submit).focus();
   save(dialog);
-  const alert = await within(dialog).findByRole("alert");
-  expect(alert.textContent).toBe(state.message);
+  const shown = await within(dialog).findByText(message);
+  if (!savesAgain) leave();
+  expect(dialog.contains(shown)).toBe(true);
   expect(dialog.contains(document.activeElement)).toBe(true);
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
   for (const name of [copy.submit, copy.cancel]) {
@@ -312,12 +390,20 @@ test.each([
       savesAgain,
     );
   }
-  if (!savesAgain) return;
+  if (!savesAgain) {
+    fireEvent.click(
+      within(dialog).getAllByRole("button", { name: copy.close }).at(-1)!,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
+    );
+    return;
+  }
   // Every field keeps what was chosen: a second click sends the same cancellation.
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(2));
   expect(records[1]).toEqual(records[0]);
   expect(records[1]!.form).toEqual({ ...stored, billing: "bill" });
   // The same refusal is a new alert, so it is announced again.
-  expect(await within(dialog).findByRole("alert")).not.toBe(alert);
+  expect(await within(dialog).findByRole("alert")).not.toBe(shown);
 });

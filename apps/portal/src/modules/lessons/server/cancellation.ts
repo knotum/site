@@ -129,12 +129,15 @@ const CancellationForm = z.object({
   status: optional(CANCELLATION_STATUSES),
   billing: optional(BILLINGS),
   reason: optional(CANCELLATION_REASONS),
+  timeUnknown: z.optional(z.literal("stored")),
 });
 
 /**
  * The `PUT` body of "Absage speichern" (docs/specs/admin-app.md, B4 and L6): kind, time, channel, status, the
  * billing decision and the reason as the dialog shows them, in one call. The fields follow the kind as B4 offers
- * them: a no-show sends no time and no channel; "Abgesagt am" is required for the others. `billable` is the
+ * them: a no-show sends no time and no channel; "Abgesagt am" is required for the others, except for a family's
+ * cancellation stored without one (`timeUnknown`), which stays without a time rather than get one nobody knows.
+ * `billable` is the
  * "Abrechnung" chosen for a `cancelled` status, else false; the reason goes only with `cancelled`, as the chips
  * show only then. A `PUT` replaces the stored cancellation, so a field left empty is not sent and clears it.
  */
@@ -159,10 +162,13 @@ export function cancellationRequest(
     billable: status === "cancelled" && billing === "bill",
   };
   if (KIND_FIELDS[kind].timed) {
-    if (parsed.data.cancelledAt === undefined) return "missing_time";
-    const cancelledAt = cancelledAtOf(parsed.data.cancelledAt);
-    if (cancelledAt === undefined) return "invalid";
-    body.cancelled_at = cancelledAt;
+    if (parsed.data.cancelledAt !== undefined) {
+      const cancelledAt = cancelledAtOf(parsed.data.cancelledAt);
+      if (cancelledAt === undefined) return "invalid";
+      body.cancelled_at = cancelledAt;
+    } else if (kind !== "family" || parsed.data.timeUnknown === undefined) {
+      return "missing_time";
+    }
     if (channel !== undefined) body.channel = channel;
   }
   if (status === "cancelled" && reason !== undefined) body.reason = reason;
@@ -170,13 +176,19 @@ export function cancellationRequest(
 }
 
 /**
- * The preview's body for B4's kind and "Abgesagt am" (`POST …/cancellation/preview`); undefined while a kind that
- * takes a time has none, or one the site cannot send, as the preview would only refuse it.
+ * The preview's body for B4's kind and "Abgesagt am" (`POST …/cancellation/preview`); undefined while the
+ * maintainer's cancellation has no time, or a time the site cannot send, as the preview would only refuse it. A
+ * family's without a time gets the amount and no suggestion.
  */
 export function previewRequest(
   input: Omit<CancellationPreviewInput, "lessonId">,
 ): PreviewBody | undefined {
-  if (!KIND_FIELDS[input.kind].timed) return { kind: input.kind };
+  if (
+    !KIND_FIELDS[input.kind].timed ||
+    (input.kind === "family" && input.cancelledAt.trim() === "")
+  ) {
+    return { kind: input.kind };
+  }
   const cancelledAt = cancelledAtOf(input.cancelledAt);
   return cancelledAt === undefined
     ? undefined

@@ -32,9 +32,14 @@ async function openB4(page: Page, row: RegExp): Promise<Locator> {
   return dialog;
 }
 
-/** Sends B4 and waits until it closed: Radix hides the page from assistive technology while it is open. */
+/**
+ * Sends B4, whose outcome stays until "Schließen" while the page is read again behind it, and closes it: Radix hides
+ * the page from assistive technology while it is open.
+ */
 async function save(dialog: Locator) {
   await dialog.getByRole("button", { name: "Absage speichern" }).click();
+  await expect(dialog.getByText("Absage gespeichert.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen" }).last().click();
   await expect(dialog).toBeHidden();
 }
 
@@ -64,8 +69,10 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
     dialog.getByRole("radio", { name: "Familie sagt ab" }),
   ).toHaveAttribute("aria-checked", "true");
   await dialog.getByLabel("Abgesagt am").fill("2026-12-06T13:00");
-  await expect(dialog.getByRole("status")).toContainText("21 Stunden vorher");
-  await expect(dialog.getByRole("status")).toContainText("unter 24 h");
+  await expect(dialog.getByRole("status").first()).toContainText(
+    "21 Stunden vorher",
+  );
+  await expect(dialog.getByRole("status").first()).toContainText("unter 24 h");
   await checked(dialog, "verspätet");
   await checked(dialog, "Berechnen");
   await expect(
@@ -76,6 +83,9 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   await expect(
     block.getByRole("row").filter({ hasText: "Mo., 07.12." }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Bereit", exact: true }),
+  ).toBeFocused();
   expect(await lastStored(request)).toMatchObject({
     student_name: "Elif Yılmaz",
     status: "cancelled",
@@ -137,13 +147,18 @@ test("not-confirmed rows: in time, “Ich sage ab” and “Nicht erschienen” 
     /^Termin bearbeiten: Mo\., 07\.12\..*Lea Becker/,
   );
   await dialog.getByLabel("Abgesagt am").fill("2026-12-04T09:00");
-  await expect(dialog.getByRole("status")).toContainText("3 Tage vorher");
+  await expect(dialog.getByRole("status").first()).toContainText(
+    "3 Tage vorher",
+  );
   await checked(dialog, "rechtzeitig");
   await expect(dialog.getByText("Abrechnung")).toHaveCount(0);
   await expect(dialog.getByText("Grund")).toHaveCount(0);
   await dialog.getByRole("button", { name: "WhatsApp" }).click();
   await save(dialog);
   await expect(count).toHaveText("6");
+  await expect(
+    region.getByRole("heading", { name: "Noch nicht bestätigt" }),
+  ).toBeFocused();
   expect(await lastStored(request)).toMatchObject({
     student_name: "Lea Becker",
     status: "not_held",

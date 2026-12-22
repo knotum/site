@@ -218,7 +218,11 @@ test.each([
   async (_name, input, response, requests, readsAgain, message) => {
     answer.current = response;
     expect(await confirmLesson({}, input)).toEqual(
-      message === undefined ? {} : { message },
+      message === undefined
+        ? {}
+        : readsAgain
+          ? { message, uncertain: true }
+          : { message },
     );
     expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
     expect(calls).toEqual(requests);
@@ -765,6 +769,20 @@ test.each([
     b4({ cancelledAt: "" }),
     [],
     { status: "refused", message: cancelCopy.missing.missing_time },
+  ],
+  [
+    "a family's cancellation stored without a time: sent without one, none made up",
+    b4({ cancelledAt: "", timeUnknown: "stored" }),
+    [
+      {
+        kind: "family",
+        status: "cancelled",
+        billable: true,
+        channel: "whatsapp",
+        reason: "emergency",
+      },
+    ],
+    { status: "recorded" },
   ],
   [
     "neither “verspätet” nor “rechtzeitig”",
