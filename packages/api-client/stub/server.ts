@@ -755,7 +755,9 @@ export function startStub({
     }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
-      if (lesson.cancellation) {
+      const isOff = (value: LessonStatus) =>
+        value === "cancelled" || value === "not_held";
+      if (isOff(lesson.status) && !isOff(status)) {
         // Taken back: the appointment counts as cancelled until an import reads it, and the stub runs none.
         const event = session.events.find((e) => e.lesson_id === lesson.id);
         if (event) event.cancelled = true;
