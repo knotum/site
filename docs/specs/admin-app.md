@@ -698,13 +698,16 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
 
 - _Technique:_ one check listing every block in state `ready` with its own preview, then one create per block in
   order (and, with `sending_enabled`, one send per invoice), the outcome per block; the button's label after AD-04.
+  **Decided 2026-12-21 by the maintainer:** the run stops at the first unknown or open result and goes on past a
+  refusal, a failure and a dry run; "skipped" reads differently from "unresolved"; a deferred block never takes part,
+  however close its day is.
 - _Check:_ against the stub: three ready blocks and a blocked one, which is not offered; a ready block whose preview
   turns up a blocker meanwhile.
 - _Tests:_ create invoice.
 - _Acceptance criteria:_
   - [x] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named
         (evidence: `modules/billing/server/blocks.test.ts`, `modules/billing/model/create-all.test.ts`,
-        `modules/billing/components/create-all.test.tsx`; `e2e/create-all.spec.ts` has not run in a browser yet).
+        `modules/billing/components/create-all.test.tsx`, `e2e/create-all.spec.ts`).
         The send per invoice waits for I4.
 
 **L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; hours after its SFP-2c, M20; the top-up's
