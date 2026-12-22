@@ -115,14 +115,16 @@ function ResolvePayer({
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
  * as they were, the quote's for an unsaved change (asked for with the lesson's id, so it is what the save stores); such
- * a change is saved only while the quote for exactly these
- * inputs is on screen, so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
+ * a change is saved only while the quote for exactly these inputs is on screen, and not right after it came
+ * (`settling`), so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
  * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
- * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson charged on an invoice shows read-only, without "Speichern".
+ * Neither goes out again once one was stored, while the popover closes.
+ * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson
+ * charged on an invoice shows read-only, without "Speichern"; one on a closed credit account stays open, as the API
+ * refuses only a change of its charge.
  * After an open answer (uncertain) it offers only "Schließen", which a double click on "Speichern" does not reach:
  * the page was read again, so the next opening starts from the lesson as stored, never from what this one opened
- * with. "Absage eintragen" opens B4 (L6) in
- * the popover's place, except on a read-only lesson.
+ * with. "Absage eintragen" opens B4 (L6) in the popover's place, except on a read-only lesson.
  */
 function EditLessonForm({
   lesson,
@@ -192,6 +194,16 @@ function EditLessonForm({
   const inputs = { date, time, minutes, rate, note };
   const changed = pricedInputsChanged(start, inputs);
   const unsaved = inputsChanged(start, inputs);
+  /** A refusal is about what was entered, so it goes once that changes; an open outcome stays. */
+  const entered = JSON.stringify(inputs);
+  const [shown, setShown] = useState({ state, entered });
+  if (shown.state !== state) setShown({ state, entered });
+  const answered =
+    !pending &&
+    (state.status === "uncertain" ||
+      (state.status === "refused" && shown.entered === entered))
+      ? state
+      : undefined;
   /** The button that was pressed over an unsaved change, which it would lose: it does nothing until that is gone. */
   const [heldBack, setHeldBack] = useState<"resolve" | "cancellation">();
   const fresh = useFreshOutcome(uncertain);
@@ -213,16 +225,18 @@ function EditLessonForm({
   const id = useId();
   /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
+  const stored = state.status === "saved" || resolved.status === "resolved";
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
+  // Not after a stored write: the popover is still there for a moment while it closes.
   useLayoutEffect(() => {
-    if (!busy) inFlight.current = false;
-  }, [busy]);
+    if (!busy && !stored) inFlight.current = false;
+  }, [busy, stored]);
   useEffect(() => {
     onPendingChange(busy || fresh);
   }, [busy, fresh, onPendingChange]);
   useEffect(() => {
-    if (state.status === "saved" || resolved.status === "resolved") onDone();
-  }, [state, resolved, onDone]);
+    if (stored) onDone();
+  }, [stored, onDone]);
   // An open answer takes the pressed button away: the focus it held stays in the popover.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -259,7 +273,13 @@ function EditLessonForm({
         action={submit}
         aria-labelledby={titleId}
         onSubmit={(event) => {
-          if (readOnly || inFlight.current || busy || unquoted) {
+          if (
+            readOnly ||
+            inFlight.current ||
+            busy ||
+            unquoted ||
+            quote.settling
+          ) {
             event.preventDefault();
             return;
           }
@@ -383,10 +403,7 @@ function EditLessonForm({
           </Text>
         ) : null}
         {/* Gone while a save runs, so the same refusal again is a new alert, announced again. */}
-        {!pending &&
-        (state.status === "refused" || state.status === "uncertain") ? (
-          <WriteAlert>{state.message}</WriteAlert>
-        ) : null}
+        {answered ? <WriteAlert>{answered.message}</WriteAlert> : null}
         {heldBack === "cancellation" && unsaved ? (
           <WriteAlert>{copy.unsaved}</WriteAlert>
         ) : null}
@@ -424,7 +441,7 @@ function EditLessonForm({
               variant="secondary"
               size="sm"
               aria-describedby={unquoted ? `${id}-amount` : undefined}
-              aria-disabled={busy || unquoted || undefined}
+              aria-disabled={busy || unquoted || quote.settling || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.submit}
