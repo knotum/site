@@ -217,13 +217,12 @@ function Banner({
  * "Abgesagt am" and "Über", a no-show neither; only a family chooses "verspätet" or "rechtzeitig"; the
  * "Abrechnung" and "Grund" show while the status is `cancelled`. A new cancellation starts at now only while the lesson
  * has not started: the server says so as B4 opens, not the page, however old, nor the browser's clock. The preview runs
- * on every change of kind or time, and what it suggests is checked until the maintainer picks (Q10). A stored decision is no pick: it is checked
- * only while kind and time are the stored ones, so a corrected time asks for the suggestion anew. A pick made here
- * holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or "Kulanz" holds with the
- * "verspätet" it needs; a new kind drops it. What is checked on screen
- * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
- * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
- * checked another choice. Nor while a preview is on its way does a choice still open, which it may check, or a pick:
+ * on every change of kind or time, and what it suggests is checked until the maintainer picks (Q10). A stored decision
+ * is no pick: it is checked only while kind and time are the stored ones, so a corrected time asks for the suggestion
+ * anew. A pick made here holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or
+ * "Kulanz" holds with the "verspätet" it needs; a new kind drops it. What is checked on screen is what the hidden
+ * inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for exactly this kind and
+ * time is on screen, and nothing goes out right after an answer (`settling`), which may have checked another choice. Nor while a preview is on its way does a choice still open, which it may check, or a pick:
  * whether that fits a new time is not on screen yet. While the write runs no field changes, so its answer stands beside
  * what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers
  * only "Schließen", which a double click on "Absage speichern" does not reach.
