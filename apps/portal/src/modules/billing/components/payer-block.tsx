@@ -20,14 +20,16 @@ import {
   type PayerBlock,
 } from "../model/blocks";
 
-/** The columns of a block's rows, left to right, with their alignment. */
+/**
+ * The columns of a block's rows, left to right, with their alignment. The cancellation chip stands in the duration's
+ * column, between it and the amount as in the mockup: with a column of its own, names and amounts are cut at 1280 px.
+ */
 const COLUMNS = [
   ["day", "start"],
   ["time", "start"],
   ["student", "start"],
   ["subject", "start"],
   ["minutes", "start"],
-  ["cancellation", "start"],
   ["amount", "end"],
 ] as const satisfies readonly (readonly [
   keyof typeof copy.columns,
@@ -109,12 +111,10 @@ function Row({ row }: { row: BlockRow }) {
             {copy.planned.replace("{minutes}", String(row.plannedMinutes))}
           </Text>
         )}
-      </TableCell>
-      <TableCell>
         {row.cancellation === null ? null : (
-          <Tag tone="caution" className="whitespace-nowrap">
-            {copy.cancellation[row.cancellation]}
-          </Tag>
+          <span className="block pt-1">
+            <Tag tone="caution">{copy.cancellation[row.cancellation]}</Tag>
+          </span>
         )}
       </TableCell>
       <TableCell numeric align="end">
@@ -163,8 +163,8 @@ export function PayerBlockCard({
         </div>
         <Table
           label={`${title}: ${copy.block.lessons(block.lessonCount)}`}
-          columns={["md", "lg", "fill", "md", "lg", "xl", "md"]}
-          className="border-t border-line"
+          columns={["md", "lg", "fill", "md", "xl", "md"]}
+          className="min-w-160 border-t border-line"
         >
           {/* The header row stays in the table's layout, so every browser ties the cells to their column; only
               its text is hidden, as the mockup shows no column titles. */}

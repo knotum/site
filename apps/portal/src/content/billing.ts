@@ -45,7 +45,6 @@ export const billing = {
     student: "Schüler",
     subject: "Fach",
     minutes: "Dauer",
-    cancellation: "Absage",
     amount: "Betrag",
   },
   minutes: "{minutes} Min.",
