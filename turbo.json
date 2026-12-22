@@ -10,7 +10,8 @@
     "http_proxy",
     "https_proxy",
     "no_proxy",
-    "TMPDIR"
+    "TMPDIR",
+    "PLAYWRIGHT_BROWSERS_PATH"
   ],
   "tasks": {
     "build": {
