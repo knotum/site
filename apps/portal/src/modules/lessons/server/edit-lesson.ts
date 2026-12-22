@@ -12,7 +12,7 @@ import {
 } from "@/lib/format";
 
 import type { EditableLesson, LessonInputs } from "../model/edit-lesson";
-import { rateCents, type InputProblem } from "./add-lesson";
+import { changedRate, rateCents, type InputProblem } from "./add-lesson";
 
 type UpdateBody = components["schemas"]["LessonUpdateRequest"];
 
@@ -125,9 +125,8 @@ export function updateRequest(
   if (!minutes.success) return "invalid";
   if (minutes.data !== Number(start.minutes)) body.minutes = minutes.data;
 
-  const rate = rateCents(inputs.rate);
-  if (rate === null) return "invalid_rate";
-  if (rate !== rateCents(start.rate)) body.rate_cents_per_hour = rate ?? null;
+  if (rateCents(inputs.rate) === null) return "invalid_rate";
+  Object.assign(body, changedRate(start.rate, inputs.rate));
 
   // A form sends a textarea's line breaks as CRLF; the note as read holds LF. Both compare, and go out, as LF.
   const note = Note.safeParse(lineFeeds(inputs.note).trim());

@@ -150,6 +150,7 @@ test("“Betrag” is the lesson's API amount, and the quote's for an unsaved ch
       time: "18:00",
       minutes: "60",
       rate: "",
+      lesson: { id: lesson.id, rate: "" },
     },
   ]);
   expect(within(popover).getByLabelText(copy.end).textContent).toBe("19:00");

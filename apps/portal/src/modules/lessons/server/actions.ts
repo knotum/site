@@ -146,8 +146,9 @@ export async function addLesson(
 }
 
 /**
- * The amount and payer A4 shows for its current inputs: the API's quote (`POST /billing/lessons/quote`), a read
- * that stores nothing, so no refresh and no log line (AD-13).
+ * The amount and payer A4 and the popover show for their current inputs: the API's quote
+ * (`POST /billing/lessons/quote`; an edit names its lesson, so the amount shown is the one stored), a read that stores
+ * nothing, so no refresh and no log line (AD-13).
  */
 export async function quoteLesson(input: QuoteInput): Promise<QuoteView> {
   const session = await requireSession({ role: "admin" });
@@ -157,6 +158,10 @@ export async function quoteLesson(input: QuoteInput): Promise<QuoteView> {
     time: String(input?.time ?? ""),
     minutes: String(input?.minutes ?? ""),
     rate: String(input?.rate ?? ""),
+    lesson: input?.lesson && {
+      id: String(input.lesson.id ?? ""),
+      rate: String(input.lesson.rate ?? ""),
+    },
   });
   if (body === "invalid_rate") {
     return { status: "failed", rateMessage: addCopy.invalidRate };

@@ -2,6 +2,10 @@
 const lessonNotStarted =
   "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.";
 
+/** Charged to a credit account that is closed: the API freezes its charge, in L1's row and in the popover. */
+const lessonSettled =
+  "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.";
+
 /**
  * Settled to a credit account that is closed: the API freezes the charge (`prepaid_account_closed`) and still takes
  * what leaves it as it is, such as a note or another time on the same day.
@@ -146,6 +150,7 @@ export const editLesson = {
   errors: {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
     lesson_charged: lessonCharged,
+    prepaid_account_closed: lessonSettled,
     lesson_not_billable: "Dieser Termin wird nicht abgerechnet.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
     /** A held lesson moved more than 30 minutes ahead (SF2-8): worded for the move, without the window's minutes. */
