@@ -120,7 +120,12 @@ test.each([
     expect(checkedChip().textContent).toContain(minutes);
     press(button);
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ lessonId: lesson.id, outcome, minutes });
+    expect(sent[0]).toEqual({
+      lessonId: lesson.id,
+      outcome,
+      minutes,
+      shownMinutes: "90",
+    });
   },
 );
 

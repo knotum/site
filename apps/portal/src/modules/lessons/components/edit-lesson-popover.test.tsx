@@ -433,6 +433,37 @@ test("a lesson charged on an invoice opens read-only: no “Speichern”, no quo
   expect(quotes).toEqual([]);
 });
 
+test("while a not-confirmed row's popover saves, the row sends nothing and shows it; the answer frees it", async () => {
+  answer.current = { status: "refused", message: copy.errors.lesson_charged! };
+  render(<NotConfirmedLessons total={1} lessons={[row]} />);
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(copy.open) }));
+  const popover = await screen.findByRole("dialog", { name: copy.title });
+  fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
+  await quoted(popover);
+  await unlocked(popover);
+  let release = () => {};
+  held.current = new Promise((resolve) => (release = resolve));
+  const outcome = (name: string) => screen.getByRole("button", { name });
+  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
+  expect(saves).toHaveLength(1);
+  // The old duration, 90 minutes, would overwrite the one being saved.
+  for (const name of ["Gehalten", "Absage < 24 h", "Ausgefallen"]) {
+    expect(outcome(name).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(outcome(name));
+  }
+  const chips = screen
+    .getAllByRole("radio")
+    .filter((chip) => !popover.contains(chip));
+  expect(chips.map((chip) => chip.hasAttribute("disabled"))).toEqual(
+    chips.map(() => true),
+  );
+  await act(async () => release());
+  expect(confirms).toEqual([]);
+  await waitFor(() =>
+    expect(outcome("Gehalten").getAttribute("aria-disabled")).toBeNull(),
+  );
+});
+
 // The popover lies over the rows below: the second click of a double click hits "Gehalten" there.
 test.each([copy.cancel, copy.submit])(
   "a second click after “%s” closed the popover confirms no row below it",

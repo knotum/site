@@ -255,6 +255,7 @@ function EditLessonForm({
               return;
             }
             inFlight.current = true;
+            onPendingChange(true);
           }}
           message={
             heldBack === "resolve" && unsaved
@@ -280,6 +281,8 @@ function EditLessonForm({
             return;
           }
           inFlight.current = true;
+          // Not left to the effect: the row behind holds its own writes back from the same render on.
+          onPendingChange(true);
           submitKeepingFields(event, submit);
         }}
         className="flex flex-col gap-3"
@@ -455,12 +458,14 @@ function EditLessonForm({
  * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only. "Absage eintragen"
  * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger, or to
  * `listHeadingId` once the row has left its list. A write's answer that its row took off the page unseen shows above
- * the lists (`ConfirmOutcomeProvider`), and the focus that left with it goes to `listHeadingId`.
+ * the lists (`ConfirmOutcomeProvider`), and the focus that left with it goes to `listHeadingId`. The popover is not
+ * modal: a row with writes of its own hears by `onWritingChange` while one runs here, and holds its own back.
  */
 export function EditLessonPopover({
   lesson,
   resolvePayer = false,
   listHeadingId,
+  onWritingChange,
   className,
   children,
 }: {
@@ -468,6 +473,8 @@ export function EditLessonPopover({
   resolvePayer?: boolean;
   /** The heading of the row's list; without one, B4's provider names where focus goes. */
   listHeadingId?: string;
+  /** Tells the row while a write of the popover runs, and for a moment after an open answer. */
+  onWritingChange?: (writing: boolean) => void;
   /** The trigger's layout in its row. */
   className?: string;
   children: React.ReactNode;
@@ -489,10 +496,14 @@ export function EditLessonPopover({
     openAnswer.current = undefined;
     setOpen(false);
   }, []);
-  const trackWrite = useCallback((pending: boolean) => {
-    writing.current = pending;
-    if (pending) wrote.current = true;
-  }, []);
+  const trackWrite = useCallback(
+    (pending: boolean) => {
+      writing.current = pending;
+      if (pending) wrote.current = true;
+      onWritingChange?.(pending);
+    },
+    [onWritingChange],
+  );
   const onAnswered = (answer: EditLessonState | ResolvePayerState) => {
     if (!("message" in answer)) {
       // Nothing was sent for an unchanged lesson: what is open about it stays open.
