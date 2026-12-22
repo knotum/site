@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -24,7 +25,6 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { RegionFailed } from "@/components/layout/region-boundary";
 import { addLesson as copy } from "@/content/lessons";
-import { formatCents } from "@/lib/format";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -33,59 +33,18 @@ import {
   type AddLessonOptions,
   type AddLessonState,
   type PayerView,
-  type QuoteInput,
-  type QuoteView,
 } from "../model/add-lesson";
-import { addLesson, quoteLesson, readStudentPayer } from "../server/actions";
+import { addLesson, readStudentPayer } from "../server/actions";
+import { QuoteAmount } from "./quote-amount";
+import { useQuote } from "./use-quote";
 
-/** How long the inputs rest before the dialog asks for a quote: typing a rate asks once, not per key. */
-const QUOTE_DELAY_MS = 300;
-
-const addOrUncertain = uncertainWhenLost<AddLessonState>(
+const addOrUncertain = uncertainWhenLost(
   addLesson,
-  (reread) => ({
+  (reread): AddLessonState => ({
     status: "uncertain",
     message: reread ? copy.uncertain : copy.uncertainStale,
   }),
 );
-
-/**
- * The API's quote for the inputs on screen, or `pending` while it is asked for; undefined until student, day,
- * time and minutes are set. An answer for inputs that changed meanwhile is never shown. `retry` asks again.
- */
-function useQuote(input: QuoteInput) {
-  const [answer, setAnswer] = useState<{ key: string; view: QuoteView }>();
-  const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([input, attempt]);
-  const ready =
-    input.studentId !== "" &&
-    input.date !== "" &&
-    input.time !== "" &&
-    input.minutes !== "";
-
-  useEffect(() => {
-    if (!ready) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      const [asked] = JSON.parse(key) as [QuoteInput, number];
-      quoteLesson(asked).then(
-        (view) => current && setAnswer({ key, view }),
-        () => current && setAnswer({ key, view: { status: "failed" } }),
-      );
-    }, QUOTE_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [key, ready]);
-
-  const quote: QuoteView | "pending" | undefined = !ready
-    ? undefined
-    : answer?.key === key
-      ? answer.view
-      : "pending";
-  return { quote, retry: () => setAttempt((count) => count + 1) };
-}
 
 /** The API's payer read for the chosen student, for its `ambiguous` mark; `failed` when it gave no answer. */
 function usePayer(studentId: string): PayerView | "failed" | undefined {
@@ -142,18 +101,15 @@ function AddLessonForm({
   const [held, setHeld] = useState(true);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const { quote, retry } = useQuote({ studentId, date, time, minutes, rate });
+  const quote = useQuote({ studentId, date, time, minutes, rate });
   const payer = usePayer(studentId);
-  const view = typeof quote === "object" ? quote : undefined;
-  const quoted = view?.status === "quoted" ? view : undefined;
-  const refusedRate = view?.status === "failed" ? view.rateMessage : undefined;
-  const quoteFailed = view?.status === "failed" && refusedRate === undefined;
+  const { quoted, refusedRate } = quote;
   /** Inputs no quote can be asked for create nothing either: "Eintragen" then answers what is missing. */
-  const unquoted = held && (quote === "pending" || view?.status === "failed");
+  const unquoted =
+    held && (quote.pending || quote.failed || refusedRate !== undefined);
 
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);
-  const amountRef = useRef<HTMLOutputElement>(null);
   /**
    * Set from the submit until the create answered. `pending` turns true only on React's next render; the ref
    * also drops a submit that arrives before it (two submits in one task). Belt and braces, as a second create
@@ -169,13 +125,11 @@ function AddLessonForm({
       ?.focus();
   }, []);
 
-  useEffect(() => {
+  // Layout effects: a passive one may run after the first click on the answer just shown, and swallow it.
+  useLayoutEffect(() => {
     onPendingChange(pending);
-  }, [pending, onPendingChange]);
-
-  useEffect(() => {
     if (!pending) inFlight.current = false;
-  }, [pending]);
+  }, [pending, onPendingChange]);
 
   useEffect(() => {
     if (state.status === "created") onCreated();
@@ -315,35 +269,7 @@ function AddLessonForm({
           />
         </Field>
         <Field label={copy.amount} htmlFor={`${id}-amount`}>
-          <div className="flex min-h-10 flex-wrap items-center gap-2 text-small">
-            <output
-              ref={amountRef}
-              id={`${id}-amount`}
-              aria-live="polite"
-              tabIndex={-1}
-              className={
-                quoted ? "font-semibold tabular-nums" : "text-ink-soft"
-              }
-            >
-              {quoted ? formatCents(quoted.amountCents) : null}
-              {quote === "pending" ? copy.amountPending : null}
-              {quoteFailed ? copy.amountFailed : null}
-            </output>
-            {quoteFailed ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  // The button leaves while the quote loads, so focus moves to where the answer shows.
-                  amountRef.current?.focus();
-                  retry();
-                }}
-              >
-                {copy.amountRetry}
-              </Button>
-            ) : null}
-          </div>
+          <QuoteAmount id={`${id}-amount`} quote={quote} />
         </Field>
       </div>
       <Field label={copy.note} htmlFor={`${id}-note`}>
