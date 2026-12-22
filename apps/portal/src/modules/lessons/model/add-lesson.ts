@@ -32,7 +32,8 @@ export type QuoteInput = Readonly<{
 
 /**
  * The quote's answer as the dialog shows it (`POST /billing/lessons/quote`): the amount, the payer's name and whether
- * a lesson with this start can be held now, all the API's. Without an answer there is no amount; a refused rate says why. `invalid` inputs were never asked for.
+ * a lesson with this start can be held now, all the API's. Without an answer there is no amount; a refused rate says
+ * why. `invalid` inputs were never asked for.
  */
 export type QuoteView =
   | Readonly<{
