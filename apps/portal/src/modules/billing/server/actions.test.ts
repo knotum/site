@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { createKnotumApiClient, RequestNotSent } from "@knotum/api-client";
+import { payerBlocks } from "@knotum/api-client/stub/fixtures";
 import { billing } from "@/content/billing";
 
 const { calls, answers, refresh, requireSession } = vi.hoisted(() => ({
@@ -38,6 +39,7 @@ vi.mock("@/modules/auth/server", () => ({
 
 import {
   createInvoice,
+  createReadyInvoice,
   deferBlock,
   listReadyBlocks,
   previewInvoice,
@@ -506,6 +508,35 @@ test("“Alle erstellen” whose ready blocks cannot be read offers nothing", as
   expectIdOnlyLines(["invoice_run_list uncertain"]);
 });
 
+// The run's create reads the ready blocks again right before it: the API's create would take a deferred block's
+// lessons too. A block gone from them, or a failed read, sends nothing.
+const listed = (...blocks: object[]) =>
+  json(200, { items: blocks, total: blocks.length });
+const family = { ...payerBlocks.family, lesson_ids: [JONAS, LEA] };
+test.each([
+  [
+    "still ready",
+    [listed(payerBlocks.selfPaying, family), invoice("failed")],
+    "failed",
+    "failed",
+  ],
+  [
+    "deferred in another tab",
+    [listed(payerBlocks.selfPaying)],
+    "notReady",
+    "not_ready",
+  ],
+  ["not known to be ready", [unreachable], "notChecked", "not_checked"],
+])("the run's create of a block %s", async (_name, replies, status, line) => {
+  const checkId = await checked();
+  answers.push(...replies);
+  expect(await createReadyInvoice(checkId)).toEqual({ status });
+  expect(calls.slice(1).map(({ path }) => path)).toEqual(
+    ["/api/v1/billing/billable-payers", CREATE.path].slice(0, replies.length),
+  );
+  expectIdOnlyLines(["invoice_preview ready", `invoice_create ${line}`]);
+});
+
 const PARTY = id("602");
 const DEFERRAL = {
   path: `/api/v1/billing/parties/${PARTY}/deferral`,
@@ -671,6 +702,7 @@ test.each([
 test.each([
   ["the check's preview", () => previewInvoice([JONAS, LEA])],
   ["the check's create", () => createInvoice("any")],
+  ["the run's create", () => createReadyInvoice("any")],
   ["the check's “Neu ermitteln”", () => resolveCheckPayers("any")],
   ["“Alle erstellen”'s ready blocks", () => listReadyBlocks()],
   ["“Zurückstellen”", defer],

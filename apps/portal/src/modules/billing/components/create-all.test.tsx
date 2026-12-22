@@ -11,7 +11,8 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { billing } from "@/content/billing";
 import { holdWrites } from "@/lib/list-change";
 
-import type { CheckView, CreateView } from "../model/check";
+import type { CheckView } from "../model/check";
+import type { RunCreateView } from "../model/create-all";
 
 const copy = billing.createAll;
 
@@ -25,7 +26,7 @@ const { previews, creates, answer, pending, routerRefresh, rereadPage } =
       /** Per block's first lesson, the previews in order; the last answers every further one. */
       preview: {} as Record<string, CheckView[]>,
       /** Per check id; `lost`: the action's answer never arrives. */
-      create: {} as Record<string, CreateView | "lost">,
+      create: {} as Record<string, RunCreateView | "lost">,
     },
     /** Set to hold every create's answer open, as a slow API would. */
     pending: { current: undefined as Promise<void> | undefined },
@@ -54,7 +55,8 @@ vi.mock("../server/actions", () => ({
     const views = answer.preview[lessonIds[0]!]!;
     return views.length > 1 ? views.shift()! : views[0]!;
   },
-  createInvoice: async (checkId: string) => {
+  createInvoice: async () => ({ status: "open" }),
+  createReadyInvoice: async (checkId: string) => {
     creates.push(checkId);
     await pending.current;
     const outcome = answer.create[checkId] ?? {
@@ -95,7 +97,7 @@ afterEach(() => {
 const ready = (checkId: string): CheckView => ({
   status: "ready",
   checkId,
-  payerName: null,
+  payerName: `Zahler ${checkId}`,
   warnings: [],
   invoice: {
     header: "Rechnung",
@@ -149,6 +151,10 @@ const block = (dialog: HTMLElement, title: string) =>
 test("each ready block is created once, in order; a block whose preview turns up a blocker or fails is skipped and named", async () => {
   const { dialog, confirm } = await openRun();
   expect(previews).toEqual([["a"], ["b"], ["c"], ["d"]]);
+  // The payer the API invoices, which may differ from the listing's name.
+  expect(block(dialog, "Familie A").textContent).toContain(
+    billing.check.payer.replace("{payer}", "Zahler check-a"),
+  );
   fireEvent.click(confirm);
 
   const result = await within(dialog).findByText(copy.ended.settled);
@@ -183,6 +189,10 @@ test("a double click starts one run; while it creates, the progress is announced
     copy.creating(1, 2),
   );
   fireEvent.click(confirm);
+  // Closing the tab now would hide which drafts exist, so the browser asks first; after the run it does not.
+  const leaveAsks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(leaveAsks()).toBe(true);
   for (const close of within(dialog).getAllByRole("button", {
     name: billing.check.close,
   })) {
@@ -191,14 +201,18 @@ test("a double click starts one run; while it creates, the progress is announced
   expect(screen.queryByRole("dialog")).not.toBeNull();
   release();
   await within(dialog).findByText(copy.ended.settled);
+  expect(leaveAsks()).toBe(false);
   // "Schließen" stands where the button was: a second click just after the result does not take it away.
   fireEvent.click(within(dialog).getByText(billing.check.close));
   expect(screen.queryByRole("dialog")).not.toBeNull();
   expect(creates).toEqual(["check-a", "check-d"]);
 });
 
-test("an outdated preview reloads that block's check and creates nothing more for it", async () => {
-  answer.create = { "check-a": { status: "outdated" } };
+test("an outdated preview reloads that block's check and creates nothing more for it; a block no longer ready says why it is skipped", async () => {
+  answer.create = {
+    "check-a": { status: "outdated" },
+    "check-d": { status: "notReady" },
+  };
   const { dialog, confirm } = await openRun();
   answer.preview.a = [ready("check-a2")];
   fireEvent.click(confirm);
@@ -206,6 +220,7 @@ test("an outdated preview reloads that block's check and creates nothing more fo
   expect(previews.filter(([id]) => id === "a")).toHaveLength(2);
   expect(creates).toEqual(["check-a", "check-d"]);
   expect(block(dialog, "Familie A").textContent).toContain(copy.outdated);
+  expect(block(dialog, "Familie D").textContent).toContain(copy.notReady);
 });
 
 // A lost answer leaves it open whether sevDesk holds a draft: it stops the run (Decide, L8), and the browser reads

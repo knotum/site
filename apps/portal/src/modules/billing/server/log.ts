@@ -13,7 +13,7 @@ export const logBlocks = createLogger<"unknown_code">("admin", {
 /** A line of the check: what happened to a preview, a create or a "Neu ermitteln". */
 type CheckLine =
   | `invoice_preview ${"ready" | "blocked" | "refused" | "uncertain" | "invalid_input"}`
-  | `invoice_create ${"created" | "unknown" | "failed" | "dry_run" | "outdated" | "refused" | "uncertain" | "no_check"}`
+  | `invoice_create ${"created" | "unknown" | "failed" | "dry_run" | "outdated" | "refused" | "uncertain" | "no_check" | "not_ready" | "not_checked"}`
   | `resolve_payer ${"confirmed" | "refused" | "uncertain" | "no_check"}`
   | "invoice_run_list uncertain";
 
@@ -37,6 +37,8 @@ export const logCheck = createLogger<CheckLine>("admin", {
   "invoice_create refused": "warn",
   "invoice_create uncertain": "error",
   "invoice_create no_check": "warn",
+  "invoice_create not_ready": "warn",
+  "invoice_create not_checked": "error",
   "resolve_payer confirmed": "info",
   "resolve_payer refused": "warn",
   "resolve_payer uncertain": "error",

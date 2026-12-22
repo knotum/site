@@ -19,16 +19,28 @@ export type RunList =
   | Readonly<{ status: "listed"; blocks: readonly RunBlock[] }>
   | Readonly<{ status: "failed" }>;
 
+/**
+ * How a create of the run ended: as the check's own, or nothing was sent, because the block is no longer `ready`
+ * (deferred in another tab, say) or the ready blocks could not be read again (`notChecked`).
+ */
+export type RunCreateView =
+  | CreateView
+  | Readonly<{ status: "notReady" }>
+  | Readonly<{ status: "notChecked" }>;
+
 /** How one block of a run ended: its create's outcome, or `notRun` once the run stopped before it. */
-export type RunResult = CreateView | Readonly<{ status: "notRun" }>;
+export type RunResult = RunCreateView | Readonly<{ status: "notRun" }>;
 
 /**
  * An outcome that stops the run: whether sevDesk holds the draft is open (`unknown`, or an answer the site could
  * not read), so sevDesk may be slow or down, and the next create would meet it too. A refusal, a `failed` draft,
- * the dry run and an outdated preview are settled, and the run goes on.
+ * the dry run, an outdated preview and a block no longer ready are settled, and the run goes on. Ready blocks that
+ * could not be read again stop it too: every later block needs that read.
  */
-export const stopsRun = (result: CreateView) =>
-  result.status === "unknown" || result.status === "open";
+export const stopsRun = (result: RunCreateView) =>
+  result.status === "unknown" ||
+  result.status === "open" ||
+  result.status === "notChecked";
 
 /**
  * The creates of a run, one per block in the order given and each at most once, never retried: `create` sends the
@@ -37,7 +49,7 @@ export const stopsRun = (result: CreateView) =>
  */
 export async function* createInOrder(
   checks: readonly Readonly<{ key: string; checkId: string }>[],
-  create: (checkId: string) => Promise<CreateView>,
+  create: (checkId: string) => Promise<RunCreateView>,
   shouldContinue: () => boolean = () => true,
 ): AsyncGenerator<Readonly<{ key: string; result: RunResult }>> {
   const sent = new Set<string>();
