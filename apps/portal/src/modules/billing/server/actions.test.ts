@@ -458,8 +458,8 @@ test.each([
   ],
   [
     "refused, and stops there",
-    [refusal(409, "lesson_charged")],
-    { status: "refused", message: copy.errors.lesson_charged },
+    [refusal(409, "prepaid_account_closed")],
+    { status: "refused", message: copy.errors.prepaid_account_closed },
     ["refused"],
   ],
   [
