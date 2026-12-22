@@ -72,7 +72,10 @@ function StatusCell({ row }: { row: InvoiceRow }) {
   );
 }
 
-/** The recipient and, below it, a mark of its kind: "Vorkasse" for a top-up. Beside it, the mark would cut the name. */
+/**
+ * The recipient and, below it, a mark of its kind: "Vorkasse" for a top-up. Beside it, the mark would cut the name.
+ * Below 1280 px the column is narrow, so a long name wraps instead of being cut.
+ */
 function RecipientCell({ row }: { row: InvoiceRow }) {
   // A kind without a label is the generic mark, neutral like an unknown state.
   const kind =
@@ -83,7 +86,7 @@ function RecipientCell({ row }: { row: InvoiceRow }) {
     <TableCell>
       <div className="flex min-w-0 flex-col items-start gap-1">
         <span
-          className="max-w-full truncate font-semibold"
+          className="max-w-full truncate font-semibold max-xl:whitespace-normal"
           title={row.payerName}
         >
           {row.payerName}
