@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import * as z from "zod/mini";
 
 import { KnotumApiError, type KnotumApiClient } from "@knotum/api-client";
@@ -56,7 +57,7 @@ const OPERATIONS: Record<
 const Invoice = z.object({ id: z.string(), state: z.string() });
 
 const Refreshed = z.object({
-  invoice: Invoice,
+  invoice: z.extend(Invoice, { sevdesk_missing: z.boolean() }),
   differences: z.array(z.enum(["sum", "positions"])),
 });
 
@@ -117,11 +118,13 @@ function answered(
     if (!parsed.success) return null;
     return {
       invoiceState: parsed.data.invoice.state,
-      state: {
-        status: "done",
-        recording,
-        differences: parsed.data.differences,
-      },
+      state: parsed.data.invoice.sevdesk_missing
+        ? { status: "missing" }
+        : {
+            status: "done",
+            recording,
+            differences: parsed.data.differences,
+          },
     };
   }
   const parsed = Invoice.safeParse(data);
@@ -171,6 +174,8 @@ export async function recordInvoice(
       invoiceId,
     );
   } catch (error) {
+    // The session ended: nothing was sent, and the login follows.
+    unstable_rethrow(error);
     logRecording(
       `${operation} uncertain`,
       error instanceof KnotumApiError
