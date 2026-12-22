@@ -42,14 +42,27 @@ export function useHoldOnClose(open: boolean): void {
 /**
  * For a dialog that a click opens: its `close`, except for a moment after it opened. The second click of a double
  * click on the opening button hits the backdrop, or whatever of the dialog lies there, and would close it unseen.
+ * Escape closes it at once: that is no click.
  */
 export function useCloseOnceSeen(open: boolean, close: () => void): () => void {
   const openedAt = useRef(0);
+  const escaped = useRef(false);
   useLayoutEffect(() => {
-    if (open) openedAt.current = performance.now();
+    if (!open) return;
+    openedAt.current = performance.now();
+    escaped.current = false;
+    // On `window`, so it is seen before the dialog answers the same key.
+    const track = (event: KeyboardEvent) => {
+      escaped.current = event.key === "Escape";
+    };
+    window.addEventListener("keydown", track, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", track, { capture: true });
   }, [open]);
   return useCallback(() => {
-    if (performance.now() - openedAt.current >= SETTLE_MS) close();
+    if (escaped.current || performance.now() - openedAt.current >= SETTLE_MS) {
+      close();
+    }
   }, [close]);
 }
 
