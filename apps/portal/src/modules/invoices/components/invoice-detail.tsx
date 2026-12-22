@@ -21,7 +21,13 @@ import { InvoiceMarks, KindTag, StateTag } from "./invoice-list";
 const copy = invoices.detail;
 
 const minutes = (value: number) =>
-  copy.minutes.replace("{minutes}", String(value));
+  copy.minutes.replace("{minutes}", String(value)).replace(" ", "\u00a0");
+
+/** The parts of one line: where it breaks, the dot stays with the part before it. */
+const joined = (parts: string[]) => parts.join("\u00a0· ");
+
+/** The API's text with a clock time kept on one line with its "Uhr". */
+const keepTime = (text: string) => text.replaceAll(" Uhr", "\u00a0Uhr");
 
 /** A heading of the aside's parts: the small uppercase label of the mockup. */
 function PartHeading({ children }: { children: string }) {
@@ -94,13 +100,15 @@ function Positions({ invoice }: { invoice: Invoice }) {
                 position.voided && "text-ink-soft line-through",
               )}
             >
-              <span className="tabular-nums">{position.description}</span>
+              <span className="tabular-nums">
+                {keepTime(position.description)}
+              </span>
               <Text size="caption" tone="muted">
-                {[
+                {joined([
                   position.studentName,
                   position.subject,
                   minutes(position.minutes),
-                ].join(" · ")}
+                ])}
               </Text>
             </div>
             <div className="flex shrink-0 flex-col items-end">
@@ -191,17 +199,17 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
           {lessons.map((lesson) => (
             <li
               key={lesson.id}
-              className="flex justify-between gap-3 border-t border-line pt-1 text-caption text-ink-soft tabular-nums"
+              className="flex justify-between gap-3 border-t border-line py-1.5 text-caption text-ink-soft tabular-nums"
             >
               <span>
-                {[
-                  lesson.day,
-                  lesson.studentName,
-                  lesson.subject,
-                  lesson.minutes === null ? null : minutes(lesson.minutes),
-                ]
-                  .filter((part) => part !== null)
-                  .join(" · ")}
+                {joined(
+                  [
+                    lesson.day,
+                    lesson.studentName,
+                    lesson.subject,
+                    lesson.minutes === null ? null : minutes(lesson.minutes),
+                  ].filter((part) => part !== null),
+                )}
               </span>
               <span>{formatCents(lesson.amountCents)}</span>
             </li>
@@ -238,7 +246,7 @@ export function InvoiceDetail({
           <Text size="caption" tone="muted" className="tabular-nums">
             {invoice.number === null
               ? invoice.date
-              : `${invoice.number} · ${invoice.date}`}
+              : joined([invoice.number, invoice.date])}
           </Text>
           <Heading as="h2" size="title" className="break-words">
             {invoice.payerName}
