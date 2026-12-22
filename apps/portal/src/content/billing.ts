@@ -119,9 +119,11 @@ export const billing = {
     /** A created draft whose sum sevDesk reports otherwise, or that could not be read back (`drift`). */
     drift:
       "sevDesk zeigt eine andere Summe oder ließ sich nicht lesen: bitte den Entwurf dort prüfen.",
+    /** The mark of an outcome that is no failure either: a draft may exist (`unknown` and `open`). */
+    openMark: "Ungeklärt",
     /** `unknown`: it is not known whether sevDesk got the draft; reconcile in A3 settles it, never a retry here. */
     unknown:
-      "Ob sevDesk den Entwurf angelegt hat, wird geprüft. Bis dahin bleiben die Termine auf dieser Rechnung.",
+      "Ob sevDesk den Entwurf angelegt hat, ist offen. Bitte zuerst unter „Rechnungen“ abgleichen. Bis dahin bleiben die Termine auf dieser Rechnung.",
     /** `failed`: sevDesk refused the draft; its lessons are open again. */
     failed:
       "sevDesk hat den Entwurf nicht angelegt. Die Termine sind wieder offen.",
@@ -129,11 +131,17 @@ export const billing = {
     dryRun: "Probemodus: nichts angelegt und nichts an sevDesk gesendet.",
     dryRunMark: "Probemodus",
     /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried. */
-    open: "Ob der Entwurf angelegt wurde, ist offen. Die Seite ist neu geladen; bitte unter „Rechnungen“ nachsehen.",
+    open: "Ob der Entwurf angelegt wurde, ist offen. Die Seite ist neu geladen; bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
+    /** The same, but the page could not be read again either. */
+    openStale:
+      "Ob der Entwurf angelegt wurde, ist offen. Bitte lade die Seite neu und sieh unter „Rechnungen“ nach, bevor du es noch einmal versuchst.",
     toInvoices: "Unter „Rechnungen“ ansehen",
     /** "Neu ermitteln" without a sure answer: the check reloads. */
     resolveOpen:
       "Ob der Zahler neu ermittelt wurde, ist offen. Die Prüfung ist neu geladen.",
+    /** "Neu ermitteln" on a check the server no longer holds: nothing was sent, the check reloads. */
+    resolveStale:
+      "Die Prüfung war nicht mehr aktuell und ist neu geladen. Der Zahler wurde nicht neu ermittelt.",
     previewFailed: "Die Vorschau ließ sich nicht laden.",
     /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
     errors: {
@@ -190,6 +198,9 @@ export const billing = {
    * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2
    * and L7); a message per error code they meet (Error codes).
    */
+  /** A write whose answer was lost, and the page could not be read again either. */
+  unclearStale:
+    "Ob das geklappt hat, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
   deferral: {
     button: "Zurückstellen",
     /** The popover's name. */
@@ -226,9 +237,12 @@ export const billing = {
   settle: {
     button: "Mit Vorkasse verrechnen",
     title: "Mit Vorkasse verrechnen",
-    /** What the API's settle does: every open lesson in the account's window, and the balance may go negative. */
+    /** What the API's settle does: every open lesson in the account's window. */
     confirm: (payer: string) =>
-      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet. Das Guthaben kann dabei ins Minus gehen.`,
+      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet.`,
+    /** The API settles beyond the credit too, and offers no preview of the balance: so this shows before each one. */
+    warning:
+      "Achtung: Reicht das Guthaben nicht, wird trotzdem verrechnet und das Guthaben geht ins Minus.",
     submit: "Verrechnen",
     cancel: "Abbrechen",
     settling: "Wird verrechnet …",

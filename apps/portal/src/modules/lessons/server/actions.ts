@@ -89,7 +89,7 @@ function messageFor(outcome: Exclude<WriteOutcome, { result: "confirmed" }>) {
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. A refusal leaves the list
- * as it is and shows its message on the row; an uncertain answer reads the list again and says so.
+ * as it is and shows its message on the row; an uncertain answer reads the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -113,7 +113,14 @@ export async function confirmLesson(
   logLessonWrite(`${outcome} ${result}`, { lessonId, ...context });
 
   if (written.result !== "refused") refresh();
-  return written.result === "confirmed" ? {} : { message: messageFor(written) };
+  switch (written.result) {
+    case "confirmed":
+      return {};
+    case "uncertain":
+      return { message: messageFor(written), uncertain: true };
+    case "refused":
+      return { message: messageFor(written) };
+  }
 }
 
 const inputMessage = (problem: InputProblem) =>
@@ -173,7 +180,7 @@ export async function quoteLesson(input: QuoteInput): Promise<QuoteView> {
   if (body === "invalid_rate") {
     return { status: "failed", rateMessage: addCopy.invalidRate };
   }
-  if (body === "invalid") return { status: "failed" };
+  if (body === "invalid") return { status: "invalid" };
   return readQuote(apiFor(session), body);
 }
 
@@ -317,6 +324,7 @@ export async function recordCancellation(
         status: field(form, "status"),
         billing: field(form, "billing"),
         reason: field(form, "reason"),
+        timeUnknown: field(form, "timeUnknown"),
       })
     : "invalid";
   if (!id.success || typeof body === "string") {
