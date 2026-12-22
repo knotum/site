@@ -21,9 +21,6 @@ const { sent, answer } = vi.hoisted(() => ({
   answer: { current: undefined as unknown },
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
-}));
 vi.mock("../server/actions", () => ({
   settlePrepaid: async (...args: unknown[]) => {
     sent.push(args);
@@ -74,6 +71,7 @@ test("the confirmation names the payer and starts on “Abbrechen”; a double c
   answer.current = new Promise((resolve) => (reply = resolve));
   const { dialog, submit } = openDialog();
   expect(dialog.textContent).toContain(copy.confirm("Petra Schulz"));
+  expect(screen.getByText(copy.warning)).toBeDefined();
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: copy.cancel }),
   );
@@ -114,7 +112,12 @@ test.each([
   const dialog = screen.getByRole("dialog", { name: copy.title });
   expect((await screen.findByRole(role)).textContent).toContain(text);
   expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: copy.close }));
+  // "Schließen" stands where the button was: a second click just after the outcome does not take it away.
+  const close = screen.getByRole("button", { name: copy.close });
+  fireEvent.click(close);
+  expect(close.getAttribute("aria-disabled")).toBe("true");
+  await waitFor(() => expect(close.getAttribute("aria-disabled")).toBeNull());
+  fireEvent.click(close);
   await waitFor(() => expect(dialog.isConnected).toBe(false));
   expect(document.activeElement).toBe(
     screen.getByRole("heading", { name: "Bereit" }),
