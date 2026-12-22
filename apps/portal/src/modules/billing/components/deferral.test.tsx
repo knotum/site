@@ -141,9 +141,17 @@ test("the popover focuses its choices, none of them, a double click defers once,
   fireEvent.click(first);
   expect(screen.getByRole("status").textContent).toContain(copy.deferring);
   expect(first.getAttribute("aria-disabled")).toBe("true");
-  await act(async () =>
-    reply({ status: "refused", message: copy.errors.party_not_found! }),
-  );
+  // The answer is there, React has not drawn it yet: no other choice defers a second time.
+  const last = screen.getByRole("button", {
+    name: new RegExp(copy.choices.endOfMonth),
+  });
+  await act(async () => {
+    reply({ status: "refused", message: copy.errors.party_not_found! });
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    last.click();
+  });
+  // Its message may have moved the choices: a second click still sends nothing.
+  fireEvent.click(last);
   expect(sent).toHaveLength(1);
   expect(popover.isConnected).toBe(true);
   expect(screen.getByRole("alert").textContent).toContain(

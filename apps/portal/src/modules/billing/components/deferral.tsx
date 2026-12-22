@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Field, Input } from "@knotum/ui/forms/field";
 import {
@@ -12,7 +12,12 @@ import {
 import { Button } from "@knotum/ui/primitives/button";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { fallbackFocus, useHoldOnClose, useSettling } from "@/lib/list-change";
+import {
+  fallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+  useSettling,
+} from "@/lib/list-change";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { DeferralOffer, DeferralView } from "../model/deferral";
@@ -30,7 +35,7 @@ function focusAfterLeaving(fallbackFocusId: string) {
 
 /**
  * Runs one write per click: while one runs, a further click is dropped (`inFlight` also catches a click before
- * React's next render) and the buttons say so (`aria-disabled`, still focusable). An answer lost on the way (a
+ * React's next render, at its start and at its answer) and the buttons say so (`aria-disabled`, still focusable). An answer lost on the way (a
  * dropped connection) may hide a write that happened: the page is read again and nothing is retried. Once the block
  * left, another may lie under the pointer, so writes wait a moment (`lib/list-change.ts`).
  *
@@ -44,6 +49,10 @@ function useWrite(lost: string, fallbackFocusId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
+  // Released only with the answer on screen; a popover that closes is inert from the same render on.
+  useLayoutEffect(() => {
+    if (!busy) inFlight.current = false;
+  }, [busy]);
   useHoldOnClose(true); // until the block leaves
   useEffect(
     () => () => {
@@ -62,7 +71,6 @@ function useWrite(lost: string, fallbackFocusId: string) {
       status: "open",
       message: reread ? lost : billing.unclearStale,
     }))();
-    inFlight.current = false;
     setBusy(false);
     if (view.status !== "refused") {
       mayLeave.current = true;
@@ -75,17 +83,28 @@ function useWrite(lost: string, fallbackFocusId: string) {
   return { busy, message, run, clear: () => setMessage(undefined) };
 }
 
-/** What the popover and the button announce: progress politely, a refusal or an open answer at once. */
+/**
+ * What the popover and the button announce: progress politely, a refusal or an open answer at once. `reserved` keeps
+ * the line of the progress free, for a popover that opens upwards: its choices stay under the pointer.
+ */
 function LiveMessages({
   progress,
   message,
+  reserved = false,
 }: {
   progress: string | undefined;
   message: string | undefined;
+  reserved?: boolean;
 }) {
   return (
     <>
-      <Text as="div" role="status" size="caption" tone="muted">
+      <Text
+        as="div"
+        role="status"
+        size="caption"
+        tone="muted"
+        className={reserved ? "min-h-lh" : undefined}
+      >
         {progress}
       </Text>
       <Text
@@ -106,7 +125,7 @@ function LiveMessages({
  * server offered, each with its day, and a date field from tomorrow on; a choice sends its day as it came. Focus
  * moves to the list of choices when it opens, never to a choice: a second or held Enter would send it unread. Escape closes it and returns focus to the button. While a deferral
  * runs the popover stays open; a refusal or an open answer stays in it with its message, and closing it clears
- * that. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
+ * that. The message may move the choices, so for a moment after it shows none is sent. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
  */
 export function DeferButton({
   offer,
@@ -123,11 +142,15 @@ export function DeferButton({
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  const defer = (until: string) =>
-    run(
+  const held = useFreshOutcome(message !== undefined) || busy || undefined;
+
+  function defer(until: string) {
+    if (held) return;
+    void run(
       () => deferBlock(offer.partyId, until),
       () => setOpen(false),
     );
+  }
 
   return (
     <Popover
@@ -163,7 +186,7 @@ export function DeferButton({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-disabled={busy || undefined}
+                aria-disabled={held}
                 className="w-full justify-between aria-disabled:opacity-60"
                 onClick={() => defer(option.until)}
               >
@@ -178,7 +201,7 @@ export function DeferButton({
           className="mt-2 flex flex-col gap-2 border-t border-line px-2 pt-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (day !== "") void defer(day);
+            if (day !== "") defer(day);
           }}
         >
           <Field label={copy.date} htmlFor={`${id}-date`}>
@@ -196,7 +219,7 @@ export function DeferButton({
             type="submit"
             variant="outline"
             size="sm"
-            aria-disabled={busy || undefined}
+            aria-disabled={held}
             className="aria-disabled:opacity-60"
           >
             {copy.dateSubmit}
@@ -204,6 +227,7 @@ export function DeferButton({
         </form>
         <div className="px-2 pt-2">
           <LiveMessages
+            reserved
             progress={busy ? copy.deferring : undefined}
             message={message}
           />
