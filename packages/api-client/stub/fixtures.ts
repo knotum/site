@@ -230,7 +230,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
 /** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
 export const closedAccountId = "00000000-0000-4000-8000-000000000809";
 
-/** A held lesson charged to the closed account: a write to it is `prepaid_account_closed`. */
+/** A held lesson charged to the closed account: a write that would change the charge is `prepaid_account_closed`. */
 export const settledLesson: Lesson = {
   ...importedLesson({
     id: "00000000-0000-4000-8000-000000000309",
