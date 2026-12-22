@@ -302,7 +302,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`: the vendored contract has it as a plain string, and the API's next push makes it a closed list of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`); it is never a text to match.
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no
+  `failure`; it is one of a closed set of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`), never
+  a text to match.
 
 ### A4 and B4
 
