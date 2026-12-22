@@ -75,6 +75,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   // A popover that closes holds writes back for a moment; the next test starts after it.
   vi.useFakeTimers();
   cleanup();
@@ -127,6 +128,15 @@ const amountOf = (popover: HTMLElement) =>
   within(popover).getByLabelText(copy.amount).textContent;
 const quoted = (popover: HTMLElement) =>
   waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
+/** "Speichern" sends again: a moment after the quote's answer. */
+const unlocked = (popover: HTMLElement) =>
+  waitFor(() =>
+    expect(
+      within(popover)
+        .getByRole("button", { name: copy.submit })
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
+  );
 
 const row: NotConfirmedLesson = {
   id: lesson.id,
@@ -168,19 +178,38 @@ test("“Betrag” is the lesson's API amount, and the quote's for an unsaved ch
 });
 
 test("“Speichern” sends the inputs on screen with the lesson as it opened, and a save closes the popover", async () => {
+  // The popover closes with an animation, as in the browser: it stays in the page for a moment.
+  vi.spyOn(window, "getComputedStyle").mockImplementation(
+    (element) =>
+      ({
+        get animationName() {
+          return element.getAttribute("data-state") ?? "none";
+        },
+        getPropertyValue: () => "",
+      }) as unknown as CSSStyleDeclaration,
+  );
   const popover = await open();
   fireEvent.change(
     within(popover).getByLabelText(copy.otherDuration, { exact: false }),
     { target: { value: "75" } },
   );
-  await quoted(popover);
+  const form = within(popover).getByRole("form");
   const submit = within(popover).getByRole("button", { name: copy.submit });
+  // The second click of a double click whose first came before the amount: nobody read it.
+  await quoted(popover);
+  submit.click();
+  fireEvent.submit(form);
+  expect(saves).toHaveLength(0);
+  await unlocked(popover);
   // Two clicks before React renders again: one write.
   act(() => {
     submit.click();
     submit.click();
   });
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // While it closes, a further Enter stores nothing again.
+  await waitFor(() => expect(popover.dataset.state).toBe("closed"));
+  expect(popover.isConnected).toBe(true);
+  await act(async () => fireEvent.submit(form));
   expect(saves).toHaveLength(1);
   expect(saves[0]).toEqual({
     start: {
@@ -220,6 +249,7 @@ test.each([
   const popover = await open();
   fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
   await quoted(popover);
+  await unlocked(popover);
   const submit = within(popover).getByRole("button", { name: copy.submit });
   submit.focus();
   fireEvent.click(submit);
@@ -247,6 +277,11 @@ test.each([
   expect(saves[1]!.form.minutes).toBe("45");
   // The same refusal is a new alert, so it is announced again.
   expect(await within(popover).findByRole("alert")).not.toBe(alert);
+  // It goes once what it is about changes.
+  fireEvent.change(within(popover).getByLabelText(copy.note), {
+    target: { value: "Länger gemacht" },
+  });
+  expect(within(popover).queryByRole("alert")).toBeNull();
 });
 
 test("a changed duration is saved only with its own quote on screen; a failed quote says so and loads again", async () => {
@@ -265,6 +300,7 @@ test("a changed duration is saved only with its own quote on screen; a failed qu
   fireEvent.submit(form);
   await quoted(popover);
   expect(saves).toHaveLength(0);
+  await unlocked(popover);
   fireEvent.submit(form);
   await waitFor(() => expect(saves).toHaveLength(1));
 });

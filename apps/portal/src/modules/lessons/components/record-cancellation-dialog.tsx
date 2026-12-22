@@ -52,6 +52,7 @@ import {
 import type { EditableLesson } from "../model/edit-lesson";
 import { previewCancellation, recordCancellation } from "../server/actions";
 import { useAnswer } from "./use-quote";
+import { useShownAnswer } from "./use-shown-answer";
 import { WriteAlert } from "./write-alert";
 
 const PREVIEW_FAILED: CancellationPreviewView = { status: "failed" };
@@ -216,7 +217,8 @@ function Banner({
  * holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or "Kulanz" holds with the
  * "verspätet" it needs; a new kind drops it. What is checked on screen
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
- * exactly this kind and time is on screen. Once recorded, or after an open answer, it says so and offers only
+ * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
+ * checked another choice. Once recorded, or after an open answer, it says so and offers only
  * "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
@@ -269,7 +271,7 @@ function CancellationForm({
     kind,
     cancelledAt: timed ? cancelledAt : "",
   };
-  const { answer, retry } = useAnswer(
+  const { answer, settling, retry } = useAnswer(
     previewInput,
     previewCancellation,
     !timed || cancelledAt !== "" || timeUnknown,
@@ -289,6 +291,13 @@ function CancellationForm({
     answer !== undefined &&
     preview?.status !== "previewed";
   const fresh = useFreshOutcome(readOnly);
+  const answered = useShownAnswer(state, pending, [
+    kind,
+    cancelledAt,
+    channel,
+    reason,
+    picked,
+  ]);
 
   const id = useId();
   const kindRef = useRef<HTMLDivElement>(null);
@@ -319,7 +328,7 @@ function CancellationForm({
       action={submit}
       aria-labelledby={titleId}
       onSubmit={(event) => {
-        if (readOnly || inFlight.current || pending || unquoted) {
+        if (readOnly || inFlight.current || pending || unquoted || settling) {
           event.preventDefault();
           return;
         }
@@ -442,11 +451,7 @@ function CancellationForm({
           />
         </>
       ) : null}
-      {/* Gone while the write runs, so the same refusal again is a new alert, announced again. */}
-      {!pending &&
-      (state.status === "refused" || state.status === "uncertain") ? (
-        <WriteAlert>{state.message}</WriteAlert>
-      ) : null}
+      {answered ? <WriteAlert>{answered.message}</WriteAlert> : null}
       <Text as="div" role="status" size="small" className="font-semibold">
         {state.status === "recorded" ? copy.recorded : null}
       </Text>
@@ -467,7 +472,7 @@ function CancellationForm({
             type="submit"
             variant="secondary"
             size="sm"
-            aria-disabled={pending || unquoted || undefined}
+            aria-disabled={pending || unquoted || settling || undefined}
             className="aria-disabled:opacity-60"
           >
             {copy.submit}
