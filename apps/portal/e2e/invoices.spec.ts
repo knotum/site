@@ -259,13 +259,15 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
     "Als verworfen eingetragen.",
   );
   await expect(aside).toContainText("Verworfen");
+  // The API keeps its flag; there is nothing left to do about it.
+  await expect(aside).not.toContainText("Fehlt in sevDesk");
   await expect(actions.getByRole("button")).toHaveCount(0);
 
   // A Storno sevDesk does not hold: refused, and the invoice stays as it was.
   await open(invoiceCases.open);
   await record("Storno eintragen");
   await expect(actions.getByRole("alert")).toHaveText(
-    "Das geht bei dieser Rechnung gerade nicht. Nichts geändert.",
+    "Das geht bei dieser Rechnung gerade nicht. Nichts geändert. Die Rechnung ist neu geladen.",
   );
   await expect(aside).toContainText("Offen");
   await expect(actions.getByRole("button")).toHaveText([

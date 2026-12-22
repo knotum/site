@@ -10,36 +10,47 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { invoices } from "@/content/invoices";
 
-import type { RecordingState } from "../model/recordings";
+import type { Recording, RecordingState } from "../model/recordings";
 
 const { answers, sent } = vi.hoisted(() => ({
   /** The answer the next recording gets; none is an answer lost on the way. */
-  answers: [] as RecordingState[],
+  answers: [] as (RecordingState | Promise<RecordingState>)[],
   /** The recordings the action received, by invoice. */
-  sent: [] as { invoiceId: string; recording: FormDataEntryValue | null }[],
+  sent: [] as { invoiceId: string; recording: Recording }[],
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 vi.mock("../server/actions", () => ({
-  recordInvoice: async (
-    invoiceId: string,
-    _previous: unknown,
-    form: FormData,
-  ) => {
-    sent.push({ invoiceId, recording: form.get("recording") });
+  recordInvoice: async (invoiceId: string, recording: Recording) => {
+    sent.push({ invoiceId, recording });
     const answer = answers.shift();
     if (answer === undefined) throw new Error("the connection broke");
     return answer;
   },
 }));
 
+import { DetailAside } from "./detail-aside";
 import { InvoiceRecordings } from "./invoice-recordings";
+import { RecordingsElsewhere, RecordingsProvider } from "./recordings-provider";
 
 const copy = invoices.recordings;
 const ID = "00000000-0000-4000-8000-000000010011";
+const OTHER = "00000000-0000-4000-8000-000000010012";
+
+type Offer = Parameters<typeof InvoiceRecordings>[0]["invoice"];
+const offer = (invoice: Pick<Offer, "state" | "recordings">): Offer => ({
+  id: ID,
+  number: "RE-2011",
+  date: "08.12.2026",
+  payerName: "Petra Schulz",
+  totalCents: 40000,
+  sevdeskTotalCents: 38000,
+  ...invoice,
+});
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   sent.length = 0;
   answers.length = 0;
 });
@@ -58,20 +69,31 @@ const record = async (name: string) => {
 test("a recording is sent only after its confirmation, once, and a cancelled one not at all; the answer hands the focus back", async () => {
   answers.push({ status: "done", recording: "markCancelled", differences: [] });
   render(
-    <InvoiceRecordings
-      invoiceId={ID}
-      state="needs_check"
-      recordings={["refresh", "markCancelled"]}
-    />,
+    <RecordingsProvider>
+      <InvoiceRecordings
+        invoice={offer({
+          state: "needs_check",
+          recordings: ["refresh", "markCancelled", "acceptSevdeskAmount"],
+        })}
+      />
+    </RecordingsProvider>,
   );
 
-  fireEvent.click(button(copy.actions.refresh));
-  expect(screen.getByText(copy.questions.refresh)).toBeTruthy();
+  // Both sums as the API sent them, never their difference.
+  fireEvent.click(button(copy.actions.acceptSevdeskAmount));
+  screen.getByRole("group", {
+    name: "Rechnung: 400,00\u00a0€. Zuletzt in sevDesk gelesen: 380,00\u00a0€. Bruttobetrag aus sevDesk als Guthaben übernehmen?",
+  });
   fireEvent.click(button(copy.cancel));
   expect(sent).toEqual([]);
 
   fireEvent.click(button(copy.actions.markCancelled));
-  expect(screen.getByText(copy.questions.markCancelled)).toBeTruthy();
+  const question = screen.getByRole("group", {
+    name: copy.questions.markCancelled,
+  });
+  // A second or a held Enter falls on "Abbrechen", the first button.
+  expect(within(question).getAllByRole("button")[0]).toBe(button(copy.cancel));
+  expect(document.activeElement).toBe(button(copy.cancel));
   expect(sent).toEqual([]);
   // The question stands where the button was: the second click of a double click does not answer it unread.
   const confirm = button(copy.actions.markCancelled);
@@ -79,13 +101,15 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   expect(sent).toEqual([]);
   await usable(copy.actions.markCancelled);
   fireEvent.click(confirm);
-  // While it runs the pressed button keeps the focus (a disabled one would lose it) and drops a second click.
+  // It says that it runs. The pressed button keeps the focus (a disabled one would lose it) and drops a second click.
+  expect(screen.getByRole("status").textContent).toBe(
+    copy.running.markCancelled,
+  );
+  expect(question.getAttribute("aria-busy")).toBe("true");
   expect(confirm).toHaveProperty("disabled", false);
   fireEvent.click(confirm);
 
-  expect((await screen.findByRole("status")).textContent).toBe(
-    copy.done.markCancelled,
-  );
+  await screen.findByText(copy.done.markCancelled);
   expect(sent).toEqual([{ invoiceId: ID, recording: "markCancelled" }]);
   // The confirmation is gone: the focus returns to the recording's button, not to the page.
   await waitFor(() =>
@@ -158,18 +182,21 @@ test.each<
       message: copy.errors.invoice_state,
     },
     "unknown",
-    copy.errors.invoice_state,
+    `${copy.errors.invoice_state} ${copy.reread}`,
     [],
   ],
 ])("the aside shows %s", async (_name, answer, state, text, candidates) => {
   answers.push(answer);
   const recording = state === "draft" ? "refresh" : "reconcile";
   render(
-    <InvoiceRecordings invoiceId={ID} state={state} recordings={[recording]} />,
+    <RecordingsProvider>
+      <InvoiceRecordings invoice={offer({ state, recordings: [recording] })} />
+    </RecordingsProvider>,
   );
   await record(copy.actions[recording]);
 
-  const shown = await screen.findByRole(
+  await waitFor(() => expect(screen.queryByRole("group")).toBeNull());
+  const shown = screen.getByRole(
     answer.status === "refused" || answer.status === "missing"
       ? "alert"
       : "status",
@@ -187,8 +214,6 @@ test.each<
       within(item).getByRole("link", { name: copy.candidateOpen }),
     ).toHaveProperty("target", "_blank");
   }
-  // The recording's button is back; nothing else was sent.
-  await waitFor(() => button(copy.actions[recording]));
   expect(sent).toHaveLength(1);
   if (answer.status !== "refused") return;
   // The same refusal again is a new alert, so it is announced again.
@@ -196,4 +221,61 @@ test.each<
   await record(copy.actions[recording]);
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(await screen.findByRole("alert")).not.toBe(shown);
+});
+
+// The page is read again with the answer, or another invoice is opened first: the answer stays, by its invoice's name.
+test.each<[string, "lost" | "other" | "closed"]>([
+  ["the invoice cannot be read again", "lost"],
+  ["another invoice is open by then", "other"],
+  ["the aside is closed by then", "closed"],
+])("a recording's answer stays on screen when %s", async (_name, then) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  let answer!: (state: RecordingState) => void;
+  answers.push(new Promise((resolve) => (answer = resolve)));
+  const page = (open: string | null, readable: boolean) => (
+    <RecordingsProvider>
+      <RecordingsElsewhere />
+      {open === null ? null : (
+        <DetailAside
+          key={open}
+          invoiceId={open}
+          label={invoices.detail.label}
+          closeLabel={invoices.detail.close}
+          closeHref="/admin/rechnungen"
+        >
+          {readable ? (
+            <InvoiceRecordings
+              invoice={{
+                ...offer({ state: "open", recordings: ["refresh"] }),
+                id: open,
+              }}
+            />
+          ) : null}
+        </DetailAside>
+      )}
+    </RecordingsProvider>
+  );
+  const { rerender } = render(page(ID, true));
+  await record(copy.actions.refresh);
+  rerender(
+    page({ lost: ID, other: OTHER, closed: null }[then], then !== "lost"),
+  );
+  expect(screen.getByRole("status").textContent).toBe(
+    `RE-2011 · Petra Schulz: ${copy.running.refresh}`,
+  );
+
+  answer({ status: "uncertain", message: copy.uncertain });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe(`RE-2011 · Petra Schulz: ${copy.uncertain}`);
+  const aside = screen.queryByRole("complementary");
+  expect(aside?.contains(alert) ?? false).toBe(then === "lost");
+  if (then === "lost") {
+    expect(document.activeElement).toBe(alert.parentElement);
+    return;
+  }
+  // Its own aside shows it with the recordings; read there, it goes when that closes.
+  rerender(page(ID, true));
+  expect(screen.getByRole("alert").textContent).toBe(copy.uncertain);
+  rerender(page(null, true));
+  expect(screen.queryByRole("alert")).toBeNull();
 });

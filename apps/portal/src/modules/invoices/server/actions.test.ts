@@ -22,6 +22,7 @@ const { api, refresh, requireSession } = vi.hoisted(() => ({
     url: "",
     token: "",
     unreachable: false,
+    offContract: false,
     sessionEnded: false,
     attempts: 0,
   },
@@ -54,7 +55,9 @@ vi.mock("@/modules/auth/server", () => ({
         if (api.unreachable)
           return Promise.reject(new TypeError("fetch failed"));
         request.headers.set("Authorization", `Bearer ${api.token}`);
-        return fetch(request);
+        return api.offContract
+          ? fetch(request).then(() => Response.json({}))
+          : fetch(request);
       },
     }),
 }));
@@ -66,11 +69,8 @@ import { recordInvoice } from "./actions";
 const copy = invoices.recordings;
 type Case = (typeof invoiceCases)[keyof typeof invoiceCases];
 
-const record = (invoice: Case, recording: Recording) => {
-  const form = new FormData();
-  form.set("recording", recording);
-  return recordInvoice(invoice.id, { status: "idle" }, form);
-};
+const record = (invoice: Case, recording: Recording) =>
+  recordInvoice(invoice.id, recording);
 
 /** The invoice as the API stores it now, for this login. */
 async function stored(invoice: Case) {
@@ -95,6 +95,7 @@ beforeAll(async () => {
 afterAll(() => stub.close());
 beforeEach(async () => {
   api.unreachable = false;
+  api.offContract = false;
   api.sessionEnded = false;
   refresh.mockClear();
   requireSession.mockClear();
@@ -214,7 +215,8 @@ test.each([
   },
 );
 
-// A refusal changes nothing (A3): its message by code, no re-read, the invoice as it was.
+// A refusal changes nothing (A3): its message by code, the invoice as it was. A refused state may mean that the page
+// was out of date, so it is read again.
 test.each<{
   name: string;
   recording: Recording;
@@ -253,7 +255,7 @@ test.each<{
     status: 502,
   },
 ])(
-  "$name is refused: its message, and nothing changes on screen",
+  "$name is refused: its message, nothing changes, and a refused state reads the page again",
   async ({ recording, invoice, failure, code, status }) => {
     if (failure) stub.failNextWrite(invoice.id, failure);
     const before = await stored(invoice);
@@ -266,7 +268,7 @@ test.each<{
     });
 
     expect(stub.recordings.length - sent).toBe(1);
-    expect(refresh).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(code === "invoice_state" ? 1 : 0);
     expect(await stored(invoice)).toEqual(before);
     expect(adminLines()).toEqual([
       expect.stringMatching(
@@ -282,22 +284,29 @@ test.each<{
 test.each([
   {
     name: "a server error",
-    unreachable: false,
+    failure: "write",
     requests: 1,
     context: '"status":503,"code":"service_unavailable"',
   },
   {
     name: "an API that does not answer",
-    unreachable: true,
+    failure: "network",
     requests: 0,
     context: '"cause":"network"',
   },
+  {
+    name: "a 200 off the contract",
+    failure: "answer",
+    requests: 1,
+    context: '"status":200,"cause":"off_contract"',
+  },
 ])(
   "a recording without a sure answer ($name) re-reads the page and is never sent again",
-  async ({ unreachable, requests, context }) => {
+  async ({ failure, requests, context }) => {
     const invoice = invoiceCases.needsCheck;
-    if (!unreachable) stub.failNextWrite(invoice.id);
-    api.unreachable = unreachable;
+    if (failure === "write") stub.failNextWrite(invoice.id);
+    api.unreachable = failure === "network";
+    api.offContract = failure === "answer";
     api.attempts = 0;
     const sent = stub.recordings.length;
 
