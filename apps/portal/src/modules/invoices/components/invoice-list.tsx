@@ -146,11 +146,11 @@ const HIDDEN_BESIDE_DETAIL: Partial<Record<keyof typeof copy.columns, string>> =
   };
 
 /** Beside the detail and below 1280 px a long number wraps, which leaves the recipient the room of a whole word. */
-const numberWidth = (detail: boolean) => (detail ? "w-20" : "max-xl:w-24");
+const numberWidth = (detail: boolean) => (detail ? "w-20" : "max-xl:w-22");
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
-  ["status", "xl", "start"],
+  ["status", "2xl", "start"],
   ["number", "xl", "start"],
   ["date", "md", "start"],
   ["recipient", "fill", "start"],
