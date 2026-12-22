@@ -207,14 +207,16 @@ test.each<[string, ConfirmState, string]>([
   async (_name, state, text) => {
     answer.current = state;
     const region = (rows: NotConfirmedLesson[]) => (
-      <ConfirmOutcomeProvider
-        headingId="not-confirmed-heading"
-        fallbackFocusId="ready"
-      >
-        {rows.length === 0 ? null : (
-          <NotConfirmedLessons total={rows.length} lessons={rows} />
-        )}
-      </ConfirmOutcomeProvider>
+      <main tabIndex={-1}>
+        <ConfirmOutcomeProvider
+          headingId="not-confirmed-heading"
+          fallbackFocusId="ready"
+        >
+          {rows.length === 0 ? null : (
+            <NotConfirmedLessons total={rows.length} lessons={rows} />
+          )}
+        </ConfirmOutcomeProvider>
+      </main>
     );
     const { rerender } = render(region([lesson]));
     screen.getByRole("button", { name: "Gehalten" }).focus();

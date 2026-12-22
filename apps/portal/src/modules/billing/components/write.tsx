@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { holdWrites } from "@/lib/list-change";
+import { useHoldOnClose } from "@/lib/list-change";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { NothingView, WriteView } from "../model/write";
@@ -35,8 +35,7 @@ export function useWrite(lost: string, fallbackFocusId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
-  // The cleanup runs as the block leaves.
-  useLayoutEffect(() => holdWrites, []);
+  useHoldOnClose(true); // until the block leaves
   useEffect(
     () => () => {
       if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
