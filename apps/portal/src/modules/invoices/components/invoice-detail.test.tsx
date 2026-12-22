@@ -119,5 +119,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
   ).toBe("7 von 10 Stunden übrig");
   expect(
     screen.getByRole("list", { name: "Verrechnete Termine" }).textContent,
-  ).toBe("Fr., 27.11. · Ben Schulz · Mathe · 60 Min.-40,00\u00a0€");
+  ).toBe(
+    "Fr., 27.11.\u00a0· Ben Schulz\u00a0· Mathe\u00a0· 60\u00a0Min.-40,00\u00a0€",
+  );
 });
