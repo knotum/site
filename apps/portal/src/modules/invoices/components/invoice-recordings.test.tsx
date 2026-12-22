@@ -61,7 +61,11 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   fireEvent.click(button(copy.actions.markCancelled));
   expect(screen.getByText(copy.questions.markCancelled)).toBeTruthy();
   expect(sent).toEqual([]);
-  fireEvent.click(button(copy.actions.markCancelled));
+  const confirm = button(copy.actions.markCancelled);
+  fireEvent.click(confirm);
+  // While it runs the pressed button keeps the focus (a disabled one would lose it) and drops a second click.
+  expect(confirm).toHaveProperty("disabled", false);
+  fireEvent.click(confirm);
 
   expect((await screen.findByRole("status")).textContent).toBe(
     copy.done.markCancelled,
@@ -158,4 +162,11 @@ test.each<
   // The recording's button is back; nothing else was sent.
   await waitFor(() => button(copy.actions[recording]));
   expect(sent).toHaveLength(1);
+  if (answer.status !== "refused") return;
+  // The same refusal again is a new alert, so it is announced again.
+  answers.push(answer);
+  fireEvent.click(button(copy.actions[recording]));
+  fireEvent.click(button(copy.actions[recording]));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(await screen.findByRole("alert")).not.toBe(shown);
 });
