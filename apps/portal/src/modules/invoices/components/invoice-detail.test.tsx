@@ -17,7 +17,7 @@ const position = (amountCents: number) => ({
 
 /**
  * The API's numbers, each its own: the total is not the positions added up, the rest not the total less what is
- * paid (an overpaid invoice's rest is negative, as the API sends it), and sevDesk's sum differs.
+ * paid, and sevDesk's sum differs.
  */
 const invoice: Invoice = {
   id: "00000000-0000-4000-8000-000000010008",
@@ -31,7 +31,7 @@ const invoice: Invoice = {
   topupMinutes: null,
   due: "07.12.2026",
   totalCents: 9000,
-  openCents: -1500,
+  openCents: 3500,
   sevdeskTotalCents: 9100,
   paidCents: 6000,
   sevdeskId: "90008",
@@ -41,10 +41,17 @@ const invoice: Invoice = {
   history: [{ event: "partly_paid", when: null, paidCents: 6000 }],
 };
 
-test("money paid shows on an invoice to check, and a balance in the red in euros without hours", () => {
+test("more money paid than asked for shows on an invoice to check, and a balance in the red in euros without hours", () => {
   render(
     <InvoiceDetail
-      read={{ invoice: { ...invoice, state: "needs_check", openCents: null } }}
+      read={{
+        invoice: {
+          ...invoice,
+          state: "needs_check",
+          paidCents: 9500,
+          openCents: null,
+        },
+      }}
       usage={
         <TopupUsageBox
           usage={{ hours: null, deficitCents: -3750, lessons: [] }}
@@ -53,7 +60,7 @@ test("money paid shows on an invoice to check, and a balance in the red in euros
     />,
   );
   expect(screen.getByText("Bezahlt").nextSibling?.textContent).toBe(
-    "60,00\u00a0€",
+    "95,00\u00a0€",
   );
   expect(screen.queryByText(/Noch offen/)).toBeNull();
   expect(screen.getByText("Guthaben im Minus").nextSibling?.textContent).toBe(
@@ -95,7 +102,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
   ).toEqual([
     "In sevDesk91,00\u00a0€",
     "Bezahlt60,00\u00a0€",
-    "Noch offen (überzahlt)-15,00\u00a0€",
+    "Noch offen35,00\u00a0€",
   ]);
   expect(
     within(screen.getByRole("region", { name: "Termine" }))

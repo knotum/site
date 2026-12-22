@@ -46,8 +46,8 @@ function dueLabel({ state, due }: Invoice): string {
 
 /**
  * The amounts beside the total, each as the API sent it: sevDesk's sum while the API marks a difference, and
- * what sevDesk reports paid and open whenever it sends both (an overpaid invoice's negative rest included). Money
- * paid on an invoice without an open sum (one to check, or cancelled) shows too.
+ * what sevDesk reports paid and open whenever it sends both. Money paid on
+ * an invoice without an open sum (one to check, such as an overpaid one, or cancelled) shows too.
  */
 function AmountLines({ invoice }: { invoice: Invoice }) {
   const differs =
@@ -60,7 +60,7 @@ function AmountLines({ invoice }: { invoice: Invoice }) {
   const { paidCents: paid, openCents: open } = invoice;
   if (paid !== null && (open !== null || paid !== 0)) {
     lines.push([copy.paid, paid]);
-    if (open !== null) lines.push([open < 0 ? copy.overpaid : copy.open, open]);
+    if (open !== null) lines.push([copy.open, open]);
   }
   if (lines.length === 0) return null;
   return (
