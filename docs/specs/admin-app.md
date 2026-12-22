@@ -319,15 +319,16 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `payer_name` once student, date and duration are set; `ambiguous` from `GET /billing/students/{id}/payer` is a mark;
   no payer means the student pays), Fach
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
-  "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
-  box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown. **Decided 2026-12-21 by the
-  maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
-  copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
-  be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves
-  at the first click. "Eintragen" waits for that answer; without one it stays unticked. A tick set by hand counts for its start only, and a box
-  unticked by hand stays so. A lesson ticked as held is billed as it is, so it is sent only while the quote for exactly
-  these inputs is on screen; until then the dialog says that the amount loads or could not be loaded, and loads it
-  again on request.
+  "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the box is on
+  (SF2-4); `lesson_already_exists` says so, and any other refusal is shown until an input changes. **Decided 2026-12-21
+  by the maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular
+  rate); its copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the
+  lesson can be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future
+  lesson saves at the first click. "Eintragen" waits for that answer; without one the box stays unticked. A tick set by
+  hand counts for its start only, and a box unticked by hand stays so. For half a second after an answer of the quote
+  "Eintragen" sends nothing, so the second click of a double click never stores a tick or an amount nobody saw. A lesson
+  ticked as held is billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until
+  then the dialog says that the amount loads or could not be loaded, and loads it again on request.
   A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
@@ -346,7 +347,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   B4 flags it when it does not fit the new `notice`. A new
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
-  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
+  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
+  For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
   late family cancellation or a no-show), as the API takes a reason only then; they come with its SF2-5b once the
@@ -610,7 +612,8 @@ SF2-8 for the held window)_
 
 - _Technique:_ the popover of [_A2_](#a2-abrechnen) in `modules/lessons/components/`, opened from a row of a ready or a
   blocked block or of "Noch nicht bestätigt" (Q9); one `PATCH` with the changed fields; a lesson charged on an invoice
-  opens read-only, and a refusal (`lesson_charged`, `prepaid_account_closed`) is shown; on a row of a `payer_missing` block, "Neu ermitteln"
+  opens read-only, while one on a closed credit account opens as any other, as the API refuses only a change of its
+  charge; a refusal (`lesson_charged`, `prepaid_account_closed`) is shown until an input changes; on a row of a `payer_missing` block, "Neu ermitteln"
   (`resolve-payer`) as its own server action. **Decided 2026-12-21 by the maintainer:** a change of the duration alone
   keeps the lesson's frozen rate, an explicit change of the rate prices it anew; the API applies both, as the `PATCH`
   names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
@@ -618,6 +621,8 @@ SF2-8 for the held window)_
   amount the save stores, also for a frozen rate; an edit the `PATCH` would refuse is refused there with its reason.
   An open answer whose row left with the page read again shows above both lists until "Schließen", like a
   not-confirmed row's outcome.
+  For half a second after that answer "Speichern" sends nothing, and nothing goes out again while the popover closes
+  after a stored write.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
   its popover saves a new duration and the row stays in "Noch nicht bestätigt" (a `PATCH` without a status confirms
   nothing, `billing.md` decision AA), and it offers no "Neu ermitteln"; a lesson without a payer resolved, and one whose
