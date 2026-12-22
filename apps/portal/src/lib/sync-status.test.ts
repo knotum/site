@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { expect, test } from "vitest";
 
-import { createKnotumApiClient } from "@knotum/api-client";
+import { createKnotumApiClient, RequestNotSent } from "@knotum/api-client";
 
 import { formatBerlinMoment } from "./format";
 import { lastCalendarSync } from "./sync-status";
@@ -39,7 +40,7 @@ const json = (status: number, payload: unknown) =>
 
 const IMPORTED = "2026-12-08T14:04:00Z";
 
-// One row per answer: the instant of the last import, or nothing, and the read never throws.
+// One row per answer: the instant of the last import, or nothing; a failed read never throws.
 test.each([
   ["an import", () => json(200, body(IMPORTED)), IMPORTED],
   [
@@ -93,4 +94,15 @@ test.each([
   ["yesterday", "2026-12-07T22:55:00Z", "07.12., 23:55"],
 ])("the footer shows %s in Berlin", (_name, succeededAt, expected) => {
   expect(formatBerlinMoment(succeededAt, "2026-12-08")).toBe(expected);
+});
+
+test("a session that ends before the read goes on to the login", async () => {
+  const ended = async () => {
+    try {
+      return redirect("/login");
+    } catch (error) {
+      throw new RequestNotSent(error);
+    }
+  };
+  await expect(answer(ended)).rejects.toThrow("NEXT_REDIRECT");
 });

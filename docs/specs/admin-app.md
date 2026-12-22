@@ -217,7 +217,10 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
   `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
-  header.
+  header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
+  here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
+  The action's own `requireSession()` answers with the login. The header opens nothing, as every action that needs a
+  session and every page checks it itself.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -299,8 +302,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`; the API's codes for it
-  (`calendar_unavailable`) are a closed list, never a text to match.
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`: the vendored contract has it as a plain string, and the API's next push makes it a closed list of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`); it is never a text to match.
 
 ### A4 and B4
 
