@@ -245,7 +245,7 @@ export async function editLesson(
         body === "invalid_rate" ? editCopy.invalidRate : editCopy.invalid,
     };
   }
-  if (Object.keys(body).length === 0) return { status: "saved" };
+  if (Object.keys(body).length === 0) return { status: "unchanged" };
 
   const { lessonId } = opened.data;
   const written = await lessonWrites.update(apiFor(session), lessonId, body);
