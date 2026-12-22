@@ -38,6 +38,7 @@ import {
 import { addLesson, readStudentPayer } from "../server/actions";
 import { QuoteAmount } from "./quote-amount";
 import { useQuote, type Quote } from "./use-quote";
+import { useShownAnswer } from "./use-shown-answer";
 import { WriteAlert } from "./write-alert";
 
 const addOrUncertain = uncertainWhenLost(
@@ -87,6 +88,8 @@ function useHeld(start: string, quote: Quote) {
   const chosen = own && (!own.held || own.start === start) ? own : undefined;
   return {
     held: chosen?.held ?? answer ?? false,
+    /** Ticked or unticked by hand; undefined while the box follows the API. */
+    chosenHeld: chosen?.held,
     undecided: !chosen && answer === undefined && quote.pending,
     setHeld: (held: boolean) => setOwn({ start, held }),
   };
@@ -97,7 +100,7 @@ function useHeld(start: string, quote: Quote) {
  * once per click: while the create runs, a further submit is ignored and the button says so (`aria-disabled`,
  * still focusable). It closes only once the API created the lesson. A lesson created as held is billed as it is, so
  * it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent as soon as
- * the API said whether it starts ticked.
+ * the API said whether it starts ticked. Nothing is sent right after such an answer (`settling`).
  */
 function AddLessonForm({
   titleId,
@@ -132,19 +135,33 @@ function AddLessonForm({
 
   const quote = useQuote({ studentId, date, time, minutes, rate });
   const payer = usePayer(studentId);
-  const { held, undecided, setHeld } = useHeld(`${date} ${time}`, quote);
+  const { held, chosenHeld, undecided, setHeld } = useHeld(
+    `${date} ${time}`,
+    quote,
+  );
   const { quoted, refusedRate } = quote;
   /** Inputs no quote can be asked for create nothing either: "Eintragen" then answers what is missing. */
   const unquoted =
     undecided ||
     (held && (quote.pending || quote.failed || refusedRate !== undefined));
 
+  const answered = useShownAnswer(state, pending, [
+    studentId,
+    subject,
+    date,
+    time,
+    minutes,
+    rate,
+    note,
+    chosenHeld,
+  ]);
+
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);
   /**
-   * Set from the submit until the create answered. `pending` turns true only on React's next render; the ref
-   * also drops a submit that arrives before it (two submits in one task). Belt and braces, as a second create
-   * would be a second lesson.
+   * Set from the submit until the create was refused or its outcome is open. `pending` turns true only on React's
+   * next render; the ref also drops a submit that arrives before it (two submits in one task), and one that arrives
+   * while the dialog of a created lesson closes. Belt and braces, as a second create would be a second lesson.
    */
   const inFlight = useRef(false);
 
@@ -159,8 +176,9 @@ function AddLessonForm({
   // Layout effects: a passive one may run after the first click on the answer just shown, and swallow it.
   useLayoutEffect(() => {
     onPendingChange(pending);
-    if (!pending) inFlight.current = false;
-  }, [pending, onPendingChange]);
+    // Created, the form stays locked while its dialog closes; the next opening mounts a new one.
+    if (!pending && state.status !== "created") inFlight.current = false;
+  }, [pending, state, onPendingChange]);
 
   useEffect(() => {
     if (state.status === "created") onCreated();
@@ -170,7 +188,7 @@ function AddLessonForm({
     <form
       aria-labelledby={titleId}
       onSubmit={(event) => {
-        if (inFlight.current || pending || unquoted) {
+        if (inFlight.current || pending || unquoted || quote.settling) {
           event.preventDefault();
           return;
         }
@@ -319,12 +337,11 @@ function AddLessonForm({
         onCheckedChange={setHeld}
         label={copy.held}
       />
-      {!pending &&
-      (state.status === "refused" || state.status === "uncertain") ? (
+      {answered ? (
         <WriteAlert>
-          {state.status === "uncertain" && stale
+          {answered.status === "uncertain" && stale
             ? copy.uncertainStale
-            : state.message}
+            : answered.message}
         </WriteAlert>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
@@ -336,7 +353,7 @@ function AddLessonForm({
           variant="secondary"
           size="sm"
           aria-describedby={unquoted ? `${id}-amount` : undefined}
-          aria-disabled={pending || unquoted || undefined}
+          aria-disabled={pending || unquoted || quote.settling || undefined}
           className="aria-disabled:opacity-60"
         >
           {copy.submit}
