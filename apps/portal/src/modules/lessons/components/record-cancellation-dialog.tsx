@@ -336,7 +336,9 @@ function CancellationForm({
           />
         </>
       ) : null}
-      {state.status === "refused" || state.status === "uncertain" ? (
+      {/* Gone while the write runs, so the same refusal again is a new alert, announced again. */}
+      {!pending &&
+      (state.status === "refused" || state.status === "uncertain") ? (
         <WriteAlert>{state.message}</WriteAlert>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
