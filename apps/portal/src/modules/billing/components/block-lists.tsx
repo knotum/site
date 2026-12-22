@@ -7,13 +7,12 @@ import { formatCents } from "@/lib/format";
 
 import {
   BLOCKS_PER_PAGE,
+  READY_HEADING_ID,
   type BlockPage,
   type PayerBlock,
 } from "../model/blocks";
 import { BlockMarks, blockTitle, PayerBlockCard } from "./payer-block";
 
-/** The heading of "Bereit": where focus goes when a dialog closes after its block or row left (L5, L6). */
-export const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
 
 /** The address of a list's page; the page keeps the other lists' pages. */

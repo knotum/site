@@ -9,7 +9,6 @@ import { apiFor, type Session } from "@/modules/auth/server";
 
 import {
   DeferredBlocks,
-  READY_HEADING_ID,
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
@@ -18,7 +17,12 @@ import {
   InvoiceCheckProvider,
 } from "../components/invoice-check";
 import { ReadyAside, SummaryLine } from "../components/summary";
-import { PAGE_PARAMS, pageFromParam, type BlockState } from "../model/blocks";
+import {
+  PAGE_PARAMS,
+  pageFromParam,
+  READY_HEADING_ID,
+  type BlockState,
+} from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
 
 /** A2's search parameters, as the page receives them. */
