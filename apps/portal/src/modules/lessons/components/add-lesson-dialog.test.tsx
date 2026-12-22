@@ -54,6 +54,9 @@ vi.mock("../server/actions", () => ({
     sent.push(Object.fromEntries(form));
     return {};
   },
+  // The row's popover imports them; no test here opens it.
+  editLesson: async () => ({}),
+  resolveLessonPayer: async () => ({}),
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
@@ -298,6 +301,19 @@ test("closing the dialog holds the writes back: the second click on “Abbrechen
     subject: "Physik",
     minutes: 90,
     marks: [],
+    edit: {
+      id: "row",
+      studentId: "s1",
+      studentName: "Lea Becker",
+      planned: "Mo., 07.12. 16:00–17:30",
+      date: "2026-12-07",
+      time: "16:00",
+      minutes: 90,
+      rate: "",
+      note: "",
+      amountCents: 6000,
+      charged: false,
+    },
   };
   render(
     <>

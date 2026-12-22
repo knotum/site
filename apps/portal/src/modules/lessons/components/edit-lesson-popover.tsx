@@ -25,7 +25,7 @@ import { Text } from "@knotum/ui/typography/text";
 import { cn } from "@knotum/ui/utils/cn";
 import { editLesson as copy } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { holdWrites } from "@/lib/list-change";
+import { useHoldOnClose } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
@@ -399,6 +399,7 @@ export function EditLessonPopover({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  useHoldOnClose(open);
   const [opening, setOpening] = useState(0);
   const titleId = useId();
   /** While a write runs, closing is ignored: its answer shows in the popover. */
@@ -406,12 +407,6 @@ export function EditLessonPopover({
   const close = useCallback(() => {
     if (!writing.current) setOpen(false);
   }, []);
-  /** Closes by one of the popover's own controls: the row below it comes under the pointer, so writes wait. */
-  const leave = useCallback(() => {
-    if (writing.current) return;
-    holdWrites();
-    close();
-  }, [close]);
   const trackWrite = useCallback((pending: boolean) => {
     writing.current = pending;
   }, []);
@@ -456,7 +451,7 @@ export function EditLessonPopover({
                 .replace("{time}", lesson.planned)}
             </Text>
           </div>
-          <IconButton size="sm" aria-label={copy.close} onClick={leave}>
+          <IconButton size="sm" aria-label={copy.close} onClick={close}>
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>
@@ -466,7 +461,7 @@ export function EditLessonPopover({
           lesson={lesson}
           titleId={titleId}
           resolvePayer={resolvePayer}
-          onDone={leave}
+          onDone={close}
           onPendingChange={trackWrite}
         />
       </PopoverContent>
