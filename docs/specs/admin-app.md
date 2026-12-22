@@ -346,6 +346,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
   the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
+  A choice made here is not sent either while the preview for a new time is on its way, as only that says whether it fits.
   For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
@@ -621,7 +622,7 @@ SF2-8 for the held window)_
   screen, as in A4. The quote names the lesson and, like the `PATCH`, the own rate only when it changed, so it is the
   amount the save stores, also for a frozen rate; an edit the `PATCH` would refuse is refused there with its reason.
   An open answer whose row left with the page read again shows above both lists until "Schließen", like a
-  not-confirmed row's outcome.
+  not-confirmed row's outcome, or until the lesson's next write is confirmed: from its row, the popover or B4.
   For half a second after that answer "Speichern" sends nothing, and nothing goes out again while the popover closes
   after a stored write.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:

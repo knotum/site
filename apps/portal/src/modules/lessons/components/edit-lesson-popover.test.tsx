@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
-import { addLesson as addCopy, editLesson as copy } from "@/content/lessons";
+import {
+  addLesson as addCopy,
+  editLesson as copy,
+  recordCancellation as cancelCopy,
+} from "@/content/lessons";
 
 import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
 import type { NotConfirmedLesson } from "../model/not-confirmed";
@@ -265,9 +269,13 @@ test.each([
   }
   if (!savesAgain) {
     // "Speichern" is gone with the focus it held: the focus stays in the popover.
-    expect(document.activeElement).toBe(
-      within(popover).getAllByRole("button", { name: copy.close }).at(-1),
-    );
+    const close = within(popover)
+      .getAllByRole("button", { name: copy.close })
+      .at(-1)!;
+    expect(document.activeElement).toBe(close);
+    // It stands where "Speichern" was: a second click does not take the answer away unread.
+    fireEvent.click(close);
+    expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
     return;
   }
   // Every field keeps what was entered: a second click sends the same change.
@@ -305,15 +313,17 @@ test("a changed duration is saved only with its own quote on screen; a failed qu
   await waitFor(() => expect(saves).toHaveLength(1));
 });
 
-test("“Neu ermitteln” drops no unsaved change, and neither write starts while the other runs", async () => {
+test("“Neu ermitteln” and “Absage eintragen” drop no unsaved change, and neither write starts while the other runs", async () => {
   answer.current = { status: "refused", message: copy.errors.lesson_charged! };
   const popover = await open({ resolvePayer: true });
   const button = (name: string) =>
     within(popover).getByRole("button", { name });
   const note = within(popover).getByLabelText(copy.note);
   fireEvent.change(note, { target: { value: "Länger gemacht" } });
-  fireEvent.click(button(copy.resolvePayer));
-  expect(within(popover).getByRole("alert").textContent).toBe(copy.unsaved);
+  for (const name of [copy.resolvePayer, cancelCopy.open]) {
+    fireEvent.click(button(name));
+    expect(within(popover).getByRole("alert").textContent).toBe(copy.unsaved);
+  }
   expect(note).toHaveProperty("value", "Länger gemacht");
 
   let release = () => {};
@@ -386,6 +396,13 @@ test.each([
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "Bereit" }),
     );
+    // The lesson's next write is confirmed: nothing about it is open any more.
+    held.current = undefined;
+    answer.current = { status: "saved" };
+    rerender(page(true));
+    fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+    fireEvent.click(await screen.findByRole("button", { name }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   },
 );
 
