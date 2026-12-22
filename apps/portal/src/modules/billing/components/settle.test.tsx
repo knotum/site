@@ -124,6 +124,7 @@ test.each([
   const dialog = screen.getByRole("dialog", { name: copy.title });
   expect((await screen.findByRole(role)).textContent).toContain(text);
   expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
+  expect(screen.queryByText(copy.confirm("Petra Schulz"))).toBeNull();
   // "Schließen" stands where the button was: a second click just after the outcome does not take it away.
   const close = screen.getByRole("button", { name: copy.close });
   fireEvent.click(close);
