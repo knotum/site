@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { adminAccount } from "@knotum/api-client/stub/fixtures";
+import { adminAccount, invoiceCases } from "@knotum/api-client/stub/fixtures";
 
 import { collectProblems, logIn } from "./helpers";
 
@@ -121,6 +121,106 @@ test("A2's aside shows the API's open invoices and the first overdue ones", asyn
   ]);
   await box.getByRole("link", { name: "Alle Rechnungen" }).click();
   await expect(page).toHaveURL("/admin/rechnungen");
+
+  expect(problems).toEqual([]);
+});
+
+// I2's check against the stub (docs/specs/admin-app.md, I2): each state's aside, read-only. The dunning level and
+// the PDF wait for the API (SF6-6, SF6-7).
+test("A3's aside shows each invoice as the API sent it and closes back to the list as it was", async ({
+  page,
+}) => {
+  const problems = await collectProblems(page);
+  await logIn(page, adminAccount);
+  const aside = page.getByRole("complementary", { name: "Rechnungsdetails" });
+
+  // Opened from the list: it takes the focus, its row is current, and closing keeps the tab and the search.
+  await page.goto("/admin/rechnungen?status=offen&q=Klein");
+  await rows(page).getByRole("link", { name: "RE-2009" }).click();
+  await expect(page).toHaveURL(
+    `/admin/rechnungen?status=offen&q=Klein&rechnung=${invoiceCases.partlyPaid.id}`,
+  );
+  await expect(aside).toBeFocused();
+  await expect(rows(page).filter({ hasText: "RE-2009" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  // Beside the detail, on a tablet, the list still shows its amounts without scrolling sideways.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(
+    rows(page).getByRole("cell", { name: "90,00 €" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(aside).toContainText("Fällig am 10.12.202690,00 €");
+  await expect(aside).toContainText("Bezahlt60,00 €Noch offen30,00 €");
+  await expect(aside).toContainText("Teilzahlung · 60,00 €");
+  await aside.getByRole("link", { name: "Schließen" }).click();
+  await expect(page).toHaveURL("/admin/rechnungen?status=offen&q=Klein");
+  await expect(aside).toHaveCount(0);
+  await expect(rows(page).getByRole("link", { name: "RE-2009" })).toBeFocused();
+
+  // Each state the check names, by its id.
+  for (const [invoice, shown, sevdesk] of [
+    [
+      invoiceCases.draftWithDrift,
+      ["Entwurf", "Weicht ab", "In sevDesk35,00 €"],
+      true,
+    ],
+    [
+      invoiceCases.open,
+      ["RE-2001 · 07.12.2026", "Offen", "Fällig am 21.12.2026"],
+      true,
+    ],
+    [
+      invoiceCases.overdue,
+      [
+        "RE-2007",
+        "Überfällig",
+        "Fällig seit 04.12.2026",
+        "Fällig, nicht bezahlt",
+      ],
+      true,
+    ],
+    [
+      invoiceCases.topup,
+      [
+        "Vorkasse",
+        "Betrag geändert",
+        "In sevDesk380,00 €",
+        "7 von 10 Stunden übrig",
+      ],
+      true,
+    ],
+    [invoiceCases.cancelled, ["Storniert", "entfällt"], true],
+    [invoiceCases.unknown, ["Wird geprüft", "Erstellt"], false],
+  ] as const) {
+    await page.goto(`/admin/rechnungen?rechnung=${invoice.id}`);
+    for (const text of shown) await expect(aside).toContainText(text);
+    await expect(
+      aside.getByRole("link", { name: "In sevDesk öffnen" }),
+    ).toHaveCount(sevdesk ? 1 : 0);
+  }
+  // A draft shows no number, not even the one sevDesk gave it.
+  await page.goto(
+    `/admin/rechnungen?rechnung=${invoiceCases.draftWithDrift.id}`,
+  );
+  await expect(aside).toContainText("08.12.2026");
+  await expect(aside).not.toContainText("RE-2003");
+  await expect(
+    aside.getByRole("list", { name: "Verrechnete Termine" }),
+  ).toHaveCount(0);
+  await page.goto(`/admin/rechnungen?rechnung=${invoiceCases.topup.id}`);
+  await expect(
+    aside
+      .getByRole("list", { name: "Verrechnete Termine" })
+      .getByRole("listitem"),
+  ).toHaveCount(3);
+
+  // An invoice the API does not know is its own state; the list stays.
+  await page.goto(
+    "/admin/rechnungen?rechnung=00000000-0000-4000-8000-999999999999",
+  );
+  await expect(aside).toContainText("Diese Rechnung gibt es nicht.");
+  await expect(rows(page)).toHaveCount(50);
 
   expect(problems).toEqual([]);
 });

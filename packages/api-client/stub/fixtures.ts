@@ -832,7 +832,8 @@ type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
 
 /**
  * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
- * with the balance before any settle; ids 08xx. The Schulz family's credit covers its open lesson, the Fischer
+ * with the balance before any settle; ids 08xx. The Schulz family's credit (its top-up invoice is
+ * `invoiceCases.topup`, its statement `topupStatement`) covers its open lesson, the Fischer
  * family's does not, so settling it leaves a negative balance, which the API never refuses.
  */
 export const prepaidAccounts = {
@@ -842,13 +843,13 @@ export const prepaidAccounts = {
     payer_name: payers.petraSchulz.display_name,
     opened_on: "2026-11-01",
     closed_on: null,
-    default_topup_cents: 20000,
+    default_topup_cents: 40000,
     note: null,
-    balance_cents: 16000,
+    balance_cents: 28000,
     students: [studentOf(benSchulz)],
     topup_pending: false,
     low_credit: false,
-    hours_left: "4",
+    hours_left: "7",
   },
   fischer: {
     id: "00000000-0000-4000-8000-000000000802",
@@ -1041,7 +1042,7 @@ export const longNamedPayer = {
     "Landratsamt Musterkreis, Amt für Soziales, Bildung und Teilhabe, Abteilung Lernförderung",
 } as const;
 
-/** An issued invoice of lessons, unpaid and not due yet; `fields` make it what a case needs. */
+/** An issued invoice of lessons, unpaid and not due yet, its lessons on its invoice date; `fields` make it what a case needs. */
 function invoice(
   n: number,
   payer: { id: string; display_name: string },
@@ -1111,6 +1112,8 @@ export const invoiceCases = {
     display_state: "draft",
     invoice_date: "2026-12-08",
     sevdesk_invoice_id: "90003",
+    /** A number sevDesk gave the draft, not final before the invoice is issued: the admin shows none (I2). */
+    sevdesk_number: "RE-2003",
     total_cents: 3000,
     sevdesk_total_cents: 3500,
     drift: true,
@@ -1249,3 +1252,210 @@ export const invoiceList: readonly Invoice[] = [
 
 /** When the stub's invoice refresh last succeeded: 09:00 in Berlin. */
 export const invoiceRefreshSucceededAt = "2026-12-08T08:00:00+00:00";
+
+type InvoiceDetail = components["schemas"]["InvoiceDetailResponse"];
+type InvoicePosition = components["schemas"]["InvoicePositionResponse"];
+type InvoiceHistoryEntry = components["schemas"]["InvoiceHistoryEntryResponse"];
+type PrepaidStatement = components["schemas"]["PrepaidStatementResponse"];
+type StatementRow = components["schemas"]["PrepaidStatementRow"];
+
+/** The child whose lessons each invoice's payer pays (`studentPayers` the other way round); a student pays her own. */
+const childOf: Readonly<Record<string, Party>> = {
+  [payers.sandraSchneider.id]: students.miaSchneider,
+  [payers.katrinBecker.id]: students.leaBecker,
+  [payers.janKlein.id]: students.noahKlein,
+  [payers.evaKlein.id]: students.noraKlein,
+  [payers.thomasWagner.id]: students.miaWagner,
+  [payers.petraSchulz.id]: benSchulz,
+  [longNamedPayer.id]: students.timHoffmann,
+  [students.elifYilmaz.id]: students.elifYilmaz,
+};
+
+/** The charges that stopped counting: those of a failed, discarded or cancelled invoice. */
+const VOIDED_STATES: readonly Invoice["state"][] = [
+  "failed",
+  "discarded",
+  "cancelled",
+];
+
+/** A lesson's start as a position's description names it: "07.12.2026, 16:00". */
+const sentStart = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/**
+ * An invoice's positions as the API froze them: a lesson invoice's `lesson_count` lessons of 60 minutes on its
+ * `delivery_from`, an hour apart from 15:00 UTC, whose amounts add up to `total_cents` (the first takes the
+ * remainder); a top-up's one position of its child's credit.
+ */
+function positionsOf(invoice: Invoice): InvoicePosition[] {
+  const child = childOf[invoice.payer_id]!;
+  if (invoice.kind === "topup") {
+    return [
+      {
+        lesson_id: null,
+        student_id: child.id,
+        student_name: child.display_name,
+        starts_at: null,
+        minutes: invoice.topup_minutes!,
+        subject: "Mathe",
+        part_name: "Vorkasse",
+        description: `Vorkasse ${child.display_name} Mathe`,
+        amount_cents: invoice.total_cents,
+        voided_at: null,
+      },
+    ];
+  }
+  const count = invoice.lesson_count;
+  const share = Math.floor(invoice.total_cents / count);
+  const voidedAt = VOIDED_STATES.includes(invoice.state)
+    ? `${invoice.invoice_date}T20:00:00+00:00`
+    : null;
+  return Array.from({ length: count }, (_, i) => {
+    const startsAt = `${invoice.delivery_from}T${15 + i}:00:00+00:00`;
+    return {
+      lesson_id: `00000000-0000-4000-8000-${String(200000 + Number(invoice.id.slice(-5)) * 10 + i).padStart(12, "0")}`,
+      student_id: child.id,
+      student_name: child.display_name,
+      starts_at: startsAt,
+      minutes: 60,
+      subject: "Mathe",
+      part_name: "Nachhilfe",
+      description: `Termin ${sentStart.format(new Date(startsAt))} Uhr`,
+      amount_cents: share + (i === 0 ? invoice.total_cents - share * count : 0),
+      voided_at: voidedAt,
+    };
+  });
+}
+
+/** What an invoice's stored columns say, in the contract's order: created, sent, partly paid, paid, overdue, the end. */
+function historyOf(invoice: Invoice): InvoiceHistoryEntry[] {
+  const entry = (
+    event: InvoiceHistoryEntry["event"],
+    fields: Partial<InvoiceHistoryEntry> = {},
+  ): InvoiceHistoryEntry => ({
+    event,
+    at: null,
+    on: null,
+    paid_cents: null,
+    ...fields,
+  });
+  const history = [entry("created", { at: invoice.created_at })];
+  const issued =
+    invoice.state === "issued" ||
+    (invoice.state === "cancelled" && invoice.sevdesk_number !== null);
+  if (issued) {
+    history.push(
+      entry("sent", { at: `${invoice.invoice_date}T18:00:00+00:00` }),
+    );
+  }
+  const paid = invoice.paid_cents ?? 0;
+  if (invoice.display_state === "paid") {
+    history.push(
+      entry("paid", { on: invoice.due_on, paid_cents: invoice.paid_cents }),
+    );
+  } else if (issued && paid > 0) {
+    history.push(entry("partly_paid", { paid_cents: invoice.paid_cents }));
+  }
+  if (invoice.display_state === "overdue") {
+    history.push(entry("overdue", { on: invoice.due_on }));
+  }
+  if (invoice.state === "cancelled" || invoice.state === "discarded") {
+    history.push(
+      entry(invoice.state, { at: `${invoice.invoice_date}T20:00:00+00:00` }),
+    );
+  }
+  return history;
+}
+
+/** `GET /billing/invoices/{id}` (I2): every listed invoice with its positions and its history. */
+export const invoiceDetails: ReadonlyMap<string, InvoiceDetail> = new Map(
+  invoiceList.map((invoice) => [
+    invoice.id,
+    {
+      ...invoice,
+      positions: positionsOf(invoice),
+      history: historyOf(invoice),
+    },
+  ]),
+);
+
+/** The credit account the top-up case adds credit to: 10 hours bought at 40 € an hour, 3 of them used. */
+const topupAccountId = invoiceCases.topup.prepaid_account_id!;
+
+/** A lesson of Ben Schulz charged against the credit, with the balance after it. */
+const creditLesson = (
+  n: number,
+  day: string,
+  balance: number,
+): StatementRow => ({
+  kind: "lesson",
+  id: `00000000-0000-4000-8000-${String(30000 + n).padStart(12, "0")}`,
+  day,
+  amount_cents: -4000,
+  balance_cents: balance,
+  created_at: `${day}T17:00:00+00:00`,
+  voided_at: null,
+  void_reason: null,
+  note: null,
+  invoice_id: null,
+  invoice_number: null,
+  invoice_display_state: null,
+  unpaid_over_14_days: false,
+  lesson_id: `00000000-0000-4000-8000-${String(31000 + n).padStart(12, "0")}`,
+  student_id: benSchulz.id,
+  student_name: benSchulz.display_name,
+  subject: "Mathe",
+  starts_at: `${day}T15:00:00+00:00`,
+  minutes: 60,
+  rate_cents_per_hour: 4000,
+});
+
+/** `GET /billing/prepaid-accounts/{id}/statement` of that account: one section, started by the top-up. */
+export const topupStatement: PrepaidStatement = {
+  account_id: topupAccountId,
+  balance_cents: 28000,
+  sections: [
+    {
+      carry_over_cents: 0,
+      topup: {
+        ...creditLesson(0, invoiceCases.topup.invoice_date, 40000),
+        kind: "topup",
+        amount_cents: 40000,
+        invoice_id: invoiceCases.topup.id,
+        invoice_number: invoiceCases.topup.sevdesk_number,
+        invoice_display_state: invoiceCases.topup.display_state,
+        lesson_id: null,
+        student_id: null,
+        student_name: null,
+        subject: null,
+        starts_at: null,
+        minutes: null,
+        rate_cents_per_hour: null,
+      },
+      rows: [
+        creditLesson(1, "2026-11-27", 36000),
+        creditLesson(2, "2026-12-01", 32000),
+        creditLesson(3, "2026-12-04", 28000),
+      ],
+      children: [
+        {
+          student_id: benSchulz.id,
+          student_name: benSchulz.display_name,
+          lesson_count: 3,
+          minutes: 180,
+          amount_cents: 12000,
+        },
+      ],
+      remainder_cents: 28000,
+    },
+  ],
+};
+
+/** `GET /billing/prepaid-accounts/{id}` of that account: its balance, 7 hours at 40 € an hour. */
+export const topupAccount: PrepaidAccount = {
+  ...prepaidAccounts.schulz,
+  students: [...prepaidAccounts.schulz.students],
+};

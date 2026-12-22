@@ -4,6 +4,8 @@ import { useEffect, useRef, type MouseEvent } from "react";
 
 import { Card } from "@knotum/ui/primitives/card";
 
+import { INVOICE_LIST_ID } from "../model/address";
+
 /**
  * A3's list with its pager below. A page link leaves the reader at the bottom of the list, or takes the focus with
  * it (the arrow on the last page): once the new page shows, focus and scroll move to the top of the list. A tab, a
@@ -39,6 +41,7 @@ export function PagedList({
     <Card asChild surface="flat" className="overflow-hidden">
       <section
         ref={list}
+        id={INVOICE_LIST_ID}
         tabIndex={-1}
         aria-label={label}
         className="outline-none"

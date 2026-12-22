@@ -8,11 +8,13 @@
  * and its payer resolved afresh (L2), a cancellation with its preview (L6), the
  * invoice check and create (L5, `invoice-check.ts`), the deferral (L7,
  * `deferral.ts`), the settle of a credit account (L11, `prepaid.ts`), the
- * invoice list with its summary (I1), the CRM's students and billing's subject
- * labels; a screen slice adds its routes here, typed against `paths`. Each login
- * works on its own copy of the lessons, payer blocks (`blocks.ts`), events and
- * aliases, its own deferrals and balances, so parallel e2e specs never see each
- * other's writes; the invoices are read-only fixtures every login shares.
+ * invoice list with its summary (I1), an invoice's detail and the credit
+ * accounts with the top-up's statement (I2), the CRM's students and billing's
+ * subject labels; a screen slice adds its routes here, typed against `paths`.
+ * Each login works on its own copy of the lessons, payer blocks (`blocks.ts`),
+ * events and aliases, its own deferrals and balances, so parallel e2e specs
+ * never see each other's writes; the invoices are read-only fixtures every
+ * login shares.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -35,6 +37,7 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  invoiceDetails,
   invoiceList,
   invoiceRefreshSucceededAt,
   billableLessons,
@@ -53,6 +56,7 @@ import {
   studentList,
   summaryOf,
   syncStatus,
+  topupStatement,
   upcomingLesson,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
@@ -82,6 +86,7 @@ import {
   type DeferralState,
 } from "./deferral.ts";
 import {
+  accountOf,
   newPrepaidState,
   SETTLE_OUTCOMES,
   settlePrepaid,
@@ -775,6 +780,47 @@ export function startStub({
       sending_enabled: false,
     };
     return send(res, 200, body);
+  }
+
+  /** `GET /billing/invoices/{id}` (I2): an invoice with its positions and history; an id off the format is a `422`. */
+  function handleInvoiceDetail(
+    req: IncomingMessage,
+    res: ServerResponse,
+    invoiceId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!UUID.test(invoiceId)) return fail(res, 422, "validation_error");
+    const detail = invoiceDetails.get(invoiceId);
+    if (!detail) return fail(res, 404, "invoice_not_found");
+    return send(res, 200, detail);
+  }
+
+  /** `GET /billing/prepaid-accounts/{id}` (I2): a credit account with the balance this login's settles left (L11). */
+  function handlePrepaidAccount(
+    req: IncomingMessage,
+    res: ServerResponse,
+    accountId: string,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    if (!UUID.test(accountId)) return fail(res, 422, "validation_error");
+    const account = accountOf(session.prepaid, accountId);
+    if (!account) return fail(res, 404, "prepaid_account_not_found");
+    return send(res, 200, account);
+  }
+
+  /** `GET /billing/prepaid-accounts/{id}/statement` (I2): the top-up's account only, without voided rows and settles. */
+  function handlePrepaidStatement(
+    req: IncomingMessage,
+    res: ServerResponse,
+    accountId: string,
+  ) {
+    if (!personWith(req, res, "billing:read")) return;
+    if (!UUID.test(accountId)) return fail(res, 422, "validation_error");
+    if (accountId !== topupStatement.account_id) {
+      return fail(res, 404, "prepaid_account_not_found");
+    }
+    return send(res, 200, topupStatement);
   }
 
   /**
@@ -1744,6 +1790,15 @@ export function startStub({
       handleCancellationPreview,
     ],
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
+    [/^GET \/api\/v1\/billing\/invoices\/([^/]+)$/, handleInvoiceDetail],
+    [
+      /^GET \/api\/v1\/billing\/prepaid-accounts\/([^/]+)$/,
+      handlePrepaidAccount,
+    ],
+    [
+      /^GET \/api\/v1\/billing\/prepaid-accounts\/([^/]+)\/statement$/,
+      handlePrepaidStatement,
+    ],
     [/^PUT \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/, handleDeferralPut],
     [
       /^DELETE \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/,
