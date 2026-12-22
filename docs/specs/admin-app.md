@@ -373,7 +373,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   "Verworfen"). No tab for `attention`, which the mockup does not draw: its items appear under "Alle" with their state
   chip (A-B24: pending, unknown, needs check, a mark, a draft whose send is open or failed). Search `?q=` (number,
   recipient; the API matches no student). A new filter or search goes to page 1.
-- **Table:** fixed column widths, ellipsis on the recipient: Status (`display_state`, a dunning level replacing its text
+- **Table:** fixed column widths, ellipsis on the recipient, which wraps where its column is narrow: Status (`display_state`, a dunning level replacing its text
   from SF6-6, with marks for `drift`, from SF6-5 `sevdesk_missing` and, on an issued top-up from SFP-2b,
   `sevdesk_amount_differs`), Nummer (`sevdesk_number`), Datum (`invoice_date`), Empfänger (`payer_name`; "Vorkasse" for
   `kind` `topup`, "BuT" for `kind` `manual` from SF6-9), Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig
