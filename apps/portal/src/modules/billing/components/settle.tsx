@@ -17,7 +17,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { holdWrites, useFreshOutcome } from "@/lib/list-change";
+import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
 
 import type { SettleOffer } from "../model/settle";
 import { settlePrepaid } from "../server/actions";
@@ -146,6 +146,7 @@ export function SettleProvider({
     opening: number;
     offer?: SettleOffer;
   }>({ open: false, opening: 0 });
+  useHoldOnClose(state.open);
   const trigger = useRef<HTMLElement | null>(null);
   /** Closes nothing while a settle runs, at once. */
   const busy = useRef(false);
@@ -161,10 +162,7 @@ export function SettleProvider({
     }));
   }, []);
   const close = useCallback(() => {
-    if (busy.current) return;
-    // The page below comes under the pointer: the second click of a double click writes to none of its rows.
-    holdWrites();
-    setState((previous) => ({ ...previous, open: false }));
+    if (!busy.current) setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
