@@ -852,12 +852,17 @@ SF6-7)_
   `unknown`; its answer shows the candidates the API reports) and
   "Betrag übernehmen" as server actions; a confirmation before each recording. **Decided 2026-12-21 by the
   maintainer:** the refresh asks first as well; an invoice missing in sevDesk is settled only by an explicit step, a
-  draft by "Entwurf verworfen", while the contract has no operation for an issued one yet.
+  draft by "Entwurf verworfen", while the contract has no operation for an issued one yet. **Decided 2026-12-22 by the
+  maintainer:** once the API answers that the invoice is cancelled, discarded or, after "Abgleichen", failed, the
+  outcome adds "Die Termine sind wieder offen."; a top-up has no lessons, so its outcome says what becomes of the credit.
+  An open or a refused recording says neither.
 - _Check:_ each recording against the stub, also the refusal `invoice_state` and a young pending row.
 - _Tests:_ recordings.
 - _Acceptance criteria:_
   - [x] A refused recording changes nothing; `invoice_state` reads the page again (evidence: `modules/invoices/server/actions.test.ts`,
         `modules/invoices/components/invoice-recordings.test.tsx`, `e2e/invoices.spec.ts`).
+  - [x] That the lessons are open again shows only for a state the API answered (evidence:
+        `modules/invoices/server/actions.test.ts`, `invoice-recordings.test.tsx`).
 
 **I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22)_
 

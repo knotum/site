@@ -258,7 +258,7 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
   await expect(aside).toContainText("Fehlt in sevDesk");
   await record("Entwurf verworfen");
   await expect(actions.getByRole("status")).toHaveText(
-    "Als verworfen eingetragen.",
+    "Als verworfen eingetragen. Die Termine sind wieder offen.",
   );
   await expect(aside).toContainText("Verworfen");
   // The API keeps its flag; there is nothing left to do about it.
@@ -282,7 +282,9 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
   // One sevDesk holds: recorded.
   await open(invoiceCases.needsCheck);
   await record("Storno eintragen");
-  await expect(actions.getByRole("status")).toHaveText("Storno eingetragen.");
+  await expect(actions.getByRole("status")).toHaveText(
+    "Storno eingetragen. Die Termine sind wieder offen.",
+  );
   await expect(aside).toContainText("Storniert");
 
   // An unknown invoice: the drafts the API cannot decide between, each with its way into sevDesk.

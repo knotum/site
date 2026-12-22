@@ -112,12 +112,17 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   fireEvent.click(confirm);
   // The answer is there, React has not drawn it yet: the old button still sends nothing.
   await act(async () => {
-    answer({ status: "done", recording: "markCancelled", differences: [] });
+    answer({
+      status: "done",
+      recording: "markCancelled",
+      differences: [],
+      consequence: "lessonsOpen",
+    });
     for (let i = 0; i < 9; i++) await Promise.resolve();
     confirm.click();
   });
 
-  await screen.findByText(copy.done.markCancelled);
+  await screen.findByText("Storno eingetragen. Die Termine sind wieder offen.");
   expect(sent).toEqual([{ invoiceId: ID, recording: "markCancelled" }]);
   // The confirmation is gone: the focus returns to the recording's button, not to the page.
   await waitFor(() =>
@@ -170,6 +175,18 @@ test.each<
     "unknown",
     copy.reconciled.undecided,
     ["Ohne Nummer · Di., 08.12., 17:58 · 80,00\u00a0€", "RE-2106"],
+  ],
+  [
+    "a reconcile that failed",
+    {
+      status: "reconciled",
+      outcome: "failed",
+      candidates: [],
+      consequence: "lessonsOpen",
+    },
+    "unknown",
+    `${copy.reconciled.failed} Die Termine sind wieder offen.`,
+    [],
   ],
   [
     "a reconcile that came too early",
