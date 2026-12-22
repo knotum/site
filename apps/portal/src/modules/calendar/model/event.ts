@@ -53,6 +53,14 @@ export interface AssignOptions {
   subjects: readonly string[];
 }
 
+export interface CalendarEventsView {
+  /** How many occurrences the API lists: the region's count. */
+  total: number;
+  rows: readonly EventRow[];
+  /** Read only while an occurrence waits for an assignment. */
+  options: AssignOptions;
+}
+
 /**
  * The marks of an occurrence: why the rules give no lesson, and where it stands with its lesson. A vanished
  * appointment is flagged `changed` too; "Verschwunden" says more, so it stands alone.
@@ -74,12 +82,20 @@ export function eventMarks(event: CalendarEvent): Mark[] {
   return marks;
 }
 
-/** The row of an occurrence: names and minutes as the API sends them; the site computes neither. */
+/**
+ * The row of an occurrence: names and minutes as the API sends them; the site computes neither. Without a readable
+ * time it throws, and the region shows its error state, never a blank.
+ */
 export function eventRow(event: CalendarEvent): EventRow {
+  const day = formatBerlinDay(event.starts_at);
+  const time = formatBerlinTimeRange(event.starts_at, event.ends_at);
+  if (day === undefined || time === undefined) {
+    throw new Error(`Calendar event ${event.id} has no readable time.`);
+  }
   return {
     id: event.id,
-    day: formatBerlinDay(event.starts_at) ?? "",
-    time: formatBerlinTimeRange(event.starts_at, event.ends_at) ?? "",
+    day,
+    time,
     name: event.lesson_id !== null ? event.student_name : event.title_name,
     subject: event.title_subject,
     minutes: event.minutes,
