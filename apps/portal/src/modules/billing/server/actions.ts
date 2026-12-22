@@ -13,11 +13,13 @@ import { apiFor, requireSession, type Session } from "@/modules/auth/server";
 import type { CheckView, CreateView, ResolveView } from "../model/check";
 import type { RunBlock, RunCreateView, RunList } from "../model/create-all";
 import type { DeferralView } from "../model/deferral";
+import type { SettleView } from "../model/settle";
 import { readReadyBlocks } from "./blocks";
 import { takeCheck, type StoredCheck } from "./check-store";
 import { deferralWrites, type DeferralOutcome } from "./deferral";
 import { createDraft, previewCheck, resolvePayers } from "./invoice-check";
-import { logCheck, logDeferral } from "./log";
+import { logCheck, logDeferral, logSettle } from "./log";
+import { settleWrite } from "./settle";
 
 const copy = billing.deferral;
 
@@ -282,4 +284,50 @@ export async function releaseBlock(partyId: unknown): Promise<DeferralView> {
     open: copy.releaseOpen,
     failed: copy.releaseFailed,
   });
+}
+
+const AccountId = z.guid();
+const settleCopy = billing.settle;
+
+/**
+ * "Mit Vorkasse verrechnen" on a prepaid block (docs/specs/admin-app.md, Q12 and L11): one
+ * `POST /billing/prepaid-accounts/{account_id}/settle` with the block's `prepaid_account_id` as the server offered
+ * it, and nothing else; the API charges every open lesson in the account's window and may leave a negative balance.
+ * Once the API confirmed it the page is read again and the block leaves "Bereit"; a settle that charged nothing
+ * says so. A refusal keeps the dialog with its message and changes nothing; an uncertain answer reads the page
+ * again and is never retried. Any admin may send any GUID-shaped account: acceptable, as the role check runs
+ * first, Next checks the server action's origin, and the API's settle is idempotent and charges only what its own
+ * rules assign to that account.
+ */
+export async function settlePrepaid(accountId: unknown): Promise<SettleView> {
+  const session = await requireSession({ role: "admin" });
+  const account = AccountId.safeParse(accountId);
+  if (!account.success) {
+    logSettle("prepaid_settle invalid_input", {});
+    return { status: "refused", message: settleCopy.failed };
+  }
+  const outcome = await settleWrite(apiFor(session), account.data);
+  const { result, ...context } = outcome;
+  logSettle(`prepaid_settle ${result}`, {
+    accountId: account.data,
+    ...context,
+  });
+  switch (outcome.result) {
+    case "confirmed":
+      refresh();
+      return outcome.lessonIds.length > 0
+        ? { status: "done" }
+        : { status: "nothing", message: settleCopy.nothing };
+    case "uncertain":
+      refresh();
+      return { status: "open", message: settleCopy.open };
+    case "refused":
+      return {
+        status: "refused",
+        message:
+          (Object.hasOwn(settleCopy.errors, outcome.code)
+            ? settleCopy.errors[outcome.code]
+            : undefined) ?? settleCopy.failed,
+      };
+  }
 }

@@ -66,6 +66,7 @@ const family: PayerBlock = {
   totalCents: 10500,
   deferredUntil: null,
   untilNextLesson: null,
+  prepaidAccountId: null,
   blockers: [],
   warnings: [],
   rows: [row("l1", "Jonas Becker", 4000), row("l2", "Lea Becker", 6000)],

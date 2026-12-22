@@ -44,7 +44,7 @@ function BlockPager({
  * "Bereit" (docs/specs/admin-app.md, A2): the `ready` blocks, then the `blocked` ones, each list in the API's order
  * and paged by itself. Always rendered: with no block in either state it says that nothing is ready. A ready block
  * gets `readyActions`' buttons ("Zurückstellen", L7; "Rechnung erstellen", L5), a blocked one `blockedActions`'
- * ("Zurückstellen" when it has a payer).
+ * ("Zurückstellen" when it has a payer; "Mit Vorkasse verrechnen" on a prepaid block, L11).
  */
 export function ReadyBlocks({
   ready,

@@ -770,12 +770,17 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 - _Technique:_ per Q12: "Manuell abgerechnet" on a BuT block records the hand-written invoice by its sevDesk number
   (`POST /billing/invoices/manual` with the block's lesson ids); "Mit Vorkasse verrechnen" on a prepaid block calls
   `POST /billing/prepaid-accounts/{id}/settle` (the block's `prepaid_account_id`), which charges every open lesson in
-  the account's window and may leave a negative balance.
+  the account's window and may leave a negative balance. **Decided 2026-12-21 by the maintainer:** a warning before
+  every settle says that the balance may go negative; a block is either billed by hand or settled from an open credit
+  account, never both, which is the API's rule (its route on the block).
 - _Check:_ against the stub: a BuT block, a sevDesk number the API refuses (`sevdesk_invoice_not_recordable`), a prepaid
   block with enough and with too little credit.
 - _Tests:_ recordings (the manual invoice sends exactly the shown lessons; settle sends the account only).
 - _Acceptance criteria:_
-  - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site.
+  - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site. Done for the prepaid part
+        (evidence: `modules/billing/server/actions.test.ts`, `modules/billing/server/settle.test.ts`,
+        `modules/billing/components/settle.test.tsx`, `e2e/settle.spec.ts`); the BuT part
+        waits for the API's SF6-9 (M19), as the vendored contract has no `POST /billing/invoices/manual` yet.
 
 ### Phase I - Invoices (A3)
 

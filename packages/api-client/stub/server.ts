@@ -7,10 +7,11 @@
  * (L10), the payer blocks with their summary and rows (L4), a lesson's update
  * and its payer resolved afresh (L2), a cancellation with its preview (L6), the
  * invoice check and create (L5, `invoice-check.ts`), the deferral (L7,
- * `deferral.ts`), the CRM's students and billing's subject labels; a screen
- * slice adds its routes here, typed against `paths`. Each login works on its
- * own copy of the lessons, payer blocks (`blocks.ts`), events and aliases, and
- * its own deferrals, so parallel e2e specs never see each other's writes.
+ * `deferral.ts`), the settle of a credit account (L11, `prepaid.ts`), the CRM's
+ * students and billing's subject labels; a screen slice adds its routes here,
+ * typed against `paths`. Each login works on its own copy of the lessons, payer
+ * blocks (`blocks.ts`), events and aliases, its own deferrals and balances, so
+ * parallel e2e specs never see each other's writes.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -77,6 +78,12 @@ import {
   withDeferrals,
   type DeferralState,
 } from "./deferral.ts";
+import {
+  newPrepaidState,
+  SETTLE_OUTCOMES,
+  settlePrepaid,
+  type PrepaidState,
+} from "./prepaid.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 type TokenBody =
@@ -125,6 +132,8 @@ interface Session {
   invoiceCheck: InvoiceCheckState;
   /** The deferrals it put or released (L7). */
   deferrals: DeferralState;
+  /** The balances its settles left (L11). */
+  prepaid: PrepaidState;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -463,6 +472,7 @@ export function startStub({
       aliases: calendarAliases.map(({ name }) => name),
       invoiceCheck: newInvoiceCheckState(),
       deferrals: newDeferralState(),
+      prepaid: newPrepaidState(),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -631,8 +641,8 @@ export function startStub({
 
   /**
    * `GET /billing/billable-payers` (L4): the login's blocks in the API's order, filtered by `state`, a page at a
-   * time. They start as the fixtures; an update or a resolved payer (L2), a cancellation (L6), an invoice create (L5)
-   * and a deferral (L7) change them for this login only.
+   * time. They start as the fixtures; an update or a resolved payer (L2), a cancellation (L6), an invoice create
+   * (L5), a deferral (L7) and a settle (L11) change them for this login only.
    */
   function handlePayerBlocks(
     req: IncomingMessage,
@@ -1541,6 +1551,32 @@ export function startStub({
     return send(res, 204);
   }
 
+  /** `POST /billing/prepaid-accounts/{id}/settle` (L11's "Mit Vorkasse verrechnen"), for this login only. */
+  function handleSettle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    accountId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    return answer(res, settlePrepaid(session.prepaid, session, accountId));
+  }
+
+  /** Not in the contract: the outcome the next settle of one login answers with (`stubLogin`). */
+  async function handleSettleOutcome(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    const body = (await jsonBody(req)) as { next?: unknown } | null;
+    const next = SETTLE_OUTCOMES.find((known) => known === body?.next);
+    if (!next) return fail(res, 422, "validation_error");
+    session.prepaid.next = next;
+    return send(res, 204);
+  }
+
   /** Not in the contract: every invoice create one login sent, refused or not (`stubLogin`). */
   function handleInvoiceCreates(
     req: IncomingMessage,
@@ -1606,6 +1642,10 @@ export function startStub({
       /^DELETE \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/,
       handleDeferralDelete,
     ],
+    [
+      /^POST \/api\/v1\/billing\/prepaid-accounts\/([^/]+)\/settle$/,
+      handleSettle,
+    ],
   ];
 
   function route(req: IncomingMessage, res: ServerResponse) {
@@ -1651,6 +1691,8 @@ export function startStub({
         return handleInvoiceOutcome(req, res, url);
       case "POST /__stub/deferral-outcome":
         return handleDeferralOutcome(req, res, url);
+      case "POST /__stub/settle-outcome":
+        return handleSettleOutcome(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];

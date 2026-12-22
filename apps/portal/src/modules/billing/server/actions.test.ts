@@ -45,6 +45,7 @@ import {
   previewInvoice,
   releaseBlock,
   resolveCheckPayers,
+  settlePrepaid,
 } from "./actions";
 
 const copy = billing.check;
@@ -150,6 +151,7 @@ function expectIdOnlyLines(outcomes: string[]) {
           "cause",
           "requestId",
           "partyId",
+          "accountId",
         ].includes(key),
       ),
     ).toBe(true);
@@ -698,6 +700,130 @@ test.each([
   },
 );
 
+const ACCOUNT = id("801");
+/** The settle: the account in the path and no body, whatever the block showed. */
+const SETTLE = {
+  method: "POST",
+  path: `/api/v1/billing/prepaid-accounts/${ACCOUNT}/settle`,
+  body: undefined,
+};
+const settlement = (
+  charged: string[],
+  balanceCents: number,
+  accountId = ACCOUNT,
+) =>
+  json(200, {
+    id: accountId,
+    payer_id: id("606"),
+    payer_name: "Petra Schulz",
+    opened_on: "2026-11-01",
+    closed_on: null,
+    default_topup_cents: 20000,
+    note: null,
+    balance_cents: balanceCents,
+    students: [{ id: id("209"), name: "Ben Schulz" }],
+    topup_pending: false,
+    low_credit: balanceCents <= 4000,
+    hours_left: balanceCents < 0 ? null : "1",
+    charged_lesson_ids: charged,
+  });
+const settle = () => settlePrepaid(ACCOUNT);
+const settleCopy = billing.settle;
+
+// L11's settle (docs/testing.md, "Recordings"), one row per outcome: the one request with the account only,
+// whether the page is read again, what the dialog shows, and the one `[admin]` line. The balance, negative or not,
+// is the API's affair and the site never reads it. A refusal changes nothing; an open answer reads the page again
+// and is never retried.
+test.each([
+  [
+    "with enough credit",
+    settle,
+    settlement([id("751")], 12000),
+    [SETTLE],
+    1,
+    done,
+    "prepaid_settle confirmed",
+  ],
+  [
+    "charging nothing",
+    settle,
+    settlement([], 12000),
+    [SETTLE],
+    1,
+    shows("nothing", settleCopy.nothing),
+    "prepaid_settle confirmed",
+  ],
+  [
+    "the API naming another account",
+    settle,
+    settlement([id("751")], 12000, OTHER),
+    [SETTLE],
+    1,
+    shows("open", settleCopy.open),
+    "prepaid_settle uncertain",
+  ],
+  [
+    "an answer off the contract, a name for a lesson",
+    settle,
+    settlement(["Ben Schulz"], 12000),
+    [SETTLE],
+    1,
+    shows("open", settleCopy.open),
+    "prepaid_settle uncertain",
+  ],
+  [
+    "an account that is gone",
+    settle,
+    refusal(404, "prepaid_account_not_found"),
+    [SETTLE],
+    0,
+    shows("refused", settleCopy.errors.prepaid_account_not_found!),
+    "prepaid_settle refused",
+  ],
+  [
+    "a code without a message",
+    settle,
+    refusal(403, "forbidden"),
+    [SETTLE],
+    0,
+    shows("refused", settleCopy.failed),
+    "prepaid_settle refused",
+  ],
+  [
+    "a server error",
+    settle,
+    refusal(503, "service_unavailable"),
+    [SETTLE],
+    1,
+    shows("open", settleCopy.open),
+    "prepaid_settle uncertain",
+  ],
+  [
+    "an API that does not answer",
+    settle,
+    unreachable,
+    [SETTLE],
+    1,
+    shows("open", settleCopy.open),
+    "prepaid_settle uncertain",
+  ],
+  [
+    "a forged account",
+    () => settlePrepaid("../invoices"),
+    noContent,
+    [],
+    0,
+    shows("refused", settleCopy.failed),
+    "prepaid_settle invalid_input",
+  ],
+])("a settle: %s", async (_name, act, answer, requests, reads, view, line) => {
+  answers.push(answer);
+  expect(await act()).toEqual(view);
+  expect(calls).toEqual(requests);
+  expect(refresh).toHaveBeenCalledTimes(reads);
+  expectIdOnlyLines([line]);
+});
+
 // Each action checks the session with the admin role before anything else: a refused session reaches no API.
 test.each([
   ["the check's preview", () => previewInvoice([JONAS, LEA])],
@@ -707,6 +833,7 @@ test.each([
   ["“Alle erstellen”'s ready blocks", () => listReadyBlocks()],
   ["“Zurückstellen”", defer],
   ["“Jetzt abrechnen”", release],
+  ["“Mit Vorkasse verrechnen”", settle],
 ])("%s without an admin session calls no API", async (_n, act) => {
   answers.push(preview());
   requireSession.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));

@@ -20,6 +20,7 @@ import {
   CreateInvoiceButton,
   InvoiceCheckProvider,
 } from "../components/invoice-check";
+import { SettleButton, SettleProvider } from "../components/settle";
 import { ReadyAside, SummaryLine } from "../components/summary";
 import {
   PAGE_PARAMS,
@@ -30,6 +31,7 @@ import {
 } from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
 import { deferralOffer } from "./deferral";
+import { settleOffer } from "./settle";
 
 /** A2's search parameters, as the page receives them. */
 export type BillingSearchParams = Promise<
@@ -151,7 +153,15 @@ async function ReadyBlocksRead({
             />
           </>
         )}
-        blockedActions={defer}
+        blockedActions={(block) => {
+          const settle = settleOffer(block);
+          return (
+            <>
+              {defer(block)}
+              {settle === null ? null : <SettleButton offer={settle} />}
+            </>
+          );
+        }}
       />
     </>
   );
@@ -160,9 +170,9 @@ async function ReadyBlocksRead({
 /**
  * "Bereit" of A2 (docs/specs/admin-app.md, L4), self-contained: the ready and the blocked blocks with their rows,
  * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each block with a
- * payer offers "Zurückstellen" (L7); each ready block opens the check (L5), whose dialog sits above the region's
- * boundary: a create's outcome stays while its block leaves,
- * and also when reading "Bereit" again fails.
+ * payer offers "Zurückstellen" (L7); each prepaid block "Mit Vorkasse verrechnen" (L11); each ready block opens the
+ * check (L5). The check's and the settle's dialogs sit above the region's boundary: an outcome stays while its
+ * block leaves, and also when reading "Bereit" again fails.
  */
 export function ReadyBlocksRegion({
   session,
@@ -173,11 +183,13 @@ export function ReadyBlocksRegion({
 }) {
   return (
     <InvoiceCheckProvider fallbackFocusId={READY_HEADING_ID}>
-      <RegionBoundary title={copy.ready.title}>
-        <Suspense fallback={null}>
-          <ReadyBlocksRead session={session} searchParams={searchParams} />
-        </Suspense>
-      </RegionBoundary>
+      <SettleProvider fallbackFocusId={READY_HEADING_ID}>
+        <RegionBoundary title={copy.ready.title}>
+          <Suspense fallback={null}>
+            <ReadyBlocksRead session={session} searchParams={searchParams} />
+          </Suspense>
+        </RegionBoundary>
+      </SettleProvider>
     </InvoiceCheckProvider>
   );
 }
