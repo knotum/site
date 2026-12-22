@@ -135,6 +135,7 @@ export function InvoiceRecordings({ invoice }: { invoice: RecordedInvoice }) {
           <Text as="p" size="small" id={questionId}>
             {questionOf(confirming, invoice)}
           </Text>
+          {/* One row where both fit, else each over the full width. */}
           <div className="flex flex-wrap gap-2">
             <Button
               ref={cancelRef}
@@ -142,7 +143,7 @@ export function InvoiceRecordings({ invoice }: { invoice: RecordedInvoice }) {
               variant="ghost"
               size="sm"
               aria-disabled={runs || undefined}
-              className="aria-disabled:opacity-60"
+              className="flex-auto aria-disabled:opacity-60"
               onClick={cancel}
             >
               {copy.cancel}
@@ -152,7 +153,7 @@ export function InvoiceRecordings({ invoice }: { invoice: RecordedInvoice }) {
               variant="secondary"
               size="sm"
               aria-disabled={runs || settling || undefined}
-              className="aria-disabled:opacity-60"
+              className="flex-auto aria-disabled:opacity-60"
               onClick={() => {
                 if (settling) return;
                 const name = invoiceName(invoice);
