@@ -381,7 +381,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `offset=(n-1)*50`, `limit=50`; the pager reads `total`). The number is a link to `?rechnung=<id>`, which opens the
   detail in the aside (below 1024 px it follows the list). **Decided 2026-12-22 by the maintainer:** a click anywhere
   on the row opens it as well, and the row shows a hover state; the number stays the row's one link and its one tab
-  stop. The selected row carries `aria-current="true"`. Beside the
+  stop, and a click with a modifier key (a new tab) counts on it alone. The selected row carries `aria-current="true"`. Beside the
   detail the list gives up "Datum" and "Fällig" below 1280 px and "Termine" below 1536 px, so that status, number,
   recipient and amount stay whole without scrolling sideways; closing gives the focus back to the number. The list
   holds the invoices the knotum API created; older ones stay in sevDesk (`billing.md` M18; Q16).

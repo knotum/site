@@ -10,7 +10,7 @@ import { INVOICE_LIST_ID } from "../model/address";
 const DRAG = 5;
 
 /**
- * A3's list with its pager below. A click anywhere on a row follows the row's link, its number (I1): the row itself
+ * A3's list with its pager below. A click anywhere on a row follows the row's link, its number (I2): the row itself
  * is no link and takes no focus, and its text can still be marked. A click with a modifier key counts on the link
  * alone, where the browser opens a new tab. A page link leaves the reader at the bottom of the list, or takes the
  * focus with it (the arrow on the last page): once the new page shows, focus and scroll move to the top of the list.
@@ -36,10 +36,11 @@ export function PagedList({
     list.current?.focus({ preventScroll: true });
     list.current?.scrollIntoView();
   }, [page]);
-  /** Where the mouse went down in the list; null for a click without it (assistive technology). */
+  /** Where the mouse went down in the list, until its click. */
   const pressed = useRef<{ x: number; y: number } | null>(null);
   const openRow = (event: MouseEvent) => {
-    const from = pressed.current;
+    // A click no mouse made (assistive technology) is never a drag, whatever press came before.
+    const from = event.detail === 0 ? null : pressed.current;
     pressed.current = null;
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return;
