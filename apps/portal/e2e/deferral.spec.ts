@@ -56,15 +56,18 @@ test("a block deferred each way moves to “Zurückgestellt”, a reload keeps i
       .getByRole("button", { name: "Zurückstellen" }),
   ).toHaveCount(0);
 
-  // The popover: focus on its first choice once it is open (Escape's return of focus is the widget's test).
+  // The popover by keyboard: focus moves to its choices, and a second Enter chooses none (Escape's return of focus is
+  // the widget's test).
   const trigger = elif(ready(page)).getByRole("button", {
     name: "Zurückstellen",
   });
-  await trigger.click();
+  await trigger.press("Enter");
   const popover = page.getByRole("dialog", { name: "Zurückstellen bis" });
   await expect(
-    popover.getByRole("button", { name: /^Bis zum nächsten Termin/ }),
+    popover.getByRole("list", { name: "Zurückstellen bis" }),
   ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(popover.getByRole("status")).toBeEmpty();
   // The fixed choices the day offers: the week's and the month's end only before their day.
   const offered: string[] = [];
   for (const name of [
