@@ -87,6 +87,7 @@ const lesson: NotConfirmedLesson = {
       subject: "Physik",
       day: "Mo., 07.12.",
       time: "16:00–17:30",
+      status: "planned",
       confirmed: false,
       stored: null,
     },
@@ -124,6 +125,7 @@ test.each([
       outcome,
       minutes,
       shownMinutes: "90",
+      shownStatus: "planned",
     });
   },
 );

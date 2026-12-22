@@ -56,6 +56,7 @@ test.each<
     },
     {
       cancellation: expect.objectContaining({
+        status: "cancelled",
         confirmed: true,
         stored: {
           kind: "family",
