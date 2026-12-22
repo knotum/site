@@ -8,6 +8,7 @@ import "server-only";
 export {
   createKnotumApiClient,
   KnotumApiError,
+  RequestNotSent,
   type KnotumApiClient,
   type KnotumApiClientOptions,
   type KnotumApiFailureCause,
