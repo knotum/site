@@ -482,7 +482,7 @@ test.each([
   ],
 ])("the quote: %s", async (_name, input, response, bodies, view) => {
   answer.current = response;
-  expect(await quoteLesson(input)).toEqual(view);
+  expect(await quoteLesson(input)).toStrictEqual(view);
   expect(calls).toEqual(bodies.map((body) => ({ ...QUOTE, body })));
   expect(refresh).not.toHaveBeenCalled();
   expect(logLines()).toEqual([]);
