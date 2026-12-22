@@ -107,7 +107,11 @@ sevDesk look like today's. Then the time tracker is switched off.
   message in `content/` ([_Error codes_](#error-codes)).
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
-  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it.
+  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
+  the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
+- **One click, one write.** Once a row left a list, focus moves to the row in its place, never to a button that
+  writes, and for half a second no row of the page sends anything (`lib/list-change.ts`): the second click of a
+  double click lands on a row nobody chose.
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -181,8 +185,9 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
   count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
   response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
-  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes no
-  sooner than 500 ms after the start, which hides the extra `/auth/me` of a login without the role. Only
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes at a
+  multiple of 500 ms after the start. That narrows what the extra `/auth/me` of a login without the role shows in the
+  answer's time; it does not remove it, and the API's own times stay the API's. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -229,7 +234,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
 - **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
   injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
-  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  `cal-client.ts` (abort timeout, typed causes). A call of a session that ended meanwhile is not sent (`RequestNotSent`)
+  and redirects to `/login`; it never counts as a write that may have happened. The token endpoint is form-encoded and its errors use the API's
   envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
@@ -297,7 +303,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"). The footer shows no `failure`; the API's codes for it
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`; the API's codes for it
   (`calendar_unavailable`) are a closed list, never a text to match.
 
 ### A4 and B4
@@ -311,7 +317,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
   copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
   be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
-  That part waits for the quote's answer to it; until then the box always starts ticked.
+  That part waits for the quote's answer to it; until then the box always starts ticked. A lesson ticked as held is
+  billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until then the dialog
+  says that the amount loads or could not be loaded, and loads it again on request. One left unticked saves at once.
+  A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
@@ -701,7 +710,8 @@ upper bound after its M28)_
   the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
   vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
   lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
-  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none. A refusal
+  that says the row was stale stays in the region's status line after the row left.
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
   lesson's cancellation was taken back.
 - _Tests:_ lesson writes.

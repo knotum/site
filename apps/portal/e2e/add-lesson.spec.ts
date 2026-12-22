@@ -31,12 +31,8 @@ async function createdLessons(request: APIRequestContext): Promise<Lesson[]> {
   );
 }
 
-/** A day a week from now in Berlin, as the date input takes it: a lesson that has not happened yet. */
-function nextWeek(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(
-    Date.now() + 7 * 24 * 60 * 60 * 1000,
-  );
-}
+/** A lesson that has not happened yet, whenever the test runs. */
+const FUTURE = "2099-12-08";
 
 async function open(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Termin eintragen" }).click();
@@ -117,7 +113,7 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
   );
   await expect(dialog).toBeVisible();
 
-  // An own rate the API refuses: the quote shows no amount, the create is refused, nothing claims success.
+  // An own rate the API refuses: no amount, so nothing goes out as held; left unticked, the create is refused.
   await dialog.getByLabel("Eigener Satz").fill("40,01");
   await dialog.getByLabel("Datum").fill("2026-12-09");
   // The quote settled as refused: its reason shows under the rate, and no amount.
@@ -127,6 +123,12 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
     ),
   ).toBeVisible();
   await expect(dialog.getByLabel("Betrag")).toHaveText("");
+  await expect(
+    dialog.getByRole("button", { name: "Eintragen" }),
+  ).toBeDisabled();
+  await dialog
+    .getByRole("checkbox", { name: "Als gehalten abhaken" })
+    .uncheck();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
     "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
@@ -188,7 +190,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   await fill(page, dialog, {
     student: "Lea Becker",
     subject: "Physik",
-    date: nextWeek(),
+    date: FUTURE,
     time: "16:00",
     minutes: "90",
   });

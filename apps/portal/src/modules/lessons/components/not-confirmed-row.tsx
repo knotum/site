@@ -7,7 +7,8 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { useSettling } from "@/lib/list-change";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
   durationChoices,
@@ -35,30 +36,38 @@ const OUTCOME_BUTTONS: readonly {
   },
 ];
 
+const confirmOrUncertain = uncertainWhenLost(
+  confirmLesson,
+  (reread): ConfirmState => ({
+    message: reread ? notConfirmed.uncertain : notConfirmed.uncertainStale,
+  }),
+);
+
 /**
  * One not-confirmed lesson: day, time, full name, subject, its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
- * minutes sent are always the ones a chip shows. While a write runs, a further submit is ignored (one click, one
- * write); the buttons stay focusable, so focus stays in the row.
+ * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
+ * changed, a submit is ignored (one click, one write); the buttons stay focusable, so focus stays in the row.
  */
 export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
   const [minutes, setMinutes] = useState(lesson.minutes);
   const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
-    confirmLesson,
+    confirmOrUncertain,
     {},
   );
+  const settling = useSettling();
   const id = useId();
   const describedBy = ["day", "time", "name"]
     .map((part) => `${id}-${part}`)
     .join(" ");
 
   return (
-    <li className="py-3">
+    <li tabIndex={-1} aria-labelledby={describedBy} className="py-3">
       <form
         action={confirm}
         onSubmit={(event) => {
-          if (pending) event.preventDefault();
+          if (pending || settling) event.preventDefault();
           else submitKeepingFields(event, confirm);
         }}
         className="flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -127,15 +136,15 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
                 variant={variant}
                 size="sm"
                 aria-describedby={describedBy}
-                aria-disabled={pending || undefined}
-                className="aria-disabled:opacity-60"
+                aria-disabled={pending || settling || undefined}
+                className={pending ? "opacity-60" : undefined}
               >
                 {label}
               </Button>
             ))}
           </div>
         </div>
-        {state.message ? (
+        {state.message && !pending ? (
           <Text
             role="alert"
             size="small"
