@@ -248,7 +248,7 @@ function CancellationForm({
     recordOrUncertain.bind(null, {
       lessonId: lesson.id,
       confirmed: lesson.cancellation.confirmed,
-      status: lesson.cancellation.status,
+      shown: lesson.cancellation.shown,
     }),
   );
   const [state, submit, pending] = useActionState<

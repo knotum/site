@@ -451,7 +451,11 @@ test("a double click: the one that opens the dialog does not close it, the one o
         subject: "Physik",
         day: "Mo., 07.12.",
         time: "16:00–17:30",
-        status: "planned" as const,
+        shown: {
+          status: "planned" as const,
+          calendarState: "in_calendar" as const,
+          startsAt: "2026-12-07T15:00:00+00:00",
+        },
         confirmed: false,
         stored: null,
       },
