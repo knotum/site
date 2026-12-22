@@ -161,6 +161,9 @@ export const billing = {
    * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2
    * and L7); a message per error code they meet (Error codes).
    */
+  /** A write whose answer was lost, and the page could not be read again either. */
+  unclearStale:
+    "Ob das geklappt hat, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
   deferral: {
     button: "Zurückstellen",
     /** The popover's name. */

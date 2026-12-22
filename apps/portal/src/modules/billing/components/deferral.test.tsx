@@ -9,22 +9,21 @@ import {
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { billing } from "@/content/billing";
+import { holdWrites } from "@/lib/list-change";
 
 import type { DeferralOffer, DeferralView } from "../model/deferral";
 
 const copy = billing.deferral;
 
-const { sent, answer, routerRefresh } = vi.hoisted(() => ({
+const { sent, answer, rereadPage } = vi.hoisted(() => ({
   /** Every deferral write the browser sent: the action and its arguments. */
   sent: [] as unknown[][],
   /** The next answer; a promise holds it open, as a slow API would; `lost` never arrives. */
   answer: { current: undefined as unknown },
-  routerRefresh: vi.fn(),
+  rereadPage: vi.fn(async () => {}),
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: routerRefresh }),
-}));
+vi.mock("@/lib/reread-page", () => ({ rereadPage }));
 vi.mock("../server/actions", () => {
   const reply = async () => {
     const view = await answer.current;
@@ -55,9 +54,14 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // A block that leaves holds writes back for a moment; the next test starts after it.
   cleanup();
+  vi.useFakeTimers();
+  holdWrites();
+  vi.runAllTimers();
+  vi.useRealTimers();
   sent.length = 0;
-  routerRefresh.mockClear();
+  rereadPage.mockClear();
 });
 
 const PARTY = "00000000-0000-4000-8000-000000000602";
@@ -150,6 +154,22 @@ test("the popover focuses its first choice, a double click defers once, a refusa
   expect(screen.getByRole("alert").textContent).toBe("");
 });
 
+test("a second click right after a block left releases no block now in its place", async () => {
+  answer.current = { status: "done" };
+  const blocks = (...parties: string[]) =>
+    parties.map((party) => (
+      <ReleaseButton key={party} partyId={party} fallbackFocusId="ready" />
+    ));
+  const { rerender } = render(blocks(PARTY, "next"));
+  fireEvent.click(screen.getAllByRole("button", { name: copy.release })[0]!);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  rerender(blocks("next"));
+  const release = screen.getByRole("button", { name: copy.release });
+  fireEvent.click(release);
+  await waitFor(() => expect(release.getAttribute("aria-disabled")).toBeNull());
+  expect(sent).toEqual([["release", PARTY]]);
+});
+
 // After the write: a confirmed or open write may move the block, and once it left focus moves to "Bereit"; an
 // answer lost on the way reads the page again; a refusal moves nothing and shows its message. Two clicks before
 // the answer send one write.
@@ -194,7 +214,7 @@ test.each([
   } else {
     expect((await screen.findByRole("alert")).textContent).toContain(message);
   }
-  expect(routerRefresh).toHaveBeenCalledTimes(view === "lost" ? 1 : 0);
+  expect(rereadPage).toHaveBeenCalledTimes(view === "lost" ? 1 : 0);
   leave();
   const bereit = screen.getByRole("heading", { name: "Bereit" });
   expect(document.activeElement === bereit).toBe(!name.endsWith("refused"));

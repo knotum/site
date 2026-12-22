@@ -686,12 +686,13 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   week, end of month, a date), "Jetzt abrechnen". A choice is offered only when its day is after today, as the API
   refuses any other (`deferral_not_after_today`); "Nächster Termin" sends the block's `until_next_lesson`, which the API
   never refuses on the day it was read, and is hidden while it is `null` (A-B20). A block without a payer offers no
-  deferral.
+  deferral. **Decided 2026-12-21 by the maintainer:** any later day may be chosen, without an upper bound; end of week
+  and end of month are Berlin calendar days; a deferred block keeps showing what still blocks it.
 - _Check:_ defer each way, then "Jetzt abrechnen"; a reload on another device keeps the deferral.
 - _Tests:_ lesson writes (the deferral row).
 - _Acceptance criteria:_
   - [x] The until-date is the API's, not the browser's (evidence: `modules/billing/server/deferral.test.ts`,
-        `modules/billing/components/deferral.test.tsx`; `e2e/deferral.spec.ts` has not run anywhere yet).
+        `modules/billing/components/deferral.test.tsx`, `e2e/deferral.spec.ts`).
 
 **L8 - Create all.** _(after L5)_
 
