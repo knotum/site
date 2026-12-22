@@ -226,3 +226,25 @@ export const notConfirmedLessons: readonly Lesson[] = [
     ends_at: "2026-12-01T15:00:00+00:00",
   }),
 ];
+
+/** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
+export const closedAccountId = "00000000-0000-4000-8000-000000000809";
+
+/** A held lesson charged to the closed account: a write to it is `prepaid_account_closed`. */
+export const settledLesson: Lesson = {
+  ...importedLesson({
+    id: "00000000-0000-4000-8000-000000000309",
+    student_id: "00000000-0000-4000-8000-000000000204",
+    student_name: "Tim Hoffmann",
+    subject: "Physik",
+    starts_at: "2026-10-20T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-10-20T14:00:00+00:00",
+    status: "held",
+  }),
+  billable: true,
+  confirmed_at: "2026-10-20T14:05:00+00:00",
+  payer_id: "00000000-0000-4000-8000-000000000204",
+  payer_name: "Tim Hoffmann",
+  prepaid_account_id: closedAccountId,
+};
