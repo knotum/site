@@ -225,8 +225,8 @@ function Banner({
  * time is on screen, and nothing goes out right after an answer (`settling`), which may have checked another choice.
  * Nor while a preview is on its way does a choice still open, which it may check, or a pick: whether that fits a new
  * time is not on screen yet. While the write runs no field changes, so its answer stands beside what was sent. Once
- * recorded, after an open answer, or when the lesson was confirmed or changed first, it says so and offers only "Schließen",
- * which a double click on "Absage speichern" does not reach.
+ * recorded, after an open answer, or when the lesson was confirmed or changed first, it says so and offers only
+ * "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,

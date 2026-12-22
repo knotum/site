@@ -140,9 +140,9 @@ function stateFor(
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. The lesson is read before it: once
- * it is no longer as the page showed it (`outdatedRow`), or when that read fails, nothing is sent. A refusal or a failed
- * read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row reads the list
- * again and says so above it.
+ * it is no longer as the page showed it (`outdatedRow`), or when that read fails, nothing is sent. A refusal or a
+ * failed read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row reads
+ * the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -362,7 +362,7 @@ export async function resolveLessonPayer(
   }
 }
 
-/** The lesson as B4 opened on it, bound to its action: its id, whether the page showed it as confirmed, and what else. */
+/** The lesson as B4 opened on it, bound to its action: its id, whether it was shown as confirmed, and what else was. */
 const CancellationStart = z.object({
   lessonId: z.guid(),
   confirmed: z.boolean(),

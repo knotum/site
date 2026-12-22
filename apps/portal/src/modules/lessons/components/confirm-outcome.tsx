@@ -45,10 +45,11 @@ export const useReportOutcome = () => use(Reporter);
  * lists: a not-confirmed row's outcome, and an open answer of the popover "Termin bearbeiten" that left with its
  * row. The message stays until "Schließen" when the row leaves with the page read again, or when that read fails. The
  * last confirmed write shows; an open one stays beside it, whatever another row answers later, until the same lesson's
- * next write ends: confirmed, from its row, its popover or B4; open, from its row or its popover; or unsent from its row,
- * as the lesson was confirmed or changed first. As the message comes or goes the rows move, so writes wait a moment.
- * "Schließen" moves focus to the list's heading (`headingId`), without the list to the element `fallbackFocusId` names,
- * and without both to `<main>`. When the last row left and took the focus with it, the message gets it.
+ * next write ends: confirmed, from its row, its popover or B4; open, from its row or its popover; or unsent from its
+ * row, as the lesson was confirmed or changed first. As the message comes or goes the rows move, so writes wait a
+ * moment. "Schließen" moves focus to the list's heading (`headingId`), without the list to the element
+ * `fallbackFocusId` names, and without both to `<main>`. When the last row left and took the focus with it, the message
+ * gets it.
  */
 export function ConfirmOutcomeProvider({
   headingId,
