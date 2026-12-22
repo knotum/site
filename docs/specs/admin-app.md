@@ -211,7 +211,10 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
   `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
-  header.
+  header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
+  here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
+  The action's own `requireSession()` answers with the login. The header opens nothing, as every action that needs a
+  session and every page checks it itself.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
