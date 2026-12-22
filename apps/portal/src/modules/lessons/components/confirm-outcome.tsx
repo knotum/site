@@ -22,7 +22,10 @@ export type Outcome = Readonly<{
   lessonId: string;
   /** The lesson as its row named it: name, day and time. */
   lesson: string;
-  /** What to say; `uncertain` for an open answer, or a refusal its row no longer shows, until "Schließen". */
+  /**
+   * What to say; `uncertain` for what stays until "Schließen": an open answer, a refusal its row no longer shows, or
+   * that somebody confirmed the lesson first.
+   */
   message: string;
   uncertain: boolean;
 }>;
@@ -40,10 +43,11 @@ export const useReportOutcome = () => use(Reporter);
 /**
  * Shows how the writes of A2's rows ended (docs/specs/admin-app.md, L1 and L2), above the error boundaries of both
  * lists: a not-confirmed row's outcome, and an open answer of the popover "Termin bearbeiten" that left with its
- * row. The message stays until "Schließen" when the row leaves with the page read again, or when that read fails. The last confirmed write shows; an open one stays beside it, whatever another row answers later, until the
- * same lesson's next write ends confirmed or open, from its row, its popover or B4. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves
- * focus to the list's heading (`headingId`), without the list to the element `fallbackFocusId` names, and without
- * both to `<main>`. When the last
+ * row. The message stays until "Schließen" when the row leaves with the page read again, or when that read fails. The
+ * last confirmed write shows; an open one stays beside it, whatever another row answers later, until the same lesson's
+ * next write ends confirmed, open or unsent as somebody confirmed the lesson first, from its row, its popover or B4.
+ * As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves focus to the list's heading
+ * (`headingId`), without the list to the element `fallbackFocusId` names, and without both to `<main>`. When the last
  * row left and took the focus with it, the message gets it.
  */
 export function ConfirmOutcomeProvider({

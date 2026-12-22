@@ -23,11 +23,13 @@ import type {
 import { useSettling } from "@/lib/list-change";
 
 import type { EditableLesson } from "../model/edit-lesson";
+import type { CancellationStart } from "../server/actions";
 
 const { records, previews, preview, answer } = vi.hoisted(() => ({
-  /** Each "Absage speichern": the lesson it was bound to, and its form. */
+  /** Each "Absage speichern": the lesson it was bound to, whether the page showed it as confirmed, and its form. */
   records: [] as {
     lessonId: string;
+    confirmed: boolean;
     form: Record<string, FormDataEntryValue>;
   }[],
   /** The inputs each preview was asked for. */
@@ -45,11 +47,11 @@ const { records, previews, preview, answer } = vi.hoisted(() => ({
 
 vi.mock("../server/actions", () => ({
   recordCancellation: async (
-    lessonId: string,
+    start: CancellationStart,
     _previous: unknown,
     form: FormData,
   ) => {
-    records.push({ lessonId, form: Object.fromEntries(form) });
+    records.push({ ...start, form: Object.fromEntries(form) });
     if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
@@ -106,6 +108,7 @@ const lesson: EditableLesson = {
     day: "Mo., 07.12.",
     time: "10:00–10:45",
     started: true,
+    confirmed: false,
     stored: null,
   },
 };
@@ -282,7 +285,11 @@ test.each([
   await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
-  expect(records[0]).toEqual({ lessonId: lesson.id, form: sent });
+  expect(records[0]).toEqual({
+    lessonId: lesson.id,
+    confirmed: false,
+    form: sent,
+  });
   await within(dialog).findByText(copy.recorded);
 });
 
@@ -483,7 +490,7 @@ test("a recorded cancellation opens with its stored values over the suggestion, 
   preview.current = suggesting("late", true);
   const dialog = await openB4({
     ...lesson,
-    cancellation: { ...lesson.cancellation, stored },
+    cancellation: { ...lesson.cancellation, confirmed: true, stored },
   });
   await waitFor(() => expect(previews).toHaveLength(1));
   expect(radio(dialog, copy.billings.waive).getAttribute("aria-checked")).toBe(
@@ -495,6 +502,7 @@ test("a recorded cancellation opens with its stored values over the suggestion, 
   await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
+  expect(records[0]).toMatchObject({ confirmed: true });
   expect(records[0]!.form).toEqual({ ...stored, channel: "phone" });
 });
 
@@ -521,6 +529,12 @@ test.each([
     false,
   ],
   ["a lost answer counts as uncertain", "lost", copy.uncertain, false],
+  [
+    "a lesson confirmed meanwhile says so while its row leaves, until “Schließen”",
+    { status: "outdated", message: copy.outdated },
+    copy.outdated,
+    false,
+  ],
 ] as const)("%s", async (_name, state, message, savesAgain) => {
   answer.current = state;
   preview.current = suggesting("late", true);

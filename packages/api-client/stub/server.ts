@@ -1247,6 +1247,19 @@ export function startStub({
     return send(res, 200, page(billableSubjects, bounds));
   }
 
+  /** `GET /billing/lessons/{id}`: the login's lesson as its writes left it. */
+  function handleLesson(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const lesson = session.lessons.get(lessonId);
+    if (!lesson) return fail(res, 404, "lesson_not_found");
+    return send(res, 200, lesson);
+  }
+
   /**
    * The lesson a write names, after the checks every write shares; undefined after answering. A body that is no
    * JSON object is a `422`, as in the API.
@@ -2038,6 +2051,7 @@ export function startStub({
       /^POST \/api\/v1\/billing\/calendar\/events\/([^/]+)\/dismiss$/,
       handleDismiss,
     ],
+    [/^GET \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLesson],
     [/^PATCH \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLessonUpdate],
     [
       /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/resolve-payer$/,
