@@ -5,11 +5,12 @@
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), a lesson's update
- * and its payer resolved afresh (L2), a cancellation with its preview (L6),
- * the CRM's students and billing's subject labels; a screen slice adds its
- * routes here, typed against `paths`. Each
- * login works on its own copy of the lessons, payer blocks, events and
- * aliases, so parallel e2e specs never see each other's writes.
+ * and its payer resolved afresh (L2), a cancellation with its preview (L6), the
+ * invoice check and create (L5, `invoice-check.ts`), the CRM's students and
+ * billing's subject labels; a screen slice adds its routes here, typed against
+ * `paths`. Each login works on its own copy of the lessons, payer blocks
+ * (`blocks.ts`), events and aliases, so parallel e2e specs never see each
+ * other's writes.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -37,7 +38,6 @@ import {
   closedAccountId,
   notConfirmedLessons,
   payerBlocks,
-  payerBlockSummary,
   refusedLessonId,
   settledLesson,
   stubAmount,
@@ -47,11 +47,28 @@ import {
   stubClient,
   stubLifetimes,
   studentList,
+  summaryOf,
   syncStatus,
   upcomingLesson,
 } from "./fixtures.ts";
 import type { StubAccount } from "./fixtures.ts";
 import { studentPayers, studentRates } from "./fixtures.ts";
+import {
+  byStart,
+  clearPayerChanged,
+  joinBlock,
+  leaveBlock,
+  openLessons,
+} from "./blocks.ts";
+import {
+  CREATE_OUTCOMES,
+  createInvoice,
+  newInvoiceCheckState,
+  PREVIEW_OUTCOMES,
+  previewInvoice,
+  type InvoiceCheckState,
+  type StubAnswer,
+} from "./invoice-check.ts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 type TokenBody =
@@ -74,7 +91,6 @@ type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 type PayerBlockPage =
   paths["/api/v1/billing/billable-payers"]["get"]["responses"][200]["content"]["application/json"];
 type PayerBlock = components["schemas"]["PayerBlockResponse"];
-type PayerBlockSummary = components["schemas"]["PayerBlockSummaryResponse"];
 type LessonPayer = components["schemas"]["LessonPayerResponse"];
 type BlockState = components["schemas"]["BlockState"];
 type LessonQuote = components["schemas"]["LessonQuote"];
@@ -97,6 +113,8 @@ interface Session {
   /** Occurrences without a lesson a dismiss took off the list. */
   dismissed: Set<string>;
   aliases: string[];
+  /** The invoice creates it sent and the outcomes it forces next (L5). */
+  invoiceCheck: InvoiceCheckState;
 }
 
 /** A revoke the stub received: which client sent it and whether it ended a session. */
@@ -198,9 +216,6 @@ function page<T>(
     offset,
   };
 }
-
-const byStart = (a: { starts_at: string }, b: { starts_at: string }) =>
-  Date.parse(a.starts_at) - Date.parse(b.starts_at);
 
 /** A boolean query filter: `true`, `false`, or absent (undefined); anything else is null. */
 function flag(
@@ -436,6 +451,7 @@ export function startStub({
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
       aliases: calendarAliases.map(({ name }) => name),
+      invoiceCheck: newInvoiceCheckState(),
     };
     sessions.set(session.current, session);
     return issue(clientId, account, session);
@@ -600,7 +616,8 @@ export function startStub({
 
   /**
    * `GET /billing/billable-payers` (L4): the login's blocks in the API's order, filtered by `state`, a page at a
-   * time. They start as the fixtures; an update or a resolved payer (L2) changes them for this login only.
+   * time. They start as the fixtures; an update or a resolved payer (L2), a cancellation (L6) and an invoice create
+   * (L5) change them for this login only.
    */
   function handlePayerBlocks(
     req: IncomingMessage,
@@ -625,19 +642,7 @@ export function startStub({
   function handlePayerBlockSummary(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
-    const inState = (state: BlockState) =>
-      session.blocks.filter((block) => block.state === state);
-    const sum = (blocks: PayerBlock[]) =>
-      blocks.reduce((total, block) => total + block.total_cents, 0);
-    const body: PayerBlockSummary = {
-      ready_count: inState("ready").length,
-      ready_total_cents: sum(inState("ready")),
-      deferred_count: inState("deferred").length,
-      deferred_total_cents: sum(inState("deferred")),
-      blocked_count: inState("blocked").length,
-      unconfirmed_count: payerBlockSummary.unconfirmed_count,
-    };
-    return send(res, 200, body);
+    return send(res, 200, summaryOf(session.blocks));
   }
 
   /**
@@ -664,15 +669,11 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const open = new Set(session.blocks.flatMap((block) => block.lesson_ids));
-    const matching = [...session.lessons.values()]
-      .filter(
-        (lesson) =>
-          open.has(lesson.id) &&
-          (ids.length === 0 || ids.includes(lesson.id)) &&
-          (payerId === null || lesson.payer_id === payerId),
-      )
-      .sort(byStart);
+    const matching = openLessons(session).filter(
+      (lesson) =>
+        (ids.length === 0 || ids.includes(lesson.id)) &&
+        (payerId === null || lesson.payer_id === payerId),
+    );
     const body: LessonPage = page(matching, bounds);
     return send(res, 200, body);
   }
@@ -989,76 +990,11 @@ export function startStub({
     return stored(res, lesson);
   }
 
-  /** Takes `lesson` out of the login's block that holds it; a block left empty goes. */
-  function leaveBlock(session: Session, lesson: Lesson) {
-    const block = session.blocks.find((candidate) =>
-      candidate.lesson_ids.includes(lesson.id),
-    );
-    if (!block) return;
-    block.lesson_ids = block.lesson_ids.filter((id) => id !== lesson.id);
-    block.lesson_count = block.lesson_ids.length;
-    block.total_cents -= lesson.amount_cents;
-    block.blockers = block.blockers
-      .map((blocker) => ({
-        ...blocker,
-        lesson_ids: blocker.lesson_ids.filter((id) => id !== lesson.id),
-      }))
-      .filter((blocker) => blocker.lesson_ids.length > 0);
-    const stays = (studentId: string) =>
-      block.lesson_ids.some(
-        (id) => session.lessons.get(id)?.student_id === studentId,
-      );
-    block.students = block.students.filter((student) => stays(student.id));
-    if (block.lesson_ids.length === 0) {
-      session.blocks = session.blocks.filter((other) => other !== block);
-    }
-  }
-
-  /** Puts `lesson` into its payer's block on its route, by start; a payer without one gets a ready block. */
-  function joinBlock(session: Session, lesson: Lesson) {
-    let block = session.blocks.find(
-      (candidate) =>
-        candidate.payer_id === lesson.payer_id &&
-        candidate.route === lesson.route,
-    );
-    if (!block) {
-      block = {
-        payer_id: lesson.payer_id,
-        payer_name: lesson.payer_name,
-        route: lesson.route,
-        students: [],
-        lesson_ids: [],
-        lesson_count: 0,
-        total_cents: 0,
-        next_lesson_on: null,
-        until_next_lesson: null,
-        deferred_until: null,
-        prepaid_account_id: null,
-        state: "ready",
-        blockers: [],
-        warnings: [],
-      };
-      session.blocks.push(block);
-    }
-    const startOf = (id: string) =>
-      Date.parse(session.lessons.get(id)?.starts_at ?? "");
-    block.lesson_ids = [...block.lesson_ids, lesson.id].sort(
-      (a, b) => startOf(a) - startOf(b),
-    );
-    block.lesson_count = block.lesson_ids.length;
-    block.total_cents += lesson.amount_cents;
-    if (!block.students.some((student) => student.id === lesson.student_id)) {
-      block.students = [
-        ...block.students,
-        { id: lesson.student_id, name: lesson.student_name },
-      ].sort((a, b) => a.name.localeCompare(b.name, "de"));
-    }
-  }
-
   /**
    * `POST /billing/lessons/{id}/resolve-payer` (L2): the payer of a billable lesson resolved afresh from who pays
-   * for its student now. One payer is stored, and the lesson leaves its block for that payer's; several store none,
-   * and the lesson stays where it is; a lesson that is not billable stays as it is.
+   * for its student now. One payer is stored, and the lesson leaves its block for that payer's; the payer already
+   * stored only clears the lesson's `payer_changed` (L5). Several store none, and the lesson stays where it is; a
+   * lesson that is not billable stays as it is.
    */
   async function handleResolvePayer(
     req: IncomingMessage,
@@ -1082,6 +1018,8 @@ export function startStub({
       lesson.updated_at = new Date().toISOString();
       joinBlock(session, lesson);
       storedLessons.push(structuredClone(lesson));
+    } else if (lesson.billable && payer) {
+      clearPayerChanged(session, lesson.id);
     }
     const body: LessonPayer = {
       lesson_id: lesson.id,
@@ -1453,6 +1391,112 @@ export function startStub({
     return send(res, 200, body);
   }
 
+  /** The JSON body of a request, or `undefined` when it is none. */
+  async function jsonBody(req: IncomingMessage): Promise<unknown> {
+    try {
+      return JSON.parse(await readBody(req)) as unknown;
+    } catch {
+      return undefined;
+    }
+  }
+
+  const answer = (res: ServerResponse, { status, body }: StubAnswer) =>
+    send(res, status, body);
+
+  /** `POST /billing/invoices/preview` (L5): a read under `billing:read` that stores nothing. */
+  async function handleInvoicePreview(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const forced = session.invoiceCheck.next.preview;
+    delete session.invoiceCheck.next.preview;
+    return answer(res, previewInvoice(session, await jsonBody(req), forced));
+  }
+
+  /** `POST /billing/invoices` (L5): the draft of a preview, recorded for the login's `GET /__stub/invoice-creates`. */
+  async function handleInvoiceCreate(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    const body = await jsonBody(req);
+    session.invoiceCheck.creates.push(body);
+    const forced = session.invoiceCheck.next.create;
+    delete session.invoiceCheck.next.create;
+    const created = createInvoice(session, body, forced);
+    if (created.status === 201) {
+      const { id } = created.body as { id: string };
+      res.setHeader("Location", `/api/v1/billing/invoices/${id}`);
+    }
+    return answer(res, created);
+  }
+
+  /**
+   * The login a stub-only invoice route acts on: the bearer's, or with `?login=<username>` that account's newest
+   * live login, for the maintainer's check by hand (the portal's token never leaves its server). Undefined after
+   * answering 401, 403 or 404. The stub holds synthetic logins and no secret, so a username is key enough.
+   */
+  function stubLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Session | undefined {
+    const username = url.searchParams.get("login");
+    if (username === null) return personWith(req, res, "billing:read");
+    const now = Date.now();
+    let newest: Session | undefined;
+    for (const session of new Set(sessions.values())) {
+      if (session.account.username !== username || session.endsAt <= now) {
+        continue;
+      }
+      if (!newest || session.endsAt > newest.endsAt) newest = session;
+    }
+    if (!newest) fail(res, 404, "login_not_found");
+    return newest;
+  }
+
+  /**
+   * Not in the contract: the outcome the next invoice preview or create of one login answers with (`stubLogin`).
+   * Per login, so tests running in parallel (`--repeat-each`) never switch each other's outcome.
+   */
+  async function handleInvoiceOutcome(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    const body = (await jsonBody(req)) as {
+      preview?: unknown;
+      create?: unknown;
+    } | null;
+    const preview = PREVIEW_OUTCOMES.find((known) => known === body?.preview);
+    const create = CREATE_OUTCOMES.find((known) => known === body?.create);
+    if (
+      (body?.preview !== undefined && !preview) ||
+      (body?.create !== undefined && !create)
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    if (preview) session.invoiceCheck.next.preview = preview;
+    if (create) session.invoiceCheck.next.create = create;
+    return send(res, 204);
+  }
+
+  /** Not in the contract: every invoice create one login sent, refused or not (`stubLogin`). */
+  function handleInvoiceCreates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    return send(res, 200, session.invoiceCheck.creates);
+  }
+
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
     const caller = bearer(req);
     if (!caller) return fail(res, 401, "unauthorized");
@@ -1534,9 +1578,17 @@ export function startStub({
         return handleLessonCreate(req, res);
       case "POST /api/v1/billing/lessons/quote":
         return handleLessonQuote(req, res);
+      case "POST /api/v1/billing/invoices/preview":
+        return handleInvoicePreview(req, res);
+      case "POST /api/v1/billing/invoices":
+        return handleInvoiceCreate(req, res);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
         return send(res, 200, storedLessons);
+      case "GET /__stub/invoice-creates":
+        return handleInvoiceCreates(req, res, url);
+      case "POST /__stub/invoice-outcome":
+        return handleInvoiceOutcome(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];

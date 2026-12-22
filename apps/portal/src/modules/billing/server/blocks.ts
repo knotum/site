@@ -45,10 +45,10 @@ function codesOf<Code extends string>(labels: Record<Code, unknown>) {
 const ROUTES = codesOf(
   billing.routes satisfies Record<Schemas["LessonRoute"], unknown>,
 ) satisfies Schemas["LessonRoute"][];
-const BLOCKERS = codesOf(
+export const BLOCKERS = codesOf(
   billing.blockers satisfies Record<Schemas["PreviewBlocker"], unknown>,
 ) satisfies Schemas["PreviewBlocker"][];
-const WARNINGS = codesOf(
+export const WARNINGS = codesOf(
   billing.warnings satisfies Record<Schemas["PreviewWarning"], unknown>,
 ) satisfies Schemas["PreviewWarning"][];
 const STATES = [
@@ -74,8 +74,11 @@ function known<Code extends string>(
   return UNKNOWN_CODE;
 }
 
-/** The labelled codes of a block's blockers or warnings, each once; every unknown one shares the generic mark. */
-function marksOf<Code extends string>(
+/**
+ * The labelled codes of a block's or a preview's blockers or warnings, each once; every unknown one shares the
+ * generic mark.
+ */
+export function marksOf<Code extends string>(
   codes: readonly Code[],
   field: "blocker" | "warning",
   items: readonly { code: string }[],

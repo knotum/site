@@ -290,12 +290,14 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
   (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes: the
   invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
-  `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus", never
+  `unknown` (open: a mark of its own, reconcile in A3 before anything else); in the API's dry run a `200` with the planned draft ("Probemodus", never
   shown as created); the refusals `preview_outdated` (the check reloads), `lesson_charged`, `invoice_blocked` and
   `mixed_payers`; `sevdesk_unavailable` and `sevdesk_refused` from the API's sevDesk reads. After a create, the send's
   outcomes: sent; created but not sent (`failed`: "Senden" again in A3; `unknown`: "Abgleichen" in A3; a refusal,
   `invoice_sending_off`, `no_invoice_recipient` per the API's M13 or, per its M22, `invoice_state` for a draft with
-  drift). Each in its own words.
+  drift). Each in its own words. **Decided 2026-12-21 by the maintainer:** the check is the confirmation, and an
+  outcome that is still open (`unknown`, or no usable answer) is marked as such, never worded as a failure, and leads
+  to A3 to be settled first. An outcome or a note stays for half a second at least, whatever the second click hits.
 - **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own rate
   (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one `PATCH` with
   the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens read-only,
@@ -418,7 +420,7 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
 `calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
 `calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
-`mixed_payers`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
+`mixed_payers`, for the check's "Neu ermitteln" `prepaid_account_closed`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
 `sevdesk_refused`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
 `validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
 `payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer`, `subject_without_part`) and its warnings
@@ -671,9 +673,10 @@ SF2-8 for the held window)_
   `failed`, `unknown`, `mixed_payers`, the API's dry run, a double click.
 - _Tests:_ create invoice, money display.
 - _Acceptance criteria:_
-  - [ ] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
-        the double-click guard each fails a test.
-  - [ ] `preview_outdated` reloads the check and sends no create.
+  - [x] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
+        the double-click guard each fails a test (evidence: `modules/billing/server/actions.test.ts`,
+        `modules/billing/components/invoice-check.test.tsx`, `e2e/check-create.spec.ts`).
+  - [x] `preview_outdated` reloads the check and sends no create (`invoice-check.test.tsx`).
 
 **L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion after
 the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
