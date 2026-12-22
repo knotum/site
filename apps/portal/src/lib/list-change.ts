@@ -3,9 +3,11 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useSyncExternalStore,
   type FocusEvent,
+  type RefObject,
 } from "react";
 
 /** Longer than the gap between the clicks of a double click, shorter than a deliberate next one. */
@@ -49,13 +51,33 @@ export function HoldWritesOnAppear(): null {
 function focusMain() {
   const active = document.activeElement;
   if (active !== null && active !== document.body) return;
+  focusableMain()?.focus({ preventScroll: true });
+}
+
+function focusableMain(): HTMLElement | null {
   const main = document.querySelector<HTMLElement>("main");
-  if (!main) return;
+  if (!main) return null;
   main.tabIndex = -1;
   main.addEventListener("blur", () => main.removeAttribute("tabindex"), {
     once: true,
   });
-  main.focus({ preventScroll: true });
+  return main;
+}
+
+/**
+ * Where a dialog returns the focus once its trigger left: to the element `id` names or, when its region could not be
+ * read again and is gone too, to `<main>`.
+ */
+export function useFallbackFocus(id: string): RefObject<HTMLElement | null> {
+  return useMemo(
+    () => ({
+      get current() {
+        return document.getElementById(id) ?? focusableMain();
+      },
+      set current(_) {},
+    }),
+    [id],
+  );
 }
 
 /**

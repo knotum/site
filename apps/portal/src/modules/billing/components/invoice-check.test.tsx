@@ -179,7 +179,7 @@ const DETAIL = "/admin/rechnungen?rechnung=inv-1";
 
 // Each outcome in its own words, one create each and no second create offered; only `created` says a draft exists,
 // and the dry run shows the planned draft as one. The server reads the page again on an answer; on a lost answer
-// the browser does, so "Die Seite ist neu geladen" holds.
+// the browser does.
 test.each([
   {
     name: "created",

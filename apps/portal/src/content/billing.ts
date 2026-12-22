@@ -130,8 +130,8 @@ export const billing = {
     /** The API's dry run: the planned draft, nothing stored or sent; never shown as created. */
     dryRun: "Probemodus: nichts angelegt und nichts an sevDesk gesendet.",
     dryRunMark: "Probemodus",
-    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried. */
-    open: "Ob der Entwurf angelegt wurde, ist offen. Die Seite ist neu geladen; bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
+    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried; the page's own regions say whether they could be read again. */
+    open: "Ob der Entwurf angelegt wurde, ist offen. Bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
     /** The same, but the page could not be read again either. */
     openStale:
       "Ob der Entwurf angelegt wurde, ist offen. Bitte lade die Seite neu und sieh unter „Rechnungen“ nach, bevor du es noch einmal versuchst.",
