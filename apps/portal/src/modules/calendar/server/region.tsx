@@ -4,13 +4,20 @@ import { Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { calendarEvents as copy } from "@/content/calendar-events";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { apiFor, type Session } from "@/modules/auth/server";
 
 import { CalendarEvents } from "../components/calendar-events";
 import { readCalendarEvents } from "./events";
 
 async function CalendarEventsRead({ session }: { session: Session }) {
-  return <CalendarEvents {...await readCalendarEvents(apiFor(session))} />;
+  const view = await readCalendarEvents(apiFor(session));
+  return (
+    <>
+      <HoldWritesOnAppear />
+      <CalendarEvents {...view} />
+    </>
+  );
 }
 
 /**
