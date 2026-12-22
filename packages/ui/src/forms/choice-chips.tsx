@@ -26,6 +26,8 @@ type ChoiceChipsProps = {
    */
   required?: boolean;
   disabled?: boolean;
+  /** Holds the choice for now, while a form is being sent; unlike `disabled`, a chip keeps its focus. */
+  readOnly?: boolean;
   /**
    * `chips` (default): separate pills that wrap. `segmented`: the pills joined
    * in one track, the chosen one raised (a duration, a kind). Only the look
@@ -62,7 +64,7 @@ const groupVariants = cva("flex flex-wrap", {
 });
 
 const chipVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+  "inline-flex items-center gap-1.5 rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
   {
     variants: {
       variant: {
@@ -81,7 +83,8 @@ const chipVariants = cva(
       {
         variant: "chips",
         active: false,
-        class: "border-line bg-bg text-ink enabled:hover:border-coral",
+        class:
+          "border-line bg-bg text-ink enabled:not-aria-disabled:hover:border-coral",
       },
       {
         variant: "segmented",
@@ -92,7 +95,7 @@ const chipVariants = cva(
         variant: "segmented",
         active: false,
         class:
-          "border-transparent bg-transparent text-ink-soft enabled:hover:text-ink",
+          "border-transparent bg-transparent text-ink-soft enabled:not-aria-disabled:hover:text-ink",
       },
     ],
   },
@@ -134,7 +137,8 @@ function ChipContent({
  * order they were pressed.
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
-  const { label, hideLabel, options, required, disabled, className } = props;
+  const { label, hideLabel, options, required, disabled, readOnly, className } =
+    props;
   const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
   const groupClass = groupVariants({ variant });
@@ -156,7 +160,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           rovingFocus={false}
           role="group"
           value={props.value}
-          onValueChange={props.onChange}
+          onValueChange={readOnly ? undefined : props.onChange}
           disabled={disabled}
           {...groupName}
           className={groupClass}
@@ -168,6 +172,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
+                aria-disabled={readOnly || undefined}
                 className={chipVariants({ variant, active })}
               >
                 <ChipContent
@@ -185,6 +190,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           onChange={props.onChange}
           required={required}
           disabled={disabled}
+          readOnly={readOnly}
           {...groupName}
           className={groupClass}
         >
@@ -195,6 +201,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
+                aria-disabled={readOnly || undefined}
                 className={chipVariants({ variant, active })}
               >
                 <ChipContent

@@ -39,9 +39,10 @@ const { records, previews, preview, answer } = vi.hoisted(() => ({
       input: CancellationPreviewInput,
     ) => CancellationPreviewView,
   },
-  /** What a save answers; `lost` when its answer never arrives. */
+  /** What a save answers; a promise holds it open, as a slow API would; `lost` when its answer never arrives. */
   answer: {
-    current: { status: "recorded" } as RecordCancellationState | "lost",
+    current: { status: "recorded" } as
+      RecordCancellationState | Promise<RecordCancellationState> | "lost",
   },
 }));
 
@@ -504,6 +505,46 @@ test("a recorded cancellation opens with its stored values over the suggestion, 
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]).toMatchObject({ confirmed: true });
   expect(records[0]!.form).toEqual({ ...stored, channel: "phone" });
+});
+
+test("from “Absage speichern” until the answer no field changes and the focus stays; a refusal frees them as sent", async () => {
+  let reply!: (state: RecordCancellationState) => void;
+  answer.current = new Promise((resolve) => (reply = resolve));
+  preview.current = suggesting("late", true);
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: { ...lesson.cancellation, stored },
+  });
+  fireEvent.click(radio(dialog, copy.billings.bill));
+  await within(dialog).findByText("21,5 Stunden vorher");
+  await unlocked(dialog);
+  // A screen reader presses "Absage speichern" without moving the focus.
+  const bill = radio(dialog, copy.billings.bill);
+  bill.focus();
+  save(dialog);
+  for (const name of ["Telefon", "Schule"]) {
+    fireEvent.click(chip(dialog, name));
+  }
+  for (const name of [
+    copy.billings.waive,
+    copy.statuses.not_held,
+    copy.kinds.maintainer,
+  ]) {
+    fireEvent.click(radio(dialog, name));
+  }
+  expect(within(dialog).getByLabelText(copy.cancelledAt)).toHaveProperty(
+    "readOnly",
+    true,
+  );
+  // A browser takes the focus from a disabled control; jsdom leaves it there.
+  expect(bill).toHaveProperty("disabled", false);
+  await act(async () =>
+    reply({ status: "refused", message: copy.errors.lesson_charged! }),
+  );
+  save(dialog);
+  await waitFor(() => expect(records).toHaveLength(2));
+  expect(records[1]).toEqual(records[0]);
+  expect(records[1]!.form).toEqual({ ...stored, billing: "bill" });
 });
 
 // A refusal keeps what was chosen, to correct and save again. After a recorded cancellation or an open answer the

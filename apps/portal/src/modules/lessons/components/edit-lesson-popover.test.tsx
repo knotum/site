@@ -350,6 +350,35 @@ test("“Neu ermitteln” and “Absage eintragen” drop no unsaved change, and
   expect([saves.length, resolves.length]).toEqual([1, 1]);
 });
 
+test("from “Speichern” until the answer no field changes: an open answer locks the popover with what was sent", async () => {
+  answer.current = "lost";
+  const popover = await open();
+  const minutes = (value: string) =>
+    within(popover).getByRole("radio", { name: new RegExp(`^${value}`) });
+  fireEvent.click(minutes("60"));
+  await quoted(popover);
+  await unlocked(popover);
+  let release = () => {};
+  held.current = new Promise((resolve) => (release = resolve));
+  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
+  fireEvent.click(minutes("45"));
+  for (const label of [
+    copy.date,
+    copy.time,
+    copy.otherDuration,
+    copy.rate,
+    copy.note,
+  ]) {
+    expect(
+      within(popover).getByLabelText(new RegExp(`^${label}`)),
+    ).toHaveProperty("readOnly", true);
+  }
+  await act(async () => release());
+  await within(popover).findByRole("alert");
+  expect(saves.map(({ form }) => form.minutes)).toEqual(["60"]);
+  expect(minutes("60").getAttribute("aria-checked")).toBe("true");
+});
+
 // The row leaves with the page read again, before the answer or once the popover shows it: a stored duration answered
 // with an error starts the row afresh, and a list that could not be read again is gone.
 test.each([

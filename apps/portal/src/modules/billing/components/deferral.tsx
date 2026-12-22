@@ -27,7 +27,7 @@ const copy = billing.deferral;
  * "Zurückstellen" on a block with a payer (docs/specs/admin-app.md, A2 and L7): a popover with the choices the
  * server offered, each with its day, and a date field from tomorrow on; a choice sends its day as it came. Focus
  * moves to the list of choices when it opens, never to a choice: a second or held Enter would send it unread. Escape closes it and returns focus to the button. While a deferral
- * runs the popover stays open; a refusal or an open answer stays in it with its message, and closing it clears
+ * runs the popover stays open and its date does not change; a refusal or an open answer stays in it with its message, and closing it clears
  * that. The message may move the choices, so for a moment after it shows none is sent. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
  */
 export function DeferButton({
@@ -114,6 +114,7 @@ export function DeferButton({
               type="date"
               required
               min={offer.earliest}
+              readOnly={busy}
               value={day}
               onChange={(event) => setDay(event.target.value)}
             />

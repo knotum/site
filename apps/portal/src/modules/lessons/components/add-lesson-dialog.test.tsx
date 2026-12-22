@@ -320,7 +320,7 @@ test("a rate the API refuses says why at its field, and a held lesson is not sen
   expect(sent.map(({ held }) => held)).toEqual([undefined]);
 });
 
-test("a double click sends one create; until the answer the button says it is busy and the dialog stays open", async () => {
+test("a double click sends one create; until the answer the button says it is busy, no field changes and the dialog stays open", async () => {
   let release = () => {};
   pending.current = new Promise((resolve) => (release = resolve));
   answer.current = { status: "refused", message: "nope" };
@@ -333,11 +333,29 @@ test("a double click sends one create; until the answer the button says it is bu
   );
   submit(dialog);
   submit(dialog);
+  for (const name of ["Mathe", "90"]) {
+    fireEvent.click(within(dialog).getByRole("radio", { name }));
+  }
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
+  fireEvent.keyDown(
+    within(dialog).getByRole("combobox", { name: copy.student }),
+    { key: "ArrowDown" },
+  );
+  expect(screen.queryByRole("listbox")).toBeNull();
+  for (const label of [copy.date, copy.time, copy.rate, copy.note]) {
+    expect(
+      within(dialog).getByLabelText(new RegExp(`^${label}`)),
+    ).toHaveProperty("readOnly", true);
+  }
   fireEvent.click(within(dialog).getByText(copy.cancel));
   fireEvent.keyDown(dialog, { key: "Escape" });
   release();
   await within(dialog).findByRole("alert");
   expect(sent).toHaveLength(1);
+  // The refusal is about what is on screen: a second click sends the same lesson.
+  submit(dialog);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual(sent[0]);
 });
 
 test.each([
