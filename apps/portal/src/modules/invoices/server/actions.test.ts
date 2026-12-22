@@ -22,7 +22,8 @@ const { api, refresh, requireSession } = vi.hoisted(() => ({
     url: "",
     token: "",
     unreachable: false,
-    offContract: false,
+    /** What the API answers a recording instead of the stub's answer. */
+    body: undefined as unknown,
     sessionEnded: false,
     attempts: 0,
   },
@@ -55,9 +56,10 @@ vi.mock("@/modules/auth/server", () => ({
         if (api.unreachable)
           return Promise.reject(new TypeError("fetch failed"));
         request.headers.set("Authorization", `Bearer ${api.token}`);
-        return api.offContract
-          ? fetch(request).then(() => Response.json({}))
-          : fetch(request);
+        const { body } = api;
+        return body === undefined
+          ? fetch(request)
+          : fetch(request).then(() => Response.json(body));
       },
     }),
 }));
@@ -95,7 +97,7 @@ beforeAll(async () => {
 afterAll(() => stub.close());
 beforeEach(async () => {
   api.unreachable = false;
-  api.offContract = false;
+  api.body = undefined;
   api.sessionEnded = false;
   refresh.mockClear();
   requireSession.mockClear();
@@ -142,7 +144,12 @@ test.each([
     recording: "discard",
     invoice: invoiceCases.draft,
     operation: "discard",
-    shown: { status: "done", recording: "discard", differences: [] },
+    shown: {
+      status: "done",
+      recording: "discard",
+      differences: [],
+      consequence: "lessonsOpen",
+    },
     after: { display_state: "discarded" },
     line: "invoice_discard confirmed",
     state: "discarded",
@@ -151,7 +158,12 @@ test.each([
     recording: "markCancelled",
     invoice: invoiceCases.needsCheck,
     operation: "mark-cancelled",
-    shown: { status: "done", recording: "markCancelled", differences: [] },
+    shown: {
+      status: "done",
+      recording: "markCancelled",
+      differences: [],
+      consequence: "lessonsOpen",
+    },
     after: { display_state: "cancelled" },
     line: "invoice_mark_cancelled confirmed",
     state: "cancelled",
@@ -212,6 +224,29 @@ test.each([
     expect(adminLines()).toEqual([
       `[admin] ${line} {"invoiceId":"${invoice.id}","state":"${state}"}`,
     ]);
+  },
+);
+
+// What the invoice's end means for what it billed (#451), by the state and kind the API answers: a draft of a top-up
+// never carried credit, a Storno voids it. A state the recording does not end says nothing.
+test.each([
+  ["reconcile", "failed", "lessons", "lessonsOpen"],
+  ["reconcile", "failed", "topup", "noCredit"],
+  ["discard", "discarded", "topup", "noCredit"],
+  ["markCancelled", "cancelled", "topup", "creditVoided"],
+  ["reconcile", "created", "lessons", undefined],
+  ["markCancelled", "issued", "lessons", undefined],
+] as const)(
+  "%s answered %s on an invoice of kind %s means %s",
+  async (recording, state, kind, consequence) => {
+    const { id } = invoiceCases.needsCheck;
+    const invoice = { id, state, kind };
+    api.body =
+      recording === "reconcile" ? { invoice, candidates: [] } : invoice;
+    expect(await record(invoiceCases.needsCheck, recording)).toHaveProperty(
+      "consequence",
+      consequence,
+    );
   },
 );
 
@@ -314,7 +349,7 @@ test.each([
     const invoice = invoiceCases.needsCheck;
     if (failure === "write") stub.failNextWrite(invoice.id);
     api.unreachable = failure === "network";
-    api.offContract = failure === "answer";
+    if (failure === "answer") api.body = {};
     api.attempts = 0;
     const sent = stub.recordings.length;
 

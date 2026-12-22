@@ -172,6 +172,15 @@ export const invoices = {
       markCancelled: "Storno eingetragen.",
       acceptSevdeskAmount: "Betrag übernommen.",
     },
+    /**
+     * What the end of an invoice means for what it billed, after `done` or a failed reconcile. A top-up has no lessons:
+     * its Storno voids its credit, and its draft never carried any.
+     */
+    consequences: {
+      lessonsOpen: "Die Termine sind wieder offen.",
+      creditVoided: "Das Guthaben daraus zählt nicht mehr.",
+      noCredit: "Am Guthaben ändert sich nichts.",
+    },
     /** A refresh's `differences`: what sevDesk holds differently from what was sent. */
     differences: "In sevDesk anders: {list}",
     difference: {
