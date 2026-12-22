@@ -36,9 +36,9 @@ const OUTCOME_BUTTONS: readonly {
   },
 ];
 
-const confirmOrUncertain = uncertainWhenLost<ConfirmState>(
+const confirmOrUncertain = uncertainWhenLost(
   confirmLesson,
-  (reread) => ({
+  (reread): ConfirmState => ({
     message: reread ? notConfirmed.uncertain : notConfirmed.uncertainStale,
   }),
 );

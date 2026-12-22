@@ -19,18 +19,18 @@ export function submitKeepingFields(
 }
 
 /**
- * Wraps a server action for `useActionState`, so an answer that never arrives (the connection breaks, the server
- * fails) keeps the form on screen instead of throwing into the region's error boundary: the write may have
- * happened, so the page is read again and the form shows `uncertain(reread)`, where `reread` says whether that
- * read worked. It never sends the write a second time. Next's own errors, a redirect to the login, pass through.
+ * Wraps a server action, called directly or through `useActionState`, so an answer that never arrives (the
+ * connection breaks, the server fails) keeps the form on screen instead of throwing into the region's error
+ * boundary: the write may have happened, so the page is read again and the call answers `uncertain(reread)`, where
+ * `reread` says whether that read worked. It never sends the write a second time. Next's own errors, a redirect to the login, pass through.
  */
-export function uncertainWhenLost<State>(
-  action: (previous: Awaited<State>, form: FormData) => Promise<State>,
-  uncertain: (reread: boolean) => State,
-): (previous: Awaited<State>, form: FormData) => Promise<State> {
-  return async (previous, form) => {
+export function uncertainWhenLost<Args extends unknown[], Answer>(
+  action: (...args: Args) => Promise<Answer>,
+  uncertain: (reread: boolean) => Answer,
+): (...args: Args) => Promise<Answer> {
+  return async (...args) => {
     try {
-      return await action(previous, form);
+      return await action(...args);
     } catch (error) {
       unstable_rethrow(error);
     }
