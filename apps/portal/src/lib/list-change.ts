@@ -27,11 +27,19 @@ export function holdWrites(): void {
   set(true);
 }
 
+/** Focus goes to the page's `<main>`, where the shell takes it, unless something else holds it already. */
+function focusMain() {
+  const active = document.activeElement;
+  if (active !== null && active !== document.body) return;
+  document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+}
+
 /**
  * The props of a list (`<ul>`) whose rows leave once a write confirmed; `rows` are the keys of its `<li>`s, each
  * with `tabIndex={-1}` and a name. When they change or the list leaves the page, `useSettling` holds: another row
  * may lie under the pointer now, in this list or in one below it. When the row that held focus leaves, focus moves
- * to the row now in its place (or to the last one), never to a control that writes.
+ * to the row now in its place (or to the last one), never to a control that writes; without any row left, to the
+ * page's `<main>`.
  */
 export function useRowList(rows: readonly string[]) {
   const list = useRef<HTMLUListElement>(null);
@@ -49,8 +57,17 @@ export function useRowList(rows: readonly string[]) {
       return;
     }
     const items = list.current?.querySelectorAll<HTMLElement>(":scope > li");
-    items?.[Math.min(index, items.length - 1)]?.focus();
+    if (items?.length) items[Math.min(index, items.length - 1)]!.focus();
+    else focusMain();
   }, [key]);
+
+  // The last row may take its whole region with it.
+  useEffect(
+    () => () => {
+      if (focusedRow.current !== undefined) focusMain();
+    },
+    [],
+  );
 
   return {
     ref: list,

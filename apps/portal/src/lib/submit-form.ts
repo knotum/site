@@ -7,7 +7,8 @@ import { rereadPage } from "./reread-page";
  * Sends a form to its action (`useActionState`) and leaves every field as it is. A form's own `action` prop resets
  * the form after each answer, a refusal too: a Radix select or radio group then reports its first value as a
  * change, and a native checkbox shows its first state again, so a second click would send what nobody chose.
- * Call it from `onSubmit`; an `action` prop beside it still serves the form before hydration.
+ * Call it from `onSubmit`. With an `action` prop beside it, React keeps a click made before the scripts have loaded
+ * and sends it afterwards, two clicks as two identical writes; without scripts nothing is sent.
  */
 export function submitKeepingFields(
   event: SubmitEvent<HTMLFormElement>,
@@ -22,7 +23,8 @@ export function submitKeepingFields(
  * Wraps a server action, called directly or through `useActionState`, so an answer that never arrives (the
  * connection breaks, the server fails) keeps the form on screen instead of throwing into the region's error
  * boundary: the write may have happened, so the page is read again and the call answers `uncertain(reread)`, where
- * `reread` says whether that read worked. It never sends the write a second time. Next's own errors, a redirect to the login, pass through.
+ * `reread` says whether that read worked. It never sends the write a second time. Next's own errors, a redirect to
+ * the login, pass through.
  */
 export function uncertainWhenLost<Args extends unknown[], Answer>(
   action: (...args: Args) => Promise<Answer>,

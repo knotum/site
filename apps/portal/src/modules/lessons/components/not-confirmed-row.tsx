@@ -48,7 +48,8 @@ const confirmOrUncertain = uncertainWhenLost(
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
  * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
- * changed, a submit is ignored (one click, one write); the buttons stay focusable, so focus stays in the row.
+ * changed, a submit is ignored (one click, one write) and the buttons are dimmed; they stay focusable, so focus stays
+ * in the row.
  */
 export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
   const [minutes, setMinutes] = useState(lesson.minutes);
@@ -137,7 +138,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
                 size="sm"
                 aria-describedby={describedBy}
                 aria-disabled={pending || settling || undefined}
-                className={pending ? "opacity-60" : undefined}
+                className="aria-disabled:opacity-60"
               >
                 {label}
               </Button>
