@@ -12,7 +12,7 @@ import {
 import { Button } from "@knotum/ui/primitives/button";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { useHoldOnClose, useSettling } from "@/lib/list-change";
+import { fallbackFocus, useHoldOnClose, useSettling } from "@/lib/list-change";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { DeferralOffer, DeferralView } from "../model/deferral";
@@ -24,7 +24,7 @@ const copy = billing.deferral;
 function focusAfterLeaving(fallbackFocusId: string) {
   const active = document.activeElement;
   if (active === null || active === document.body || !active.isConnected) {
-    document.getElementById(fallbackFocusId)?.focus();
+    fallbackFocus(fallbackFocusId)?.focus();
   }
 }
 

@@ -339,7 +339,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   The banner shows the preview's `minutes_before`, worded as hours or days, and the API's suggestion (its M12, Q10); the
   preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the maintainer
   decides. **Decided 2026-12-21 by the maintainer:** a new time asks for the suggestion anew, also over a stored
-  decision; a choice made in this dialog holds, and B4 flags it when it does not fit the new `notice`. A new
+  decision; a choice made in this dialog holds ("Berechnen" or "Kulanz" together with the "verspätet" it needs), and
+  B4 flags it when it does not fit the new `notice`. A new
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
   the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
@@ -611,7 +612,8 @@ SF2-8 for the held window)_
   keeps the lesson's frozen rate, an explicit change of the rate prices it anew; the API applies both, as the `PATCH`
   names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
   screen, as in A4. That quote prices a lesson as if it were added now; for one whose rate is frozen it can differ
-  until the quote takes the lesson's id.
+  until the quote takes the lesson's id. An open answer whose row left with the page read again shows above both lists
+  until "Schließen", like a not-confirmed row's outcome.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
   its popover saves a new duration and the row stays in "Noch nicht bestätigt" (a `PATCH` without a status confirms
   nothing, `billing.md` decision AA), and it offers no "Neu ermitteln"; a lesson without a payer resolved, and one whose
@@ -681,7 +683,7 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
         (the vendored contract carries SF2-6; evidence: `modules/lessons/components/record-cancellation-dialog.test.tsx`).
   - [x] Kind, status, time, channel, billing decision and, from SF2-5b, the reason sent are the ones on screen (mutation
         probe; the vendored contract carries SF2-5b's `reason`; evidence: `modules/lessons/server/actions.test.ts`,
-        `record-cancellation-dialog.test.tsx`; `e2e/record-cancellation.spec.ts` has not run in a browser yet).
+        `record-cancellation-dialog.test.tsx`, `e2e/record-cancellation.spec.ts`).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 

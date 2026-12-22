@@ -11,7 +11,6 @@ import { apiFor, type Session } from "@/modules/auth/server";
 
 import {
   DeferredBlocks,
-  READY_HEADING_ID,
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
@@ -25,6 +24,7 @@ import { ReadyAside, SummaryLine } from "../components/summary";
 import {
   PAGE_PARAMS,
   pageFromParam,
+  READY_HEADING_ID,
   type BlockState,
   type PayerBlock,
 } from "../model/blocks";

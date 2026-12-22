@@ -224,10 +224,10 @@ export const billing = {
     deferring: "Wird zurückgestellt …",
     release: "Jetzt abrechnen",
     releasing: "Wird freigegeben …",
-    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
-    open: "Ob der Block zurückgestellt ist, ist offen. Die Seite ist neu geladen.",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob der Block zurückgestellt ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     releaseOpen:
-      "Ob der Block freigegeben ist, ist offen. Die Seite ist neu geladen.",
+      "Ob der Block freigegeben ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
     errors: {
       deferral_not_after_today:
