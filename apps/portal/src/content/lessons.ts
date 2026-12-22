@@ -40,7 +40,10 @@ export const notConfirmed = {
     vanished: "Nicht mehr im Kalender",
     changed: "Im Kalender geändert",
   },
-  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  /**
+   * By the API's error `code`, never its `detail`; a code without a message shows `failed`, or `unchecked` when the
+   * read before the write failed.
+   */
   errors: {
     lesson_charged:
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
@@ -236,7 +239,10 @@ export const recordCancellation = {
   submit: "Absage speichern",
   /** The API stored it: the page is read again behind the dialog. */
   recorded: "Absage gespeichert.",
-  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  /**
+   * By the API's error `code`, never its `detail`; a code without a message shows `failed`, or `unchecked` when the
+   * read before the write failed.
+   */
   errors: {
     lesson_charged: lessonCharged,
     prepaid_account_closed: lessonSettled,

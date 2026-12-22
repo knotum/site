@@ -56,6 +56,7 @@ test.each<
     },
     {
       cancellation: expect.objectContaining({
+        confirmed: true,
         stored: {
           kind: "family",
           cancelledAt: "2026-12-06T13:00",

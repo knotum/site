@@ -700,7 +700,7 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
 
 - _Technique:_ the dialog of [_A4 and B4_](#a4-and-b4) in `modules/lessons/components/`, opened only from the popover
   (AD-16); the preview call on every change of kind or time; the "Grund" chips for a `cancelled` status once the API's
-  SF2-5b ships (A-B29); one server action to record.
+  SF2-5b ships (A-B29); one server action to record, which reads a lesson shown as not confirmed first (L1).
 - _Check:_ B4 from the popover of a block row and of a not-confirmed row: a family cancelling 21 hours before
   ("verspätet", "Berechnen" and "Kulanz"), a family cancelling in time, "Ich sage ab", "Nicht erschienen" (no time, no
   channel); after SF2-5b a no-show with "Notfall", a late family cancellation without a reason, and no chips for
