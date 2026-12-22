@@ -587,7 +587,8 @@ SF2-8 for the held window)_
   confirmed, from 30 minutes before their start, as the API holds a lesson only from then (was: ended lessons,
   `ended=true`):
   `GET /billing/lessons?holdable=true&confirmed=false` (SF2-4; `holdable` is the API's rule and clock, the site knows
-  neither; the read's `total` is the region's count): `planned` lessons and the `cancelled`
+  neither; every page of the read is fetched (`readAllPages`), and its `total` is the region's count): `planned`
+  lessons and the `cancelled`
   ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
   and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
   `lesson_not_started` is shown on the row. **Decided 2026-12-21 by the maintainer:** the labels of the

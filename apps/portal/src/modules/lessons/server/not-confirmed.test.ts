@@ -22,19 +22,19 @@ const read = (body: unknown) =>
     }),
   );
 
-test("the region asks for the lessons nobody confirmed that the API says can be held, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
+test("the region asks for the lessons nobody confirmed that the API says can be held, and shows each row's Berlin day and time with the API's marks", async () => {
   const [, , cancelled, vanished] = notConfirmedLessons;
   const list = await read({
     items: [cancelled, vanished],
-    total: 7,
+    total: 2,
     limit: 100,
     offset: 0,
   });
 
   expect(asked.map(({ pathname, search }) => pathname + search)).toEqual([
-    "/api/v1/billing/lessons?holdable=true&confirmed=false&limit=100",
+    "/api/v1/billing/lessons?holdable=true&confirmed=false&limit=100&offset=0",
   ]);
-  expect(list.total).toBe(7);
+  expect(list.total).toBe(2);
   expect(list.lessons).toEqual([
     {
       id: cancelled!.id,
@@ -51,4 +51,59 @@ test("the region asks for the lessons nobody confirmed that the API says can be 
 
 test("an answer off the contract is the region's error, never an empty list", async () => {
   await expect(read({ items: [{ id: "x" }], total: 1 })).rejects.toThrow();
+});
+
+test("the region reads every page, so a lesson that starts now, after more than 100 older ones, is shown, and the count is the API's total", async () => {
+  const [template] = notConfirmedLessons;
+  const lesson = (n: number, startsAt: string) => ({
+    ...template,
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    starts_at: startsAt,
+    ends_at: "2026-12-08T14:00:00+00:00",
+  });
+  const old = Array.from({ length: 100 }, (_, n) =>
+    lesson(n, "2026-11-02T13:00:00+00:00"),
+  );
+  const now = [
+    lesson(100, "2026-12-08T13:00:00+00:00"),
+    lesson(101, "2026-12-08T13:30:00+00:00"),
+  ];
+  const all = [...old, ...now];
+  const answer = (url: URL) => {
+    const offset = Number(url.searchParams.get("offset"));
+    return {
+      items: all.slice(offset, offset + 100),
+      total: all.length,
+      limit: 100,
+      offset,
+    };
+  };
+  asked.length = 0;
+  const list = await readNotConfirmed(
+    createKnotumApiClient({
+      baseUrl: "http://api.test",
+      fetch: async (request) => {
+        const url = new URL(request.url);
+        asked.push(url);
+        return new Response(JSON.stringify(answer(url)), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    }),
+  );
+
+  expect(asked.map((url) => url.searchParams.get("offset"))).toEqual([
+    "0",
+    "100",
+  ]);
+  expect(asked.map((url) => url.searchParams.get("holdable"))).toEqual([
+    "true",
+    "true",
+  ]);
+  expect(list.total).toBe(102);
+  expect(list.lessons.map(({ id }) => id).slice(-2)).toEqual(
+    now.map(({ id }) => id),
+  );
+  expect(list.lessons).toHaveLength(102);
 });
