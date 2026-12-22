@@ -664,13 +664,15 @@ export interface paths {
          *     A new occurrence becomes a `planned` lesson, a `cancelled` one for a late cancellation, or none: a phone call, an
          *     all-day entry or a first meeting is kept with its reason and not listed; any other occurrence without a lesson
          *     waits for an assignment. An untouched lesson - `planned`, no note, no own rate, at the start and length of its
-         *     occurrence as last seen - goes when its occurrence vanishes before the lesson starts, and follows a moved, resized
+         *     occurrence as last seen, which was not cancelled -
+         *     goes when its occurrence vanishes before the lesson starts, and follows a moved, resized
          *     or cancelled appointment only while the title rules still give this student and this subject. Otherwise the lesson
          *     never changes and its occurrence is flagged `changed`; a vanished one is flagged `vanished` too, and only marked
-         *     `vanished` for a `not_held` lesson. Importing an unchanged
-         *     range again changes nothing. Answers with counts only; a calendar that cannot be read is `calendar_unavailable`,
-         *     and nothing is imported. A successful import counts as the calendar's last sync (`GET /sync-status`); a failing
-         *     one changes nothing there - the import job runs by itself every 15 minutes and records an outage.
+         *     `vanished` for a `not_held` lesson. Only the import that first misses an appointment removes its lesson. Importing
+         *     an unchanged range again changes nothing. Answers with counts only; a calendar that cannot be read is
+         *     `calendar_unavailable`, and nothing is imported. A successful import counts as the calendar's last sync (`GET
+         *     /sync-status`); a failing one changes nothing there - the import job runs by itself every 15 minutes and records an
+         *     outage.
          */
         post: operations["billing_import_calendar"];
         delete?: never;
@@ -704,11 +706,11 @@ export interface paths {
          *     `lesson_charged`, and a selection that would make another invoice now - a changed rate, duration, payer, part
          *     name or day - `preview_outdated`; none of them stores or sends anything. Then the invoice and one charge per lesson
          *     are stored as `pending` before `saveInvoice` is sent, exactly once. The answer is `201` with the invoice in the
-         *     state the call proved: `created` - read back, `drift` set when sevDesk's sum differs from the one sent or could
-         *     not be read -, `failed` when sevDesk rejected the draft or it was never sent (the lessons are open again), or
-         *     `unknown` when the outcome is not proven (the lessons stay charged until a reconcile decides). In `dry_run` it
-         *     answers `200` with the planned draft and the request it would have sent, and stores nothing. The `Location` header
-         *     of a `201` points to the invoice.
+         *     state the call proved: `created` - read back, `drift` set when sevDesk's sum or number of positions differs
+         *     from what was sent or could not be read -, `failed` when sevDesk rejected the draft or it was never sent (the
+         *     lessons are open again), or `unknown` when the outcome is not proven (the lessons stay charged until a reconcile
+         *     decides). In `dry_run` it answers `200` with the planned draft and the request it would have sent, and stores
+         *     nothing. The `Location` header of a `201` points to the invoice.
          *
          *     A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a configuration that is refused -
          *     no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database that is not
@@ -811,7 +813,7 @@ export interface paths {
          *     calls at once leave one active credit. Only reads sevDesk: up to three requests.
          *
          *     An invoice that is no issued top-up, or one sevDesk does not know or no longer reports issued, is `invoice_state`,
-         *     and so is a sum of 0 or below; a closed account, which stays at balance 0, is `prepaid_account_not_settled`; a read
+         *     and so is a sum of 0 or below; a closed account, which stays at balance 0, is `prepaid_account_closed`; a read
          *     that fails or does not parse is `sevdesk_unavailable`, a refused configuration `sevdesk_refused`. Each changes
          *     nothing.
          */
@@ -864,7 +866,7 @@ export interface paths {
          *     cancellation, none, and an invoice that is not issued are `invoice_state`; a sevDesk read that fails or lists less
          *     than it counts is `sevdesk_unavailable`. Neither changes a charge. This is the one way an issued invoice's charges
          *     change. A cancelled top-up's credit is voided; on a closed account, which stays at balance 0, that is
-         *     `prepaid_account_not_settled` and changes nothing.
+         *     `prepaid_account_closed` and changes nothing.
          */
         post: operations["billing_mark_invoice_cancelled"];
         delete?: never;
@@ -891,8 +893,9 @@ export interface paths {
          *     names. Exactly one whose sum and positions (quantity, price, description) equal the invoice's makes it `created`;
          *     none at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it as it is,
          *     and the answer lists them as `candidates` to compare in sevDesk.
-         *     A `pending` or `unknown` invoice whose create may still be running - stored less than three minutes ago - and any
-         *     other state are `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`
+         *     A `pending` invoice stored less than three minutes ago (its create may still be running) and an `unknown` one stored
+         *     less than 15 minutes ago (sevDesk may still be saving its draft) are `invoice_reconcile_too_early`: try later. Any
+         *     other state is `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`
          *     and changes nothing.
          */
         post: operations["billing_reconcile_invoice"];
@@ -978,8 +981,16 @@ export interface paths {
         /**
          * Quote Lesson
          * @description What a lesson would have, were it added now: its rate with its source, its amount, the payer as the CRM
-         *     resolves it now and its route - through the rules of the lesson reads and the invoice preview. Stores nothing
-         *     and calls no sevDesk. The amount is shown, never sent back: an own rate is the only override.
+         *     resolves it now, its route - through the rules of the lesson reads and the invoice preview - and whether it could
+         *     be `held` now. Stores nothing and calls no sevDesk. The amount is shown, never sent back: an own rate is the only
+         *     override.
+         *
+         *     With `lesson_id` it answers what `PATCH /lessons/{lesson_id}` with the same values would leave that lesson at: a
+         *     lesson charged to a credit account keeps the charge's rate for new minutes and takes the rate valid now for a new
+         *     student, day or own rate. A change the `PATCH` would refuse is refused alike: `lesson_charged` for a lesson charged
+         *     on an invoice, `prepaid_account_closed` for one charged on a closed credit account; without a change such a lesson
+         *     answers the price frozen on its charge. Only `lesson_already_exists` is the `PATCH`'s alone: a start at which the
+         *     student already has a lesson is quoted.
          */
         post: operations["billing_quote_lesson"];
         delete?: never;
@@ -1020,7 +1031,7 @@ export interface paths {
          *     A billable lesson that routes to `prepaid` is charged to its payer's credit account, never refused for lack of
          *     credit, and its charge follows a correction: new minutes keep the charge's rate, a new student, day or own rate
          *     takes the rate valid now, and a lesson no longer billable or routed elsewhere has its charge voided. A charge on a
-         *     closed credit account is frozen: a change that would void, rebook or re-rate it is `lesson_charged`.
+         *     closed credit account is frozen: a change that would void, rebook or re-rate it is `prepaid_account_closed`.
          */
         patch: operations["billing_update_lesson"];
         trace?: never;
@@ -1040,13 +1051,12 @@ export interface paths {
          *     never billable by itself, and a billable one that routes to `prepaid` is charged to the credit account like any
          *     lesson. Recording the same cancellation again changes nothing; setting the status through `PATCH` takes it back.
          *     A lesson charged on an invoice cannot be changed until its invoice is discarded or cancelled, and a change that
-         *     would void, rebook or re-rate a charge on a closed credit account is `lesson_charged`.
+         *     would void, rebook or re-rate a charge on a closed credit account is `prepaid_account_closed`.
          *
          *     A `cancelled` lesson whose appointment is in the lesson calendar gets the category `Abgesagt` there, shortly
          *     after and keeping its other categories; no other cancellation writes to the calendar. Taking the cancellation
-         *     back leaves the category, which is removed in Outlook. Until then the calendar import flags a lesson set to
-         *     `held`, or set to `planned` with a note, its own rate or another start or length than its appointment; one set
-         *     back to `planned` as the import made it is not flagged.
+         *     back leaves the category, which is removed in Outlook. Until then the calendar import flags the lesson,
+         *     set to `held` or to `planned`, and never cancels it again; dismissing the event acknowledges it.
          */
         put: operations["billing_record_cancellation"];
         post?: never;
@@ -1093,7 +1103,7 @@ export interface paths {
          *     A lesson that is not billable has no payer and stays as it is. A lesson charged on an invoice keeps the payer it
          *     was billed to. A lesson charged to a credit account follows the new payer's route: charged to its account at the
          *     same rate, or its charge voided; a charge on a closed credit account is frozen, and a new payer is then
-         *     `lesson_charged`.
+         *     `prepaid_account_closed`.
          */
         post: operations["billing_resolve_lesson_payer"];
         delete?: never;
@@ -1142,6 +1152,8 @@ export interface paths {
         /**
          * Put Manual Billing
          * @description Mark the party as a payer billed by hand: their lessons never reach a draft. Idempotent.
+         *
+         *     A payer with an open credit account is `prepaid_account_already_open`: its lessons are settled to the account.
          */
         put: operations["billing_put_manual_billing"];
         post?: never;
@@ -1228,7 +1240,8 @@ export interface paths {
          * @description Open a credit account for a payer, at balance 0. From `opened_on` on, the payer's ticked lessons are charged to
          *     it, not invoiced: those ticked already that have no active charge are charged now and listed in
          *     `charged_lesson_ids`, and the balance counts them. A payer has one open account at a time, and a new one starts on
-         *     or after the day the last one closed. The `Location` header points to it.
+         *     or after the day the last one closed. A payer billed by hand is `payer_billed_by_hand`: remove the mark first
+         *     (`DELETE /parties/{party_id}/manual-billing`). The `Location` header points to it.
          */
         post: operations["billing_open_prepaid_account"];
         delete?: never;
@@ -1274,11 +1287,14 @@ export interface paths {
         put?: never;
         /**
          * Close Prepaid Account
-         * @description Close a credit account at balance 0; any other balance is `prepaid_account_not_settled` - settle a minus with a
-         *     top-up or an adjustment first. `closed_on` becomes the latest of today in `Europe/Berlin`, the day the account
-         *     opened, and the day after the account's last charged lesson. From then on the payer's lessons go to the invoice,
-         *     those found later inside the closed window included, and a new account may open on or after `closed_on`. A closed
-         *     account is answered as it is.
+         * @description Close a credit account at balance 0. While a lesson after today in `Europe/Berlin` is charged to it, the close
+         *     is `prepaid_account_charged_ahead`: untick the lesson, or wait for its day. While a top-up of it is `pending`,
+         *     `created` or `unknown`, it is `prepaid_account_topup_outstanding`: issue it in sevDesk and refresh it, discard it,
+         *     or reconcile it; an issued, cancelled, failed or discarded one never blocks. Any balance other than 0 is
+         *     `prepaid_account_not_settled`: settle it with an adjustment or, a minus, with a top-up. `closed_on` becomes today -
+         *     tomorrow if a lesson of today is charged - or the day the account opens, if that is later. From then on the
+         *     payer's lessons go to the invoice, those found later inside the closed window included, and a new account may open
+         *     on or after `closed_on`. A closed account is answered as it is.
          */
         post: operations["billing_close_prepaid_account"];
         delete?: never;
@@ -1300,7 +1316,7 @@ export interface paths {
          * Add Prepaid Adjustment
          * @description Post an adjustment to an open credit account: a correction by hand with its sign and a mandatory note, the one
          *     way to correct a balance. A top-up invoice written by hand in sevDesk is entered this way, named in the note. A
-         *     closed account stays at balance 0: an adjustment to it is `prepaid_account_not_settled`.
+         *     closed account stays at balance 0: an adjustment to it is `prepaid_account_closed`.
          */
         post: operations["billing_add_prepaid_adjustment"];
         delete?: never;
@@ -1323,7 +1339,7 @@ export interface paths {
          * @description Void an adjustment of an open credit account: it stops counting, and the row stays with its reason. Only an
          *     adjustment is voided here: a top-up's credit or a lesson's charge - by the `id` the statement shows - is
          *     `prepaid_entry_not_voidable`; it follows its invoice or its lesson. On a closed account it is
-         *     `prepaid_account_not_settled`.
+         *     `prepaid_account_closed`.
          */
         post: operations["billing_void_prepaid_entry"];
         delete?: never;
@@ -1395,14 +1411,14 @@ export interface paths {
          *
          *     The preview is repeated: its errors answer as there, a blocker is `invoice_blocked`, and a top-up that would
          *     differ now - a rate, a part name, the payer's contact or the day changed, or a top-up of the account was stored
-         *     since, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores
-         *     or sends anything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly
-         *     once. The answer is `201` with the invoice in the state the call proved: `created` (`drift` when sevDesk's sum
-         *     differs or could not be read back), `failed` (rejected or never sent) or `unknown` (not proven: a reconcile
-         *     decides). In `dry_run` it answers `200` with the planned draft and stores nothing. The `Location` header of a `201`
-         *     points to the invoice. A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a refused
-         *     configuration - no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database
-         *     that is not local - `sevdesk_refused`.
+         *     since, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores or sends
+         *     anything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly once.
+         *     The answer is `201` with the invoice in the state the call proved: `created` (`drift` when sevDesk's sum or number
+         *     of positions differs or could not be read back), `failed` (rejected or never sent) or `unknown` (not proven: a
+         *     reconcile decides). In `dry_run` it answers `200` with the planned draft and stores nothing. The `Location` header
+         *     of a `201` points to the invoice. A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a
+         *     refused configuration - no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a
+         *     database that is not local - `sevdesk_refused`.
          */
         post: operations["billing_create_topup"];
         delete?: never;
@@ -1426,11 +1442,12 @@ export interface paths {
          *     as hours, the child's rate valid today in Berlin, no date -, the sum beside the account's default top-up, the
          *     texts and a fingerprint - or its blockers, with no invoice. Stores nothing and changes no balance.
          *
-         *     Without `positions` it proposes the last top-up's children, subjects and minutes at today's rates (`proposed`);
-         *     before the account's first top-up it proposes none, with a total of 0, and no error. `minutes` are whole hours;
-         *     quarter hours only when the total pays the account's minus exactly - else, or with a total below 1 cent,
+         *     Without `positions` it proposes the children, subjects and minutes of the last top-up in whole hours at today's
+         *     rates (`proposed`) - a remainder top-up in quarter hours is skipped; without one, as before the account's first
+         *     top-up, it proposes none, with a total of 0, and no error. `minutes` are whole hours; quarter hours only when the
+         *     total pays the account's minus exactly - else, or with a total below 1 cent,
          *     `topup_amount_out_of_range`. A child the account's payer does not pay for now - not among the account's `students`
-         *     - is `mixed_payers`. A closed account takes no top-up: `prepaid_account_not_settled`. Only a top-up without a
+         *     - is `mixed_payers`. A closed account takes no top-up: `prepaid_account_closed`. Only a top-up without a
          *     blocker reads sevDesk, for the parts' names: a read that fails is `sevdesk_unavailable`, a refused configuration
          *     `sevdesk_refused`.
          */
@@ -1541,7 +1558,7 @@ export interface paths {
         /**
          * Get Sync Status
          * @description How current billing's copies are: when the calendar import and the invoice refresh last succeeded and last
-         *     ran, the failing run's error class and the last success's counts. A source that never ran answers `null` times.
+         *     ran, the failing run's code and the last success's counts. A source that never ran answers `null` times.
          *
          *     The calendar import runs by itself every 15 minutes; a successful `POST /calendar/import` counts too, a failing
          *     one changes nothing here. The invoice refresh runs by itself once a day at 09:00 Berlin; the refresh route
@@ -2398,7 +2415,8 @@ export interface components {
         CalendarEventResponse: {
             /**
              * Cancelled
-             * @description Cancelled in the calendar or by the late-cancellation category.
+             * @description Cancelled in the calendar or by the late-cancellation category; also `true` from taking its lesson's
+             *     cancellation back until the next import reads the calendar.
              */
             cancelled: boolean;
             /**
@@ -2406,9 +2424,9 @@ export interface components {
              * @description The maintainer has to look: the title names another student or subject than the lesson's (flagged at every
              *     import until the lesson, the title or an alias settles it; a dismiss then clears it); the rules give no lesson;
              *     the appointment of a lesson the import does not change moved, was resized, cancelled or vanished; a lesson could
-             *     not follow; or the occurrence could not get its lesson. A `not_held` lesson's vanished appointment is only
-             *     `vanished`, never `changed`. Dismissing acknowledges all but another student or subject, until the occurrence
-             *     changes again.
+             *     not follow; or the occurrence could not get its lesson. The vanishing of a `not_held` lesson's
+             *     appointment sets only `vanished`; a flag from before stays. Dismissing acknowledges all but another student or
+             *     subject, until the occurrence changes again.
              */
             changed: boolean;
             /**
@@ -2551,10 +2569,11 @@ export interface components {
             /** @description What the last successful run did; `null` before the first. */
             counts: components["schemas"]["CalendarImportResponse"] | null;
             /**
-             * Failure
-             * @description The failing run's error class, such as `CalendarUnavailableError`; `null` after a success.
+             * @description Why the last run failed, as a stable code: the calendar import's `calendar_unavailable`; the invoice refresh's
+             *     `sevdesk_unavailable`, or `sevdesk_refused` when the configuration or the account could not be confirmed.
+             *     `null` after a success.
              */
-            failure: string | null;
+            failure: components["schemas"]["SyncFailure"] | null;
             /**
              * Source
              * @description The copy: `calendar_import`, billing's import of the lesson calendar.
@@ -3107,8 +3126,9 @@ export interface components {
              * @description What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as
              *     its state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something
              *     paid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),
-             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else, such as status 1000 with
-             *     nothing paid (a cancellation not yet marked). `drift` stays a flag of its own.
+             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross
+             *     sum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of
+             *     its own.
              */
             display_state: components["schemas"]["DisplayState"];
             /**
@@ -3471,11 +3491,11 @@ export interface components {
             /** @description What the last successful run did; `null` before the first. */
             counts: components["schemas"]["InvoiceRefreshCountsResponse"] | null;
             /**
-             * Failure
-             * @description The failing run's error class, such as `SevdeskRefusedError` or `SevdeskUnavailableError`; `null` after a
-             *     success.
+             * @description Why the last run failed, as a stable code: the calendar import's `calendar_unavailable`; the invoice refresh's
+             *     `sevdesk_unavailable`, or `sevdesk_refused` when the configuration or the account could not be confirmed.
+             *     `null` after a success.
              */
-            failure: string | null;
+            failure: components["schemas"]["SyncFailure"] | null;
             /**
              * Source
              * @description The copy: `invoice_refresh`, billing's read of the invoices' state in sevDesk.
@@ -3514,8 +3534,9 @@ export interface components {
              * @description What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as
              *     its state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something
              *     paid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),
-             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else, such as status 1000 with
-             *     nothing paid (a cancellation not yet marked). `drift` stays a flag of its own.
+             *     `partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross
+             *     sum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of
+             *     its own.
              */
             display_state: components["schemas"]["DisplayState"];
             /**
@@ -3653,7 +3674,8 @@ export interface components {
             /**
              * Open Cents
              * @description The sum of `open_cents` over the view `open` - the display states `open`, `partly_paid` and `overdue` - so a
-             *     part payment counts by what is left to pay; in cents.
+             *     part payment counts by what is left to pay; in cents. An overpaid invoice is `needs_check`, in the view `attention`,
+             *     and never lowers the sum.
              */
             open_cents: number;
             /**
@@ -3832,8 +3854,8 @@ export interface components {
         };
         /**
          * LessonQuote
-         * @description What a lesson would have, were it added now. Nothing is stored; the amount is never sent back - an own rate is
-         *     the only override.
+         * @description What a lesson would have, were it added or edited now. Nothing is stored; the amount is never sent back - an own
+         *     rate is the only override.
          */
         LessonQuote: {
             /**
@@ -3842,9 +3864,17 @@ export interface components {
              */
             amount_cents: number;
             /**
+             * Holdable
+             * @description Whether a lesson with the sent `starts_at` can be `held` at the request's time: it starts at most 30 minutes
+             *     later, exactly 30 minutes included, or has started. While `false`, a write that would leave it `held` is
+             *     `lesson_not_started`.
+             */
+            holdable: boolean;
+            /**
              * Payer Id
              * @description ID of the student's payer as the CRM resolves it now: the one party that pays for the student, else the
-             *     student; `null` when several parties do.
+             *     student; `null` when several parties do. A billable lesson whose student and Berlin day stay keeps its stored
+             *     payer.
              */
             payer_id: string | null;
             /**
@@ -3854,11 +3884,12 @@ export interface components {
             payer_name: string | null;
             /**
              * Rate Cents Per Hour
-             * @description The rate in cents per hour: the own rate sent, else the student's rate valid on the Berlin day of `starts_at`,
-             *     else the default.
+             * @description The rate in cents per hour: the own rate, else the student's rate valid on the Berlin day of `starts_at`, else
+             *     the default. A lesson charged to a credit account keeps the rate frozen on its charge while its student, Berlin day
+             *     and own rate stay.
              */
             rate_cents_per_hour: number;
-            /** @description Where the rate comes from: `lesson` (the own rate sent), `student` or `default`. */
+            /** @description Where the rate comes from: `lesson` (the own rate), `student` or `default`. */
             rate_source: components["schemas"]["RateSource"];
             /**
              * @description The path the lesson would take, not being charged: `prepaid` when the payer's open credit account was opened on
@@ -3868,9 +3899,15 @@ export interface components {
         };
         /**
          * LessonQuoteRequest
-         * @description Body of `POST /lessons/quote`: a lesson not yet added.
+         * @description Body of `POST /lessons/quote`: a lesson not yet added, or - with `lesson_id` - an edit not yet saved.
          */
         LessonQuoteRequest: {
+            /**
+             * Lesson Id
+             * @description The lesson an edit would change: the quote is then what `PATCH /lessons/{lesson_id}` with these values would
+             *     leave it at.
+             */
+            lesson_id?: string | null;
             /**
              * Minutes
              * @description The duration, a multiple of 15.
@@ -3879,9 +3916,9 @@ export interface components {
             minutes: number;
             /**
              * Rate Cents Per Hour
-             * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it for the student's rate or the
-             *     default. For a lesson that exists, send its read's `own_rate_cents_per_hour`, never its resolved
-             *     `rate_cents_per_hour`.
+             * @description The lesson's own rate in cents per hour: 0 or more, divisible by 4. Omit it, or send `null`, for the student's
+             *     rate or the default. With `lesson_id` it is read as by `PATCH /lessons/{lesson_id}`: omitted it keeps the lesson's
+             *     own rate, `null` clears it. Never send a read's resolved `rate_cents_per_hour`.
              */
             rate_cents_per_hour?: number | null;
             /**
@@ -5352,10 +5389,10 @@ export interface components {
             default_topup_cents: number;
             /**
              * Hours Left
-             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `-1.25`): whole
-             *     quarter hours rounded down, so it never shows more than the balance pays, and a negative balance shows the quarter
-             *     hours that cover its minus. Computed at the request, never stored; `balance_cents` stays the account's money.
-             *     `null` when that rate is 0. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
+             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `0`): whole
+             *     quarter hours rounded down, so it never shows more than the balance pays. `null` when the balance is negative - the
+             *     debt is `balance_cents`, in euros - or when that rate is 0. Computed at the request, never stored; `balance_cents`
+             *     stays the account's money. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
              *     `low_credit` compares the balance, not these hours, so `1` can come with `low_credit` false.
              */
             hours_left: string | null;
@@ -5572,10 +5609,10 @@ export interface components {
             default_topup_cents: number;
             /**
              * Hours Left
-             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `-1.25`): whole
-             *     quarter hours rounded down, so it never shows more than the balance pays, and a negative balance shows the quarter
-             *     hours that cover its minus. Computed at the request, never stored; `balance_cents` stays the account's money.
-             *     `null` when that rate is 0. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
+             * @description The balance in hours at the rate `low_credit` uses, as an exact decimal string (`2`, `0.75`, `0`): whole
+             *     quarter hours rounded down, so it never shows more than the balance pays. `null` when the balance is negative - the
+             *     debt is `balance_cents`, in euros - or when that rate is 0. Computed at the request, never stored; `balance_cents`
+             *     stays the account's money. A closed account shows `0` (`null` at a rate of 0): it closed at balance 0.
              *     `low_credit` compares the balance, not these hours, so `1` can come with `low_credit` false.
              */
             hours_left: string | null;
@@ -6151,6 +6188,12 @@ export interface components {
             title?: string;
         };
         /**
+         * SyncFailure
+         * @description Why a run failed, as a closed set of stable codes (billing spec, decision AJ).
+         * @enum {string}
+         */
+        SyncFailure: "calendar_unavailable" | "sevdesk_unavailable" | "sevdesk_refused";
+        /**
          * SyncStatusResponse
          * @description How current billing's copy of the lesson calendar and of sevDesk is, one entry per source.
          */
@@ -6245,8 +6288,8 @@ export interface components {
          */
         TopupPreviewRequest: {
             /**
-             * @description One per child and subject, at most 100; leave it out for the proposal: the last top-up's positions at today's
-             *     rates.
+             * @description One per child and subject, at most 100; leave it out for the proposal: the positions of the last top-up in
+             *     whole hours, at today's rates.
              */
             positions?: components["schemas"]["TopupPositions"] | null;
         };
@@ -6296,13 +6339,13 @@ export interface components {
             /**
              * Positions
              * @description What a create sends back with the fingerprint: one per child and subject, by the child's first name, then the
-             *     subject. Empty for the proposal before the first top-up.
+             *     subject. Empty for a proposal without a last top-up.
              */
             positions: components["schemas"]["TopupPreviewPosition"][];
             /**
              * Proposed
-             * @description `true` when the request named no positions: `positions` is the proposal - the last top-up's children, subjects
-             *     and minutes, priced at today's rates; none before the account's first top-up.
+             * @description `true` when the request named no positions: `positions` is the proposal - the children, subjects and
+             *     minutes of the last top-up in whole hours, priced at today's rates; none without such a top-up.
              */
             proposed: boolean;
             /**
@@ -9525,7 +9568,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The invoice's state does not allow this action / A credit account closes, and stays closed, only at balance 0 */
+            /** @description The invoice's state does not allow this action / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9711,7 +9754,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The invoice's state does not allow this action / A credit account closes, and stays closed, only at balance 0 */
+            /** @description The invoice's state does not allow this action / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9804,7 +9847,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The invoice's state does not allow this action */
+            /** @description The invoice's state does not allow this action / The invoice cannot be reconciled yet: sevDesk may still be saving its draft */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9965,8 +10008,8 @@ export interface operations {
                 ended?: boolean | null;
                 /** @description Only lessons a person decided (`true`) or nobody did (`false`). `ended=true&confirmed=false` is "not confirmed yet". */
                 confirmed?: boolean | null;
-                /** @description Only lessons starting at this instant or earlier, the boundary included. Write the offset as `Z` or percent-encode the `+`. A lesson can be held from 30 minutes before its start: `starts_before=<now + 30 minutes>&confirmed=false` lists the lessons that can be ticked and nobody decided. */
-                starts_before?: string | null;
+                /** @description Only lessons that can be `held` at the request's time (`true`: the start is at most 30 minutes later, exactly 30 minutes included, or past) or not yet (`false`), whatever their status. `holdable=true&confirmed=false` lists the lessons that can be ticked and nobody decided. */
+                holdable?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -10128,6 +10171,24 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Lesson not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The lesson has an active charge / The credit account is closed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Unknown student / A rate must be at least 0 cents per hour and divisible by 4 */
             422: {
                 headers: {
@@ -10266,7 +10327,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The student already has a lesson at this start / The lesson has an active charge */
+            /** @description The student already has a lesson at this start / The lesson has an active charge / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10338,7 +10399,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lesson has an active charge */
+            /** @description The lesson has an active charge / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10501,7 +10562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lesson has an active charge */
+            /** @description The lesson has an active charge / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10718,6 +10779,15 @@ export interface operations {
             };
             /** @description Party not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payer already has an open credit account */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11191,7 +11261,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The payer already has an open credit account / A new credit account must start on or after the day the last one closed */
+            /** @description The payer is billed by hand / The payer already has an open credit account / A new credit account must start on or after the day the last one closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11429,7 +11499,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A credit account closes, and stays closed, only at balance 0 */
+            /** @description A lesson after today is charged to the credit account / A top-up of the credit account is still outstanding / A credit account closes only at balance 0 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11517,7 +11587,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A credit account closes, and stays closed, only at balance 0 */
+            /** @description The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11607,7 +11677,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The credit entry is voided already / A credit account closes, and stays closed, only at balance 0 */
+            /** @description The credit entry is voided already / The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11841,7 +11911,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A credit account closes, and stays closed, only at balance 0 / The invoice would differ from its preview: preview it again */
+            /** @description The credit account is closed / The invoice would differ from its preview: preview it again */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11922,7 +11992,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A credit account closes, and stays closed, only at balance 0 */
+            /** @description The credit account is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
