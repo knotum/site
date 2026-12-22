@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { useHoldOnClose } from "@/lib/list-change";
+import { fallbackFocus, useHoldOnClose } from "@/lib/list-change";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { NothingView, WriteView } from "../model/write";
@@ -13,7 +13,7 @@ import type { NothingView, WriteView } from "../model/write";
 function focusAfterLeaving(fallbackFocusId: string) {
   const active = document.activeElement;
   if (active === null || active === document.body || !active.isConnected) {
-    document.getElementById(fallbackFocusId)?.focus();
+    fallbackFocus(fallbackFocusId)?.focus();
   }
 }
 

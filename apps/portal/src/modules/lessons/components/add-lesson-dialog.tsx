@@ -25,7 +25,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { RegionFailed } from "@/components/layout/region-boundary";
 import { addLesson as copy } from "@/content/lessons";
-import { useHoldOnClose } from "@/lib/list-change";
+import { useCloseOnceSeen, useHoldOnClose } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -364,6 +364,7 @@ function AddLesson({
   const close = useCallback(() => {
     if (!creating.current) setOpen(false);
   }, []);
+  const dismiss = useCloseOnceSeen(open, close);
   const trackCreate = useCallback((pending: boolean) => {
     creating.current = pending;
   }, []);
@@ -383,7 +384,7 @@ function AddLesson({
       </Button>
       <Dialog
         open={open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger as RefObject<HTMLElement | null>}
         className="max-h-dvh max-w-xl overflow-y-auto"
@@ -392,7 +393,7 @@ function AddLesson({
           <Heading as="h2" size="title" id={titleId}>
             {copy.title}
           </Heading>
-          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+          <IconButton size="sm" aria-label={copy.close} onClick={dismiss}>
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>
@@ -402,7 +403,7 @@ function AddLesson({
           options={options}
           stale={stale}
           onCreated={close}
-          onCancel={close}
+          onCancel={dismiss}
           onPendingChange={trackCreate}
         />
       </Dialog>

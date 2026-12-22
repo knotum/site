@@ -22,7 +22,7 @@ const copy = billing.deferral;
 /**
  * "Zurückstellen" on a block with a payer (docs/specs/admin-app.md, A2 and L7): a popover with the choices the
  * server offered, each with its day, and a date field from tomorrow on; a choice sends its day as it came. Focus
- * moves to the first choice when it opens; Escape closes it and returns focus to the button. While a deferral
+ * moves to the list of choices when it opens, never to a choice: a second or held Enter would send it unread. Escape closes it and returns focus to the button. While a deferral
  * runs the popover stays open; a refusal or an open answer stays in it with its message, and closing it clears
  * that. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
  */
@@ -37,7 +37,7 @@ export function DeferButton({
   useHoldOnClose(open);
   const [day, setDay] = useState("");
   const { busy, message, run, clear } = useWrite(copy.open, fallbackFocusId);
-  const firstChoice = useRef<HTMLButtonElement>(null);
+  const choices = useRef<HTMLUListElement>(null);
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -67,13 +67,17 @@ export function DeferButton({
         label={copy.label}
         align="end"
         className="w-72"
-        initialFocusRef={offer.options.length > 0 ? firstChoice : dateField}
+        initialFocusRef={offer.options.length > 0 ? choices : dateField}
       >
-        <ul className="flex flex-col">
-          {offer.options.map((option, index) => (
+        <ul
+          ref={choices}
+          tabIndex={-1}
+          aria-label={copy.label}
+          className="flex flex-col outline-none"
+        >
+          {offer.options.map((option) => (
             <li key={option.choice}>
               <Button
-                ref={index === 0 ? firstChoice : undefined}
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -89,25 +93,23 @@ export function DeferButton({
           ))}
         </ul>
         <form
-          className="mt-2 flex items-end gap-2 border-t border-line px-2 pt-3"
+          className="mt-2 flex flex-col gap-2 border-t border-line px-2 pt-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (day !== "") void defer(day);
           }}
         >
-          <div className="flex-1">
-            <Field label={copy.date} htmlFor={`${id}-date`}>
-              <Input
-                ref={dateField}
-                id={`${id}-date`}
-                type="date"
-                required
-                min={offer.earliest}
-                value={day}
-                onChange={(event) => setDay(event.target.value)}
-              />
-            </Field>
-          </div>
+          <Field label={copy.date} htmlFor={`${id}-date`}>
+            <Input
+              ref={dateField}
+              id={`${id}-date`}
+              type="date"
+              required
+              min={offer.earliest}
+              value={day}
+              onChange={(event) => setDay(event.target.value)}
+            />
+          </Field>
           <Button
             type="submit"
             variant="outline"
