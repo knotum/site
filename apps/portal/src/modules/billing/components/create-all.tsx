@@ -198,10 +198,10 @@ function CreateAllCheck({
   const [entries, setEntries] = useState<readonly Entry[]>([]);
   const [loads, setLoads] = useState(0);
   /**
-   * Set from the confirming click until the run ends. The phase turns `running` only on React's next render; the
-   * ref also drops a click that arrives before it. A second run would send each create again.
+   * Set from the confirming click on: one opening runs once. The phase turns `running`, and later `done`, only on
+   * React's next render; the ref also drops a click that arrives before it. A second run would send each create again.
    */
-  const inFlight = useRef(false);
+  const started = useRef(false);
   /** False once the dialog left the page: the run sends no further create. */
   const alive = useRef(true);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -249,6 +249,8 @@ function CreateAllCheck({
 
   // The result takes the place of the button just pressed: a double click does not close the dialog on it.
   const fresh = useFreshOutcome(phase.step === "done");
+  // The question may open under the pointer: that double click does not confirm it unread either.
+  const unread = useFreshOutcome(phase.step === "check");
   const running = phase.step === "running" || phase.step === "reloading";
   const busy = running || fresh;
   // Closing the tab mid-run would hide which drafts exist: the browser asks first.
@@ -265,8 +267,8 @@ function CreateAllCheck({
   }, [phase.step]);
 
   async function run() {
-    if (inFlight.current || fresh) return;
-    inFlight.current = true;
+    if (started.current || unread) return;
+    started.current = true;
     const ready = entries.flatMap(({ block, check }) =>
       check?.status === "ready"
         ? [{ key: block.key, checkId: check.checkId, block }]
@@ -277,29 +279,25 @@ function CreateAllCheck({
     let notChecked = false;
     let count = 0;
     setPhase({ step: "running", count: 1, total: ready.length });
-    try {
-      for await (const { key, result } of createInOrder(
-        ready,
-        createOrOpen,
-        () => alive.current,
-      )) {
-        count += 1;
-        if (result.status === "notRun") notRun = true;
-        else if (result.status === "notChecked") notChecked = true;
-        else if (stopsRun(result)) open = true;
-        setEntries(changed(key, { result }));
-        if (result.status === "outdated" && alive.current) {
-          setPhase({ step: "reloading" });
-          const block = ready.find((entry) => entry.key === key)!.block;
-          const reloaded = await previewOf(block.lessonIds);
-          setEntries(changed(key, { reloaded }));
-        }
-        if (count < ready.length) {
-          setPhase({ step: "running", count: count + 1, total: ready.length });
-        }
+    for await (const { key, result } of createInOrder(
+      ready,
+      createOrOpen,
+      () => alive.current,
+    )) {
+      count += 1;
+      if (result.status === "notRun") notRun = true;
+      else if (result.status === "notChecked") notChecked = true;
+      else if (stopsRun(result)) open = true;
+      setEntries(changed(key, { result }));
+      if (result.status === "outdated" && alive.current) {
+        setPhase({ step: "reloading" });
+        const block = ready.find((entry) => entry.key === key)!.block;
+        const reloaded = await previewOf(block.lessonIds);
+        setEntries(changed(key, { reloaded }));
       }
-    } finally {
-      inFlight.current = false;
+      if (count < ready.length) {
+        setPhase({ step: "running", count: count + 1, total: ready.length });
+      }
     }
     // Not reached when the session ended meanwhile: the login follows, and nothing says that the run is over.
     setPhase({
@@ -397,7 +395,7 @@ function CreateAllCheck({
             type="button"
             variant="secondary"
             size="sm"
-            aria-disabled={busy || undefined}
+            aria-disabled={busy || unread || undefined}
             className="aria-disabled:opacity-60"
             onClick={() => void run()}
           >

@@ -142,6 +142,10 @@ async function openRun() {
   const confirm = await within(dialog).findByRole("button", {
     name: copy.confirm,
   });
+  // The second click of a double click on "Alle erstellen" may find it under the pointer: nobody read it yet.
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm.getAttribute("aria-disabled")).toBeNull());
+  expect(creates).toEqual([]);
   return { dialog, confirm, unmount: view.unmount };
 }
 
