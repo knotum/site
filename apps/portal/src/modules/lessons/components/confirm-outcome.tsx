@@ -13,6 +13,7 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Card } from "@knotum/ui/primitives/card";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed as copy } from "@/content/lessons";
+import { holdWrites } from "@/lib/list-change";
 
 import type { LessonOutcome, NotConfirmedLesson } from "../model/not-confirmed";
 import { WriteAlert } from "./write-alert";
@@ -23,7 +24,7 @@ const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
   not_held: copy.outcomes.notHeld,
 };
 
-/** A row's last write that may have taken the row out of the list. */
+/** A row's write that may have taken the row out of the list. */
 type Outcome = Readonly<{
   lesson: NotConfirmedLesson;
   outcome: LessonOutcome;
@@ -37,9 +38,10 @@ const Reporter = createContext<((outcome: Outcome) => void) | null>(null);
 export const useReportOutcome = () => use(Reporter);
 
 /**
- * Shows how the last write of a not-confirmed row ended (docs/specs/admin-app.md, L1), above the region's error
+ * Shows how the writes of the not-confirmed rows ended (docs/specs/admin-app.md, L1), above the region's error
  * boundary: the message stays until "Schließen" when the row leaves with the page read again, or when that read
- * fails. "Schließen" moves focus to the list's heading (`headingId`), or without the list to the element
+ * fails. The last confirmed write shows; an open one stays beside it, whatever another row answers later, until the
+ * same lesson's next write. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves focus to the list's heading (`headingId`), or without the list to the element
  * `fallbackFocusId` names. When the last row left and took the focus with it, the message gets it.
  */
 export function ConfirmOutcomeProvider({
@@ -51,14 +53,21 @@ export function ConfirmOutcomeProvider({
   fallbackFocusId: string;
   children: React.ReactNode;
 }) {
-  const [shown, setShown] = useState<Outcome>();
+  const [shown, setShown] = useState<readonly Outcome[]>([]);
   const panel = useRef<HTMLDivElement>(null);
   /** Set from a write's outcome until focus found its place: the list goes with a later render than the answer. */
   const watching = useRef(false);
 
   const report = useCallback((outcome: Outcome) => {
     watching.current = true;
-    setShown(outcome);
+    holdWrites();
+    setShown((previous) => [
+      ...previous.filter(
+        ({ lesson, uncertain }) =>
+          uncertain !== undefined && lesson.id !== outcome.lesson.id,
+      ),
+      outcome,
+    ]);
   }, []);
   // After every render: the page read again renders this provider with its region.
   useEffect(() => {
@@ -73,16 +82,17 @@ export function ConfirmOutcomeProvider({
 
   const close = () => {
     watching.current = false;
-    setShown(undefined);
+    holdWrites();
+    setShown([]);
     (
       document.getElementById(headingId) ??
       document.getElementById(fallbackFocusId)
     )?.focus();
   };
 
-  const lesson = shown
-    ? [shown.lesson.studentName, shown.lesson.day, shown.lesson.time].join(", ")
-    : "";
+  const confirmed = shown.find(({ uncertain }) => uncertain === undefined);
+  const nameOf = ({ lesson }: Outcome) =>
+    [lesson.studentName, lesson.day, lesson.time].join(", ");
   return (
     <Reporter value={report}>
       <Card
@@ -90,27 +100,29 @@ export function ConfirmOutcomeProvider({
         ref={panel}
         tabIndex={-1}
         className={
-          shown
+          shown.length > 0
             ? "flex flex-wrap items-center justify-between gap-3 px-5 py-3"
             : "sr-only"
         }
       >
         {/* Mounted before an outcome shows, so it is announced. */}
         <div role="status">
-          {shown && shown.uncertain === undefined ? (
+          {confirmed ? (
             <Text size="small">
               {copy.saved
-                .replace("{lesson}", lesson)
-                .replace("{outcome}", OUTCOME_LABELS[shown.outcome])}
+                .replace("{lesson}", nameOf(confirmed))
+                .replace("{outcome}", OUTCOME_LABELS[confirmed.outcome])}
             </Text>
           ) : null}
         </div>
-        {shown?.uncertain === undefined ? null : (
-          <WriteAlert className="flex-1">
-            {lesson}: {shown.uncertain}
-          </WriteAlert>
+        {shown.map((outcome) =>
+          outcome.uncertain === undefined ? null : (
+            <WriteAlert key={outcome.lesson.id} className="basis-full">
+              {nameOf(outcome)}: {outcome.uncertain}
+            </WriteAlert>
+          ),
         )}
-        {shown ? (
+        {shown.length > 0 ? (
           <Button type="button" variant="ghost" size="sm" onClick={close}>
             {copy.close}
           </Button>
