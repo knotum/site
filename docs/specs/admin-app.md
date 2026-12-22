@@ -180,8 +180,9 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
   count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
   response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
-  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes no
-  sooner than 500 ms after the start, which hides the extra `/auth/me` of a login without the role. Only
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes at a
+  multiple of 500 ms after the start. That narrows what the extra `/auth/me` of a login without the role shows in the
+  answer's time; it does not remove it, and the API's own times stay the API's. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -226,7 +227,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
 - **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
   injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
-  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  `cal-client.ts` (abort timeout, typed causes). A call of a session that ended meanwhile is not sent (`RequestNotSent`)
+  and redirects to `/login`; it never counts as a write that may have happened. The token endpoint is form-encoded and its errors use the API's
   envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
