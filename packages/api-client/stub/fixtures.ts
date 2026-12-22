@@ -490,13 +490,36 @@ export const payers = {
     id: "00000000-0000-4000-8000-000000000604",
     display_name: "Eva Klein",
   },
+  /** An authority that pays a BuT student's lessons and is billed by hand (route `manual`). */
+  landratsamt: {
+    id: "00000000-0000-4000-8000-000000000605",
+    display_name: "Landratsamt Musterkreis",
+  },
+  petraSchulz: {
+    id: "00000000-0000-4000-8000-000000000606",
+    display_name: "Petra Schulz",
+  },
+  thomasWagner: {
+    id: "00000000-0000-4000-8000-000000000607",
+    display_name: "Thomas Wagner",
+  },
+  monikaWagner: {
+    id: "00000000-0000-4000-8000-000000000608",
+    display_name: "Monika Wagner",
+  },
 } as const;
+
+/** A student of the blocks the CRM's student list does not name: a prepaid family's child. */
+export const benSchulz = student(
+  "00000000-0000-4000-8000-000000000209",
+  "Ben Schulz",
+);
 
 type Payer = (typeof payers)[keyof typeof payers];
 
 /**
  * Who pays for a student (`GET /billing/students/{id}/payer`, the quote's payer): one party, or two (`ambiguous`,
- * the Klein children); a student not listed pays for themselves.
+ * the Klein children, Mia Wagner); a student not listed pays for themselves.
  */
 export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.miaSchneider.id]: [payers.sandraSchneider],
@@ -504,9 +527,335 @@ export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
   [students.jonasBecker.id]: [payers.katrinBecker],
   [students.noahKlein.id]: [payers.janKlein, payers.evaKlein],
   [students.noraKlein.id]: [payers.janKlein, payers.evaKlein],
+  [students.miaWagner.id]: [payers.thomasWagner, payers.monikaWagner],
+  [students.timHoffmann.id]: [payers.landratsamt],
+  [benSchulz.id]: [payers.petraSchulz],
 };
 
 /** A student's own rate in cents per hour; every other lesson without an own rate takes `stubRate`. */
 export const studentRates: Readonly<Record<string, number>> = {
   [students.miaSchneider.id]: 3000,
+};
+
+type PayerBlock = components["schemas"]["PayerBlockResponse"];
+type PayerBlockSummary = components["schemas"]["PayerBlockSummaryResponse"];
+
+/** A party as a block or a lesson names its payer. */
+const payerOf = (party: { id: string; display_name: string }) => ({
+  payer_id: party.id,
+  payer_name: party.display_name,
+});
+
+/** The payers of the blocks (`payer_id`, `payer_name`), from `payers`: the student payer read names the same. */
+const blockPayers = {
+  sandraSchneider: payerOf(payers.sandraSchneider),
+  katrinBecker: payerOf(payers.katrinBecker),
+  landratsamt: payerOf(payers.landratsamt),
+  petraSchulz: payerOf(payers.petraSchulz),
+  thomasWagner: payerOf(payers.thomasWagner),
+  /** A student who pays for herself: her party is her own payer. */
+  elifYilmaz: payerOf(students.elifYilmaz),
+} as const;
+
+/**
+ * An open lesson (`GET /billing/billable-lessons`): ended, ticked and billable, with its stored payer, not charged
+ * yet; ids 07xx.
+ */
+function openLesson(
+  lesson: Pick<Lesson, "id" | "subject" | "starts_at" | "minutes"> &
+    Partial<Pick<Lesson, "status" | "cancellation" | "route">>,
+  party: Party,
+  payer: { payer_id: string | null; payer_name: string | null },
+  plannedMinutes = lesson.minutes,
+): Lesson {
+  return {
+    ...importedLesson({
+      ...lesson,
+      ...of(party),
+      ends_at: new Date(
+        Date.parse(lesson.starts_at) + lesson.minutes * 60_000,
+      ).toISOString(),
+    }),
+    status: lesson.status ?? "held",
+    billable: true,
+    confirmed_at: "2026-12-08T14:00:00+00:00",
+    planned_minutes: plannedMinutes,
+    // A student's own rate prices the lesson as the API would; the others take the default.
+    ...(studentRates[party.id] === undefined
+      ? {}
+      : {
+          rate_cents_per_hour: studentRates[party.id]!,
+          rate_source: "student" as const,
+          amount_cents:
+            Math.floor(lesson.minutes / 15) *
+            Math.floor(studentRates[party.id]! / 4),
+        }),
+    ...payer,
+  };
+}
+
+/** The open lessons, by start; each block's `lesson_ids` name them (`payerBlocks`). */
+export const billableLessons: readonly Lesson[] = [
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000741",
+      subject: "Physik",
+      starts_at: "2026-11-26T13:00:00Z",
+      minutes: 60,
+      route: "manual",
+    },
+    students.timHoffmann,
+    blockPayers.landratsamt,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000751",
+      subject: "Mathe",
+      starts_at: "2026-11-30T15:00:00Z",
+      minutes: 60,
+      route: "prepaid",
+    },
+    benSchulz,
+    blockPayers.petraSchulz,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000771",
+      subject: "Deutsch",
+      starts_at: "2026-11-30T16:00:00Z",
+      minutes: 60,
+    },
+    students.miaWagner,
+    blockPayers.thomasWagner,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000711",
+      subject: "Mathe",
+      starts_at: "2026-12-01T13:00:00Z",
+      minutes: 60,
+    },
+    students.jonasBecker,
+    blockPayers.katrinBecker,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000712",
+      subject: "Physik",
+      starts_at: "2026-12-02T14:00:00Z",
+      minutes: 90,
+    },
+    students.leaBecker,
+    blockPayers.katrinBecker,
+  ),
+  // The same payer on its other route: a second block of the payer and the student (A-B19).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000713",
+      subject: "Mathe",
+      starts_at: "2026-12-03T14:00:00Z",
+      minutes: 60,
+      route: "manual",
+    },
+    students.jonasBecker,
+    blockPayers.katrinBecker,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000772",
+      subject: "Deutsch",
+      starts_at: "2026-12-03T16:00:00Z",
+      minutes: 60,
+    },
+    students.miaWagner,
+    blockPayers.thomasWagner,
+  ),
+  // A family's late cancellation, billed: the row's chip reads "Absage < 24 h".
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000721",
+      subject: "Mathe",
+      starts_at: "2026-12-04T16:00:00Z",
+      minutes: 60,
+      status: "cancelled",
+      cancellation: {
+        kind: "family",
+        cancelled_at: "2026-12-04T09:30:00Z",
+        channel: "whatsapp",
+        reason: null,
+        minutes_before: 390,
+        notice: "late",
+        suggest_billable: true,
+      },
+    },
+    students.miaSchneider,
+    blockPayers.sandraSchneider,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000731",
+      subject: "Python",
+      starts_at: "2026-12-07T09:00:00Z",
+      minutes: 45,
+    },
+    students.elifYilmaz,
+    blockPayers.elifYilmaz,
+  ),
+  // Longer than planned, and its student has two payers, so none is stored: the block without a payer.
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000761",
+      subject: "Mathe",
+      starts_at: "2026-12-07T17:00:00Z",
+      minutes: 90,
+    },
+    students.noraKlein,
+    { payer_id: null, payer_name: null },
+    60,
+  ),
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000732",
+      subject: "Python",
+      starts_at: "2026-12-08T09:00:00Z",
+      minutes: 45,
+    },
+    students.elifYilmaz,
+    blockPayers.elifYilmaz,
+  ),
+];
+
+const lessonIds = (...suffixes: string[]) =>
+  suffixes.map((suffix) => `00000000-0000-4000-8000-000000000${suffix}`);
+
+const studentOf = (party: Party) => ({
+  id: party.id,
+  name: party.display_name,
+});
+
+function block(
+  fields: Pick<PayerBlock, "lesson_ids" | "students" | "total_cents"> &
+    Partial<PayerBlock>,
+): PayerBlock {
+  return {
+    payer_id: null,
+    payer_name: null,
+    route: "invoice",
+    lesson_count: fields.lesson_ids.length,
+    next_lesson_on: null,
+    until_next_lesson: null,
+    deferred_until: null,
+    prepaid_account_id: null,
+    state: "ready",
+    blockers: [],
+    warnings: [],
+    ...fields,
+  };
+}
+
+/**
+ * `GET /billing/billable-payers`: the open lessons as blocks, ordered by each block's oldest lesson (L4's check).
+ * The Becker family's `total_cents` differs from the sum of its rows' `amount_cents` (10000) on purpose: the
+ * screen must show the API's sum, never add its rows up (AD-03, L4's acceptance).
+ */
+export const payerBlocks = {
+  /** BuT: route `manual` is `blocked`, and its deferral still shows. */
+  but: block({
+    ...blockPayers.landratsamt,
+    route: "manual",
+    students: [studentOf(students.timHoffmann)],
+    lesson_ids: lessonIds("741"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-10",
+    until_next_lesson: "2026-12-10",
+    deferred_until: "2026-12-31",
+    state: "blocked",
+    blockers: [{ code: "manual_payer", lesson_ids: lessonIds("741") }],
+  }),
+  /** A credit account's lessons: route `prepaid` is `blocked` and names the account it is settled to. */
+  prepaid: block({
+    ...blockPayers.petraSchulz,
+    route: "prepaid",
+    prepaid_account_id: "00000000-0000-4000-8000-000000000801",
+    students: [studentOf(benSchulz)],
+    lesson_ids: lessonIds("751"),
+    total_cents: 4000,
+    state: "blocked",
+    blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("751") }],
+  }),
+  /** Deferred, with a blocker that waits: the CRM names two payers now, though the lessons stored one. */
+  deferred: block({
+    ...blockPayers.thomasWagner,
+    students: [studentOf(students.miaWagner)],
+    lesson_ids: lessonIds("771", "772"),
+    total_cents: 8000,
+    next_lesson_on: "2026-12-10",
+    until_next_lesson: "2026-12-10",
+    deferred_until: "2026-12-11",
+    state: "deferred",
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("771", "772") },
+    ],
+  }),
+  /** A family with two children; one lesson's payer changed in the CRM since it was stored. */
+  family: block({
+    ...blockPayers.katrinBecker,
+    students: [studentOf(students.jonasBecker), studentOf(students.leaBecker)],
+    lesson_ids: lessonIds("711", "712"),
+    total_cents: 10500,
+    next_lesson_on: "2026-12-09",
+    until_next_lesson: "2026-12-09",
+    warnings: [{ code: "payer_changed", lesson_ids: lessonIds("712") }],
+  }),
+  /** The family's payer once more, on route `manual`: one payer's second block, for the same child. */
+  familyManual: block({
+    ...blockPayers.katrinBecker,
+    route: "manual",
+    students: [studentOf(students.jonasBecker)],
+    lesson_ids: lessonIds("713"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-09",
+    until_next_lesson: "2026-12-09",
+    state: "blocked",
+    blockers: [{ code: "manual_payer", lesson_ids: lessonIds("713") }],
+  }),
+  /** A payer without a sevDesk contact: blocked. */
+  noContact: block({
+    ...blockPayers.sandraSchneider,
+    students: [studentOf(students.miaSchneider)],
+    lesson_ids: lessonIds("721"),
+    total_cents: 3000,
+    next_lesson_on: "2026-12-11",
+    until_next_lesson: "2026-12-11",
+    state: "blocked",
+    blockers: [{ code: "no_sevdesk_contact", lesson_ids: lessonIds("721") }],
+  }),
+  /** A student who pays for herself. */
+  selfPaying: block({
+    ...blockPayers.elifYilmaz,
+    students: [studentOf(students.elifYilmaz)],
+    lesson_ids: lessonIds("731", "732"),
+    total_cents: 6000,
+    next_lesson_on: "2026-12-11",
+    until_next_lesson: "2026-12-11",
+  }),
+  /** A lesson without a stored payer: its own block under its student, never deferrable. */
+  noPayer: block({
+    students: [studentOf(students.noraKlein)],
+    lesson_ids: lessonIds("761"),
+    total_cents: 6000,
+    next_lesson_on: "2026-12-14",
+    state: "blocked",
+    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("761") }],
+  }),
+} as const;
+
+/** `GET /billing/billable-payers/summary`: the numbers of `payerBlocks`; counts count blocks, except the lessons. */
+export const payerBlockSummary: PayerBlockSummary = {
+  ready_count: 2,
+  ready_total_cents: 16500,
+  deferred_count: 1,
+  deferred_total_cents: 8000,
+  blocked_count: 5,
+  unconfirmed_count: notConfirmedLessons.length,
 };
