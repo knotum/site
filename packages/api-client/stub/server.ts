@@ -247,13 +247,42 @@ const HELD_WINDOW_MS = 30 * 60_000;
 const notStarted = (startsAt: string) =>
   Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
 
-/** Why the API changes nothing that touches a lesson's charge: it is on an invoice, or on a closed credit account. */
-const frozenCode = (lesson: Lesson) =>
-  lesson.id === refusedLessonId
-    ? "lesson_charged"
-    : lesson.prepaid_account_id === closedAccountId
-      ? "prepaid_account_closed"
-      : undefined;
+/** Whether an invoice charged the lesson: the API then refuses every write as `lesson_charged`, whatever it sends. */
+const onInvoice = (lesson: Lesson) =>
+  lesson.id === refusedLessonId || lesson.invoice_id !== null;
+
+const berlinDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+});
+
+/**
+ * Whether a write is `prepaid_account_closed`: the lesson is charged to a closed credit account, and the write's
+ * `changes` would void, rebook or re-rate that charge. Any other change of such a lesson is stored.
+ */
+function closedAccountRefuses(
+  lesson: Lesson,
+  changes: Partial<
+    Pick<
+      Lesson,
+      | "student_id"
+      | "starts_at"
+      | "minutes"
+      | "own_rate_cents_per_hour"
+      | "billable"
+    >
+  >,
+): boolean {
+  if (lesson.prepaid_account_id !== closedAccountId) return false;
+  const next = { ...lesson, ...changes };
+  const day = (at: string) => berlinDay.format(new Date(at));
+  return (
+    !next.billable ||
+    next.student_id !== lesson.student_id ||
+    day(next.starts_at) !== day(lesson.starts_at) ||
+    next.minutes !== lesson.minutes ||
+    next.own_rate_cents_per_hour !== lesson.own_rate_cents_per_hour
+  );
+}
 
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
@@ -780,19 +809,12 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const frozen = frozenCode(lesson);
-    if (frozen) {
-      // Every field served here touches the charge; a write that leaves them as they are is no change.
-      const changed =
-        (status !== undefined && status !== lesson.status) ||
-        (minutes !== undefined && minutes !== lesson.minutes) ||
-        (billable !== undefined && billable !== lesson.billable);
-      return changed ? fail(res, 409, frozen) : send(res, 200, lesson);
-    }
+    if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
     const nextStatus = status ?? lesson.status;
     // A new status sets its default `billable`; one sent along wins.
     const nextBillable =
-      billable ?? (status === undefined ? lesson.billable : status === "held");
+      billable ??
+      (nextStatus === lesson.status ? lesson.billable : nextStatus === "held");
     if (
       nextBillable &&
       (nextStatus === "planned" || nextStatus === "not_held")
@@ -802,9 +824,19 @@ export function startStub({
     if (nextStatus === "held" && notStarted(lesson.starts_at)) {
       return fail(res, 422, "lesson_not_started");
     }
+    if (
+      closedAccountRefuses(lesson, {
+        billable: nextBillable,
+        minutes: minutes ?? lesson.minutes,
+      })
+    ) {
+      return fail(res, 409, "prepaid_account_closed");
+    }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
-      if (lesson.cancellation) {
+      const isOff = (value: LessonStatus) =>
+        value === "cancelled" || value === "not_held";
+      if (isOff(lesson.status) && !isOff(status)) {
         // Taken back: the appointment counts as cancelled until an import reads it, and the stub runs none.
         const event = session.events.find((e) => e.lesson_id === lesson.id);
         if (event) event.cancelled = true;
@@ -838,8 +870,6 @@ export function startStub({
     if (!target) return;
     const { lesson } = target;
     const body = target.body as CancellationBody;
-    const frozen = frozenCode(lesson);
-    if (frozen) return fail(res, 409, frozen);
     const statuses: Record<string, readonly string[]> = {
       family: ["cancelled", "not_held"],
       maintainer: ["not_held"],
@@ -857,6 +887,10 @@ export function startStub({
       (cancelledAt !== null && Number.isNaN(Date.parse(cancelledAt)))
     ) {
       return fail(res, 422, "validation_error");
+    }
+    if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
+    if (closedAccountRefuses(lesson, { billable: body.billable ?? false })) {
+      return fail(res, 409, "prepaid_account_closed");
     }
     const minutesBefore =
       cancelledAt === null
@@ -971,8 +1005,9 @@ export function startStub({
 
   /**
    * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
-   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. A
-   * charged lesson answers its frozen price while nothing changes, else the refusal of the edit. It stores nothing.
+   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. An
+   * edit the write would refuse for the lesson's charge is refused alike; one that keeps the charge answers its
+   * frozen price. It stores nothing.
    */
   async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:read");
@@ -981,8 +1016,7 @@ export function startStub({
     if (typeof fields === "string") return fail(res, 422, fields);
     const lessonId = fields.body.lesson_id ?? null;
     let { ownRate } = fields;
-    /** A lesson whose charge nothing changes: its own frozen price is the quote's. */
-    let charged: Lesson | undefined;
+    let quoted: Lesson | undefined;
     if (lessonId !== null) {
       if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
         return fail(res, 422, "validation_error");
@@ -992,17 +1026,29 @@ export function startStub({
       if (!("rate_cents_per_hour" in fields.body)) {
         ownRate = lesson.own_rate_cents_per_hour;
       }
-      const frozen = frozenCode(lesson);
-      if (frozen) {
-        const changed =
-          fields.studentId !== lesson.student_id ||
-          Date.parse(fields.startsAt) !== Date.parse(lesson.starts_at) ||
-          fields.minutes !== lesson.minutes ||
-          ownRate !== lesson.own_rate_cents_per_hour;
-        if (changed) return fail(res, 409, frozen);
-        charged = lesson;
+      const changed =
+        fields.studentId !== lesson.student_id ||
+        Date.parse(fields.startsAt) !== Date.parse(lesson.starts_at) ||
+        fields.minutes !== lesson.minutes ||
+        ownRate !== lesson.own_rate_cents_per_hour;
+      if (onInvoice(lesson) && changed) {
+        return fail(res, 409, "lesson_charged");
       }
+      const refused = closedAccountRefuses(lesson, {
+        student_id: fields.studentId,
+        starts_at: fields.startsAt,
+        minutes: fields.minutes,
+        own_rate_cents_per_hour: ownRate,
+      });
+      if (refused) return fail(res, 409, "prepaid_account_closed");
+      quoted = lesson;
     }
+    // On an invoice or a closed account a lesson that gets here keeps its charge: its frozen price is the quote's.
+    const charged =
+      quoted &&
+      (onInvoice(quoted) || quoted.prepaid_account_id === closedAccountId)
+        ? quoted
+        : undefined;
     const { payer } = payerOf(fields.studentId);
     const price = charged ?? priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {

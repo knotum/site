@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 
 import { addLesson as copy } from "@/content/lessons";
 
@@ -427,11 +427,36 @@ test("a lost answer keeps the dialog with what was entered; when its options can
   );
 });
 
-test("a created lesson closes the dialog", async () => {
-  const dialog = await openAndFill();
+test("a created lesson closes the dialog; Enter while it closes sends nothing, and the next one sends again", async () => {
+  // Radix keeps a closing dialog in the page while a CSS animation runs; jsdom has none of the real styles.
+  const style = document.createElement("style");
+  style.textContent = `[role="dialog"] { animation-name: rise } [role="dialog"][data-state="closed"] { animation-name: fall }`;
+  document.head.append(style);
+  vi.stubGlobal("CSS", { escape: String });
+  onTestFinished(() => {
+    style.remove();
+    vi.unstubAllGlobals();
+  });
+
+  let dialog = await openAndFill();
+  const form = within(dialog).getByRole("form");
   await quoted(dialog);
   submit(dialog);
+  await waitFor(() => expect(dialog.dataset.state).toBe("closed"));
+  answer.current = { status: "refused", message: "nope" };
+  expect(form.isConnected).toBe(true);
+  fireEvent.submit(form);
+  fireEvent(
+    dialog,
+    Object.assign(new Event("animationend"), { animationName: "fall" }),
+  );
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
   );
+  expect(sent).toHaveLength(1);
+
+  dialog = await openAndFill(false);
+  await quoted(dialog);
+  submit(dialog);
+  await waitFor(() => expect(sent).toHaveLength(2));
 });
