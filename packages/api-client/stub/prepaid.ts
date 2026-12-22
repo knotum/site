@@ -56,11 +56,11 @@ function forced(state: PrepaidState): StubAnswer | undefined {
 }
 
 /**
- * The balance in hours at the stub's rate, as the API's `hours_left`: whole quarter hours rounded down, so a
- * negative balance shows the quarter hours that cover its minus.
+ * The balance in hours at the stub's rate, as the API's `hours_left`: whole quarter hours rounded down, and
+ * none for a negative balance, whose debt is `balance_cents`, in euros.
  */
 const hoursLeft = (balance: number) =>
-  String(Math.floor(balance / (stubRate / 4)) / 4);
+  balance < 0 ? null : String(Math.floor(balance / (stubRate / 4)) / 4);
 
 /** A credit account with the balance one login's settles left (`GET /billing/prepaid-accounts/{id}`), if there is one. */
 export function accountOf(

@@ -114,7 +114,8 @@ function ResolvePayer({
 /**
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
- * as they were, the quote's for an unsaved change; such a change is saved only while the quote for exactly these
+ * as they were, the quote's for an unsaved change (asked for with the lesson's id, so it is what the save stores); such
+ * a change is saved only while the quote for exactly these
  * inputs is on screen, so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
  * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
  * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson charged on an invoice shows read-only, without "Speichern".
@@ -195,7 +196,14 @@ function EditLessonForm({
   const [heldBack, setHeldBack] = useState<"resolve" | "cancellation">();
   const fresh = useFreshOutcome(uncertain);
   const quote = useQuote(
-    { studentId: lesson.studentId, date, time, minutes, rate },
+    {
+      studentId: lesson.studentId,
+      date,
+      time,
+      minutes,
+      rate,
+      lesson: { id: lesson.id, rate: start.rate },
+    },
     changed && !readOnly,
   );
   /** Inputs no quote can be asked for change nothing either: "Speichern" then answers what is missing. */

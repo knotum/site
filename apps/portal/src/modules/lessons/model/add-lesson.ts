@@ -28,19 +28,23 @@ export type QuoteInput = Readonly<{
   minutes: string;
   /** The own rate in euros per hour as typed (`40` or `40,50`); empty for the student's rate or the default. */
   rate: string;
+  /** The lesson an edit would change, with its own rate as the popover opened it; absent for a lesson not yet added. */
+  lesson?: Readonly<{ id: string; rate: string }>;
 }>;
 
 /**
- * The quote's answer as the dialog shows it (`POST /billing/lessons/quote`): the amount and the payer's name, both
- * the API's. Without an answer there is no amount; a refused rate says why. `invalid` inputs were never asked for.
+ * The quote's answer as the dialog shows it (`POST /billing/lessons/quote`): the amount, the payer's name and whether
+ * a lesson with this start can be held now, all the API's. Without an answer there is no amount; a refused rate says
+ * why, and `message` why the API refuses the edit itself. `invalid` inputs were never asked for.
  */
 export type QuoteView =
   | Readonly<{
       status: "quoted";
       amountCents: number;
       payerName: string | null;
+      holdable: boolean;
     }>
-  | Readonly<{ status: "failed"; rateMessage?: string }>
+  | Readonly<{ status: "failed"; rateMessage?: string; message?: string }>
   | Readonly<{ status: "invalid" }>;
 
 /** Who pays, as `GET /billing/students/{id}/payer` says: only whether several parties do (a mark). */
