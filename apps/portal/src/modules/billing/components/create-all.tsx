@@ -9,10 +9,8 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 
 import { Dialog } from "@knotum/ui/overlays/dialog";
@@ -23,26 +21,43 @@ import { Tag } from "@knotum/ui/primitives/tag";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
+import {
+  useCloseOnceSeen,
+  useFallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { CheckView } from "../model/check";
 import {
   createInOrder,
   stopsRun,
   type RunBlock,
+  type RunCreateView,
   type RunList,
   type RunResult,
 } from "../model/create-all";
-import { listReadyBlocks, previewInvoice } from "../server/actions";
+import {
+  createReadyInvoice,
+  listReadyBlocks,
+  previewInvoice,
+} from "../server/actions";
 import {
   CheckMarks,
-  createOrOpen,
   Message,
   OutcomeView,
   PlannedInvoiceView,
 } from "./invoice-check";
 
 const copy = billing.createAll;
+
+/** The run's creates; an answer that never reached the browser counts as open: a draft may exist. */
+const createOrOpen = uncertainWhenLost(
+  createReadyInvoice,
+  (reread): RunCreateView =>
+    reread ? { status: "open" } : { status: "open", stale: true },
+);
 
 /** One block of the run: its preview once loaded, its outcome once the run reached it, a reloaded check. */
 type Entry = Readonly<{
@@ -56,7 +71,7 @@ type Entry = Readonly<{
 /**
  * Where the run stands: the ready blocks being read, or their read failed; the previews loading one by one; every
  * preview shown; the creates running one by one, or an outdated block's check reloading between them; the run
- * over: all settled, an open outcome on its last block, or stopped at one before others.
+ * over: all settled, an open outcome on its last block, stopped at one before others, or at an unreadable list.
  */
 type Phase =
   | Readonly<{ step: "listing" }>
@@ -65,7 +80,7 @@ type Phase =
   | Readonly<{ step: "check" }>
   | Readonly<{ step: "running"; count: number; total: number }>
   | Readonly<{ step: "reloading" }>
-  | Readonly<{ step: "done"; ended: "settled" | "open" | "stopped" }>;
+  | Readonly<{ step: "done"; ended: keyof typeof copy.ended }>;
 
 /** The entries with `change` on the block `key`. */
 const changed =
@@ -104,6 +119,12 @@ function EntryCheck({ check }: { check: CheckView }) {
           {copy.skipped}
         </Tag>
       ) : null}
+      {/* The listing's name may differ from the payer the API invoices. */}
+      {check.payerName === null ? null : (
+        <Text size="small" className="font-semibold">
+          {billing.check.payer.replace("{payer}", check.payerName)}
+        </Text>
+      )}
       <CheckMarks view={check} />
       {check.status === "ready" ? (
         <PlannedInvoiceView invoice={check.invoice} compact />
@@ -130,9 +151,14 @@ function EntryView({ entry }: { entry: Entry }) {
           ) : (
             <EntryCheck check={check} />
           )
-        ) : result.status === "notRun" ? (
-          <Message tone="status" live={false}>
-            {copy.notRun}
+        ) : result.status === "notRun" ||
+          result.status === "notReady" ||
+          result.status === "notChecked" ? (
+          <Message
+            tone={result.status === "notRun" ? "status" : "alert"}
+            live={false}
+          >
+            {copy[result.status]}
           </Message>
         ) : result.status === "outdated" ? (
           <>
@@ -153,7 +179,8 @@ function EntryView({ entry }: { entry: Entry }) {
  * The run of "Alle erstellen" (docs/specs/admin-app.md, L8): the server reads every block in state `ready`, then
  * each block's own preview loads in turn; a block whose preview shows a blocker or fails is named and skipped.
  * Confirming creates each previewed block once, in order, through its own check, and shows each outcome in the
- * check's words. An outdated preview reloads that block's check and creates nothing for it; an `unknown` or open
+ * check's words. A block that is no longer ready by then (deferred in another tab, say) is skipped, and the run stops
+ * when the server cannot check that. An outdated preview reloads that block's check and creates nothing for it; an `unknown` or open
  * outcome stops the run. While it runs, a further click is ignored and the dialog does not close; afterwards the
  * page is read again. Should the dialog leave the page meanwhile (back, a swipe), no further create is sent. Progress
  * goes into one live region that stays mounted, the blocks' messages into none of their own; when the run ends,
@@ -224,6 +251,13 @@ function CreateAllCheck({
   const fresh = useFreshOutcome(phase.step === "done");
   const running = phase.step === "running" || phase.step === "reloading";
   const busy = running || fresh;
+  // Closing the tab mid-run would hide which drafts exist: the browser asks first.
+  useEffect(() => {
+    if (!running) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [running]);
   useLayoutEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
   useEffect(() => {
@@ -240,6 +274,7 @@ function CreateAllCheck({
     );
     let open = false;
     let notRun = false;
+    let notChecked = false;
     let count = 0;
     setPhase({ step: "running", count: 1, total: ready.length });
     try {
@@ -250,6 +285,7 @@ function CreateAllCheck({
       )) {
         count += 1;
         if (result.status === "notRun") notRun = true;
+        else if (result.status === "notChecked") notChecked = true;
         else if (stopsRun(result)) open = true;
         setEntries(changed(key, { result }));
         if (result.status === "outdated" && alive.current) {
@@ -268,7 +304,13 @@ function CreateAllCheck({
     // Not reached when the session ended meanwhile: the login follows, and nothing says that the run is over.
     setPhase({
       step: "done",
-      ended: open ? (notRun ? "stopped" : "open") : "settled",
+      ended: notChecked
+        ? "notChecked"
+        : open
+          ? notRun
+            ? "stopped"
+            : "open"
+          : "settled",
     });
     if (alive.current) router.refresh();
   }
@@ -409,29 +451,23 @@ export function CreateAllProvider({
     isOpen.current = false;
     setState((previous) => ({ ...previous, open: false }));
   }, []);
+  const dismiss = useCloseOnceSeen(state.open, close);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
     setRunning(now);
   }, []);
-  const fallback = useMemo(
-    () => ({
-      get current() {
-        return document.getElementById(fallbackFocusId);
-      },
-    }),
-    [fallbackFocusId],
-  );
+  const fallback = useFallbackFocus(fallbackFocusId);
 
   return (
     <RunOpener value={openRun}>
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger}
-        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
-        className="max-h-dvh max-w-3xl overflow-y-auto"
+        fallbackFocusRef={fallback}
+        className="max-h-dvh max-w-4xl overflow-y-auto"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <Heading
@@ -448,7 +484,7 @@ export function CreateAllProvider({
             aria-label={billing.check.close}
             aria-disabled={running || undefined}
             className="aria-disabled:opacity-60"
-            onClick={close}
+            onClick={dismiss}
           >
             <X aria-hidden className="size-4" />
           </IconButton>
@@ -456,7 +492,7 @@ export function CreateAllProvider({
         {state.opening === 0 ? null : (
           <CreateAllCheck
             key={state.opening}
-            onClose={close}
+            onClose={dismiss}
             onBusyChange={trackBusy}
           />
         )}

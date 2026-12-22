@@ -6,7 +6,6 @@ import {
   use,
   useCallback,
   useEffect,
-  useMemo,
   useId,
   useLayoutEffect,
   useRef,
@@ -31,7 +30,12 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
 import { formatCents } from "@/lib/format";
-import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
+import {
+  useCloseOnceSeen,
+  useFallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
 import { routes } from "@/lib/routes";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
@@ -67,10 +71,8 @@ type Phase =
   | Readonly<{ step: "done"; outcome: Outcome }>;
 
 /** The writes; an answer that never reached the browser counts as open: a draft may exist, a payer be stored. */
-export const createOrOpen = uncertainWhenLost(
-  createInvoice,
-  (reread): CreateView =>
-    reread ? { status: "open" } : { status: "open", stale: true },
+const createOrOpen = uncertainWhenLost(createInvoice, (reread): CreateView =>
+  reread ? { status: "open" } : { status: "open", stale: true },
 );
 const resolveOrOpen = uncertainWhenLost(
   resolveCheckPayers,
@@ -124,7 +126,7 @@ export function PlannedInvoiceView({
       )}
       <Table
         label={copy.positions}
-        columns={["xl", "fill", "sm", "md", "md"]}
+        columns={["fill", "fill", "sm", "md", "md"]}
         className="border-y border-line"
       >
         <TableHead>
@@ -139,12 +141,8 @@ export function PlannedInvoiceView({
         <TableBody>
           {invoice.positions.map((position) => (
             <TableRow key={position.lessonId}>
-              <TableCell truncate title={position.partName}>
-                {position.partName}
-              </TableCell>
-              <TableCell truncate title={position.description}>
-                {position.description}
-              </TableCell>
+              <TableCell>{position.partName}</TableCell>
+              <TableCell>{position.description}</TableCell>
               <TableCell numeric>
                 {billing.minutes.replace("{minutes}", String(position.minutes))}
               </TableCell>
@@ -614,7 +612,7 @@ const CheckOpener = createContext<OpenCheck | null>(null);
  * Holds the check's dialog for the ready blocks below it, so the dialog and a create's outcome stay when the page
  * is read again and the created block leaves "Bereit". Focus moves into the dialog when it opens and back to the
  * block's button when it closes, by "Abbrechen", "Schließen" or Escape; when the block has left, to the element
- * `fallbackFocusId` names. While a create runs, the dialog does not close.
+ * `fallbackFocusId` names, or to `<main>`. While a create runs, the dialog does not close.
  */
 export function InvoiceCheckProvider({
   fallbackFocusId,
@@ -646,29 +644,23 @@ export function InvoiceCheckProvider({
   const close = useCallback(() => {
     if (!busy.current) setState((previous) => ({ ...previous, open: false }));
   }, []);
+  const dismiss = useCloseOnceSeen(state.open, close);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
     setRunning(now);
   }, []);
-  const fallback = useMemo(
-    () => ({
-      get current() {
-        return document.getElementById(fallbackFocusId);
-      },
-    }),
-    [fallbackFocusId],
-  );
+  const fallback = useFallbackFocus(fallbackFocusId);
 
   return (
     <CheckOpener value={openCheck}>
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger}
-        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
-        className="max-h-dvh max-w-3xl overflow-y-auto"
+        fallbackFocusRef={fallback}
+        className="max-h-dvh max-w-4xl overflow-y-auto"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <Heading
@@ -685,7 +677,7 @@ export function InvoiceCheckProvider({
             aria-label={copy.close}
             aria-disabled={running || undefined}
             className="aria-disabled:opacity-60"
-            onClick={close}
+            onClick={dismiss}
           >
             <X aria-hidden className="size-4" />
           </IconButton>
@@ -695,7 +687,7 @@ export function InvoiceCheckProvider({
             key={state.opening}
             target={state.target}
             anchorId={titleId}
-            onClose={close}
+            onClose={dismiss}
             onBusyChange={trackBusy}
           />
         )}

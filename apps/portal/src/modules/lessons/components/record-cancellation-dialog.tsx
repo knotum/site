@@ -9,10 +9,8 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
@@ -26,7 +24,12 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
 import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
-import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
+import {
+  useCloseOnceSeen,
+  useFallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -210,7 +213,8 @@ function Banner({
  * "Abrechnung" and "Grund" show while the status is `cancelled`. The preview runs on every change of kind or
  * time, and what it suggests is checked until the maintainer picks (Q10). A stored decision is no pick: it is checked
  * only while kind and time are the stored ones, so a corrected time asks for the suggestion anew. A pick made here
- * holds over a new time, flagged when the new notice does not fit it; a new kind drops it. What is checked on screen
+ * holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or "Kulanz" holds with the
+ * "verspätet" it needs; a new kind drops it. What is checked on screen
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
  * exactly this kind and time is on screen. Once recorded, or after an open answer, it says so and offers only
  * "Schließen", which a double click on "Absage speichern" does not reach.
@@ -385,11 +389,7 @@ function CancellationForm({
         kind={kind}
         answer={readOnly && preview?.status === "failed" ? undefined : answer}
         retry={retry}
-        conflict={
-          readOnly
-            ? undefined
-            : conflictOf(kind, preview, status, picked.billing)
-        }
+        conflict={readOnly ? undefined : conflictOf(kind, preview, status)}
       />
       {kind === "family" ? (
         <ChoiceChips
@@ -417,7 +417,8 @@ function CancellationForm({
             disabled={readOnly}
             value={billing}
             onChange={(next) =>
-              setPicked((current) => ({ ...current, billing: next as Billing }))
+              // Only a late cancellation is billed or waived: the pick stands for "verspätet" too.
+              setPicked({ status: "cancelled", billing: next as Billing })
             }
             options={[
               {
@@ -502,8 +503,8 @@ export function useOpenCancellation(): OpenCancellation {
  * their regions' error boundaries: the outcome stays until "Schließen" when the page is read again and the lesson's
  * row leaves, or when that read fails. Each opening starts from the lesson as the page last read it. Focus goes back
  * to the row's trigger when the dialog closes, by "Abbrechen", "Schließen" or Escape; once the row has left, to its
- * list's heading, or without that list to the element `fallbackFocusId` names. While the write runs, it does not
- * close.
+ * list's heading, without that list to the element `fallbackFocusId` names, and else to `<main>`. While the write
+ * runs, and for a moment after it opened, it does not close.
  */
 export function RecordCancellationProvider({
   fallbackFocusId,
@@ -540,31 +541,22 @@ export function RecordCancellationProvider({
     if (!recording.current)
       setState((previous) => ({ ...previous, open: false }));
   }, []);
+  const dismiss = useCloseOnceSeen(state.open, close);
   const trackRecording = useCallback((pending: boolean) => {
     recording.current = pending;
   }, []);
   const { lesson, listHeadingId } = state;
-  const fallback = useMemo(
-    () => ({
-      get current() {
-        return (
-          (listHeadingId && document.getElementById(listHeadingId)) ||
-          document.getElementById(fallbackFocusId)
-        );
-      },
-    }),
-    [listHeadingId, fallbackFocusId],
-  );
+  const fallback = useFallbackFocus(listHeadingId, fallbackFocusId);
 
   return (
     <CancellationOpener value={openCancellation}>
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger}
-        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
+        fallbackFocusRef={fallback}
         className="max-h-dvh max-w-xl overflow-y-auto"
       >
         {lesson === undefined ? null : (
@@ -582,7 +574,12 @@ export function RecordCancellationProvider({
                     .replace("{time}", lesson.cancellation.time)}
                 </Text>
               </div>
-              <IconButton size="sm" aria-label={copy.close} onClick={close}>
+              <IconButton
+                size="sm"
+                aria-label={copy.close}
+                onClick={dismiss}
+                className="shrink-0"
+              >
                 <X aria-hidden className="size-4" />
               </IconButton>
             </div>
@@ -590,7 +587,7 @@ export function RecordCancellationProvider({
               key={state.opening}
               lesson={lesson}
               titleId={titleId}
-              onDone={close}
+              onDone={dismiss}
               onPendingChange={trackRecording}
             />
           </>
