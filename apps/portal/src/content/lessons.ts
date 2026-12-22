@@ -31,4 +31,7 @@ export const notConfirmed = {
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+  /** The same, but the list could not be read again either. */
+  uncertainStale:
+    "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };

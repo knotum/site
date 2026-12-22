@@ -6,7 +6,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { redirect } from "next/navigation";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
+
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { NotConfirmedLesson } from "../model/not-confirmed";
 
@@ -16,16 +19,20 @@ const { sent, pending, answer } = vi.hoisted(() => ({
   /** Set to hold the action's answer open, as a slow API would. */
   pending: { current: undefined as Promise<void> | undefined },
   /** What the action answers. */
-  answer: { current: {} as { message?: string } },
+  answer: { current: {} as { message?: string } | "lost" },
 }));
 
 vi.mock("../server/actions", () => ({
   confirmLesson: async (_previous: unknown, form: FormData) => {
     sent.push(Object.fromEntries(form));
     await pending.current;
+    if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
 }));
+
+const rereadPage = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/reread-page", () => ({ rereadPage }));
 
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
@@ -39,7 +46,11 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // A list that leaves holds writes back for a moment; the next test starts after it.
+  vi.useFakeTimers();
   cleanup();
+  vi.runAllTimers();
+  vi.useRealTimers();
   sent.length = 0;
   pending.current = undefined;
   answer.current = {};
@@ -59,6 +70,12 @@ const list = (minutes = lesson.minutes) => (
 );
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+const usable = (name: string) =>
+  waitFor(() =>
+    expect(
+      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
+    ).toBeNull(),
+  );
 const checkedChip = () => screen.getByRole("radio", { checked: true });
 
 // One row per button: the outcome it sends, with the minutes the checked chip shows.
@@ -84,9 +101,49 @@ test("after a re-read with other minutes, the chips and “Gehalten” follow th
   fireEvent.click(screen.getByRole("radio", { name: "45" }));
   rerender(list(60));
   expect(checkedChip().textContent).toBe("60 Min.");
+  await usable("Gehalten");
   press("Gehalten");
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ outcome: "held", minutes: "60" });
+});
+
+test("a second click right after a row left sends nothing for the row now in its place", async () => {
+  const next = { ...lesson, id: `${lesson.id.slice(0, -1)}2` };
+  const lists = (...lessons: NotConfirmedLesson[]) => (
+    <NotConfirmedLessons total={lessons.length} lessons={lessons} />
+  );
+  const { rerender } = render(lists(lesson, next));
+  const [first] = screen.getAllByRole("button", { name: "Gehalten" });
+  first!.focus();
+  fireEvent.click(first!);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  rerender(lists(next));
+
+  press("Gehalten");
+  // Focus is on the row, never on a button that writes.
+  expect(document.activeElement).toBe(screen.getByRole("listitem"));
+  await usable("Gehalten");
+  expect(sent).toHaveLength(1);
+  press("Gehalten");
+  await waitFor(() => expect(sent).toHaveLength(2));
+});
+
+test("an answer the browser lost says the outcome is open and reads the page again", async () => {
+  answer.current = "lost";
+  render(list());
+  press("Gehalten");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+  );
+  expect(rereadPage).toHaveBeenCalledOnce();
+});
+
+test("an action that ends in the login's redirect is no lost answer", async () => {
+  const action = uncertainWhenLost<string>(
+    async () => redirect("/login"),
+    () => "uncertain",
+  );
+  await expect(action("", new FormData())).rejects.toThrow("NEXT_REDIRECT");
 });
 
 test("a refused “Gehalten” keeps the chosen minutes for the next click", async () => {

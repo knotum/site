@@ -1,38 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
 import { Card } from "@knotum/ui/primitives/card";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
+import { useRowList } from "@/lib/list-change";
 
 import type { NotConfirmedList } from "../model/not-confirmed";
 import { NotConfirmedRow } from "./not-confirmed-row";
 
 const HEADING_ID = "not-confirmed-heading";
 
-/**
- * "Noch nicht bestätigt": the API's count and one row per lesson (docs/specs/admin-app.md, A2). When the row that
- * held focus leaves, focus moves to the first outcome of the row now in its place (or of the last row).
- */
+/** "Noch nicht bestätigt": the API's count and one row per lesson (docs/specs/admin-app.md, A2). */
 export function NotConfirmedLessons({ total, lessons }: NotConfirmedList) {
-  const list = useRef<HTMLUListElement>(null);
-  /** The index of the row that last held focus, while focus is in the list. */
-  const focusedRow = useRef<number | undefined>(undefined);
   const rows = lessons.map((lesson) => `${lesson.id}:${lesson.minutes}`);
-  const rowKeys = rows.join();
-
-  useEffect(() => {
-    const index = focusedRow.current;
-    const active = document.activeElement;
-    if (index === undefined || (active !== null && active !== document.body)) {
-      return;
-    }
-    const items = list.current?.children ?? [];
-    const target = items[Math.min(index, items.length - 1)];
-    target?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
-  }, [rowKeys]);
+  const list = useRowList(rows);
 
   return (
     <Card asChild surface="flat">
@@ -53,17 +35,7 @@ export function NotConfirmedLessons({ total, lessons }: NotConfirmedList) {
           </Text>
         </div>
         <ul
-          ref={list}
-          onFocus={(event) => {
-            const row = (event.target as Element).closest("li");
-            focusedRow.current = row
-              ? Array.prototype.indexOf.call(list.current?.children, row)
-              : undefined;
-          }}
-          onBlur={(event) => {
-            // Focus moved elsewhere on purpose: forget the row. A row that leaves blurs to nothing.
-            if (event.relatedTarget !== null) focusedRow.current = undefined;
-          }}
+          {...list}
           className="flex flex-col divide-y divide-line border-t border-line"
         >
           {lessons.map((lesson, index) => (
