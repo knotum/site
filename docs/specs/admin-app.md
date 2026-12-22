@@ -618,8 +618,8 @@ SF2-8 for the held window)_
   lesson first (`GET /billing/lessons/{id}`). Once somebody confirmed it, nothing is sent, the page is read again and a
   message says so; when that read fails, nothing is sent either. A lesson shown as confirmed is changed on purpose and
   is not read first. Two clicks within the same moment can still overtake each other, as the contract has no condition
-  for a write. The row and the popover beside it never overwrite each other either: while the popover saves, the row
-  sends nothing and its buttons are dimmed, and "Gehalten" on a lesson whose duration is no longer the one the page
+  for a write. Nor does the row overwrite what its own popover saves: while that write runs, the row sends
+  nothing and its buttons are dimmed, and "Gehalten" on a lesson whose duration is no longer the one the page
   showed, for instance after an open answer, sends nothing and says so.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, a lesson that starts in 20 minutes, an API error.
