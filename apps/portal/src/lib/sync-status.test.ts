@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
 
+import { formatBerlinMoment } from "./format";
 import { lastCalendarSync } from "./sync-status";
 
 const calendarImport = (succeeded_at: string | null) => ({
@@ -29,7 +30,6 @@ const answer = (response: () => Response | Promise<Response>) =>
       baseUrl: "http://api.test",
       fetch: async () => response(),
     }),
-    new Date("2026-12-08T22:30:00Z"), // 23:30 in Berlin
   );
 const json = (status: number, payload: unknown) =>
   new Response(JSON.stringify(payload), {
@@ -37,35 +37,30 @@ const json = (status: number, payload: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
-// One row per answer: the footer shows the time in Berlin, or nothing, and the read never throws.
+const IMPORTED = "2026-12-08T14:04:00Z";
+
+// One row per answer: the instant of the last import, or nothing, and the read never throws.
 test.each([
-  ["a winter time", () => json(200, body("2026-12-08T14:04:00Z")), "15:04"],
-  [
-    "a summer time",
-    () => json(200, body("2026-07-08T14:04:00+00:00")),
-    "08.07., 16:04",
-  ],
-  // Both are 7 December in UTC: Berlin's day decides.
-  [
-    "the first minutes of today",
-    () => json(200, body("2026-12-07T23:05:00Z")),
-    "00:05",
-  ],
-  ["yesterday", () => json(200, body("2026-12-07T22:55:00Z")), "07.12., 23:55"],
+  ["an import", () => json(200, body(IMPORTED)), IMPORTED],
   [
     "a failed attempt since",
     () =>
       json(200, {
-        ...body("2026-12-08T14:04:00Z"),
+        ...body(IMPORTED),
         calendar_import: {
-          ...calendarImport("2026-12-08T14:04:00Z"),
+          ...calendarImport(IMPORTED),
           failure: "calendar_unavailable",
         },
       }),
-    "15:04",
+    IMPORTED,
   ],
   ["a source that never ran", () => json(200, body(null)), undefined],
-  ["a time that is no timestamp", () => json(200, body("gestern")), undefined],
+  ["a time that is no timestamp", () => json(200, body("42")), undefined],
+  [
+    "a time without its offset",
+    () => json(200, body("2026-12-08T14:04:00")),
+    undefined,
+  ],
   [
     "an answer off the contract",
     () => json(200, { calendar_import: {} }),
@@ -88,4 +83,14 @@ test.each([
   ],
 ])("the footer's sync time for %s", async (_name, response, expected) => {
   expect(await answer(response)).toBe(expected);
+});
+
+// Read on 8 December in Berlin; the last two are 7 December in UTC, so Berlin's day decides.
+test.each([
+  ["a winter time", "2026-12-08T14:04:00Z", "15:04"],
+  ["a summer time", "2026-07-08T14:04:00+00:00", "08.07., 16:04"],
+  ["the first minutes of today", "2026-12-07T23:05:00Z", "00:05"],
+  ["yesterday", "2026-12-07T22:55:00Z", "07.12., 23:55"],
+])("the footer shows %s in Berlin", (_name, succeededAt, expected) => {
+  expect(formatBerlinMoment(succeededAt, "2026-12-08")).toBe(expected);
 });
