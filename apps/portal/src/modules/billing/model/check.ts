@@ -79,7 +79,8 @@ export type CreateView =
   | Readonly<{ status: "dryRun"; invoice: PlannedInvoice }>
   | Readonly<{ status: "outdated" }>
   | Readonly<{ status: "refused"; message: string }>
-  | Readonly<{ status: "open" }>;
+  /** `stale`: the page could not be read again either. */
+  | Readonly<{ status: "open"; stale?: true }>;
 
 /** How "Neu ermitteln" ended; the check reloads after each. `stale`: the check was gone, nothing was sent. */
 export type ResolveView =

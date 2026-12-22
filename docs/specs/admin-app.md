@@ -286,12 +286,14 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
   (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes: the
   invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
-  `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus", never
+  `unknown` (open: a mark of its own, reconcile in A3 before anything else); in the API's dry run a `200` with the planned draft ("Probemodus", never
   shown as created); the refusals `preview_outdated` (the check reloads), `lesson_charged`, `invoice_blocked` and
   `mixed_payers`; `sevdesk_unavailable` and `sevdesk_refused` from the API's sevDesk reads. After a create, the send's
   outcomes: sent; created but not sent (`failed`: "Senden" again in A3; `unknown`: "Abgleichen" in A3; a refusal,
   `invoice_sending_off`, `no_invoice_recipient` per the API's M13 or, per its M22, `invoice_state` for a draft with
-  drift). Each in its own words.
+  drift). Each in its own words. **Decided 2026-12-21 by the maintainer:** the check is the confirmation, and an
+  outcome that is still open (`unknown`, or no usable answer) is marked as such, never worded as a failure, and leads
+  to A3 to be settled first. An outcome or a note stays for half a second at least, whatever the second click hits.
 - **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own rate
   (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one `PATCH` with
   the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens read-only,
@@ -656,8 +658,7 @@ SF2-8 for the held window)_
 - _Acceptance criteria:_
   - [x] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
         the double-click guard each fails a test (evidence: `modules/billing/server/actions.test.ts`,
-        `modules/billing/components/invoice-check.test.tsx`; `e2e/check-create.spec.ts` has not run in a browser
-        yet).
+        `modules/billing/components/invoice-check.test.tsx`, `e2e/check-create.spec.ts`).
   - [x] `preview_outdated` reloads the check and sends no create (`invoice-check.test.tsx`).
 
 **L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion after
