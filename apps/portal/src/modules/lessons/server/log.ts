@@ -32,11 +32,13 @@ type LessonWriteLine =
   | "lesson_create invalid_input"
   | "lesson_update invalid_input"
   | "lesson_resolve_payer invalid_input"
-  | "lesson_cancellation invalid_input";
+  | "lesson_cancellation invalid_input"
+  | "lesson_options failed";
 
 /**
  * One `[admin] <operation> <outcome>` line per lesson write (docs/specs/admin-app.md, Rules of the arc): the
- * lesson's id, the API's code or the failure's cause and the request id only; no name, note or amount.
+ * lesson's id, the API's code or the failure's cause and the request id only; no name, note or amount. Also the
+ * failed read of what A4 offers, which the dialog survives and so never throws.
  */
 export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   ...(Object.fromEntries(
@@ -52,4 +54,5 @@ export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   "lesson_update invalid_input": "warn",
   "lesson_resolve_payer invalid_input": "warn",
   "lesson_cancellation invalid_input": "warn",
+  "lesson_options failed": "error",
 });

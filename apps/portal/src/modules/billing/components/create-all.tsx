@@ -1,13 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   createContext,
   use,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,8 +23,9 @@ import { Tag } from "@knotum/ui/primitives/tag";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
+import { holdWrites, useFreshOutcome } from "@/lib/list-change";
 
-import type { CheckView, CreateView } from "../model/check";
+import type { CheckView } from "../model/check";
 import {
   createInOrder,
   stopsRun,
@@ -31,13 +33,10 @@ import {
   type RunList,
   type RunResult,
 } from "../model/create-all";
-import {
-  createInvoice,
-  listReadyBlocks,
-  previewInvoice,
-} from "../server/actions";
+import { listReadyBlocks, previewInvoice } from "../server/actions";
 import {
   CheckMarks,
+  createOrOpen,
   Message,
   OutcomeView,
   PlannedInvoiceView,
@@ -79,7 +78,8 @@ const changed =
 async function previewOf(lessonIds: readonly string[]): Promise<CheckView> {
   try {
     return await previewInvoice(lessonIds);
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return {
       status: "failed",
       message: billing.check.previewFailed,
@@ -192,7 +192,8 @@ function CreateAllCheck({
       let list: RunList;
       try {
         list = await listReadyBlocks();
-      } catch {
+      } catch (error) {
+        unstable_rethrow(error);
         list = { status: "failed" };
       }
       if (!current) return;
@@ -219,24 +220,19 @@ function CreateAllCheck({
     };
   }, [loads]);
 
+  // The result takes the place of the button just pressed: a double click does not close the dialog on it.
+  const fresh = useFreshOutcome(phase.step === "done");
+  const running = phase.step === "running" || phase.step === "reloading";
+  const busy = running || fresh;
+  useLayoutEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+
   useEffect(() => {
     if (phase.step === "done") resultRef.current?.focus();
   }, [phase.step]);
 
-  /** One create; a lost answer leaves it open whether a draft exists: the page is read again, nothing retried. */
-  const createOne = async (checkId: string): Promise<CreateView> => {
-    try {
-      return await createInvoice(checkId);
-    } catch {
-      router.refresh();
-      return { status: "open" };
-    }
-  };
-
   async function run() {
-    if (inFlight.current) return;
+    if (inFlight.current || fresh) return;
     inFlight.current = true;
-    onBusyChange(true);
     const ready = entries.flatMap(({ block, check }) =>
       check?.status === "ready"
         ? [{ key: block.key, checkId: check.checkId, block }]
@@ -249,7 +245,7 @@ function CreateAllCheck({
     try {
       for await (const { key, result } of createInOrder(
         ready,
-        createOne,
+        createOrOpen,
         () => alive.current,
       )) {
         count += 1;
@@ -268,13 +264,13 @@ function CreateAllCheck({
       }
     } finally {
       inFlight.current = false;
-      onBusyChange(false);
-      setPhase({
-        step: "done",
-        ended: open ? (notRun ? "stopped" : "open") : "settled",
-      });
-      if (alive.current) router.refresh();
     }
+    // Not reached when the session ended meanwhile: the login follows, and nothing says that the run is over.
+    setPhase({
+      step: "done",
+      ended: open ? (notRun ? "stopped" : "open") : "settled",
+    });
+    if (alive.current) router.refresh();
   }
 
   const progress =
@@ -290,9 +286,7 @@ function CreateAllCheck({
   const canCreate =
     phase.step !== "done" &&
     entries.some(({ check }) => check?.status === "ready");
-  const busy =
-    phase.step === "running" || phase.step === "reloading" || undefined;
-  const confirmable = phase.step === "check" || busy;
+  const confirmable = phase.step === "check" || running;
 
   return (
     <div className="flex flex-col gap-4">
@@ -335,7 +329,7 @@ function CreateAllCheck({
           type="button"
           variant="ghost"
           size="sm"
-          aria-disabled={busy}
+          aria-disabled={busy || undefined}
           className="aria-disabled:opacity-60"
           onClick={onClose}
         >
@@ -361,7 +355,7 @@ function CreateAllCheck({
             type="button"
             variant="secondary"
             size="sm"
-            aria-disabled={busy}
+            aria-disabled={busy || undefined}
             className="aria-disabled:opacity-60"
             onClick={() => void run()}
           >
@@ -412,6 +406,8 @@ export function CreateAllProvider({
   const close = useCallback(() => {
     if (busy.current) return;
     isOpen.current = false;
+    // The page below comes under the pointer: the second click of a double click writes to none of its rows.
+    holdWrites();
     setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackBusy = useCallback((now: boolean) => {

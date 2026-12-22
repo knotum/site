@@ -12,7 +12,7 @@ import {
 } from "../model/blocks";
 import { BlockMarks, blockTitle, PayerBlockCard } from "./payer-block";
 
-/** The heading of "Bereit": where focus goes when a check closes, or a deferral ends, after its block left (L5, L7). */
+/** The heading of "Bereit": where focus goes when a dialog closes, or a deferral ends, after its row or block left (L5, L6, L7). */
 export const READY_HEADING_ID = "ready-blocks-heading";
 const DEFERRED_HEADING_ID = "deferred-blocks-heading";
 

@@ -1,9 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Text } from "@knotum/ui/typography/text";
+import { billing } from "@/content/billing";
+import { holdWrites } from "@/lib/list-change";
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { NothingView, WriteView } from "../model/write";
 
@@ -19,7 +21,8 @@ function focusAfterLeaving(fallbackFocusId: string) {
  * Runs one write of A2 per click (a deferral, L7; a settle, L11): while one runs, a further click is dropped
  * (`inFlight` also catches a click before React's next render) and the buttons say so (`aria-disabled`, still
  * focusable). An answer lost on the way (a dropped connection) may hide a write that happened: the page is read
- * again and nothing is retried.
+ * again and nothing is retried. Once the block left, another may lie under the pointer, so writes wait a moment
+ * (`lib/list-change.ts`).
  *
  * A confirmed or open write may move the block out of its list once the page is read again, before or after its
  * answer arrives: focus then goes to the element `fallbackFocusId` names, at once if the block is gone, else when
@@ -27,12 +30,13 @@ function focusAfterLeaving(fallbackFocusId: string) {
  * undefined for a click it dropped.
  */
 export function useWrite(lost: string, fallbackFocusId: string) {
-  const router = useRouter();
   const inFlight = useRef(false);
   const mayLeave = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
+  // The cleanup runs as the block leaves.
+  useLayoutEffect(() => holdWrites, []);
   useEffect(
     () => () => {
       if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
@@ -49,13 +53,13 @@ export function useWrite(lost: string, fallbackFocusId: string) {
     mayLeave.current = false;
     setBusy(true);
     setMessage(undefined);
-    let view: WriteView | NothingView;
-    try {
-      view = await write();
-    } catch {
-      router.refresh();
-      view = { status: "open", message: lost };
-    }
+    const view = await uncertainWhenLost(
+      write,
+      (reread): WriteView | NothingView => ({
+        status: "open",
+        message: reread ? lost : billing.unclearStale,
+      }),
+    )();
     inFlight.current = false;
     setBusy(false);
     if (view.status !== "refused") {
