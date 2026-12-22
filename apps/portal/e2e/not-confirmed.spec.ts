@@ -23,6 +23,8 @@ const idOf = (name: string) =>
 // Each login gets its own copy of the stub's lessons, so this test starts from the fixtures on every run.
 test("not-confirmed lessons: each outcome confirms its row, the marks show, a refusal stays on its row", async ({
   page,
+  context,
+  baseURL,
   request,
 }) => {
   const problems = await collectProblems(page);
@@ -69,7 +71,10 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
 
   // The API refuses: its message shows on the row, which stays.
   const noah = row("Noah Klein");
-  await noah.getByRole("button", { name: "Gehalten" }).click();
+  const [write] = await Promise.all([
+    page.waitForRequest((sent) => sent.method() === "POST"),
+    noah.getByRole("button", { name: "Gehalten" }).click(),
+  ]);
   await expect(noah.getByRole("alert")).toHaveText(
     "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
   );
@@ -88,6 +93,16 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
     cancellation: { kind: "family", cancelled_at: null },
   });
   expect(last("Noah Klein")).toBeUndefined();
-
   expect(problems).toEqual([]);
+
+  // The proxy lets a server action's call through without a cookie: the action itself answers with the login.
+  await context.clearCookies();
+  const withoutSession = await context.request.post("/admin/abrechnen", {
+    headers: {
+      "next-action": write.headers()["next-action"]!,
+      origin: baseURL!,
+    },
+    data: "[{}, {}]",
+  });
+  expect(withoutSession.headers()["x-action-redirect"]).toMatch(/^\/login/);
 });
