@@ -46,7 +46,7 @@ const heading = (
  * Renders the button of one block under "Bereit", inside the provider as the region holds it, and opens the
  * dialog; `leave()` takes the block away, as reading the page again does once the settle charged its lessons.
  */
-function openDialog() {
+async function openDialog() {
   const page = (block: boolean) => (
     <SettleProvider fallbackFocusId="ready">
       {heading}
@@ -59,9 +59,14 @@ function openDialog() {
   );
   const { rerender } = render(page(true));
   fireEvent.click(screen.getByRole("button", { name: copy.button }));
+  const submit = screen.getByRole("button", { name: copy.submit });
+  // The second click of that double click may land here: it settles nothing nobody read.
+  fireEvent.click(submit);
+  await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
+  expect(sent).toEqual([]);
   return {
     dialog: screen.getByRole("dialog", { name: copy.title }),
-    submit: screen.getByRole("button", { name: copy.submit }),
+    submit,
     leave: () => rerender(page(false)),
   };
 }
@@ -69,7 +74,7 @@ function openDialog() {
 test("the confirmation names the payer and starts on “Abbrechen”; a double click settles the offered account once, a refusal stays", async () => {
   let reply!: (view: SettleView) => void;
   answer.current = new Promise((resolve) => (reply = resolve));
-  const { dialog, submit } = openDialog();
+  const { dialog, submit } = await openDialog();
   expect(dialog.textContent).toContain(copy.confirm("Petra Schulz"));
   expect(screen.getByText(copy.warning)).toBeDefined();
   expect(document.activeElement).toBe(
@@ -104,10 +109,17 @@ test.each([
     copy.nothing,
   ],
 ] as const)("a settle %s", async (_name, view, role, text) => {
-  answer.current = view;
-  const { submit, leave } = openDialog();
+  let reply!: (view: SettleView) => void;
+  answer.current = new Promise((resolve) => (reply = resolve));
+  const { submit, leave } = await openDialog();
   fireEvent.click(submit);
-  await waitFor(() => expect(sent).toHaveLength(1));
+  // The answer is there, React has not drawn it yet: the old button settles no second time.
+  await act(async () => {
+    reply(view);
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    submit.click();
+  });
+  expect(sent).toHaveLength(1);
   leave();
   const dialog = screen.getByRole("dialog", { name: copy.title });
   expect((await screen.findByRole(role)).textContent).toContain(text);
