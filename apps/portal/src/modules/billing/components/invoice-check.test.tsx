@@ -268,6 +268,12 @@ test("an outdated preview reloads the check and sends no create", async () => {
   await waitFor(() => expect(createButton(dialog)).not.toBeNull());
   expect(dialog.textContent).toContain(copy.outdated);
   expect(creates).toEqual(["check-1"]);
+  // The reloaded check takes its own create: the first one's lock is off.
+  answer.create = { status: "failed" };
+  await sends(createButton(dialog));
+  fireEvent.click(createButton(dialog)!);
+  await within(dialog).findByText(copy.failed);
+  expect(creates).toEqual(["check-1", "check-2"]);
 });
 
 test("the second click of a double click on “Rechnung erstellen” creates nothing", async () => {
