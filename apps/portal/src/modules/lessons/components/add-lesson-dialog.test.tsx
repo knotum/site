@@ -50,11 +50,16 @@ vi.mock("../server/actions", () => ({
     return quote.current ?? QUOTE;
   },
   readStudentPayer: async () => payer.current,
+  confirmLesson: async (_previous: unknown, form: FormData) => {
+    sent.push(Object.fromEntries(form));
+    return {};
+  },
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
 import { AddLessonDialog } from "./add-lesson-dialog";
+import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
 beforeAll(() => {
   // jsdom lacks the layout and pointer-capture APIs Radix calls.
@@ -69,7 +74,11 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // A dialog that closes holds writes back for a moment; the next test starts after it.
+  vi.useFakeTimers();
   cleanup();
+  vi.runAllTimers();
+  vi.useRealTimers();
   sent.length = 0;
   quotes.length = 0;
   quote.current = undefined;
@@ -218,6 +227,19 @@ test("a lesson ticked as held is sent only with its own quote on screen; a faile
   expect(sent[0]).toMatchObject({ minutes: "405", held: "on" });
 });
 
+test("a rate the API refuses says why at its field, and a held lesson is not sent with it", async () => {
+  const refusal = copy.errors.rate_not_quarter_hour!;
+  quote.current = { status: "failed", rateMessage: refusal };
+  const dialog = await openAndFill();
+  await within(dialog).findByText(refusal);
+  submit(dialog);
+  // One left unticked bills nothing yet, so it is the first to go out.
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
+  submit(dialog);
+  await waitFor(() => expect(sent).not.toHaveLength(0));
+  expect(sent.map(({ held }) => held)).toEqual([undefined]);
+});
+
 test("a double click sends one create; until the answer the button says it is busy and the dialog stays open", async () => {
   let release = () => {};
   pending.current = new Promise((resolve) => (release = resolve));
@@ -267,7 +289,31 @@ test.each([
   },
 );
 
-test("a lost answer keeps the dialog with what was entered, also when its options cannot be read again", async () => {
+test("closing the dialog holds the writes back: the second click on “Abbrechen” reaches the row behind it", async () => {
+  const lesson = {
+    id: "row",
+    day: "Mo., 07.12.",
+    time: "16:00–17:30",
+    studentName: "Lea Becker",
+    subject: "Physik",
+    minutes: 90,
+    marks: [],
+  };
+  render(
+    <>
+      <AddLessonDialog options={OPTIONS} />
+      <NotConfirmedLessons total={1} lessons={[lesson]} />
+    </>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: copy.open }));
+  fireEvent.click(await screen.findByText(copy.cancel));
+  const behind = screen.getByText("Gehalten");
+  fireEvent.click(behind);
+  await waitFor(() => expect(behind.getAttribute("aria-disabled")).toBeNull());
+  expect(sent).toHaveLength(0);
+});
+
+test("a lost answer keeps the dialog with what was entered; when its options cannot be read again, it claims no reload", async () => {
   const { rerender } = render(<AddLessonDialog options={OPTIONS} />);
   let lose = () => {};
   pending.current = new Promise((_, reject) => {
@@ -280,7 +326,7 @@ test("a lost answer keeps the dialog with what was entered, also when its option
   rerender(<AddLessonDialog options={undefined} />);
   lose();
   expect((await within(dialog).findByRole("alert")).textContent).toBe(
-    copy.uncertain,
+    copy.uncertainStale,
   );
   expect(within(dialog).getByLabelText(copy.date)).toHaveProperty(
     "value",
