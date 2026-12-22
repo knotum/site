@@ -6,7 +6,8 @@
 > (E-09, B2) are gone; deny and ask rules in `.claude/settings.json` and a code check under `CLAUDECODE=1` replace
 > them.
 > **Amended 2026-12-18.** The rules below record the original rollout. The current [test budget](../../AGENTS.md#test-budget)
-> requires deleted test titles and reasons in the PR details. A [handoff](https://github.com/knotum/.github/blob/main/docs/agent-work.md#handoff)
+> requires added and deleted test titles, with reasons for deletions, under _Testing_. The `Tests: +N / −M` count
+> from E-05 is no longer required. A [handoff](https://github.com/knotum/.github/blob/main/docs/agent-work.md#handoff)
 > is needed only when unfinished work changes hands and the next contributor lacks context.
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
