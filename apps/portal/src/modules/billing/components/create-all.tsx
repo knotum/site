@@ -85,10 +85,18 @@ type Phase =
 /** What the dialog's title says. */
 type Stage = keyof typeof copy.titles;
 
-/** `created` only for a run that went through and left a draft; an open outcome or a failed read stopped it. */
+/** A block the run named "Übersprungen": its preview turned up a blocker or failed, or it was no longer ready. */
+const wasSkipped = ({ check, result }: Entry) =>
+  check?.status !== "ready" || result?.status === "notReady";
+
+/**
+ * `created` only for a run that went through and left a draft; `open` when its last block's outcome is open and no
+ * block was left out; any other open outcome or a failed read stopped it.
+ */
 function stageOf(phase: Phase, entries: readonly Entry[]): Stage {
   if (phase.step === "running" || phase.step === "reloading") return "running";
   if (phase.step !== "done") return "check";
+  if (phase.ended === "open" && !entries.some(wasSkipped)) return "open";
   if (phase.ended !== "settled") return "stopped";
   return entries.some(({ result }) => result?.status === "created")
     ? "created"
