@@ -12,7 +12,11 @@ import {
   type BillingSearchParams,
 } from "@/modules/billing/server";
 import { CalendarEventsRegion } from "@/modules/calendar/server";
-import { RecordCancellationProvider } from "@/modules/lessons";
+import {
+  ConfirmOutcomeProvider,
+  NOT_CONFIRMED_HEADING_ID,
+  RecordCancellationProvider,
+} from "@/modules/lessons";
 import { AddLessonAction, NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
@@ -41,13 +45,18 @@ export default async function BillingPage({
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <CalendarEventsRegion session={session} />
-          {/* B4's dialog sits above both lists a lesson may leave (L6). */}
+          {/* B4's dialog and how the rows' writes ended sit above both lists a lesson may leave (L1, L2, L6). */}
           <RecordCancellationProvider fallbackFocusId={READY_HEADING_ID}>
-            <NotConfirmedRegion
-              session={session}
+            <ConfirmOutcomeProvider
+              headingId={NOT_CONFIRMED_HEADING_ID}
               fallbackFocusId={READY_HEADING_ID}
-            />
-            <ReadyBlocksRegion session={session} searchParams={searchParams} />
+            >
+              <NotConfirmedRegion session={session} />
+              <ReadyBlocksRegion
+                session={session}
+                searchParams={searchParams}
+              />
+            </ConfirmOutcomeProvider>
           </RecordCancellationProvider>
           <DeferredBlocksRegion session={session} searchParams={searchParams} />
         </div>

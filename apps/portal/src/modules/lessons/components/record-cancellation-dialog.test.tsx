@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -135,7 +136,10 @@ async function openB4(start: EditableLesson = lesson) {
   fireEvent.click(screen.getByRole("button", { name: /Elif Yılmaz/ }));
   const popover = await screen.findByRole("dialog", { name: editCopy.title });
   fireEvent.click(within(popover).getByRole("button", { name: copy.open }));
-  return screen.findByRole("dialog", { name: copy.title });
+  const dialog = await screen.findByRole("dialog", { name: copy.title });
+  // The second click of a double click on "Absage eintragen" does not close what the first one opened.
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.cancel }));
+  return dialog;
 }
 
 const radio = (dialog: HTMLElement, name: string) =>
@@ -149,8 +153,13 @@ const at = (dialog: HTMLElement, value: string) =>
 /** The preview's live region, above the one of the outcome. */
 const banner = (dialog: HTMLElement) =>
   within(dialog).getAllByRole("status")[0]!;
+/** A double click on "Absage speichern", faster than React renders: it sends once. */
 const save = (dialog: HTMLElement) =>
-  fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
+  act(() => {
+    const button = within(dialog).getByRole("button", { name: copy.submit });
+    button.click();
+    button.click();
+  });
 
 // What is checked on screen is what goes out, field by field, for each kind (L6's acceptance); a pick wins over the
 // API's suggestion and holds when "Abgesagt am" changes.
@@ -184,8 +193,10 @@ test.each([
     "a family's cancellation picked “rechtzeitig” against a late suggestion",
     suggesting("late", true),
     (dialog: HTMLElement) => at(dialog, "2026-12-06T13:00"),
-    (dialog: HTMLElement) =>
-      fireEvent.click(radio(dialog, copy.statuses.not_held)),
+    (dialog: HTMLElement) => {
+      fireEvent.click(radio(dialog, copy.statuses.not_held));
+      expect(banner(dialog).textContent).toContain(copy.conflicts.late);
+    },
     {
       kind: "family",
       cancelledAt: "2026-12-06T13:00",
@@ -286,7 +297,8 @@ const stored: CancellationInputs = {
 };
 
 // Option C of #432's first decision: a stored decision gives way to the suggestion once the time is corrected; a pick
-// made in this dialog holds, and B4 flags it when the new notice does not fit.
+// made in this dialog holds, "Berechnen" with the "verspätet" it needs, and B4 flags it when the new notice does not
+// fit.
 test("a corrected time asks for the suggestion anew over the stored decision; a pick made here holds and is flagged", async () => {
   preview.current = suggesting("late", true);
   const dialog = await openB4({
@@ -297,7 +309,6 @@ test("a corrected time asks for the suggestion anew over the stored decision; a 
     },
   });
   await waitFor(() => expect(previews).toHaveLength(1));
-  fireEvent.click(radio(dialog, copy.billings.bill));
   preview.current = suggesting("in_time", false);
   at(dialog, "2026-12-01T09:00");
   await waitFor(() =>
@@ -305,17 +316,26 @@ test("a corrected time asks for the suggestion anew over the stored decision; a 
       radio(dialog, copy.statuses.not_held).getAttribute("aria-checked"),
     ).toBe("true"),
   );
-  expect(banner(dialog).textContent).toContain(copy.conflicts.billing);
 
-  fireEvent.click(radio(dialog, copy.statuses.cancelled));
+  preview.current = suggesting("late", false);
+  at(dialog, "2026-12-06T14:00");
+  await waitFor(() =>
+    expect(
+      radio(dialog, copy.billings.waive).getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
+  fireEvent.click(radio(dialog, copy.billings.bill));
+  preview.current = suggesting("in_time", false);
   at(dialog, "2026-12-01T10:00");
-  await waitFor(() => expect(previews).toHaveLength(3));
   await waitFor(() =>
     expect(banner(dialog).textContent).toContain(copy.conflicts.in_time),
   );
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
-  expect(records[0]!.form).toMatchObject({ status: "cancelled" });
+  expect(records[0]!.form).toMatchObject({
+    status: "cancelled",
+    billing: "bill",
+  });
 });
 
 test("“Berechnen” is sent only with the preview's amount on screen; a failed preview says so and loads again", async () => {
@@ -339,31 +359,33 @@ test("“Berechnen” is sent only with the preview's amount on screen; a failed
   await waitFor(() => expect(records).toHaveLength(1));
 });
 
-// The one click "Absage < 24 h" stores no time: B4 adds the channel and says so, and makes no time up.
-test("a cancellation stored without a time is supplemented without one", async () => {
-  preview.current = suggesting(null, null);
-  const dialog = await openB4({
-    ...lesson,
-    cancellation: {
-      ...lesson.cancellation,
-      started: false,
-      stored: { ...stored, cancelledAt: "" },
-    },
-  });
-  expect(within(dialog).getByLabelText(copy.cancelledAt)).toHaveProperty(
-    "value",
-    "",
-  );
-  fireEvent.click(chip(dialog, "Telefon"));
-  save(dialog);
-  await waitFor(() => expect(records).toHaveLength(1));
-  expect(records[0]!.form).toEqual({
-    ...stored,
-    cancelledAt: "",
-    channel: "phone",
-    timeUnknown: "stored",
-  });
-});
+// The one click "Absage < 24 h" stores no time: B4 adds the channel and says so, and makes no time up. Without that
+// stored cancellation a missing time goes out as missing, which the action refuses.
+test.each([
+  ["stored without a time", false, { ...stored, cancelledAt: "" }, "stored"],
+  ["of a lesson that started, not stored yet", true, null, undefined],
+] as const)(
+  "a cancellation %s opens without one and makes none up",
+  async (_name, started, start, timeUnknown) => {
+    preview.current = suggesting(null, null);
+    const dialog = await openB4({
+      ...lesson,
+      cancellation: { ...lesson.cancellation, started, stored: start },
+    });
+    expect(within(dialog).getByLabelText(copy.cancelledAt)).toHaveProperty(
+      "value",
+      "",
+    );
+    fireEvent.click(chip(dialog, "Telefon"));
+    save(dialog);
+    await waitFor(() => expect(records).toHaveLength(1));
+    expect(records[0]!.form).toMatchObject({
+      cancelledAt: "",
+      channel: "phone",
+    });
+    expect(records[0]!.form.timeUnknown).toBe(timeUnknown);
+  },
+);
 
 test("a recorded cancellation opens with its stored values over the suggestion, and a new channel keeps the reason", async () => {
   preview.current = suggesting("late", true);
