@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   useActionState,
   useCallback,
@@ -21,9 +22,10 @@ import { IconButton } from "@knotum/ui/primitives/icon-button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
+import { RegionFailed } from "@/components/layout/region-boundary";
 import { addLesson as copy } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
   DEFAULT_MINUTES,
@@ -39,13 +41,22 @@ import { addLesson, quoteLesson, readStudentPayer } from "../server/actions";
 /** How long the inputs rest before the dialog asks for a quote: typing a rate asks once, not per key. */
 const QUOTE_DELAY_MS = 300;
 
+const addOrUncertain = uncertainWhenLost<AddLessonState>(
+  addLesson,
+  (reread) => ({
+    status: "uncertain",
+    message: reread ? copy.uncertain : copy.uncertainStale,
+  }),
+);
+
 /**
  * The API's quote for the inputs on screen, or `pending` while it is asked for; undefined until student, day,
- * time and minutes are set. An answer for inputs that changed meanwhile is never shown.
+ * time and minutes are set. An answer for inputs that changed meanwhile is never shown. `retry` asks again.
  */
-function useQuote(input: QuoteInput): QuoteView | "pending" | undefined {
+function useQuote(input: QuoteInput) {
   const [answer, setAnswer] = useState<{ key: string; view: QuoteView }>();
-  const key = JSON.stringify(input);
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify([input, attempt]);
   const ready =
     input.studentId !== "" &&
     input.date !== "" &&
@@ -56,7 +67,8 @@ function useQuote(input: QuoteInput): QuoteView | "pending" | undefined {
     if (!ready) return;
     let current = true;
     const timer = setTimeout(() => {
-      quoteLesson(JSON.parse(key) as QuoteInput).then(
+      const [asked] = JSON.parse(key) as [QuoteInput, number];
+      quoteLesson(asked).then(
         (view) => current && setAnswer({ key, view }),
         () => current && setAnswer({ key, view: { status: "failed" } }),
       );
@@ -67,12 +79,16 @@ function useQuote(input: QuoteInput): QuoteView | "pending" | undefined {
     };
   }, [key, ready]);
 
-  if (!ready) return undefined;
-  return answer?.key === key ? answer.view : "pending";
+  const quote: QuoteView | "pending" | undefined = !ready
+    ? undefined
+    : answer?.key === key
+      ? answer.view
+      : "pending";
+  return { quote, retry: () => setAttempt((count) => count + 1) };
 }
 
-/** The API's payer read for the chosen student, for its `ambiguous` mark. */
-function usePayer(studentId: string): PayerView | undefined {
+/** The API's payer read for the chosen student, for its `ambiguous` mark; `failed` when it gave no answer. */
+function usePayer(studentId: string): PayerView | "failed" | undefined {
   const [answer, setAnswer] = useState<{
     id: string;
     view: PayerView | null;
@@ -88,13 +104,14 @@ function usePayer(studentId: string): PayerView | undefined {
       current = false;
     };
   }, [studentId]);
-  return answer?.id === studentId ? (answer.view ?? undefined) : undefined;
+  return answer?.id === studentId ? (answer.view ?? "failed") : undefined;
 }
 
 /**
  * The form of A4: every field holds its state, so a refused create keeps what was entered. "Eintragen" sends
  * once per click: while the create runs, a further submit is ignored and the button says so (`aria-disabled`,
- * still focusable). It closes only once the API created the lesson.
+ * still focusable). It closes only once the API created the lesson. A lesson created as held is billed as it is, so
+ * it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent at once.
  */
 function AddLessonForm({
   titleId,
@@ -111,7 +128,7 @@ function AddLessonForm({
   onPendingChange: (pending: boolean) => void;
 }) {
   const [state, submit, pending] = useActionState<AddLessonState, FormData>(
-    addLesson,
+    addOrUncertain,
     { status: "idle" },
   );
   const [studentId, setStudentId] = useState("");
@@ -125,12 +142,18 @@ function AddLessonForm({
   const [held, setHeld] = useState(true);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const quote = useQuote({ studentId, date, time, minutes, rate });
+  const { quote, retry } = useQuote({ studentId, date, time, minutes, rate });
   const payer = usePayer(studentId);
-  const quoted = typeof quote === "object" && quote.status === "quoted";
+  const view = typeof quote === "object" ? quote : undefined;
+  const quoted = view?.status === "quoted" ? view : undefined;
+  const refusedRate = view?.status === "failed" ? view.rateMessage : undefined;
+  const quoteFailed = view?.status === "failed" && refusedRate === undefined;
+  /** Inputs no quote can be asked for create nothing either: "Eintragen" then answers what is missing. */
+  const unquoted = held && (quote === "pending" || view?.status === "failed");
 
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);
+  const amountRef = useRef<HTMLOutputElement>(null);
   /**
    * Set from the submit until the create answered. `pending` turns true only on React's next render; the ref
    * also drops a submit that arrives before it (two submits in one task). Belt and braces, as a second create
@@ -162,7 +185,7 @@ function AddLessonForm({
     <form
       aria-labelledby={titleId}
       onSubmit={(event) => {
-        if (inFlight.current || pending) {
+        if (inFlight.current || pending || unquoted) {
           event.preventDefault();
           return;
         }
@@ -201,12 +224,15 @@ function AddLessonForm({
           <div
             aria-labelledby={`${id}-payer`}
             role="group"
-            className="flex min-h-10 items-center gap-2 text-small"
+            className="flex min-h-10 flex-wrap items-center gap-2 text-small"
           >
-            {payer?.ambiguous ? (
+            {typeof payer === "object" && payer.ambiguous ? (
               <Tag tone="caution">{copy.payerAmbiguous}</Tag>
-            ) : quoted && quote.payerName !== null ? (
-              <span>{quote.payerName}</span>
+            ) : quoted && quoted.payerName !== null ? (
+              <span>{quoted.payerName}</span>
+            ) : null}
+            {payer === "failed" ? (
+              <Tag tone="caution">{copy.payerFailed}</Tag>
             ) : null}
           </div>
         </div>
@@ -277,11 +303,7 @@ function AddLessonForm({
           label={copy.rate}
           htmlFor={`${id}-rate`}
           hint={copy.rateHint}
-          error={
-            typeof quote === "object" && quote.status === "failed"
-              ? quote.rateMessage
-              : undefined
-          }
+          error={refusedRate}
         >
           <Input
             id={`${id}-rate`}
@@ -293,13 +315,35 @@ function AddLessonForm({
           />
         </Field>
         <Field label={copy.amount} htmlFor={`${id}-amount`}>
-          <output
-            id={`${id}-amount`}
-            aria-live="polite"
-            className="flex min-h-10 items-center text-small font-semibold tabular-nums"
-          >
-            {quoted ? formatCents(quote.amountCents) : null}
-          </output>
+          <div className="flex min-h-10 flex-wrap items-center gap-2 text-small">
+            <output
+              ref={amountRef}
+              id={`${id}-amount`}
+              aria-live="polite"
+              tabIndex={-1}
+              className={
+                quoted ? "font-semibold tabular-nums" : "text-ink-soft"
+              }
+            >
+              {quoted ? formatCents(quoted.amountCents) : null}
+              {quote === "pending" ? copy.amountPending : null}
+              {quoteFailed ? copy.amountFailed : null}
+            </output>
+            {quoteFailed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // The button leaves while the quote loads, so focus moves to where the answer shows.
+                  amountRef.current?.focus();
+                  retry();
+                }}
+              >
+                {copy.amountRetry}
+              </Button>
+            ) : null}
+          </div>
         </Field>
       </div>
       <Field label={copy.note} htmlFor={`${id}-note`}>
@@ -318,7 +362,8 @@ function AddLessonForm({
         onCheckedChange={setHeld}
         label={copy.held}
       />
-      {state.status === "refused" || state.status === "uncertain" ? (
+      {!pending &&
+      (state.status === "refused" || state.status === "uncertain") ? (
         <Text
           role="alert"
           size="small"
@@ -336,7 +381,8 @@ function AddLessonForm({
           type="submit"
           variant="secondary"
           size="sm"
-          aria-disabled={pending || undefined}
+          aria-describedby={unquoted ? `${id}-amount` : undefined}
+          aria-disabled={pending || unquoted || undefined}
           className="aria-disabled:opacity-60"
         >
           {copy.submit}
@@ -350,8 +396,26 @@ function AddLessonForm({
  * "Termin eintragen" on A2 (docs/specs/admin-app.md, AD-16 and L3) and its dialog A4. Focus moves to the first
  * field when it opens and back to this button when it closes, by "Abbrechen", Escape or a created lesson; each
  * opening starts an empty form. While a create runs, the dialog does not close.
+ *
+ * `options` is undefined when their read failed: the dialog goes on with the last ones it had, so an answer and
+ * what was entered stay on screen; without any, the region's error state stands here.
  */
-export function AddLessonDialog(options: AddLessonOptions) {
+export function AddLessonDialog({
+  options: latest,
+}: {
+  options: AddLessonOptions | undefined;
+}) {
+  const [options, setOptions] = useState(latest);
+  if (latest !== undefined && latest !== options) setOptions(latest);
+  return options ? <AddLesson options={options} /> : <AddLessonFailed />;
+}
+
+function AddLessonFailed() {
+  const router = useRouter();
+  return <RegionFailed title={copy.open} retry={() => router.refresh()} />;
+}
+
+function AddLesson({ options }: { options: AddLessonOptions }) {
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);

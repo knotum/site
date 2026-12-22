@@ -49,6 +49,8 @@ export const addLesson = {
   payer: "Rechnung an",
   /** `ambiguous` from the API's payer read: several parties pay for the student. */
   payerAmbiguous: "Mehrere Zahler",
+  /** The payer read failed: whether several parties pay is not known. */
+  payerFailed: "Nicht geprüft, ob es mehrere Zahler gibt",
   subject: "Fach",
   date: "Datum",
   time: "Beginn",
@@ -60,6 +62,10 @@ export const addLesson = {
   rate: "Eigener Satz",
   rateHint: "€ pro Stunde, optional",
   amount: "Betrag",
+  /** While the API's quote for the current inputs is on its way. */
+  amountPending: "Wird geladen …",
+  amountFailed: "Betrag nicht geladen",
+  amountRetry: "Erneut laden",
   note: "Notiz",
   held: "Als gehalten abhaken",
   cancel: "Abbrechen",
@@ -79,4 +85,7 @@ export const addLesson = {
   /** A timeout, a broken answer or a server error: the lesson may exist, so the page was read again. */
   uncertain:
     "Ob der Termin eingetragen wurde, ist offen. Die Seite ist neu geladen.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Ob der Termin eingetragen wurde, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };

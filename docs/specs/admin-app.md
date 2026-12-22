@@ -313,7 +313,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
   copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
   be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
-  That part waits for the quote's answer to it; until then the box always starts ticked.
+  That part waits for the quote's answer to it; until then the box always starts ticked. A lesson ticked as held is
+  billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until then the dialog
+  says that the amount loads or could not be loaded, and loads it again on request. One left unticked saves at once.
+  A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
