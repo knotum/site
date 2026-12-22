@@ -11,7 +11,11 @@ import {
 } from "@knotum/ui/overlays/popover";
 import { Button } from "@knotum/ui/primitives/button";
 import { billing } from "@/content/billing";
-import { useHoldOnClose, useSettling } from "@/lib/list-change";
+import {
+  useFreshOutcome,
+  useHoldOnClose,
+  useSettling,
+} from "@/lib/list-change";
 
 import type { DeferralOffer } from "../model/deferral";
 import { deferBlock, releaseBlock } from "../server/actions";
@@ -24,7 +28,7 @@ const copy = billing.deferral;
  * server offered, each with its day, and a date field from tomorrow on; a choice sends its day as it came. Focus
  * moves to the list of choices when it opens, never to a choice: a second or held Enter would send it unread. Escape closes it and returns focus to the button. While a deferral
  * runs the popover stays open; a refusal or an open answer stays in it with its message, and closing it clears
- * that. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
+ * that. The message may move the choices, so for a moment after it shows none is sent. Once the block moves to "Zurückgestellt", focus goes to the element `fallbackFocusId` names.
  */
 export function DeferButton({
   offer,
@@ -41,11 +45,15 @@ export function DeferButton({
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  const defer = (until: string) =>
-    run(
+  const held = useFreshOutcome(message !== undefined) || busy || undefined;
+
+  function defer(until: string) {
+    if (held) return;
+    void run(
       () => deferBlock(offer.partyId, until),
       () => setOpen(false),
     );
+  }
 
   return (
     <Popover
@@ -81,7 +89,7 @@ export function DeferButton({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-disabled={busy || undefined}
+                aria-disabled={held}
                 className="w-full justify-between aria-disabled:opacity-60"
                 onClick={() => defer(option.until)}
               >
@@ -96,7 +104,7 @@ export function DeferButton({
           className="mt-2 flex flex-col gap-2 border-t border-line px-2 pt-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (day !== "") void defer(day);
+            if (day !== "") defer(day);
           }}
         >
           <Field label={copy.date} htmlFor={`${id}-date`}>
@@ -114,7 +122,7 @@ export function DeferButton({
             type="submit"
             variant="outline"
             size="sm"
-            aria-disabled={busy || undefined}
+            aria-disabled={held}
             className="aria-disabled:opacity-60"
           >
             {copy.dateSubmit}
@@ -122,6 +130,7 @@ export function DeferButton({
         </form>
         <div className="px-2 pt-2">
           <LiveMessages
+            reserved
             progress={busy ? copy.deferring : undefined}
             message={message}
           />

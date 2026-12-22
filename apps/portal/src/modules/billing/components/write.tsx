@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
@@ -19,7 +19,7 @@ function focusAfterLeaving(fallbackFocusId: string) {
 
 /**
  * Runs one write of A2 per click (a deferral, L7; a settle, L11): while one runs, a further click is dropped
- * (`inFlight` also catches a click before React's next render) and the buttons say so (`aria-disabled`, still
+ * (`inFlight` also catches a click before React's next render, at its start and at its answer) and the buttons say so (`aria-disabled`, still
  * focusable). An answer lost on the way (a dropped connection) may hide a write that happened: the page is read
  * again and nothing is retried. Once the block left, another may lie under the pointer, so writes wait a moment
  * (`lib/list-change.ts`).
@@ -35,6 +35,10 @@ export function useWrite(lost: string, fallbackFocusId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
+  // Released only with the answer on screen; a popover that closes is inert from the same render on.
+  useLayoutEffect(() => {
+    if (!busy) inFlight.current = false;
+  }, [busy]);
   useHoldOnClose(true); // until the block leaves
   useEffect(
     () => () => {
@@ -59,7 +63,6 @@ export function useWrite(lost: string, fallbackFocusId: string) {
         message: reread ? lost : billing.unclearStale,
       }),
     )();
-    inFlight.current = false;
     setBusy(false);
     if (view.status !== "refused") {
       mayLeave.current = true;
@@ -73,17 +76,28 @@ export function useWrite(lost: string, fallbackFocusId: string) {
   return { busy, message, run, clear: () => setMessage(undefined) };
 }
 
-/** What a write's popover, dialog or button announces: progress politely, a refusal or an open answer at once. */
+/**
+ * What a write's popover, dialog or button announces: progress politely, a refusal or an open answer at once.
+ * `reserved` keeps the line of the progress free, for a popover that opens upwards: its choices stay under the pointer.
+ */
 export function LiveMessages({
   progress,
   message,
+  reserved = false,
 }: {
   progress: string | undefined;
   message: string | undefined;
+  reserved?: boolean;
 }) {
   return (
     <>
-      <Text as="div" role="status" size="caption" tone="muted">
+      <Text
+        as="div"
+        role="status"
+        size="caption"
+        tone="muted"
+        className={reserved ? "min-h-lh" : undefined}
+      >
         {progress}
       </Text>
       <Text
