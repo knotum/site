@@ -27,11 +27,20 @@ export function holdWrites(): void {
   set(true);
 }
 
-/** Focus goes to the page's `<main>`, where the shell takes it, unless something else holds it already. */
+/**
+ * Focus goes to the page's `<main>`, unless something else holds it already. `<main>` is focusable only while it
+ * holds it: otherwise a click on plain text would put it there, and Tab would start from the top.
+ */
 function focusMain() {
   const active = document.activeElement;
   if (active !== null && active !== document.body) return;
-  document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+  const main = document.querySelector<HTMLElement>("main");
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener("blur", () => main.removeAttribute("tabindex"), {
+    once: true,
+  });
+  main.focus({ preventScroll: true });
 }
 
 /**

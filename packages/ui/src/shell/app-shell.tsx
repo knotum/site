@@ -14,8 +14,7 @@ type AppShellProps = {
  * The admin's page frame: the navigation column (it keeps its place while the
  * page scrolls), the `<main>` and an optional aside. Designed for 1024 px and
  * wider; below that the navigation stacks above the page and the aside below
- * it. The caller names the aside (`aria-label`) and the navigation. `<main>` takes focus from code only, for when
- * the element that held it has left the page.
+ * it. The caller names the aside (`aria-label`) and the navigation.
  */
 export function AppShell({
   navigation,
@@ -33,10 +32,7 @@ export function AppShell({
       <div className="lg:sticky lg:top-0 lg:h-dvh lg:w-58 lg:shrink-0 lg:overflow-y-auto">
         {navigation}
       </div>
-      <main
-        tabIndex={-1}
-        className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-7 pb-12 outline-none lg:px-8"
-      >
+      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-7 pb-12 lg:px-8">
         {children}
       </main>
       {aside ? (
