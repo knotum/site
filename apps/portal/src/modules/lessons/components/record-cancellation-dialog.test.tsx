@@ -135,10 +135,14 @@ async function openB4(start: EditableLesson = lesson) {
   leave = () => rerender(page(null));
   fireEvent.click(screen.getByRole("button", { name: /Elif Yılmaz/ }));
   const popover = await screen.findByRole("dialog", { name: editCopy.title });
-  fireEvent.click(within(popover).getByRole("button", { name: copy.open }));
-  const dialog = await screen.findByRole("dialog", { name: copy.title });
-  // The second click of a double click on "Absage eintragen" does not close what the first one opened.
+  const opener = within(popover).getByRole("button", { name: copy.open });
+  // The second click of a double click on "Absage eintragen" does not close what the first one opened. The clock
+  // stands still between the two, however slow the machine is.
+  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now());
+  fireEvent.click(opener);
+  const dialog = screen.getByRole("dialog", { name: copy.title });
   fireEvent.click(within(dialog).getByRole("button", { name: copy.cancel }));
+  clock.mockRestore();
   return dialog;
 }
 
@@ -153,6 +157,15 @@ const at = (dialog: HTMLElement, value: string) =>
 /** The preview's live region, above the one of the outcome. */
 const banner = (dialog: HTMLElement) =>
   within(dialog).getAllByRole("status")[0]!;
+/** "Absage speichern" sends again: a moment after the preview's answer. */
+const unlocked = (dialog: HTMLElement) =>
+  waitFor(() =>
+    expect(
+      within(dialog)
+        .getByRole("button", { name: copy.submit })
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
+  );
 /** A double click on "Absage speichern", faster than React renders: it sends once. */
 const save = (dialog: HTMLElement) =>
   act(() => {
@@ -241,6 +254,7 @@ test.each([
     );
   }
   await pick(dialog);
+  await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]).toEqual({ lessonId: lesson.id, form: sent });
@@ -330,6 +344,7 @@ test("a corrected time asks for the suggestion anew over the stored decision; a 
   await waitFor(() =>
     expect(banner(dialog).textContent).toContain(copy.conflicts.in_time),
   );
+  await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]!.form).toMatchObject({
@@ -354,6 +369,9 @@ test("“Berechnen” is sent only with the preview's amount on screen; a failed
   expect(document.activeElement).toBe(banner(dialog));
   save(dialog);
   await within(dialog).findByText("21,5 Stunden vorher");
+  // The second click of a double click whose first came before the amount: nobody read it.
+  save(dialog);
+  await unlocked(dialog);
   expect(records).toHaveLength(0);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
@@ -377,6 +395,8 @@ test.each([
       "",
     );
     fireEvent.click(chip(dialog, "Telefon"));
+    await waitFor(() => expect(previews).toHaveLength(start ? 1 : 0));
+    await unlocked(dialog);
     save(dialog);
     await waitFor(() => expect(records).toHaveLength(1));
     expect(records[0]!.form).toMatchObject({
@@ -399,6 +419,8 @@ test("a recorded cancellation opens with its stored values over the suggestion, 
   );
   expect(chip(dialog, "Notfall").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(chip(dialog, "Telefon"));
+  await within(dialog).findByText("21,5 Stunden vorher");
+  await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(records).toHaveLength(1));
   expect(records[0]!.form).toEqual({ ...stored, channel: "phone" });
@@ -436,6 +458,7 @@ test.each([
   });
   fireEvent.click(radio(dialog, copy.billings.bill));
   await within(dialog).findByText("21,5 Stunden vorher");
+  await unlocked(dialog);
   chip(dialog, copy.submit).focus();
   save(dialog);
   const shown = await within(dialog).findByText(message);
@@ -469,4 +492,7 @@ test.each([
   expect(records[1]!.form).toEqual({ ...stored, billing: "bill" });
   // The same refusal is a new alert, so it is announced again.
   expect(await within(dialog).findByRole("alert")).not.toBe(shown);
+  // It goes once what it is about changes.
+  fireEvent.click(chip(dialog, "Telefon"));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
 });
