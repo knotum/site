@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -67,7 +68,8 @@ const record = async (name: string) => {
 };
 
 test("a recording is sent only after its confirmation, once, and a cancelled one not at all; the answer hands the focus back", async () => {
-  answers.push({ status: "done", recording: "markCancelled", differences: [] });
+  let answer!: (state: RecordingState) => void;
+  answers.push(new Promise((resolve) => (answer = resolve)));
   render(
     <RecordingsProvider>
       <InvoiceRecordings
@@ -108,6 +110,12 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   expect(question.getAttribute("aria-busy")).toBe("true");
   expect(confirm).toHaveProperty("disabled", false);
   fireEvent.click(confirm);
+  // The answer is there, React has not drawn it yet: the old button still sends nothing.
+  await act(async () => {
+    answer({ status: "done", recording: "markCancelled", differences: [] });
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    confirm.click();
+  });
 
   await screen.findByText(copy.done.markCancelled);
   expect(sent).toEqual([{ invoiceId: ID, recording: "markCancelled" }]);
