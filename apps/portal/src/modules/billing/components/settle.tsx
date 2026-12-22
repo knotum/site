@@ -34,7 +34,7 @@ const copy = billing.settle;
  * it), then one settle of the account the server offered, and nothing else. The question, and a refusal, may appear
  * under the pointer, so for a moment they take no answer: a double click settles nothing unread. While it runs a second click sends
  * nothing. A refusal stays with its message and may be confirmed again; a settle the API confirmed, one that charged nothing
- * and an open answer end the dialog's work: it says so and offers only "Schließen", which takes the place of the
+ * and an open answer end the dialog's work: its answer takes the place of the announcement, and it offers only "Schließen", which takes the place of the
  * button just pressed and so waits a moment.
  */
 function SettleConfirm({
@@ -72,23 +72,27 @@ function SettleConfirm({
       <Heading as="h2" size="title" id={titleId}>
         {copy.title}
       </Heading>
-      <div id={textId} className="flex flex-col gap-3">
-        <Text>{copy.confirm(offer.payerName)}</Text>
+      <div id={textId} className="flex flex-col gap-4">
         {ended === null ? (
-          <Text
-            tone="inherit"
-            className="rounded-xl bg-status-caution px-3 py-2 font-semibold text-on-status-caution"
-          >
-            {copy.warning}
-          </Text>
+          <div className="flex flex-col gap-3">
+            <Text>{copy.confirm(offer.payerName)}</Text>
+            <Text
+              tone="inherit"
+              className="rounded-xl bg-status-caution px-3 py-2 font-semibold text-on-status-caution"
+            >
+              {copy.warning}
+            </Text>
+          </div>
         ) : null}
+        <div>
+          <LiveMessages
+            progress={
+              busy ? copy.settling : ended === "done" ? copy.done : undefined
+            }
+            message={message}
+          />
+        </div>
       </div>
-      <LiveMessages
-        progress={
-          busy ? copy.settling : ended === "done" ? copy.done : undefined
-        }
-        message={message}
-      />
       <div className="flex flex-wrap justify-end gap-2">
         {ended === null ? (
           <>
