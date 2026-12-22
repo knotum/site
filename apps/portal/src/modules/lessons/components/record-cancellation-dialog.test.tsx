@@ -476,6 +476,8 @@ test.each([
   "a cancellation %s opens without one and makes none up",
   async (_name, start, timeUnknown) => {
     preview.current = suggesting(null, null);
+    // A time the server would say for a new cancellation: a stored one asks for none.
+    if (start) opening.current = "2026-12-07T09:58";
     const dialog = await openB4({
       ...lesson,
       cancellation: { ...lesson.cancellation, stored: start },
