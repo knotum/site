@@ -12,11 +12,15 @@ import { addLesson as copy } from "@/content/lessons";
 
 import type { AddLessonState, QuoteView } from "../model/add-lesson";
 
-const { sent, quotes, answer, pending } = vi.hoisted(() => ({
+const { sent, quotes, quote, payer, answer, pending } = vi.hoisted(() => ({
   /** The forms "Eintragen" sent. */
   sent: [] as Record<string, FormDataEntryValue>[],
   /** The inputs each quote was asked for. */
   quotes: [] as unknown[],
+  /** What the next quotes answer instead of `QUOTE`. */
+  quote: { current: undefined as QuoteView | undefined },
+  /** What the payer read answers; null when it failed. */
+  payer: { current: { ambiguous: false } as { ambiguous: boolean } | null },
   /** What the create answers. */
   answer: {
     current: { status: "created" } as AddLessonState,
@@ -43,10 +47,12 @@ vi.mock("../server/actions", () => ({
   },
   quoteLesson: async (input: unknown) => {
     quotes.push(input);
-    return QUOTE;
+    return quote.current ?? QUOTE;
   },
-  readStudentPayer: async () => ({ ambiguous: false }),
+  readStudentPayer: async () => payer.current,
 }));
+
+vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
 import { AddLessonDialog } from "./add-lesson-dialog";
 
@@ -66,20 +72,22 @@ afterEach(() => {
   cleanup();
   sent.length = 0;
   quotes.length = 0;
+  quote.current = undefined;
+  payer.current = { ambiguous: false };
   answer.current = { status: "created" };
   pending.current = undefined;
 });
 
 const STUDENT = "00000000-0000-4000-8000-000000000208";
 
+const OPTIONS = {
+  students: [{ id: STUDENT, name: "Mia Schneider" }],
+  subjects: ["Mathe", "Physik"],
+};
+
 /** Opens A4 and fills in student, subject, day and time; the duration stays at its chip. */
-async function openAndFill() {
-  render(
-    <AddLessonDialog
-      students={[{ id: STUDENT, name: "Mia Schneider" }]}
-      subjects={["Mathe", "Physik"]}
-    />,
-  );
+async function openAndFill(renders = true) {
+  if (renders) render(<AddLessonDialog options={OPTIONS} />);
   fireEvent.click(screen.getByRole("button", { name: copy.open }));
   const dialog = await screen.findByRole("dialog", { name: copy.title });
 
@@ -106,7 +114,11 @@ async function openAndFill() {
 }
 
 const submit = (dialog: HTMLElement) =>
-  fireEvent.click(within(dialog).getByRole("button", { name: copy.submit }));
+  fireEvent.click(within(dialog).getByText(copy.submit));
+const amountOf = (dialog: HTMLElement) =>
+  within(dialog).getByLabelText(copy.amount);
+const quoted = (dialog: HTMLElement) =>
+  waitFor(() => expect(amountOf(dialog).textContent).toBe("31,25\u00a0€"));
 
 // The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
 // only while the box is ticked (it starts ticked).
@@ -139,6 +151,7 @@ test.each([
         rate: "40,5",
       }),
     );
+    if (held) await quoted(dialog);
     submit(dialog);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({
@@ -156,9 +169,9 @@ test.each([
 
 test("“Betrag” and “Rechnung an” are the quote's, asked for the inputs on screen", async () => {
   const dialog = await openAndFill();
-  const amount = within(dialog).getByLabelText(copy.amount);
-  expect(amount.textContent).toBe("");
-  await waitFor(() => expect(amount.textContent).toBe("31,25\u00a0€"));
+  const amount = amountOf(dialog);
+  expect(amount.textContent).toBe(copy.amountPending);
+  await quoted(dialog);
   expect(dialog.textContent).toContain("Sandra Schneider");
   expect(quotes.at(-1)).toEqual({
     studentId: STUDENT,
@@ -170,23 +183,56 @@ test("“Betrag” and “Rechnung an” are the quote's, asked for the inputs o
 
   // A changed input shows no amount until its own quote came.
   fireEvent.click(within(dialog).getByRole("radio", { name: "90" }));
-  expect(amount.textContent).toBe("");
+  expect(amount.textContent).toBe(copy.amountPending);
   await waitFor(() => expect(quotes.at(-1)).toMatchObject({ minutes: "90" }));
-  await waitFor(() => expect(amount.textContent).toBe("31,25\u00a0€"));
+  await quoted(dialog);
 });
 
-test("a double click sends one create; the button says it is busy until the answer", async () => {
+test("a lesson ticked as held is sent only with its own quote on screen; a failed quote says so and loads again", async () => {
+  quote.current = { status: "failed" };
+  payer.current = null;
+  const dialog = await openAndFill();
+  const form = within(dialog).getByRole("form");
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(amountOf(dialog).textContent).toBe(copy.amountFailed),
+  );
+  expect(dialog.textContent).toContain(copy.payerFailed);
+  fireEvent.submit(form);
+
+  quote.current = undefined;
+  fireEvent.click(within(dialog).getByText(copy.amountRetry));
+  fireEvent.submit(form);
+  expect(document.activeElement).toBe(amountOf(dialog));
+  await quoted(dialog);
+  // Typed over, the amount on screen is none for the new minutes: Enter right after sends nothing.
+  fireEvent.change(
+    within(dialog).getByLabelText(copy.otherDuration, { exact: false }),
+    { target: { value: "405" } },
+  );
+  fireEvent.submit(form);
+  await quoted(dialog);
+  expect(sent).toHaveLength(0);
+  fireEvent.submit(form);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ minutes: "405", held: "on" });
+});
+
+test("a double click sends one create; until the answer the button says it is busy and the dialog stays open", async () => {
   let release = () => {};
   pending.current = new Promise((resolve) => (release = resolve));
   answer.current = { status: "refused", message: "nope" };
   const dialog = await openAndFill();
   const button = within(dialog).getByRole("button", { name: copy.submit });
+  await quoted(dialog);
   submit(dialog);
   await waitFor(() =>
     expect(button.getAttribute("aria-disabled")).toBe("true"),
   );
   submit(dialog);
   submit(dialog);
+  fireEvent.click(within(dialog).getByText(copy.cancel));
+  fireEvent.keyDown(dialog, { key: "Escape" });
   release();
   await within(dialog).findByRole("alert");
   expect(sent).toHaveLength(1);
@@ -221,8 +267,30 @@ test.each([
   },
 );
 
+test("a lost answer keeps the dialog with what was entered, also when its options cannot be read again", async () => {
+  const { rerender } = render(<AddLessonDialog options={OPTIONS} />);
+  let lose = () => {};
+  pending.current = new Promise((_, reject) => {
+    lose = () => reject(new TypeError("Failed to fetch"));
+  });
+  const dialog = await openAndFill(false);
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
+  submit(dialog);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  rerender(<AddLessonDialog options={undefined} />);
+  lose();
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    copy.uncertain,
+  );
+  expect(within(dialog).getByLabelText(copy.date)).toHaveProperty(
+    "value",
+    "2026-12-08",
+  );
+});
+
 test("a created lesson closes the dialog", async () => {
   const dialog = await openAndFill();
+  await quoted(dialog);
   submit(dialog);
   await waitFor(() =>
     expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),

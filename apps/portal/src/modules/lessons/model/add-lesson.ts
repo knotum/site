@@ -32,7 +32,7 @@ export type QuoteInput = Readonly<{
 
 /**
  * The quote's answer as the dialog shows it (`POST /billing/lessons/quote`): the amount and the payer's name, both
- * the API's. Without an answer there is no amount; a refused rate says why.
+ * the API's. Without an answer there is no amount; a refused rate says why. `invalid` inputs were never asked for.
  */
 export type QuoteView =
   | Readonly<{
@@ -40,7 +40,8 @@ export type QuoteView =
       amountCents: number;
       payerName: string | null;
     }>
-  | Readonly<{ status: "failed"; rateMessage?: string }>;
+  | Readonly<{ status: "failed"; rateMessage?: string }>
+  | Readonly<{ status: "invalid" }>;
 
 /** Who pays, as `GET /billing/students/{id}/payer` says: only whether several parties do (a mark). */
 export type PayerView = Readonly<{ ambiguous: boolean }>;
