@@ -100,6 +100,17 @@ export function plainText(html: string): string {
     .trim();
 }
 
+/**
+ * A text of the planned invoice as the check shows it: sevDesk fills its `[%...%]` placeholders only when it
+ * renders, so each reads as what will stand there. Nothing is worked out for them, no number and no date (AD-03).
+ */
+const readable = (text: string) =>
+  text.replace(/\[%([^[\]]*)%\]/g, (_, name: string) =>
+    Object.hasOwn(copy.placeholders, name)
+      ? copy.placeholders[name]!
+      : copy.placeholder,
+  );
+
 const calendarDay = (value: string) => {
   const formatted = formatCalendarDay(value);
   if (formatted === undefined) throw new Error(`${value} is no day.`);
@@ -108,21 +119,21 @@ const calendarDay = (value: string) => {
 
 function toInvoice(planned: z.infer<typeof Planned>): PlannedInvoice {
   return {
-    header: planned.header,
+    header: readable(planned.header),
     invoiceDate: calendarDay(planned.invoice_date),
     deliveryFrom: calendarDay(planned.delivery_from),
     deliveryUntil:
       planned.delivery_until === null
         ? null
         : calendarDay(planned.delivery_until),
-    headText: plainText(planned.head_text),
-    footText: plainText(planned.foot_text),
-    taxText: planned.tax_text,
+    headText: readable(plainText(planned.head_text)),
+    footText: readable(plainText(planned.foot_text)),
+    taxText: readable(planned.tax_text),
     timeToPayDays: planned.time_to_pay_days,
     positions: planned.positions.map((position) => ({
       lessonId: position.lesson_id,
-      partName: position.part_name,
-      description: position.description,
+      partName: readable(position.part_name),
+      description: readable(position.description),
       minutes: position.minutes,
       rateCentsPerHour: position.rate_cents_per_hour,
       amountCents: position.amount_cents,

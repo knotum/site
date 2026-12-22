@@ -298,6 +298,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   drift). Each in its own words. **Decided 2026-12-21 by the maintainer:** the check is the confirmation, and an
   outcome that is still open (`unknown`, or no usable answer) is marked as such, never worded as a failure, and leads
   to A3 to be settled first. An outcome or a note stays for half a second at least, whatever the second click hits.
+  **Decided 2026-12-22 by the maintainer:** the planned invoice, the dry run's too, never shows one of the `[%...%]`
+  placeholders sevDesk fills when it renders: a short text says what will stand there, a general one stands for an
+  unknown placeholder, and no number or date is worked out here (AD-03).
 - **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own rate
   (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one `PATCH` with
   the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens read-only,
@@ -683,6 +686,7 @@ SF2-8 for the held window)_
         the double-click guard each fails a test (evidence: `modules/billing/server/actions.test.ts`,
         `modules/billing/components/invoice-check.test.tsx`, `e2e/check-create.spec.ts`).
   - [x] `preview_outdated` reloads the check and sends no create (`invoice-check.test.tsx`).
+  - [x] No raw `[%...%]` placeholder reaches the screen, in the check and in the dry run (`actions.test.ts`).
 
 **L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion after
 the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
@@ -894,7 +898,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | Money display  | Every amount, sum and count is the API's value, formatted; nothing is added up                                                                                                                                                                                                                     | component (the fixture's sums differ from their rows); logic (formatters)                                        |
 | Invoice list   | Each tab reads the API's view and a search its `q`, 50 a page; a tab or a search opens the first page, a page keeps both; a row opens by click; a page past the last shows the last; every amount, sum, count and state is the API's; a code without a label shows the generic mark and is logged  | logic (reads, codes), component (links, labels), page (tabs, search, paging and A2's box against the stub)       |
 | Invoice detail | The aside shows the invoice's number (none for a draft), state, amounts, part payment, positions, history and a top-up's use as the API sent them, sevDesk's sum while the API marks a difference; an unknown id is its not-found state; a failed read leaves the list; no session, no read        | logic (read, codes, use), component (amounts), page (refused session; each state of I2's check against the stub) |
-| Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible                                                                                                         | logic (action), component (check)                                                                                |
+| Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible; no raw sevDesk placeholder                                                                             | logic (action), component (check)                                                                                |
 | Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success                                                                                                                                                                                        | logic, component                                                                                                 |
 | Cancellation   | Kind, status, time, channel, the billing decision and the reason reach the API as chosen; the suggestion is the API's                                                                                                                                                                              | logic                                                                                                            |
 | Recordings     | Refresh, discard, cancellation, reconcile, settle, the manual invoice and the accepted sevDesk amount send one call each and show the API's answer; A3's recordings are offered only in the states its table names and sent only after a confirmation, and a refused one leaves the invoice intact | logic (action, offer), component (confirmation, answer), page (I3's check against the stub)                      |

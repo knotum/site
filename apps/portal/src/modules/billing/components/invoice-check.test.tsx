@@ -98,7 +98,7 @@ const position = (lessonId: string, amountCents: number) => ({
 });
 /** Its positions come to 100,00 €, the API's total is 105,00 € on purpose: the check adds nothing up. */
 const INVOICE: PlannedInvoice = {
-  header: "Rechnung Nr. [%RECHNUNGSNUMMER%]",
+  header: "Rechnung Nr. [Rechnungsnummer]",
   invoiceDate: "Di., 08.12.",
   deliveryFrom: "Di., 01.12.",
   deliveryUntil: "Mi., 02.12.",
