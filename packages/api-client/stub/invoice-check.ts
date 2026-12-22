@@ -14,6 +14,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import type { components } from "../src/schema.ts";
 import { byStart, leaveBlock, type LoginBooks } from "./blocks.ts";
+import { previewBlockers } from "./fixtures.ts";
 
 type Schemas = components["schemas"];
 type Lesson = Schemas["LessonResponse"];
@@ -161,8 +162,9 @@ function plan(
 /**
  * The preview of a selection (`POST /billing/invoices/preview`), or the API's refusal: an unknown id is
  * `lesson_not_found`, lessons of two stored payers `mixed_payers`. Blockers and warnings come from the login's
- * blocks the lessons belong to; a lesson no block names (charged, cancelled) is `lesson_not_open`. The total of a selection that is exactly a
- * block is the block's `total_cents`, which differs from its positions on purpose for the Becker family, as in L4.
+ * blocks the lessons belong to, and those only the preview finds (`previewBlockers`); a lesson no block names
+ * (charged, cancelled) is `lesson_not_open`. The total of a selection that is exactly a block is the block's
+ * `total_cents`, which differs from its positions on purpose for the Becker family, as in L4.
  */
 function previewOf(
   books: LoginBooks,
@@ -199,7 +201,10 @@ function previewOf(
     "lesson_not_open",
     selected(ids).filter((id) => !open.has(id)),
   );
-  for (const blocker of books.blocks.flatMap((listed) => listed.blockers)) {
+  for (const blocker of [
+    ...books.blocks.flatMap((listed) => listed.blockers),
+    ...previewBlockers,
+  ]) {
     block(blocker.code, selected(blocker.lesson_ids));
   }
   if (forced === "blocker") {

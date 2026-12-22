@@ -57,6 +57,7 @@ const copy = billing.check;
 
 /** A check the API previewed: one that can create, or one with blockers. */
 type ShownView = Extract<CheckView, { status: "ready" | "blocked" }>;
+/** A create's outcome the check shows; `outdated` reloads the check instead. */
 type Outcome = Exclude<CreateView, { status: "outdated" }>;
 
 /**
@@ -82,17 +83,28 @@ const resolveOrOpen = uncertainWhenLost(
 const invoiceHref = (id: string) =>
   `${routes.admin.invoices}?${new URLSearchParams({ rechnung: id })}`;
 
-/** The planned invoice: its dates, texts, positions and the API's total, never the positions added up. */
-function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
+/**
+ * The planned invoice: its dates, texts, positions and the API's total, never the positions added up. `compact`
+ * leaves out the header and the texts, which "Alle erstellen" (L8) would repeat for every block.
+ */
+export function PlannedInvoiceView({
+  invoice,
+  compact = false,
+}: {
+  invoice: PlannedInvoice;
+  compact?: boolean;
+}) {
   const delivery =
     invoice.deliveryUntil === null
       ? invoice.deliveryFrom
       : `${invoice.deliveryFrom} – ${invoice.deliveryUntil}`;
   return (
     <div className="flex flex-col gap-3">
-      <Text size="small" className="font-semibold">
-        {invoice.header}
-      </Text>
+      {compact ? null : (
+        <Text size="small" className="font-semibold">
+          {invoice.header}
+        </Text>
+      )}
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-small">
         {(
           [
@@ -107,9 +119,11 @@ function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
           </div>
         ))}
       </dl>
-      <Text size="small" className="whitespace-pre-line">
-        {invoice.headText}
-      </Text>
+      {compact ? null : (
+        <Text size="small" className="whitespace-pre-line">
+          {invoice.headText}
+        </Text>
+      )}
       <Table
         label={copy.positions}
         columns={["fill", "fill", "sm", "md", "md"]}
@@ -152,18 +166,22 @@ function PlannedInvoiceView({ invoice }: { invoice: PlannedInvoice }) {
         <span>{copy.total}</span>
         <span>{formatCents(invoice.totalCents)}</span>
       </Text>
-      <Text size="caption" tone="muted">
-        {invoice.taxText}
-      </Text>
-      <Text size="small" className="whitespace-pre-line">
-        {invoice.footText}
-      </Text>
+      {compact ? null : (
+        <>
+          <Text size="caption" tone="muted">
+            {invoice.taxText}
+          </Text>
+          <Text size="small" className="whitespace-pre-line">
+            {invoice.footText}
+          </Text>
+        </>
+      )}
     </div>
   );
 }
 
 /** The check's marks: the blockers, which stop the create, and the warnings, which do not. */
-function CheckMarks({
+export function CheckMarks({
   view,
   resolve,
 }: {
@@ -197,17 +215,22 @@ function CheckMarks({
   );
 }
 
-/** A message the check announces: `alert` for what went wrong, `status` for the rest. */
-function Message({
+/**
+ * A message the check announces: `alert` for what went wrong, `status` for the rest. `live` false shows it in the
+ * same words without a live region of its own, where one region already announces (L8's run).
+ */
+export function Message({
   tone,
+  live = true,
   children,
 }: {
   tone: "alert" | "status";
+  live?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Text
-      role={tone}
+      role={live ? tone : undefined}
       size="small"
       tone="inherit"
       className={
@@ -223,9 +246,11 @@ function Message({
 
 /** An outcome nobody knows yet, marked as such: neither a draft nor a failure. */
 function OpenOutcome({
+  live,
   href,
   children,
 }: {
+  live: boolean;
   href: string;
   children: React.ReactNode;
 }) {
@@ -234,23 +259,38 @@ function OpenOutcome({
       <Tag tone="caution" className="self-start">
         {copy.openMark}
       </Tag>
-      <Message tone="alert">{children}</Message>
+      <Message tone="alert" live={live}>
+        {children}
+      </Message>
       <TextLink href={href}>{copy.toInvoices}</TextLink>
     </>
   );
 }
 
 /**
- * What a create ended with, in its own words; only `created` says a draft exists. An outcome that is still open
- * carries its own mark, so it never reads like a failure, and leads to A3, where it is settled.
+ * What a create ended with, in its own words; only `created` says a draft exists, and the dry run shows the draft
+ * it planned. An outcome that is still open carries its own mark, so it never reads like a failure, and leads to A3,
+ * where it is settled. `live` as for `Message`.
  */
-function OutcomeView({ outcome }: { outcome: Outcome }) {
+export function OutcomeView({
+  outcome,
+  live = true,
+}: {
+  outcome: Outcome;
+  live?: boolean;
+}) {
   switch (outcome.status) {
     case "created":
       return (
         <>
-          <Message tone="status">{copy.created}</Message>
-          {outcome.drift ? <Message tone="alert">{copy.drift}</Message> : null}
+          <Message tone="status" live={live}>
+            {copy.created}
+          </Message>
+          {outcome.drift ? (
+            <Message tone="alert" live={live}>
+              {copy.drift}
+            </Message>
+          ) : null}
           <TextLink href={invoiceHref(outcome.invoiceId)}>
             {copy.toInvoices}
           </TextLink>
@@ -258,27 +298,37 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
       );
     case "unknown":
       return (
-        <OpenOutcome href={invoiceHref(outcome.invoiceId)}>
+        <OpenOutcome live={live} href={invoiceHref(outcome.invoiceId)}>
           {copy.unknown}
         </OpenOutcome>
       );
     case "failed":
-      return <Message tone="alert">{copy.failed}</Message>;
+      return (
+        <Message tone="alert" live={live}>
+          {copy.failed}
+        </Message>
+      );
     case "dryRun":
       return (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Tag tone="info">{copy.dryRunMark}</Tag>
-            <Message tone="status">{copy.dryRun}</Message>
+            <Message tone="status" live={live}>
+              {copy.dryRun}
+            </Message>
           </div>
           <PlannedInvoiceView invoice={outcome.invoice} />
         </>
       );
     case "refused":
-      return <Message tone="alert">{outcome.message}</Message>;
+      return (
+        <Message tone="alert" live={live}>
+          {outcome.message}
+        </Message>
+      );
     case "open":
       return (
-        <OpenOutcome href={routes.admin.invoices}>
+        <OpenOutcome live={live} href={routes.admin.invoices}>
           {outcome.stale ? copy.openStale : copy.open}
         </OpenOutcome>
       );
