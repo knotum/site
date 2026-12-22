@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Field, Input } from "@knotum/ui/forms/field";
 import {
@@ -12,7 +12,7 @@ import {
 import { Button } from "@knotum/ui/primitives/button";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { holdWrites, useSettling } from "@/lib/list-change";
+import { useHoldOnClose, useSettling } from "@/lib/list-change";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type { DeferralOffer, DeferralView } from "../model/deferral";
@@ -44,8 +44,7 @@ function useWrite(lost: string, fallbackFocusId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
-  // The cleanup runs as the block leaves.
-  useLayoutEffect(() => holdWrites, []);
+  useHoldOnClose(true); // until the block leaves
   useEffect(
     () => () => {
       if (mayLeave.current) focusAfterLeaving(fallbackFocusId);
@@ -117,19 +116,18 @@ export function DeferButton({
   fallbackFocusId: string;
 }) {
   const [open, setOpen] = useState(false);
+  useHoldOnClose(open);
   const [day, setDay] = useState("");
   const { busy, message, run, clear } = useWrite(copy.open, fallbackFocusId);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const dateField = useRef<HTMLInputElement>(null);
   const id = useId();
 
-  /** Closes the popover: the page below it comes under the pointer, so writes wait a moment. */
-  const close = () => {
-    holdWrites();
-    setOpen(false);
-  };
   const defer = (until: string) =>
-    run(() => deferBlock(offer.partyId, until), close);
+    run(
+      () => deferBlock(offer.partyId, until),
+      () => setOpen(false),
+    );
 
   return (
     <Popover
