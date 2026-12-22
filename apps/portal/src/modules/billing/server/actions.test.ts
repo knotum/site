@@ -84,9 +84,10 @@ const planned = {
   invoice_date: "2026-12-08",
   delivery_from: "2026-12-01",
   delivery_until: "2026-12-02",
-  header: "Rechnung Nr. [%RECHNUNGSNUMMER%]",
-  head_text: "<p>Hallo Katrin Becker,</p><p>Nachhilfe &amp; Termine:</p>",
-  foot_text: "<p>Bitte überweisen.</p>",
+  header: "Rechnung Nr. [%DOKUMENTENNUMMER%]",
+  head_text: "[%VOLLEANREDE%],<br>\nNachhilfe &amp; Termine:",
+  foot_text:
+    "Bitte <strong>bis zum [%ZAHLUNGSZIEL%]</strong> mit [%RECHNUNGSNUMMER%] überweisen.<br>\n[%KONTAKTPERSON%] [%NEU%]",
   tax_text: "Gemäß § 19 UStG keine Umsatzsteuer.",
   time_to_pay_days: 14,
   positions: [position(JONAS, 4000), position(LEA, 6000)],
@@ -178,7 +179,7 @@ beforeEach(() => {
 // The preview is a read: one request with the block's lessons, never a refresh; one line each.
 test.each([
   [
-    "the planned invoice with the API's total, texts as plain text",
+    "the planned invoice with the API's total, texts as plain text, sevDesk's placeholders readable",
     preview(),
     {
       status: "ready",
@@ -188,7 +189,10 @@ test.each([
         invoiceDate: "Di., 08.12.",
         deliveryFrom: "Di., 01.12.",
         deliveryUntil: "Mi., 02.12.",
-        headText: "Hallo Katrin Becker,\nNachhilfe & Termine:",
+        header: "Rechnung Nr. [Rechnungsnummer]",
+        headText: "[Anrede],\nNachhilfe & Termine:",
+        footText:
+          "Bitte bis zum [Fälligkeitsdatum] mit [Rechnungsnummer] überweisen.\n[Kontaktperson] [wird von sevDesk ergänzt]",
         totalCents: 10500,
       }),
     },
@@ -313,7 +317,10 @@ test.each([
     }),
     {
       status: "dryRun",
-      invoice: expect.objectContaining({ totalCents: 10500 }),
+      invoice: expect.objectContaining({
+        header: "Rechnung Nr. [Rechnungsnummer]",
+        totalCents: 10500,
+      }),
     },
     false,
     "dry_run",

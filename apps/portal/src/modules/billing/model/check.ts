@@ -23,7 +23,10 @@ export type PlannedPosition = Readonly<{
   amountCents: number;
 }>;
 
-/** The invoice the create would send, its dates as "Di., 08.12.", its texts as plain text. */
+/**
+ * The invoice the create would send, its dates as "Di., 08.12.", its texts as plain text with a readable text for
+ * each of sevDesk's placeholders.
+ */
 export type PlannedInvoice = Readonly<{
   header: string;
   invoiceDate: string;
