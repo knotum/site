@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type SubmitEvent,
 } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
@@ -25,11 +26,13 @@ import { Text } from "@knotum/ui/typography/text";
 import { cn } from "@knotum/ui/utils/cn";
 import { editLesson as copy } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { useHoldOnClose } from "@/lib/list-change";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
 import {
   endTime,
+  inputsChanged,
   inputsOf,
   pricedInputsChanged,
   type EditableLesson,
@@ -37,7 +40,19 @@ import {
   type ResolvePayerState,
 } from "../model/edit-lesson";
 import { editLesson, resolveLessonPayer } from "../server/actions";
+import { QuoteAmount } from "./quote-amount";
 import { useQuote } from "./use-quote";
+
+/** What a write answers whose own answer never reached the browser. */
+const lost = (reread: boolean) => ({
+  status: "uncertain" as const,
+  message: reread ? copy.uncertain : copy.uncertainStale,
+});
+const saveOrUncertain = uncertainWhenLost(editLesson, lost);
+const resolveOrUncertain = uncertainWhenLost(
+  resolveLessonPayer,
+  (reread): ResolvePayerState => lost(reread),
+);
 
 /** A message of the API's answer, in the popover. */
 function Alert({ children }: { children: React.ReactNode }) {
@@ -62,34 +77,24 @@ function Alert({ children }: { children: React.ReactNode }) {
 function ResolvePayer({
   lessonId,
   locked,
-  onResolved,
-  onUncertain,
-  onPendingChange,
+  busy,
+  resolve,
+  onSubmit,
+  message,
 }: {
   lessonId: string;
   locked: boolean;
-  onResolved: () => void;
-  onUncertain: () => void;
-  onPendingChange: (pending: boolean) => void;
+  /** One of the popover's two writes runs. */
+  busy: boolean;
+  resolve: (form: FormData) => void;
+  /** Prevents the submit while it may not go out. */
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  message: string | undefined;
 }) {
-  const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
-    resolveLessonPayer,
-    { status: "idle" },
-  );
-  useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
-  useEffect(() => {
-    if (state.status === "resolved") onResolved();
-    if (state.status === "uncertain") onUncertain();
-  }, [state, onResolved, onUncertain]);
-
   return (
     <form
       action={resolve}
-      onSubmit={(event) => {
-        if (pending) event.preventDefault();
-      }}
+      onSubmit={onSubmit}
       className="flex flex-col items-start gap-2"
     >
       <input type="hidden" name="lessonId" value={lessonId} />
@@ -98,17 +103,13 @@ function ResolvePayer({
           type="submit"
           variant="outline"
           size="sm"
-          aria-disabled={pending || undefined}
+          aria-disabled={busy || undefined}
           className="aria-disabled:opacity-60"
         >
           {copy.resolvePayer}
         </Button>
       )}
-      {pending ||
-      state.status === "idle" ||
-      state.status === "resolved" ? null : (
-        <Alert>{state.message}</Alert>
-      )}
+      {message === undefined ? null : <Alert>{message}</Alert>}
     </form>
   );
 }
@@ -116,8 +117,14 @@ function ResolvePayer({
 /**
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
- * as they were, the quote's for an unsaved change. "Speichern" sends once per click; while it runs, a further
- * submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
+ * as they were, the quote's for an unsaved change (asked for with the lesson's id, so it is what the save stores); such
+ * a change is saved only while the quote for exactly these inputs is on screen, and not right after it came
+ * (`settling`), so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
+ * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
+ * Neither goes out again once one was stored, while the popover closes.
+ * "Neu ermitteln" closes the popover, so it asks to save or undo a change first. A lesson charged on an invoice
+ * shows read-only, without "Speichern"; one on a closed credit account stays open, as the API refuses only a change
+ * of its charge.
  * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
  * starts from the lesson as stored, never from what this one opened with.
  */
@@ -139,7 +146,7 @@ function EditLessonForm({
   // The lesson as the popover opened it: what a save compares against, and what the action is bound to.
   const [start] = useState(() => inputsOf(lesson));
   const [save] = useState(() =>
-    editLesson.bind(null, { lessonId: lesson.id, ...start }),
+    saveOrUncertain.bind(null, { lessonId: lesson.id, ...start }),
   );
   const [state, submit, pending] = useActionState<EditLessonState, FormData>(
     save,
@@ -156,40 +163,60 @@ function EditLessonForm({
   const [note, setNote] = useState(start.note);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const [resolveUncertain, setResolveUncertain] = useState(false);
-  const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
-  const uncertain = state.status === "uncertain" || resolveUncertain;
+  const [resolved, resolve, resolving] = useActionState<
+    ResolvePayerState,
+    FormData
+  >(resolveOrUncertain, { status: "idle" });
+  /** One of the two writes runs: the other waits for its answer. */
+  const busy = pending || resolving;
+  const uncertain =
+    state.status === "uncertain" || resolved.status === "uncertain";
   const readOnly = lesson.charged || uncertain;
-  const changed = pricedInputsChanged(start, {
-    date,
-    time,
-    minutes,
-    rate,
-    note,
-  });
+  const inputs = { date, time, minutes, rate, note };
+  const changed = pricedInputsChanged(start, inputs);
+  const unsaved = inputsChanged(start, inputs);
+  /** A refusal is about what was entered, so it goes once that changes; an open outcome stays. */
+  const entered = JSON.stringify(inputs);
+  const [shown, setShown] = useState({ state, entered });
+  if (shown.state !== state) setShown({ state, entered });
+  const answered =
+    !pending &&
+    (state.status === "uncertain" ||
+      (state.status === "refused" && shown.entered === entered))
+      ? state
+      : undefined;
+  /** "Neu ermitteln" was pressed over an unsaved change, which it would lose: nothing is sent until it is gone. */
+  const [heldBack, setHeldBack] = useState(false);
   const quote = useQuote(
-    { studentId: lesson.studentId, date, time, minutes, rate },
+    {
+      studentId: lesson.studentId,
+      date,
+      time,
+      minutes,
+      rate,
+      lesson: { id: lesson.id, rate: start.rate },
+    },
     changed && !readOnly,
   );
-  const amountCents = !changed
-    ? lesson.amountCents
-    : typeof quote === "object" && quote.status === "quoted"
-      ? quote.amountCents
-      : undefined;
+  /** Inputs no quote can be asked for change nothing either: "Speichern" then answers what is missing. */
+  const unquoted =
+    quote.pending || quote.failed || quote.refusedRate !== undefined;
 
   const id = useId();
-  /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
+  /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
+  const stored = state.status === "saved" || resolved.status === "resolved";
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
+  // Not after a stored write: the popover is still there for a moment while it closes.
   useLayoutEffect(() => {
-    if (!pending) inFlight.current = false;
-  }, [pending]);
+    if (!busy && !stored) inFlight.current = false;
+  }, [busy, stored]);
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(busy);
+  }, [busy, onPendingChange]);
   useEffect(() => {
-    if (state.status === "saved") onDone();
-  }, [state, onDone]);
+    if (stored) onDone();
+  }, [stored, onDone]);
   // An open answer takes the pressed button away: the focus it held stays in the popover.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -203,16 +230,36 @@ function EditLessonForm({
         <ResolvePayer
           lessonId={lesson.id}
           locked={readOnly}
-          onResolved={onDone}
-          onUncertain={onResolveUncertain}
-          onPendingChange={onPendingChange}
+          busy={busy}
+          resolve={resolve}
+          onSubmit={(event) => {
+            if (inFlight.current || busy || unsaved) {
+              event.preventDefault();
+              setHeldBack(unsaved);
+              return;
+            }
+            inFlight.current = true;
+          }}
+          message={
+            heldBack && unsaved
+              ? copy.unsaved
+              : resolving || !("message" in resolved)
+                ? undefined
+                : resolved.message
+          }
         />
       ) : null}
       <form
         action={submit}
         aria-labelledby={titleId}
         onSubmit={(event) => {
-          if (readOnly || inFlight.current || pending) {
+          if (
+            readOnly ||
+            inFlight.current ||
+            busy ||
+            unquoted ||
+            quote.settling
+          ) {
             event.preventDefault();
             return;
           }
@@ -222,7 +269,7 @@ function EditLessonForm({
         className="flex flex-col gap-3"
       >
         <input type="hidden" name="minutes" value={minutes} />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-wrap gap-3">
           <Field label={copy.date} htmlFor={`${id}-date`}>
             <Input
               id={`${id}-date`}
@@ -294,11 +341,7 @@ function EditLessonForm({
             label={copy.rate}
             htmlFor={`${id}-rate`}
             hint={copy.rateHint}
-            error={
-              typeof quote === "object" && quote.status === "failed"
-                ? quote.rateMessage
-                : undefined
-            }
+            error={quote.refusedRate}
           >
             <Input
               id={`${id}-rate`}
@@ -311,13 +354,16 @@ function EditLessonForm({
             />
           </Field>
           <Field label={copy.amount} htmlFor={`${id}-amount`}>
-            <output
-              id={`${id}-amount`}
-              aria-live="polite"
-              className="flex min-h-10 items-center text-small font-semibold tabular-nums"
-            >
-              {amountCents === undefined ? null : formatCents(amountCents)}
-            </output>
+            {changed ? (
+              <QuoteAmount id={`${id}-amount`} quote={quote} />
+            ) : (
+              <output
+                id={`${id}-amount`}
+                className="flex min-h-10 items-center text-small font-semibold tabular-nums"
+              >
+                {formatCents(lesson.amountCents)}
+              </output>
+            )}
           </Field>
         </div>
         <Field label={copy.note} htmlFor={`${id}-note`}>
@@ -337,10 +383,7 @@ function EditLessonForm({
           </Text>
         ) : null}
         {/* Gone while a save runs, so the same refusal again is a new alert, announced again. */}
-        {!pending &&
-        (state.status === "refused" || state.status === "uncertain") ? (
-          <Alert>{state.message}</Alert>
-        ) : null}
+        {answered ? <Alert>{answered.message}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             ref={closeRef}
@@ -356,7 +399,8 @@ function EditLessonForm({
               type="submit"
               variant="secondary"
               size="sm"
-              aria-disabled={pending || undefined}
+              aria-describedby={unquoted ? `${id}-amount` : undefined}
+              aria-disabled={busy || unquoted || quote.settling || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.submit}
@@ -387,6 +431,7 @@ export function EditLessonPopover({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  useHoldOnClose(open);
   const [opening, setOpening] = useState(0);
   const titleId = useId();
   /** While a write runs, closing is ignored: its answer shows in the popover. */
@@ -438,7 +483,12 @@ export function EditLessonPopover({
                 .replace("{time}", lesson.planned)}
             </Text>
           </div>
-          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+          <IconButton
+            size="sm"
+            aria-label={copy.close}
+            onClick={close}
+            className="shrink-0"
+          >
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>
