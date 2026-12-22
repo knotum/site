@@ -303,7 +303,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`: the vendored contract has it as a plain string, and the API's next push makes it a closed list of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`); it is never a text to match.
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no
+  `failure`; it is one of a closed set of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`), never
+  a text to match.
 
 ### A4 and B4
 
@@ -387,7 +389,7 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 ### Error codes
 
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
-`lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
+`prepaid_account_closed`, `lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
