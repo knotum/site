@@ -99,8 +99,8 @@ export function KindTag({ kind }: { kind: InvoiceRow["kind"] }) {
 }
 
 /**
- * The recipient and, below it, a mark of its kind: beside it, the mark would cut the name. Beside the detail
- * (`detail`) the column is narrow, so a long name wraps instead of being cut.
+ * The recipient and, below it, a mark of its kind: beside it, the mark would cut the name. Below 1280 px and beside
+ * the detail (`detail`) the column is narrow, so a long name wraps instead of being cut.
  */
 function RecipientCell({ row, detail }: { row: InvoiceRow; detail: boolean }) {
   return (
@@ -108,8 +108,8 @@ function RecipientCell({ row, detail }: { row: InvoiceRow; detail: boolean }) {
       <div className="flex min-w-0 flex-col items-start gap-1">
         <span
           className={cn(
-            "max-w-full truncate font-semibold",
-            detail && "lg:whitespace-normal",
+            "max-w-full truncate font-semibold max-xl:whitespace-normal",
+            detail && "xl:whitespace-normal",
           )}
           title={row.payerName}
         >

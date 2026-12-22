@@ -51,6 +51,7 @@ import {
 } from "../model/cancellation";
 import type { EditableLesson } from "../model/edit-lesson";
 import { previewCancellation, recordCancellation } from "../server/actions";
+import { useReportOutcome } from "./confirm-outcome";
 import { useAnswer } from "./use-quote";
 import { useShownAnswer } from "./use-shown-answer";
 import { WriteAlert } from "./write-alert";
@@ -218,7 +219,8 @@ function Banner({
  * "verspätet" it needs; a new kind drops it. What is checked on screen
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
  * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
- * checked another choice. Once recorded, or after an open answer, it says so and offers only
+ * checked another choice. Nor does a pick while the preview for a new time is on its way: whether it fits that time is
+ * not on screen yet. Once recorded, or after an open answer, it says so and offers only
  * "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
@@ -285,11 +287,15 @@ function CancellationForm({
   const billing = cancelled
     ? (picked.billing ?? stored.billing ?? suggestion.billing ?? "")
     : "";
-  /** Billed without its amount on screen; without a time nothing can be asked, and the save says what is missing. */
+  /**
+   * Billed without its amount on screen, or picked before the preview says whether that fits the time; without a time
+   * nothing can be asked, and the save says what is missing.
+   */
   const unquoted =
-    billing === "bill" &&
-    answer !== undefined &&
-    preview?.status !== "previewed";
+    (billing === "bill" &&
+      answer !== undefined &&
+      preview?.status !== "previewed") ||
+    (answer === "pending" && picked.status !== undefined);
   const fresh = useFreshOutcome(readOnly);
   const answered = useShownAnswer(state, pending, [
     kind,
@@ -317,6 +323,10 @@ function CancellationForm({
   useEffect(() => {
     onPendingChange(pending || fresh);
   }, [pending, fresh, onPendingChange]);
+  const report = useReportOutcome();
+  useEffect(() => {
+    if (state.status === "recorded") report?.({ lessonId: lesson.id });
+  }, [state.status, report, lesson.id]);
   // The outcome takes the pressed button away: the focus it held stays in the dialog.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {

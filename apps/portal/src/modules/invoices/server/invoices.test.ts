@@ -119,7 +119,7 @@ test("a page past the last one shows the last one", async () => {
   expect(page).toMatchObject({ total: 316, page: 7 });
 });
 
-test("a row shows the API's state, amounts and counts as it sent them, and “Fehlt in sevDesk” only while there is something to do", async () => {
+test("a row shows the API's state, amounts and counts as it sent them, and its marks only while there is something to do", async () => {
   const { overduePartlyPaid, topup, draft } = invoiceCases;
   const missing = { ...draft, sevdesk_missing: true };
   const page = await readInvoices(
@@ -127,7 +127,12 @@ test("a row shows the API's state, amounts and counts as it sent them, and “Fe
       overduePartlyPaid,
       topup,
       missing,
-      { ...missing, display_state: "discarded" },
+      {
+        ...missing,
+        drift: true,
+        sevdesk_amount_differs: true,
+        display_state: "discarded",
+      },
     ]),
     addressOf({}),
   );
@@ -156,7 +161,7 @@ test("a row shows the API's state, amounts and counts as it sent them, and “Fe
       due: null,
       openCents: null,
     }),
-    // Recorded as discarded, the API keeps the flag: its "attention" ignores it too.
+    // Recorded as discarded, the API keeps the flags: its "attention" ignores them too.
     expect.objectContaining({ state: "discarded", flags: [] }),
   ]);
 });

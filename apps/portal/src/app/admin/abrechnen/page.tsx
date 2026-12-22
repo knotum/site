@@ -46,19 +46,19 @@ export default async function BillingPage({
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <CalendarEventsRegion session={session} />
-          {/* B4's dialog and how the rows' writes ended sit above both lists a lesson may leave (L1, L2, L6). */}
-          <RecordCancellationProvider fallbackFocusId={READY_HEADING_ID}>
-            <ConfirmOutcomeProvider
-              headingId={NOT_CONFIRMED_HEADING_ID}
-              fallbackFocusId={READY_HEADING_ID}
-            >
+          {/* How the lessons' writes ended and B4's dialog sit above both lists a lesson may leave (L1, L2, L6). */}
+          <ConfirmOutcomeProvider
+            headingId={NOT_CONFIRMED_HEADING_ID}
+            fallbackFocusId={READY_HEADING_ID}
+          >
+            <RecordCancellationProvider fallbackFocusId={READY_HEADING_ID}>
               <NotConfirmedRegion session={session} />
               <ReadyBlocksRegion
                 session={session}
                 searchParams={searchParams}
               />
-            </ConfirmOutcomeProvider>
-          </RecordCancellationProvider>
+            </RecordCancellationProvider>
+          </ConfirmOutcomeProvider>
           <DeferredBlocksRegion session={session} searchParams={searchParams} />
         </div>
         <aside
