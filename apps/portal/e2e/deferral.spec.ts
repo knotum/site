@@ -29,12 +29,19 @@ async function defer(page: Page, pick: (popover: Locator) => Promise<string>) {
   ).toBeFocused();
 }
 
-/** Brings the deferred block back with "Jetzt abrechnen". */
+/**
+ * Brings the deferred block back with "Jetzt abrechnen". After a reload the server's HTML shows the button free, and
+ * hydration then holds the page's writes for half a second (`HoldWritesOnAppear`): a click that falls into the hold
+ * sends nothing, as it does for a visitor, so it is made again while the block is still there.
+ */
 async function release(page: Page) {
-  await elif(deferred(page))
-    .getByRole("button", { name: "Jetzt abrechnen" })
-    .click();
-  await expect(elif(deferred(page))).toHaveCount(0);
+  const button = elif(deferred(page)).getByRole("button", {
+    name: "Jetzt abrechnen",
+  });
+  await expect(async () => {
+    if (await button.count()) await button.click({ timeout: 1000 });
+    await expect(elif(deferred(page))).toHaveCount(0, { timeout: 2000 });
+  }).toPass();
   await expect(elif(ready(page))).toBeVisible();
   await expect(page.getByRole("main")).toContainText("3 bereit · 205,00 €");
 }
