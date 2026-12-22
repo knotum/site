@@ -633,7 +633,10 @@ export function startStub({
     req: IncomingMessage,
     res: ServerResponse,
     lessonId: string,
-  ): Promise<{ lesson: Lesson; body: Record<string, unknown> } | undefined> {
+  ): Promise<
+    | { session: Session; lesson: Lesson; body: Record<string, unknown> }
+    | undefined
+  > {
     const session = personWith(req, res, "billing:write");
     if (!session) return undefined;
     let body: unknown;
@@ -660,7 +663,7 @@ export function startStub({
       fail(res, 409, "prepaid_account_closed");
       return undefined;
     }
-    return { lesson, body: body as Record<string, unknown> };
+    return { session, lesson, body: body as Record<string, unknown> };
   }
 
   /**
@@ -674,7 +677,7 @@ export function startStub({
   ) {
     const target = await lessonToWrite(req, res, lessonId);
     if (!target) return;
-    const { lesson } = target;
+    const { session, lesson } = target;
     const body = target.body as LessonUpdate;
     const served = new Set(["status", "minutes", "billable"]);
     const { status, minutes, billable } = body;
@@ -707,6 +710,11 @@ export function startStub({
     }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
+      if (lesson.cancellation) {
+        // Taken back: the appointment counts as cancelled until an import reads it, and the stub runs none.
+        const event = session.events.find((e) => e.lesson_id === lesson.id);
+        if (event) event.cancelled = true;
+      }
       lesson.cancellation = null;
     }
     lesson.status = nextStatus;
