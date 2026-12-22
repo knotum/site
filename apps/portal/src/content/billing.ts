@@ -116,9 +116,9 @@ export const billing = {
     outdated:
       "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
     created: "Der Entwurf liegt in sevDesk.",
-    /** A created draft whose sum or number of positions sevDesk reports otherwise, or that could not be read back (`drift`). */
+    /** A created draft whose sum or positions differ in sevDesk, or that could not be read back (`drift`). */
     drift:
-      "Der Entwurf in sevDesk weicht ab (Summe oder Anzahl der Positionen) oder ließ sich nicht lesen: bitte dort prüfen.",
+      "Der Entwurf in sevDesk weicht ab (Summe oder Positionen) oder ließ sich nicht lesen: bitte dort prüfen.",
     /** The mark of an outcome that is no failure either: a draft may exist (`unknown` and `open`). */
     openMark: "Ungeklärt",
     /** `unknown`: it is not known whether sevDesk got the draft; reconcile in A3 settles it, never a retry here. */
