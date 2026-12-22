@@ -34,6 +34,9 @@ export const notConfirmed = {
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+  /** The same, but the list could not be read again either. */
+  uncertainStale:
+    "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
   /** Above the list after the API confirmed a row, which leaves it; `{outcome}` is the button pressed. */
   saved: "Gespeichert: {lesson} – {outcome}",
   close: "Schließen",
@@ -52,6 +55,8 @@ export const addLesson = {
   payer: "Rechnung an",
   /** `ambiguous` from the API's payer read: several parties pay for the student. */
   payerAmbiguous: "Mehrere Zahler",
+  /** The payer read failed: whether several parties pay is not known. */
+  payerFailed: "Nicht geprüft, ob es mehrere Zahler gibt",
   subject: "Fach",
   date: "Datum",
   time: "Beginn",
@@ -63,6 +68,10 @@ export const addLesson = {
   rate: "Eigener Satz",
   rateHint: "€ pro Stunde, optional",
   amount: "Betrag",
+  /** While the API's quote for the current inputs is on its way. */
+  amountPending: "Wird geladen …",
+  amountFailed: "Betrag nicht geladen",
+  amountRetry: "Erneut laden",
   note: "Notiz",
   held: "Als gehalten abhaken",
   cancel: "Abbrechen",
@@ -85,6 +94,9 @@ export const addLesson = {
   /** A timeout, a broken answer or a server error: the lesson may exist, so the page was read again. */
   uncertain:
     "Ob der Termin eingetragen wurde, ist offen. Die Seite ist neu geladen.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Ob der Termin eingetragen wurde, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };
 
 /** "Lässt sich nicht ändern": a lesson on an invoice, shown on a refusal and on a popover that opens read-only. */
@@ -143,6 +155,9 @@ export const editLesson = {
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };
 
 /**

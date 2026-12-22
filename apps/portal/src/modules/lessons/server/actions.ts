@@ -180,7 +180,7 @@ export async function quoteLesson(input: QuoteInput): Promise<QuoteView> {
   if (body === "invalid_rate") {
     return { status: "failed", rateMessage: addCopy.invalidRate };
   }
-  if (body === "invalid") return { status: "failed" };
+  if (body === "invalid") return { status: "invalid" };
   return readQuote(apiFor(session), body);
 }
 

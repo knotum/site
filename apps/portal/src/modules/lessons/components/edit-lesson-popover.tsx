@@ -28,7 +28,7 @@ import {
   recordCancellation as cancelCopy,
 } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
 import {
@@ -40,9 +40,21 @@ import {
   type ResolvePayerState,
 } from "../model/edit-lesson";
 import { editLesson, resolveLessonPayer } from "../server/actions";
+import { QuoteAmount } from "./quote-amount";
 import { useOpenCancellation } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
 import { WriteAlert } from "./write-alert";
+
+/** What a write answers whose own answer never reached the browser. */
+const lost = (reread: boolean) => ({
+  status: "uncertain" as const,
+  message: reread ? copy.uncertain : copy.uncertainStale,
+});
+const saveOrUncertain = uncertainWhenLost(editLesson, lost);
+const resolveOrUncertain = uncertainWhenLost(
+  resolveLessonPayer,
+  (reread): ResolvePayerState => lost(reread),
+);
 
 /**
  * "Neu ermitteln" (`resolve-payer`): its own form and server action, offered only on a row of a `payer_missing`
@@ -64,7 +76,7 @@ function ResolvePayer({
   onPendingChange: (pending: boolean) => void;
 }) {
   const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
-    resolveLessonPayer,
+    resolveOrUncertain,
     { status: "idle" },
   );
   useEffect(() => {
@@ -107,8 +119,9 @@ function ResolvePayer({
 /**
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
- * as they were, the quote's for an unsaved change. "Speichern" sends once per click; while it runs, a further
- * submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
+ * as they were, the quote's for an unsaved change; such a change is saved only while the quote for exactly these
+ * inputs is on screen, so nobody bills an amount they did not see. "Speichern" sends once per click; while it runs,
+ * a further submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
  * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
  * starts from the lesson as stored, never from what this one opened with. "Absage eintragen" opens B4 (L6) in
  * the popover's place, except on a read-only lesson.
@@ -134,7 +147,7 @@ function EditLessonForm({
   // The lesson as the popover opened it: what a save compares against, and what the action is bound to.
   const [start] = useState(() => inputsOf(lesson));
   const [save] = useState(() =>
-    editLesson.bind(null, { lessonId: lesson.id, ...start }),
+    saveOrUncertain.bind(null, { lessonId: lesson.id, ...start }),
   );
   const [state, submit, pending] = useActionState<EditLessonState, FormData>(
     save,
@@ -166,11 +179,9 @@ function EditLessonForm({
     { studentId: lesson.studentId, date, time, minutes, rate },
     changed && !readOnly,
   );
-  const amountCents = !changed
-    ? lesson.amountCents
-    : typeof quote === "object" && quote.status === "quoted"
-      ? quote.amountCents
-      : undefined;
+  /** Inputs no quote can be asked for change nothing either: "Speichern" then answers what is missing. */
+  const unquoted =
+    quote.pending || quote.failed || quote.refusedRate !== undefined;
 
   const id = useId();
   /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
@@ -207,7 +218,7 @@ function EditLessonForm({
         action={submit}
         aria-labelledby={titleId}
         onSubmit={(event) => {
-          if (readOnly || inFlight.current || pending) {
+          if (readOnly || inFlight.current || pending || unquoted) {
             event.preventDefault();
             return;
           }
@@ -289,11 +300,7 @@ function EditLessonForm({
             label={copy.rate}
             htmlFor={`${id}-rate`}
             hint={copy.rateHint}
-            error={
-              typeof quote === "object" && quote.status === "failed"
-                ? quote.rateMessage
-                : undefined
-            }
+            error={quote.refusedRate}
           >
             <Input
               id={`${id}-rate`}
@@ -306,13 +313,16 @@ function EditLessonForm({
             />
           </Field>
           <Field label={copy.amount} htmlFor={`${id}-amount`}>
-            <output
-              id={`${id}-amount`}
-              aria-live="polite"
-              className="flex min-h-10 items-center text-small font-semibold tabular-nums"
-            >
-              {amountCents === undefined ? null : formatCents(amountCents)}
-            </output>
+            {changed ? (
+              <QuoteAmount id={`${id}-amount`} quote={quote} />
+            ) : (
+              <output
+                id={`${id}-amount`}
+                className="flex min-h-10 items-center text-small font-semibold tabular-nums"
+              >
+                {formatCents(lesson.amountCents)}
+              </output>
+            )}
           </Field>
         </div>
         <Field label={copy.note} htmlFor={`${id}-note`}>
@@ -365,7 +375,8 @@ function EditLessonForm({
               type="submit"
               variant="secondary"
               size="sm"
-              aria-disabled={pending || undefined}
+              aria-describedby={unquoted ? `${id}-amount` : undefined}
+              aria-disabled={pending || unquoted || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.submit}

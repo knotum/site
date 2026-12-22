@@ -221,7 +221,7 @@ function CancellationForm({
     kind,
     cancelledAt: timed ? cancelledAt : "",
   };
-  const answer = useAnswer(
+  const { answer } = useAnswer(
     previewInput,
     previewCancellation,
     !timed || cancelledAt !== "" || timeUnknown,
