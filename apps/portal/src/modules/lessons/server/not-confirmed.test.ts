@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
 import { notConfirmedLessons } from "@knotum/api-client/stub/fixtures";
@@ -22,14 +22,8 @@ const read = (body: unknown) =>
     }),
   );
 
-afterEach(() => vi.useRealTimers());
-
-test("the region asks for the lessons nobody confirmed from 30 minutes before their start, by this server's clock, and shows each row's Berlin day and time with the API's marks", async () => {
+test("the region asks for the lessons nobody confirmed that the API says can be held, and shows each row's Berlin day and time with the API's marks", async () => {
   const [, , cancelled, vanished] = notConfirmedLessons;
-  vi.useFakeTimers({
-    now: Date.parse("2026-12-08T13:10:00.250Z"),
-    toFake: ["Date"],
-  });
   const list = await read({
     items: [cancelled, vanished],
     total: 2,
@@ -38,7 +32,7 @@ test("the region asks for the lessons nobody confirmed from 30 minutes before th
   });
 
   expect(asked.map(({ pathname, search }) => pathname + search)).toEqual([
-    "/api/v1/billing/lessons?starts_before=2026-12-08T13%3A40%3A00.250Z&confirmed=false&limit=100&offset=0",
+    "/api/v1/billing/lessons?holdable=true&confirmed=false&limit=100&offset=0",
   ]);
   expect(list.total).toBe(2);
   expect(list.lessons).toEqual([
@@ -117,9 +111,10 @@ test("the region reads every page, so a lesson that starts now, after more than 
     "0",
     "100",
   ]);
-  expect(
-    new Set(asked.map((url) => url.searchParams.get("starts_before"))).size,
-  ).toBe(1);
+  expect(asked.map((url) => url.searchParams.get("holdable"))).toEqual([
+    "true",
+    "true",
+  ]);
   expect(list.total).toBe(102);
   expect(list.lessons.map(({ id }) => id).slice(-2)).toEqual(
     now.map(({ id }) => id),

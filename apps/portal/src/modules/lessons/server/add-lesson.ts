@@ -102,6 +102,7 @@ export function createRequest(form: FormData): CreateBody | InputProblem {
 const Quote = z.object({
   amount_cents: z.int(),
   payer_name: z.nullable(z.string()),
+  holdable: z.boolean(),
 });
 
 /**
@@ -127,6 +128,7 @@ export async function readQuote(
           status: "quoted",
           amountCents: quote.data.amount_cents,
           payerName: quote.data.payer_name,
+          holdable: quote.data.holdable,
         }
       : { status: "failed" };
   } catch (error) {
