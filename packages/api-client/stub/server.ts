@@ -120,6 +120,14 @@ const HELD_WINDOW_MS = 30 * 60_000;
 const notStarted = (startsAt: string) =>
   Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
 
+/** Why the API changes nothing that touches a lesson's charge: it is on an invoice, or on a closed credit account. */
+const frozenCode = (lesson: Lesson) =>
+  lesson.id === refusedLessonId
+    ? "lesson_charged"
+    : lesson.prepaid_account_id === closedAccountId
+      ? "prepaid_account_closed"
+      : undefined;
+
 /** `/api/v1/billing/lessons/{id}` and its `/cancellation`. */
 const LESSON_WRITE = /^\/api\/v1\/billing\/lessons\/([^/]+)(\/cancellation)?$/;
 
@@ -347,7 +355,13 @@ export function startStub({
     const holdable = flag("holdable");
     const limit = Number(query.get("limit") ?? 50);
     const offset = Number(query.get("offset") ?? 0);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100 ||
+      // Gone from the API, which refuses it: `holdable` took its place.
+      query.has("starts_before")
+    ) {
       return fail(res, 422, "validation_error");
     }
     const now = Date.now();
@@ -397,15 +411,6 @@ export function startStub({
       fail(res, 404, "lesson_not_found");
       return undefined;
     }
-    if (lessonId === refusedLessonId) {
-      fail(res, 409, "lesson_charged");
-      return undefined;
-    }
-    // The screens' writes all touch the charge: they change the status, the length or `billable`.
-    if (lesson.prepaid_account_id === closedAccountId) {
-      fail(res, 409, "prepaid_account_closed");
-      return undefined;
-    }
     return { lesson, body: body as Record<string, unknown> };
   }
 
@@ -437,6 +442,15 @@ export function startStub({
       (billable !== undefined && typeof billable !== "boolean")
     ) {
       return fail(res, 422, "validation_error");
+    }
+    const frozen = frozenCode(lesson);
+    if (frozen) {
+      // Every field served here touches the charge; a write that leaves them as they are is no change.
+      const changed =
+        (status !== undefined && status !== lesson.status) ||
+        (minutes !== undefined && minutes !== lesson.minutes) ||
+        (billable !== undefined && billable !== lesson.billable);
+      return changed ? fail(res, 409, frozen) : send(res, 200, lesson);
     }
     const nextStatus = status ?? lesson.status;
     // A new status sets its default `billable`; one sent along wins.
@@ -481,6 +495,8 @@ export function startStub({
     if (!target) return;
     const { lesson } = target;
     const body = target.body as CancellationBody;
+    const frozen = frozenCode(lesson);
+    if (frozen) return fail(res, 409, frozen);
     const statuses: Record<string, readonly string[]> = {
       family: ["cancelled", "not_held"],
       maintainer: ["not_held"],
