@@ -30,7 +30,7 @@ const { records, previews, preview, opening, answer } = vi.hoisted(() => ({
   records: [] as {
     lessonId: string;
     confirmed: boolean;
-    status: string;
+    shown: unknown;
     form: Record<string, FormDataEntryValue>;
   }[],
   /** The inputs each preview was asked for. */
@@ -113,7 +113,11 @@ const lesson: EditableLesson = {
     subject: "Python",
     day: "Mo., 07.12.",
     time: "10:00–10:45",
-    status: "planned",
+    shown: {
+      status: "cancelled",
+      calendarState: "changed",
+      startsAt: "2026-12-07T09:00:00+00:00",
+    },
     confirmed: false,
     stored: null,
   },
@@ -303,7 +307,7 @@ test.each([
   expect(records[0]).toEqual({
     lessonId: lesson.id,
     confirmed: false,
-    status: "planned",
+    shown: lesson.cancellation.shown,
     form: sent,
   });
   await within(dialog).findByText(copy.recorded);

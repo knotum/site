@@ -73,14 +73,16 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
-/** The row's form: the chip 45 chosen on a lesson the page showed as planned, with 90 minutes. */
+/** The row's form: the chip 45 chosen on a lesson the page showed with 90 minutes, and else as the fixture has it. */
 const row = (outcome: string, minutes = "45") =>
   form({
     lessonId: lesson.id,
     outcome,
     minutes,
     shownMinutes: "90",
-    shownStatus: "planned",
+    shownStatus: lesson.status,
+    shownCalendarState: lesson.calendar_state,
+    shownStart: lesson.starts_at,
   });
 
 const PATCH = { method: "PATCH", path: `/api/v1/billing/lessons/${lesson.id}` };
@@ -218,6 +220,8 @@ test.each([
       outcome: "held",
       shownMinutes: "90",
       shownStatus: "planned",
+      shownCalendarState: "in_calendar",
+      shownStart: lesson.starts_at,
     }),
     confirmed,
     [],
@@ -732,7 +736,15 @@ const LATE = {
 };
 
 /** B4 as it opened on a lesson shown as confirmed: its decision may be changed, so nothing is read before. */
-const shown = { lessonId: lesson.id, confirmed: true, status: "held" } as const;
+const openedB4 = {
+  lessonId: lesson.id,
+  confirmed: true,
+  shown: {
+    status: lesson.status,
+    calendarState: lesson.calendar_state,
+    startsAt: lesson.starts_at,
+  },
+};
 
 // "Absage speichern": one PUT whose kind, status, time, channel, billing decision and reason are the form's, the
 // fields following the kind (B4); after `recorded` or an open answer B4 offers only "Schließen". A form that misses a
@@ -828,7 +840,7 @@ test.each([
   ],
 ])("B4's “Absage speichern”: %s", async (_name, input, bodies, state) => {
   answer.current = confirmed;
-  expect(await recordCancellation(shown, { status: "idle" }, input)).toEqual(
+  expect(await recordCancellation(openedB4, { status: "idle" }, input)).toEqual(
     state,
   );
   expect(calls).toEqual(bodies.map((body) => ({ ...PUT, body })));
@@ -878,7 +890,7 @@ test.each([
     answer.current = response;
     expect(
       await recordCancellation(
-        { ...shown, lessonId },
+        { ...openedB4, lessonId },
         { status: "idle" },
         b4(),
       ),
@@ -889,10 +901,10 @@ test.each([
   },
 );
 
-/** B4 opened from a row shown as not confirmed, planned or marked “Abgesagt”. */
-const fromB4 = (status: "planned" | "cancelled" = "planned") =>
+/** B4 opened from a row shown as not confirmed. */
+const fromB4 = (shown = openedB4.shown) =>
   recordCancellation(
-    { ...shown, confirmed: false, status },
+    { ...openedB4, confirmed: false, shown },
     { status: "idle" },
     b4(),
   );
@@ -911,7 +923,7 @@ const decided = json(200, {
 
 // A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
 // confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it, and only while
-// its status (#457) and for “Gehalten” its duration (#448) are the ones shown.
+// what the import changes (status, calendar mark, start: #457) and for “Gehalten” its duration (#448) are as shown.
 test.each([
   [
     "“Gehalten” on a lesson confirmed meanwhile",
@@ -946,14 +958,32 @@ test.each([
     () => confirmLesson({}, row("held")),
     imported,
     1,
-    { message: notConfirmed.statusChanged, outdated: true },
+    { message: notConfirmed.changed, outdated: true },
+  ],
+  [
+    "“Gehalten” on a lesson with a note, cancelled in the calendar meanwhile: only its mark says so",
+    () => confirmLesson({}, row("held")),
+    json(200, { ...lesson, confirmed_at: null, calendar_state: "changed" }),
+    1,
+    { message: notConfirmed.changed, outdated: true },
+  ],
+  [
+    "“Absage < 24 h” on a lesson the import moved to another day meanwhile",
+    () => confirmLesson({}, row("late_cancellation")),
+    json(200, {
+      ...lesson,
+      confirmed_at: null,
+      starts_at: "2026-12-08T15:00:00+00:00",
+    }),
+    1,
+    { message: notConfirmed.changed, outdated: true },
   ],
   [
     "B4 on a lesson the import marked “Abgesagt” meanwhile",
     () => fromB4(),
     imported,
     1,
-    { status: "outdated", message: cancelCopy.statusChanged },
+    { status: "outdated", message: cancelCopy.changed },
   ],
   [
     "“Gehalten” on a lesson whose duration was changed meanwhile",
@@ -1008,13 +1038,26 @@ test("B4 on a lesson shown as not confirmed records it once nobody else did", as
   expect(calls).toEqual([READ, { ...PUT, body: LATE }]);
 });
 
-test("a lesson the page showed as “Abgesagt” keeps its outcomes: the maintainer decides knowingly", async () => {
-  read.current = imported;
+test("a lesson the page showed as cancelled and changed keeps its outcomes, however the API spells its start", async () => {
+  read.current = json(200, {
+    ...lesson,
+    status: "cancelled",
+    calendar_state: "changed",
+    starts_at: "2026-12-07T16:00:00.000+01:00",
+    confirmed_at: null,
+  });
   answer.current = confirmed;
-  const shownCancelled = row("held");
-  shownCancelled.set("shownStatus", "cancelled");
-  expect(await confirmLesson({}, shownCancelled)).toEqual({});
-  expect(await fromB4("cancelled")).toEqual({ status: "recorded" });
+  const form = row("held");
+  form.set("shownStatus", "cancelled");
+  form.set("shownCalendarState", "changed");
+  expect(await confirmLesson({}, form)).toEqual({});
+  expect(
+    await fromB4({
+      ...openedB4.shown,
+      status: "cancelled",
+      calendarState: "changed",
+    }),
+  ).toEqual({ status: "recorded" });
   expect(calls.map(({ method }) => method)).toEqual([
     "GET",
     "PATCH",
@@ -1121,7 +1164,7 @@ test.each([
   ],
   [
     "B4's “Absage speichern”",
-    () => recordCancellation(shown, { status: "idle" }, b4()),
+    () => recordCancellation(openedB4, { status: "idle" }, b4()),
   ],
   ["B4's “Abgesagt am”", () => readCancelledAt(lesson.id)],
   [

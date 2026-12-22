@@ -68,6 +68,8 @@ export function NotConfirmedRow({
   listHeadingId: string;
 }) {
   const [minutes, setMinutes] = useState(lesson.minutes);
+  /** Compared with the lesson before a write, so a click in an outdated row sends nothing. */
+  const { shown } = lesson.edit.cancellation;
   /** The popover's write runs: it may change the minutes this row would send. */
   const [saving, setSaving] = useState(false);
   const report = useReportOutcome();
@@ -158,11 +160,13 @@ export function NotConfirmedRow({
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="minutes" value={minutes} />
           <input type="hidden" name="shownMinutes" value={lesson.minutes} />
+          <input type="hidden" name="shownStatus" value={shown.status} />
           <input
             type="hidden"
-            name="shownStatus"
-            value={lesson.edit.cancellation.status}
+            name="shownCalendarState"
+            value={shown.calendarState}
           />
+          <input type="hidden" name="shownStart" value={shown.startsAt} />
           <ChoiceChips
             variant="segmented"
             label={notConfirmed.duration}

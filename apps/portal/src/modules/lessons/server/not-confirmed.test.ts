@@ -62,7 +62,11 @@ test("the region asks for the lessons nobody confirmed that the API says can be 
           subject: "Python",
           day: "Fr., 04.12.",
           time: "10:00–10:45",
-          status: "cancelled",
+          shown: {
+            status: "cancelled",
+            calendarState: "in_calendar",
+            startsAt: "2026-12-04T09:00:00+00:00",
+          },
           confirmed: false,
           stored: null,
         },
