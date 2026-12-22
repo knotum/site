@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -137,6 +138,11 @@ export function InvoiceRecordings({
   const triggers = useRef(new Map<Recording, HTMLButtonElement>());
   const confirmRef = useRef<HTMLButtonElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
+  /** Set from the confirming click until its answer, as `pending` turns true only on React's next render. */
+  const inFlight = useRef(false);
+  useLayoutEffect(() => {
+    if (!pending) inFlight.current = false;
+  }, [pending]);
   /** Where focus goes after the next switch: the confirmation, or back to the recording's button. */
   const focusNext = useRef<Recording | "confirm" | null>(null);
 
@@ -161,10 +167,12 @@ export function InvoiceRecordings({
   if (recordings.length === 0 && answer.status === "idle") return null;
 
   const ask = (recording: Recording) => {
+    if (inFlight.current) return;
     focusNext.current = "confirm";
     setConfirming(recording);
   };
   const cancel = (recording: Recording) => {
+    if (inFlight.current) return;
     focusNext.current = recording;
     setConfirming(null);
   };
@@ -184,7 +192,8 @@ export function InvoiceRecordings({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={pending}
+                aria-disabled={pending || undefined}
+                className="aria-disabled:opacity-60"
                 onClick={() => ask(recording)}
               >
                 {copy.actions[recording]}
@@ -195,6 +204,10 @@ export function InvoiceRecordings({
       ) : (
         <form
           action={action}
+          onSubmit={(event) => {
+            if (inFlight.current) event.preventDefault();
+            inFlight.current = true;
+          }}
           className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3"
         >
           <input type="hidden" name="recording" value={confirming} />
@@ -207,7 +220,8 @@ export function InvoiceRecordings({
               type="submit"
               variant="secondary"
               size="sm"
-              disabled={pending}
+              aria-disabled={pending || undefined}
+              className="aria-disabled:opacity-60"
             >
               {copy.actions[confirming]}
             </Button>
@@ -215,7 +229,8 @@ export function InvoiceRecordings({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={pending}
+              aria-disabled={pending || undefined}
+              className="aria-disabled:opacity-60"
               onClick={() => cancel(confirming)}
             >
               {copy.cancel}
@@ -224,7 +239,8 @@ export function InvoiceRecordings({
         </form>
       )}
       <div ref={answerRef} tabIndex={-1} className="outline-none">
-        <Answer answer={answer} state={state} />
+        {/* Gone while a recording runs, so the same answer again is a new message, announced again. */}
+        {pending ? null : <Answer answer={answer} state={state} />}
       </div>
     </section>
   );
