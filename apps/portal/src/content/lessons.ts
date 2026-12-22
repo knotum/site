@@ -26,6 +26,9 @@ export const notConfirmed = {
     lesson_charged:
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
+    /** Settled to a credit account that is closed: the API freezes its charge. */
+    prepaid_account_closed:
+      "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.",
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
@@ -73,6 +76,9 @@ export const addLesson = {
   /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
   errors: {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
+    /** "Als gehalten abhaken" on a lesson that starts more than 30 minutes ahead (SF2-8). */
+    lesson_not_started:
+      "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
     rate_not_quarter_hour:
       "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
     unknown_student: "Diesen Schüler gibt es nicht.",

@@ -303,7 +303,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`: the vendored contract has it as a plain string, and the API's next push makes it a closed list of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`); it is never a text to match.
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no
+  `failure`; it is one of a closed set of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`), never
+  a text to match.
 
 ### A4 and B4
 
@@ -311,14 +313,15 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `payer_name` once student, date and duration are set; `ambiguous` from `GET /billing/students/{id}/payer` is a mark;
   no payer means the student pays), Fach
   (`GET /billing/subjects`, SF5-5), Datum, Beginn, Dauer, own rate (optional), Betrag (read-only, the quote's), Notiz,
-  "Als gehalten abhaken" (on by default). "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
+  "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the
   box is on (SF2-4); `lesson_already_exists` says so, and any other refusal is shown. **Decided 2026-12-21 by the
   maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
   copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
-  be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
-  That part waits for the quote's answer to it; until then the box always starts ticked. A lesson ticked as held is
-  billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until then the dialog
-  says that the amount loads or could not be loaded, and loads it again on request. One left unticked saves at once.
+  be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves
+  at the first click. "Eintragen" waits for that answer; without one it stays unticked. A tick set by hand counts for its start only, and a box
+  unticked by hand stays so. A lesson ticked as held is billed as it is, so it is sent only while the quote for exactly
+  these inputs is on screen; until then the dialog says that the amount loads or could not be loaded, and loads it
+  again on request.
   A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
@@ -394,9 +397,9 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 ### Error codes
 
 `content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
-`lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
+`prepaid_account_closed`, `lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`, and from the create's contract
-`validation_error`); B4 (`lesson_charged`, and the
+`lesson_not_started` and `validation_error`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
@@ -601,9 +604,9 @@ others come with its amendment (knotum/api #326).
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5)_
 
-- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on; students from the
-  CRM, the payer from `GET /billing/students/{id}/payer`, subjects from `GET /billing/subjects`, "Betrag" from the
-  quote.
+- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on (preselected by
+  the quote's `holdable`; `held` too early is `lesson_not_started`); students from the CRM, the payer from
+  `GET /billing/students/{id}/payer`, subjects from `GET /billing/subjects`, "Betrag" from the quote.
 - _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one, a duplicate start, a refusal.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
@@ -702,8 +705,9 @@ upper bound after its M28)_
   with a lesson names its `student_name` (SF4-6); the site computes neither. **Decided 2026-12-21 by the maintainer:**
   the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
   vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
-  lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
-  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none. A refusal
+  lesson whose cancellation was taken back while Outlook kept the category is flagged by the next import (`changed` and
+  `cancelled`: "Abgesagt", knotum/api#454) and stays listed until "Gesehen"; `cancelled` is already true from taking it
+  back until that import. The API keeps both flags; the site shows them and infers none. A refusal
   that says the row was stale stays in the region's status line after the row left.
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
   lesson's cancellation was taken back.

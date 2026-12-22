@@ -1,6 +1,6 @@
 {
   "unreleased": true,
-  "branch": "feat/sfp-2c-credit-in-hours",
-  "commit": "50a49e5777ef719e15351c5d8992414a2a1a46b5",
-  "sha256": "69d2c17994ce9f1d4a597b7e79cd7f2e019c52770d29d55b69e54b6995d7d7ac"
+  "branch": "feat/sf2-8-held-window",
+  "commit": "9ca4848d11e2bea984c748a453882260f6b8bf7d",
+  "sha256": "c07fcf0b91cfe8f81cb65fe103b2da94f1fb838d72a17b5d709f24cf6355f497"
 }

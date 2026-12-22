@@ -33,10 +33,12 @@ import {
   calendarLessons,
   billableLessons,
   billableSubjects,
+  closedAccountId,
   notConfirmedLessons,
   payerBlocks,
   payerBlockSummary,
   refusedLessonId,
+  settledLesson,
   stubAmount,
   stubRate,
   serviceOnlyClient,
@@ -237,6 +239,24 @@ function assignBody(raw: string): AssignBody | undefined {
     : undefined;
 }
 
+/** How long before its start the API takes a lesson as held (knotum/api SF2-8). */
+const HELD_WINDOW_MS = 30 * 60_000;
+
+/** Whether a lesson starting then is too far ahead to be held now: the API's `lesson_not_started`. */
+const notStarted = (startsAt: string) =>
+  Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
+
+/**
+ * Why the API changes nothing about a lesson's charge: it is on an invoice, or on a closed credit account. The
+ * screens' writes all touch the charge, as they change the status, the length or `billable`.
+ */
+const frozenCode = (lesson: Lesson) =>
+  lesson.id === refusedLessonId
+    ? "lesson_charged"
+    : lesson.prepaid_account_id === closedAccountId
+      ? "prepaid_account_closed"
+      : undefined;
+
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
   {
@@ -321,10 +341,9 @@ export function startStub({
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
-        [...notConfirmedLessons, ...calendarLessons].map((lesson) => [
-          lesson.id,
-          structuredClone(lesson),
-        ]),
+        [...notConfirmedLessons, ...calendarLessons, settledLesson].map(
+          (lesson) => [lesson.id, structuredClone(lesson)],
+        ),
       ),
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
@@ -456,7 +475,7 @@ export function startStub({
     return caller.session;
   }
 
-  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `limit`, `offset`. */
+  /** `GET /billing/lessons` with the filters the screens use: `ended`, `confirmed`, `holdable`, `limit`, `offset`. */
   function handleLessons(req: IncomingMessage, res: ServerResponse, url: URL) {
     const session = personWith(req, res, "billing:read");
     if (!session) return;
@@ -464,7 +483,8 @@ export function startStub({
     const bounds = pageOf(query);
     const ended = flag(query, "ended");
     const confirmed = flag(query, "confirmed");
-    if (!bounds || ended === null || confirmed === null) {
+    const holdable = flag(query, "holdable");
+    if (!bounds || ended === null || confirmed === null || holdable === null) {
       return fail(res, 422, "validation_error");
     }
     const now = Date.now();
@@ -474,7 +494,9 @@ export function startStub({
           (ended === undefined ||
             Date.parse(lesson.ends_at) <= now === ended) &&
           (confirmed === undefined ||
-            (lesson.confirmed_at !== null) === confirmed),
+            (lesson.confirmed_at !== null) === confirmed) &&
+          (holdable === undefined ||
+            !notStarted(lesson.starts_at) === holdable),
       )
       .sort(byStart);
     const body: LessonPage = page(matching, bounds);
@@ -697,7 +719,10 @@ export function startStub({
     req: IncomingMessage,
     res: ServerResponse,
     lessonId: string,
-  ): Promise<{ lesson: Lesson; body: Record<string, unknown> } | undefined> {
+  ): Promise<
+    | { session: Session; lesson: Lesson; body: Record<string, unknown> }
+    | undefined
+  > {
     const session = personWith(req, res, "billing:write");
     if (!session) return undefined;
     let body: unknown;
@@ -715,11 +740,12 @@ export function startStub({
       fail(res, 404, "lesson_not_found");
       return undefined;
     }
-    if (lessonId === refusedLessonId) {
-      fail(res, 409, "lesson_charged");
+    const frozen = frozenCode(lesson);
+    if (frozen) {
+      fail(res, 409, frozen);
       return undefined;
     }
-    return { lesson, body: body as Record<string, unknown> };
+    return { session, lesson, body: body as Record<string, unknown> };
   }
 
   /**
@@ -733,7 +759,7 @@ export function startStub({
   ) {
     const target = await lessonToWrite(req, res, lessonId);
     if (!target) return;
-    const { lesson } = target;
+    const { session, lesson } = target;
     const body = target.body as LessonUpdate;
     const served = new Set(["status", "minutes", "billable"]);
     const { status, minutes, billable } = body;
@@ -761,8 +787,16 @@ export function startStub({
     ) {
       return fail(res, 422, "lesson_not_billable");
     }
+    if (nextStatus === "held" && notStarted(lesson.starts_at)) {
+      return fail(res, 422, "lesson_not_started");
+    }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
+      if (lesson.cancellation) {
+        // Taken back: the appointment counts as cancelled until an import reads it, and the stub runs none.
+        const event = session.events.find((e) => e.lesson_id === lesson.id);
+        if (event) event.cancelled = true;
+      }
       lesson.cancellation = null;
     }
     lesson.status = nextStatus;
@@ -921,13 +955,32 @@ export function startStub({
     };
   }
 
-  /** `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added; stores nothing. */
+  /**
+   * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
+   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. It
+   * stores nothing.
+   */
   async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const fields = lessonFields(await readBody(req));
     if (typeof fields === "string") return fail(res, 422, fields);
+    const lessonId = fields.body.lesson_id ?? null;
+    let { ownRate } = fields;
+    if (lessonId !== null) {
+      if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
+        return fail(res, 422, "validation_error");
+      }
+      const lesson = session.lessons.get(lessonId);
+      if (!lesson) return fail(res, 404, "lesson_not_found");
+      const frozen = frozenCode(lesson);
+      if (frozen) return fail(res, 409, frozen);
+      if (!("rate_cents_per_hour" in fields.body)) {
+        ownRate = lesson.own_rate_cents_per_hour;
+      }
+    }
     const { payer } = payerOf(fields.studentId);
-    const price = priced(fields.studentId, fields.minutes, fields.ownRate);
+    const price = priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {
       rate_cents_per_hour: price.rate_cents_per_hour,
       rate_source: price.rate_source,
@@ -935,6 +988,7 @@ export function startStub({
       payer_id: payer?.id ?? null,
       payer_name: payer?.display_name ?? null,
       route: "invoice",
+      holdable: !notStarted(fields.startsAt),
     };
     return send(res, 200, quote);
   }
@@ -942,7 +996,8 @@ export function startStub({
   /**
    * `POST /billing/lessons`: a lesson added by hand, `planned`, or with `status` `held` ticked at once (billable,
    * its payer stored, confirmed). It joins the login's own lessons; a second one of the student at the same start
-   * is `lesson_already_exists`.
+   * is `lesson_already_exists`; `held` on one that starts more than 30 minutes ahead is `lesson_not_started`, checked
+   * first, as in the API.
    */
   async function handleLessonCreate(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:write");
@@ -959,6 +1014,9 @@ export function startStub({
       (status !== "planned" && status !== "held")
     ) {
       return fail(res, 422, "validation_error");
+    }
+    if (status === "held" && notStarted(fields.startsAt)) {
+      return fail(res, 422, "lesson_not_started");
     }
     if (
       [...session.lessons.values()].some(
