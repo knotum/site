@@ -56,6 +56,25 @@ export function recordingsFor(invoice: {
   });
 }
 
+/** What the end of an invoice means for what it billed: a key of the sentences in `content/`. */
+export type Consequence = "lessonsOpen" | "creditVoided" | "noCredit";
+
+/**
+ * By the state and kind the API answered a recording with (the contract's `discard`, `mark-cancelled` and
+ * `reconcile`): an invoice discarded, cancelled or failed opens its lessons again. A top-up has none: only an issued
+ * one carries credit, which its Storno voids. Undefined while the invoice stands, or for a kind the site does not know.
+ */
+export function consequenceOf(invoice: {
+  state: string;
+  kind: string;
+}): Consequence | undefined {
+  const { state, kind } = invoice;
+  if (!["discarded", "cancelled", "failed"].includes(state)) return undefined;
+  if (kind === "lessons") return "lessonsOpen";
+  if (kind !== "topup") return undefined;
+  return state === "cancelled" ? "creditVoided" : "noCredit";
+}
+
 /** What a refresh found to differ from what the knotum API sent: a key of the labels in `content/`. */
 export type Difference = "sum" | "positions";
 
@@ -79,6 +98,7 @@ export type RecordingState =
       recording: Exclude<Recording, "reconcile">;
       /** A refresh's `differences`; empty for every other recording. */
       differences: readonly Difference[];
+      consequence?: Consequence;
     }>
   /** A refresh found the invoice missing in sevDesk: the API flags it, and the aside says what settles it. */
   | Readonly<{ status: "missing" }>
@@ -87,6 +107,7 @@ export type RecordingState =
       status: "reconciled";
       outcome: "created" | "failed" | "undecided";
       candidates: readonly Candidate[];
+      consequence?: Consequence;
     }>
   /** The API refused it, by its code: nothing changed. */
   | Readonly<{ status: "refused"; code: string; message: string }>

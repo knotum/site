@@ -22,12 +22,17 @@ export function RecordingAnswer({
   more?: string;
 }) {
   const named = name === undefined ? null : `${name}: `;
+  const consequence =
+    "consequence" in answer && answer.consequence !== undefined
+      ? ` ${copy.consequences[answer.consequence]}`
+      : null;
   switch (answer.status) {
     case "done":
       return (
         <Text as="p" size="small" role="status">
           {named}
           {copy.done[answer.recording]}
+          {consequence}
           {answer.differences.length === 0
             ? null
             : ` ${copy.differences.replace(
@@ -51,6 +56,7 @@ export function RecordingAnswer({
           <Text as="p" size="small">
             {named}
             {copy.reconciled[answer.outcome]}
+            {consequence}
           </Text>
           {answer.candidates.length === 0 ? null : (
             <ul aria-label={copy.candidates} className="flex flex-col">
