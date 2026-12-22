@@ -688,7 +688,8 @@ upper bound after its M28)_
   the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
   vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
   lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
-  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none. A refusal
+  that says the row was stale stays in the region's status line after the row left.
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
   lesson's cancellation was taken back.
 - _Tests:_ lesson writes.

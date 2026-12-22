@@ -34,6 +34,9 @@ test('a refused assign stays on its row; an assigned, a dismissed and an acknowl
   await expect(ambiguous.getByRole("alert")).toHaveText(
     "Der Schüler hat zu dieser Zeit schon einen Termin.",
   );
+  await expect(
+    ambiguous.getByRole("button", { name: "Termin anlegen" }),
+  ).toBeFocused();
 
   // What was chosen stays for the correction.
   await expect(
@@ -59,6 +62,8 @@ test('a refused assign stays on its row; an assigned, a dismissed and an acknowl
   const changed = row(page, "Nora Klein");
   await changed.getByRole("button", { name: "Gesehen" }).click();
   await expect(changed).toHaveCount(0);
+  // Focus stays in the list, on a row.
+  await expect(region(page).locator("li:focus")).toHaveCount(1);
 
   // What still differs from its lesson stays, each with what the calendar says.
   await expect(region(page).getByRole("listitem")).toHaveCount(3);

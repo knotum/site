@@ -7,8 +7,7 @@ import type { KnotumApiClient } from "@knotum/api-client";
 import {
   eventRow,
   NO_LESSON_REASONS,
-  type AssignOptions,
-  type EventRow,
+  type CalendarEventsView,
 } from "../model/event";
 
 /** The region shows the first 100 occurrences, the API's largest page; its count is the read's `total`. */
@@ -20,8 +19,8 @@ const Reason = z.enum(NO_LESSON_REASONS);
 
 const Event = z.object({
   id: z.string(),
-  starts_at: z.string(),
-  ends_at: z.string(),
+  starts_at: z.iso.datetime({ offset: true }),
+  ends_at: z.iso.datetime({ offset: true }),
   title_subject: z.nullable(z.string()),
   title_name: z.nullable(z.string()),
   cancelled: z.boolean(),
@@ -100,14 +99,6 @@ function readSubjects(api: KnotumApiClient) {
       }),
     SubjectPage,
   );
-}
-
-export interface CalendarEventsView {
-  /** How many occurrences the API lists: the region's count. */
-  total: number;
-  rows: EventRow[];
-  /** Read only while an occurrence waits for an assignment. */
-  options: AssignOptions;
 }
 
 /**
