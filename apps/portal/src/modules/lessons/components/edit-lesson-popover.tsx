@@ -490,7 +490,10 @@ export function EditLessonPopover({
     if (pending) wrote.current = true;
   }, []);
   const onAnswered = (answer: EditLessonState | ResolvePayerState) => {
-    if (!("message" in answer)) return;
+    if (!("message" in answer)) {
+      startTransition(() => report?.({ lessonId: lesson.id }));
+      return;
+    }
     const outcome = {
       lessonId: lesson.id,
       lesson: [

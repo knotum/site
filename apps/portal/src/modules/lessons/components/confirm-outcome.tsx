@@ -27,16 +27,21 @@ export type Outcome = Readonly<{
   uncertain: boolean;
 }>;
 
-const Reporter = createContext<((outcome: Outcome) => void) | null>(null);
+/** A confirmed write that says so where it was sent; it settles what stayed open about its lesson. */
+type Settled = Pick<Outcome, "lessonId">;
 
-/** Tells the page how a row's write ended; null outside of a provider. */
+const Reporter = createContext<((ended: Outcome | Settled) => void) | null>(
+  null,
+);
+
+/** Tells the page how a lesson's write ended; null outside of a provider. */
 export const useReportOutcome = () => use(Reporter);
 
 /**
  * Shows how the writes of A2's rows ended (docs/specs/admin-app.md, L1 and L2), above the error boundaries of both
  * lists: a not-confirmed row's outcome, and an open answer of the popover "Termin bearbeiten" that left with its
  * row. The message stays until "Schließen" when the row leaves with the page read again, or when that read fails. The last confirmed write shows; an open one stays beside it, whatever another row answers later, until the
- * same lesson's next write. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves
+ * same lesson's next write ends confirmed or open, from its row, its popover or B4. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves
  * focus to the list's heading (`headingId`), without the list to the element `fallbackFocusId` names, and without
  * both to `<main>`. When the last
  * row left and took the focus with it, the message gets it.
@@ -55,7 +60,16 @@ export function ConfirmOutcomeProvider({
   /** Set from a write's outcome until focus found its place: the list goes with a later render than the answer. */
   const watching = useRef(false);
 
-  const report = useCallback((outcome: Outcome) => {
+  const report = useCallback((outcome: Outcome | Settled) => {
+    if (!("message" in outcome)) {
+      setShown((previous) =>
+        previous.filter(
+          ({ lessonId, uncertain }) =>
+            !uncertain || lessonId !== outcome.lessonId,
+        ),
+      );
+      return;
+    }
     watching.current = true;
     holdWrites();
     setShown((previous) => [
