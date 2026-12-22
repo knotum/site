@@ -10,10 +10,14 @@ const berlinDate = new Intl.DateTimeFormat("de-DE", {
   month: "2-digit",
 });
 
-/** A Berlin day with its year, only to compare two instants by it. */
 const berlinDayKey = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Berlin",
 });
+
+/** The Berlin day of an instant, "2026-12-08": only to compare two instants by it. */
+export function berlinDay(instant: Date): string {
+  return berlinDayKey.format(instant);
+}
 
 /** The clock time of an API timestamp in Berlin, "15:04"; undefined when it is not a timestamp. */
 export function formatBerlinTime(timestamp: string): string | undefined {
@@ -22,17 +26,17 @@ export function formatBerlinTime(timestamp: string): string | undefined {
 }
 
 /**
- * An API timestamp in Berlin as read at `now`: the clock time alone on the same Berlin day ("15:04"), else with
- * its date ("14.12., 15:04"); undefined when it is not a timestamp.
+ * An API timestamp in Berlin as read on the Berlin day `today` (`berlinDay`): the clock time alone on that day
+ * ("15:04"), else with its date ("14.12., 15:04"); undefined when it is not a timestamp.
  */
 export function formatBerlinMoment(
   timestamp: string,
-  now: Date,
+  today: string,
 ): string | undefined {
   const time = formatBerlinTime(timestamp);
   if (time === undefined) return undefined;
   const date = new Date(timestamp);
-  return berlinDayKey.format(date) === berlinDayKey.format(now)
+  return berlinDay(date) === today
     ? time
     : `${berlinDate.format(date)}, ${time}`;
 }

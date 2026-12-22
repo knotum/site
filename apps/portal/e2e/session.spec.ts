@@ -29,8 +29,28 @@ test("no cookie and a forged cookie both land on /login", async ({
       sameSite: "Lax",
     },
   ]);
-  await page.goto("/");
-  await expect(page).toHaveURL("/login");
+  for (const path of ["/", "/admin/abrechnen", "/admin/rechnungen"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/login");
+  }
+});
+
+// The admin layout does not render again while a tab stays open, so the browser itself has to notice the new day.
+test("a tab left open past midnight in Berlin shows the last import with its date", async ({
+  page,
+}) => {
+  const problems = await collectProblems(page);
+  await page.clock.install({ time: new Date("2026-12-08T22:30:00Z") }); // 23:30 in Berlin, the import's day
+  await logIn(page, adminAccount);
+  const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(navigation.getByText(/^Abgeglichen/)).toHaveText(
+    "Abgeglichen 15:04",
+  );
+  await page.clock.fastForward("31:00");
+  await expect(navigation.getByText(/^Abgeglichen/)).toHaveText(
+    "Abgeglichen 08.12., 15:04",
+  );
+  expect(problems, "console errors, a hydration mismatch included").toEqual([]);
 });
 
 test("login, the admin's pages with their navigation and logout: no token reaches the browser, no CSP violation", async ({
