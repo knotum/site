@@ -114,26 +114,22 @@ export function suggestionOf(
 }
 
 /** Why B4 flags what is chosen: it does not fit the API's `notice` of the time entered. */
-export type CancellationConflict = "late" | "in_time" | "billing";
+export type CancellationConflict = "late" | "in_time";
 
 /**
- * Whether the status on screen, or a "Berechnen" picked in this dialog, does not fit the preview's `notice`. B4 says
- * so and changes nothing: the maintainer decides. "Kulanz" on a late cancellation is a decision, not a conflict.
+ * Whether the status on screen does not fit the preview's `notice`. B4 says so and changes nothing: the maintainer
+ * decides. "Kulanz" on a late cancellation is a decision, not a conflict.
  */
 export function conflictOf(
   kind: CancellationKind,
   preview: CancellationPreviewView | undefined,
   status: CancellationStatus | "",
-  pickedBilling: Billing | undefined,
 ): CancellationConflict | undefined {
   const suggested = suggestionOf(kind, preview).status;
-  if (suggested === undefined || status === "") return undefined;
-  if (status !== suggested) {
-    return suggested === "cancelled" ? "late" : "in_time";
+  if (suggested === undefined || status === "" || status === suggested) {
+    return undefined;
   }
-  return status === "not_held" && pickedBilling === "bill"
-    ? "billing"
-    : undefined;
+  return suggested === "cancelled" ? "late" : "in_time";
 }
 
 /** How far ahead of the start, as the banner words the preview's `minutes_before`. */

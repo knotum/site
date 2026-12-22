@@ -7,7 +7,6 @@ import {
   TableHeader,
   TableRow,
 } from "@knotum/ui/data/table";
-import { Card } from "@knotum/ui/primitives/card";
 import { TextLink } from "@knotum/ui/primitives/link";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
@@ -28,6 +27,7 @@ import {
   type InvoiceRow,
   type Mark,
 } from "../model/invoices";
+import { PagedList } from "./paged-list";
 
 type TagProps = React.ComponentProps<typeof Tag>;
 
@@ -96,12 +96,15 @@ export function KindTag({ kind }: { kind: InvoiceRow["kind"] }) {
   );
 }
 
-/** The recipient and a mark of its kind. */
+/** The recipient and, below it, a mark of its kind: beside it, the mark would cut the name. */
 function RecipientCell({ row }: { row: InvoiceRow }) {
   return (
     <TableCell>
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate font-semibold" title={row.payerName}>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <span
+          className="max-w-full truncate font-semibold"
+          title={row.payerName}
+        >
           {row.payerName}
         </span>
         <KindTag kind={row.kind} />
@@ -180,46 +183,48 @@ export function InvoiceList({
   address: InvoiceAddress;
 }) {
   return (
-    <Card asChild surface="flat" className="overflow-hidden">
-      <section aria-label={copy.list.title}>
-        {list.total === 0 ? (
-          <Text size="small" tone="muted" className="px-5 py-4">
-            {searchOf(address.q) === undefined
-              ? copy.list.empty
-              : copy.list.noHits}
-          </Text>
-        ) : (
-          <>
-            <Table
-              label={copy.list.title}
-              columns={COLUMNS.map(([, width]) => width)}
-            >
-              <TableHead>
-                <TableRow>
-                  {COLUMNS.map(([name, , align]) => (
-                    <TableHeader key={name} align={align}>
-                      {copy.columns[name]}
-                    </TableHeader>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {list.rows.map((row) => (
-                  <InvoiceTableRow key={row.id} row={row} address={address} />
-                ))}
-              </TableBody>
-            </Table>
-            <Pager
-              page={list.page}
-              pageSize={INVOICES_PER_PAGE}
-              total={list.total}
-              href={pageHref(address)}
-              labels={copy.pager}
-              className="border-t border-line"
-            />
-          </>
-        )}
-      </section>
-    </Card>
+    <PagedList
+      label={copy.list.title}
+      page={list.page}
+      pager={
+        // No bar without an invoice: the pager shows none then.
+        <Pager
+          page={list.page}
+          pageSize={INVOICES_PER_PAGE}
+          total={list.total}
+          href={pageHref(address)}
+          labels={copy.pager}
+          className="border-t border-line"
+        />
+      }
+    >
+      {list.total === 0 ? (
+        <Text size="small" tone="muted" className="px-5 py-4">
+          {searchOf(address.q) === undefined
+            ? copy.list.empty
+            : copy.list.noHits}
+        </Text>
+      ) : (
+        <Table
+          label={copy.list.title}
+          columns={COLUMNS.map(([, width]) => width)}
+        >
+          <TableHead>
+            <TableRow>
+              {COLUMNS.map(([name, , align]) => (
+                <TableHeader key={name} align={align}>
+                  {copy.columns[name]}
+                </TableHeader>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {list.rows.map((row) => (
+              <InvoiceTableRow key={row.id} row={row} address={address} />
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </PagedList>
   );
 }

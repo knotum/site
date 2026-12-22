@@ -6,10 +6,8 @@ import {
   useCallback,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 
 import { Dialog } from "@knotum/ui/overlays/dialog";
@@ -17,7 +15,12 @@ import { Button } from "@knotum/ui/primitives/button";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
-import { useFreshOutcome, useHoldOnClose } from "@/lib/list-change";
+import {
+  useCloseOnceSeen,
+  useFallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
 
 import type { SettleOffer } from "../model/settle";
 import { settlePrepaid } from "../server/actions";
@@ -167,25 +170,20 @@ export function SettleProvider({
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
   }, []);
-  const fallback = useMemo(
-    () => ({
-      get current() {
-        return document.getElementById(fallbackFocusId);
-      },
-    }),
-    [fallbackFocusId],
-  );
+  const dismiss = useCloseOnceSeen(state.open, close);
+  const fallback = useFallbackFocus(fallbackFocusId);
 
   return (
     <SettleOpener value={openSettle}>
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         describedBy={textId}
         returnFocusRef={trigger}
-        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
+        fallbackFocusRef={fallback}
+        className="max-h-dvh overflow-y-auto"
       >
         {state.offer === undefined ? null : (
           <SettleConfirm
@@ -194,7 +192,7 @@ export function SettleProvider({
             titleId={titleId}
             textId={textId}
             fallbackFocusId={fallbackFocusId}
-            onClose={close}
+            onClose={dismiss}
             onBusyChange={trackBusy}
           />
         )}

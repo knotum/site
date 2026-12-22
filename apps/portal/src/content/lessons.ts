@@ -32,8 +32,9 @@ export const notConfirmed = {
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-  /** A timeout, a broken answer or a server error: the write may have happened, so the list was read again. */
-  uncertain: "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
+  /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
+  uncertain:
+    "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
   /** The same, but the list could not be read again either. */
   uncertainStale:
     "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
@@ -132,6 +133,8 @@ export const editLesson = {
   charged: lessonCharged,
   /** "Neu ermitteln": the payer of a lesson without a stored one, resolved afresh (`resolve-payer`). */
   resolvePayer: "Neu ermitteln",
+  /** "Neu ermitteln" and "Absage eintragen" close the popover: they wait while a typed change is not stored yet. */
+  unsaved: "Bitte erst die Änderungen speichern oder zurücknehmen.",
   /** The student still has several payers: the lesson keeps none, and its block stays blocked. */
   payerAmbiguous:
     "Für diesen Schüler zahlen weiterhin mehrere. Der Termin bleibt ohne Zahler.",
@@ -154,7 +157,8 @@ export const editLesson = {
   invalidRate: "Den eigenen Satz bitte in Euro angeben, etwa 40 oder 40,50.",
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
-  uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+  uncertain:
+    "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
   /** The same, but the page could not be read again either. */
   uncertainStale:
     "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
@@ -204,8 +208,6 @@ export const recordCancellation = {
     late: "Nach „Abgesagt am“ ist die Absage verspätet, gewählt ist „rechtzeitig“.",
     in_time:
       "Nach „Abgesagt am“ ist die Absage rechtzeitig, gewählt ist „verspätet“.",
-    billing:
-      "Nach „Abgesagt am“ ist die Absage rechtzeitig: „Berechnen“ gilt nicht mehr.",
   },
   billing: "Abrechnung",
   billings: { bill: "Berechnen", waive: "Kulanz – nicht berechnen" },
@@ -231,7 +233,7 @@ export const recordCancellation = {
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
   uncertain:
-    "Unklar, ob die Absage gespeichert wurde. Die Seite ist neu geladen.",
+    "Unklar, ob die Absage gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
   /** The same, but the page could not be read again either. */
   uncertainStale:
     "Unklar, ob die Absage gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",

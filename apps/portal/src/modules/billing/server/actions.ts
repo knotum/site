@@ -8,14 +8,14 @@ import { loggable } from "@knotum/server/log";
 
 import { billing } from "@/content/billing";
 import { ReadFailed } from "@/lib/read-pages";
-import { apiFor, requireSession } from "@/modules/auth/server";
+import { apiFor, requireSession, type Session } from "@/modules/auth/server";
 
 import type { CheckView, CreateView, ResolveView } from "../model/check";
-import type { RunList } from "../model/create-all";
+import type { RunBlock, RunCreateView, RunList } from "../model/create-all";
 import type { DeferralView } from "../model/deferral";
 import type { SettleView } from "../model/settle";
 import { readReadyBlocks } from "./blocks";
-import { takeCheck } from "./check-store";
+import { takeCheck, type StoredCheck } from "./check-store";
 import { deferralWrites, type DeferralOutcome } from "./deferral";
 import { createDraft, previewCheck, resolvePayers } from "./invoice-check";
 import { logCheck, logDeferral, logSettle } from "./log";
@@ -69,20 +69,38 @@ export async function previewInvoice(
  */
 export async function createInvoice(checkId: unknown): Promise<CreateView> {
   const session = await requireSession({ role: "admin" });
+  const check = takeCreatable(checkId, session);
+  return check === null ? { status: "outdated" } : createFrom(session, check);
+}
+
+type CreatableCheck = Readonly<{
+  lessonIds: StoredCheck["lessonIds"];
+  fingerprint: string;
+}>;
+
+/** This person's check, taken for its one create; null when there is none, or its preview had a blocker. */
+function takeCreatable(
+  checkId: unknown,
+  session: Session,
+): CreatableCheck | null {
   const check = takeCheck(checkId, session.userId);
   if (check === undefined || check.fingerprint === null) {
     logCheck("invoice_create no_check", {});
-    return { status: "outdated" };
+    return null;
   }
+  return { lessonIds: check.lessonIds, fingerprint: check.fingerprint };
+}
+
+async function createFrom(
+  session: Session,
+  check: CreatableCheck,
+): Promise<CreateView> {
   const {
     view,
     refresh: changed,
     outcome,
     context,
-  } = await createDraft(apiFor(session), {
-    lessonIds: check.lessonIds,
-    fingerprint: check.fingerprint,
-  });
+  } = await createDraft(apiFor(session), check);
   logCheck(`invoice_create ${outcome}`, context);
   if (changed) refresh();
   return view;
@@ -128,7 +146,7 @@ function readFailure(error: unknown): Record<string, unknown> {
 /**
  * The start of "Alle erstellen" (docs/specs/admin-app.md, L8): every block in state `ready`, as the server reads
  * it now, never as the browser saw it; blocked and deferred blocks are not offered. The browser then asks each
- * block's own preview (`previewInvoice`) and creates each through its own check (`createInvoice`), in order. A read
+ * block's own preview (`previewInvoice`) and creates each through its own check (`createReadyInvoice`), in order. A read
  * that stores nothing: no refresh. A failed read is logged with its cause only.
  */
 export async function listReadyBlocks(): Promise<RunList> {
@@ -142,6 +160,40 @@ export async function listReadyBlocks(): Promise<RunList> {
     logCheck("invoice_run_list uncertain", readFailure(error));
     return { status: "failed" };
   }
+}
+
+/**
+ * One create of "Alle erstellen" (L8): as `createInvoice`, but only while the check's lessons are still in a block in
+ * state `ready`. The API's create takes the lessons of a deferred block too, and the admin confirms a whole list here,
+ * so a block deferred since the list was read (in another tab) must drop out: the server reads the ready blocks once
+ * more right before the create. When they cannot be read, nothing is created.
+ */
+export async function createReadyInvoice(
+  checkId: unknown,
+): Promise<RunCreateView> {
+  const session = await requireSession({ role: "admin" });
+  const check = takeCreatable(checkId, session);
+  if (check === null) return { status: "outdated" };
+  const { lessonIds } = check;
+  let ready: RunBlock[];
+  try {
+    ready = await readReadyBlocks(apiFor(session));
+  } catch (error) {
+    logCheck("invoice_create not_checked", {
+      lessonIds,
+      ...readFailure(error),
+    });
+    return { status: "notChecked" };
+  }
+  if (
+    !ready.some((block) =>
+      lessonIds.every((id) => block.lessonIds.includes(id)),
+    )
+  ) {
+    logCheck("invoice_create not_ready", { lessonIds });
+    return { status: "notReady" };
+  }
+  return createFrom(session, check);
 }
 
 const PartyId = z.guid();

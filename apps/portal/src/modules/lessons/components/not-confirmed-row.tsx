@@ -23,20 +23,11 @@ import { WriteAlert } from "./write-alert";
 
 const OUTCOME_BUTTONS: readonly {
   outcome: LessonOutcome;
-  label: string;
   variant: "secondary" | "outline";
 }[] = [
-  { outcome: "held", label: notConfirmed.outcomes.held, variant: "secondary" },
-  {
-    outcome: "late_cancellation",
-    label: notConfirmed.outcomes.lateCancellation,
-    variant: "outline",
-  },
-  {
-    outcome: "not_held",
-    label: notConfirmed.outcomes.notHeld,
-    variant: "outline",
-  },
+  { outcome: "held", variant: "secondary" },
+  { outcome: "late_cancellation", variant: "outline" },
+  { outcome: "not_held", variant: "outline" },
 ];
 
 const confirmOrUncertain = uncertainWhenLost(
@@ -46,6 +37,12 @@ const confirmOrUncertain = uncertainWhenLost(
     uncertain: true,
   }),
 );
+
+const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
+  held: notConfirmed.outcomes.held,
+  late_cancellation: notConfirmed.outcomes.lateCancellation,
+  not_held: notConfirmed.outcomes.notHeld,
+};
 
 /**
  * One not-confirmed lesson: day, time, full name and subject (the trigger of the popover "Termin bearbeiten", L2),
@@ -71,12 +68,19 @@ export function NotConfirmedRow({
     async (previous, form) => {
       const next = await confirmOrUncertain(previous, form);
       if (next.message === undefined || next.uncertain) {
-        // The row may be gone by now: the region above it says how the write ended, in one commit with the answer.
+        const name = [lesson.studentName, lesson.day, lesson.time].join(", ");
+        const outcome = form.get("outcome") as LessonOutcome;
+        // The row may be gone by now: the page above it says how the write ended, in one commit with the answer.
         startTransition(() =>
           report?.({
-            lesson,
-            outcome: form.get("outcome") as LessonOutcome,
-            uncertain: next.message,
+            lessonId: lesson.id,
+            lesson: name,
+            message:
+              next.message ??
+              notConfirmed.saved
+                .replace("{lesson}", name)
+                .replace("{outcome}", OUTCOME_LABELS[outcome]),
+            uncertain: next.message !== undefined,
           }),
         );
       }
@@ -163,7 +167,7 @@ export function NotConfirmedRow({
             aria-label={notConfirmed.outcome}
             className="flex flex-wrap gap-1"
           >
-            {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
+            {OUTCOME_BUTTONS.map(({ outcome, variant }) => (
               <Button
                 key={outcome}
                 type="submit"
@@ -175,7 +179,7 @@ export function NotConfirmedRow({
                 aria-disabled={pending || settling || undefined}
                 className="aria-disabled:opacity-60"
               >
-                {label}
+                {OUTCOME_LABELS[outcome]}
               </Button>
             ))}
           </div>

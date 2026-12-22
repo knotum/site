@@ -128,6 +128,13 @@ function dateOf(value: string): string {
   return date;
 }
 
+/** States in which nothing is left to do for an invoice sevDesk does not know: the API's `attention` ignores them. */
+const FINAL_STATES: ReadonlySet<string> = new Set<DisplayState>([
+  "failed",
+  "cancelled",
+  "discarded",
+]);
+
 function toRow(invoice: Invoice): InvoiceRow {
   const kind = known(KINDS, "kind", invoice.kind) satisfies Mark<InvoiceKind>;
   const state = known(
@@ -137,7 +144,9 @@ function toRow(invoice: Invoice): InvoiceRow {
   ) satisfies Mark<DisplayState>;
   const flags: InvoiceFlag[] = [];
   if (invoice.drift) flags.push("drift");
-  if (invoice.sevdesk_missing) flags.push("sevdeskMissing");
+  if (invoice.sevdesk_missing && !FINAL_STATES.has(invoice.display_state)) {
+    flags.push("sevdeskMissing");
+  }
   if (invoice.sevdesk_amount_differs) flags.push("sevdeskAmountDiffers");
   return {
     id: invoice.id,

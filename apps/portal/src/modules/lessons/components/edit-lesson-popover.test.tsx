@@ -14,24 +14,29 @@ import { addLesson as addCopy, editLesson as copy } from "@/content/lessons";
 import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
 import type { NotConfirmedLesson } from "../model/not-confirmed";
 
-const { saves, quotes, quote, resolves, confirms, answer } = vi.hoisted(() => ({
-  /** Each "Speichern": the lesson the popover opened with, and its form. */
-  saves: [] as { start: unknown; form: Record<string, FormDataEntryValue> }[],
-  /** The inputs each quote was asked for. */
-  quotes: [] as unknown[],
-  /** What the quote answers. */
-  quote: { current: "quoted" as "quoted" | "failed" },
-  /** The lessons "Neu ermitteln" was sent for. */
-  resolves: [] as FormDataEntryValue[],
-  /** The outcomes a not-confirmed row sent. */
-  confirms: [] as number[],
-  /** What a save answers; `lost` when its answer never arrives. */
-  answer: { current: { status: "saved" } as EditLessonState | "lost" },
-}));
+const { saves, quotes, quote, resolves, confirms, answer, held } = vi.hoisted(
+  () => ({
+    /** Each "Speichern": the lesson the popover opened with, and its form. */
+    saves: [] as { start: unknown; form: Record<string, FormDataEntryValue> }[],
+    /** The inputs each quote was asked for. */
+    quotes: [] as unknown[],
+    /** What the quote answers. */
+    quote: { current: "quoted" as "quoted" | "failed" },
+    /** The lessons "Neu ermitteln" was sent for. */
+    resolves: [] as FormDataEntryValue[],
+    /** The outcomes a not-confirmed row sent. */
+    confirms: [] as number[],
+    /** What a save answers; `lost` when its answer never arrives. */
+    answer: { current: { status: "saved" } as EditLessonState | "lost" },
+    /** Set to hold a write's answer open, as a slow API would. */
+    held: { current: undefined as Promise<void> | undefined },
+  }),
+);
 
 vi.mock("../server/actions", () => ({
   editLesson: async (start: unknown, _previous: unknown, form: FormData) => {
     saves.push({ start, form: Object.fromEntries(form) });
+    await held.current;
     if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
@@ -47,12 +52,16 @@ vi.mock("../server/actions", () => ({
   },
   resolveLessonPayer: async (_previous: unknown, form: FormData) => {
     resolves.push(form.get("lessonId")!);
-    return { status: "resolved" };
+    await held.current;
+    return answer.current === "lost"
+      ? Promise.reject(new TypeError("Failed to fetch"))
+      : { status: "resolved" };
   },
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
+import { ConfirmOutcomeProvider } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
 
@@ -76,6 +85,7 @@ afterEach(() => {
   quotes.length = 0;
   quote.current = "quoted";
   resolves.length = 0;
+  held.current = undefined;
   answer.current = { status: "saved" };
 });
 
@@ -163,8 +173,14 @@ test("“Speichern” sends the inputs on screen with the lesson as it opened, a
     { target: { value: "75" } },
   );
   await quoted(popover);
-  fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
-  await waitFor(() => expect(saves).toHaveLength(1));
+  const submit = within(popover).getByRole("button", { name: copy.submit });
+  // Two clicks before React renders again: one write.
+  act(() => {
+    submit.click();
+    submit.click();
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(saves).toHaveLength(1);
   expect(saves[0]).toEqual({
     start: {
       lessonId: lesson.id,
@@ -182,9 +198,6 @@ test("“Speichern” sends the inputs on screen with the lesson as it opened, a
       note: "",
     },
   });
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
-  );
 });
 
 // A refusal keeps what was entered, to correct and save again. After an open answer the page was read again, so
@@ -254,6 +267,86 @@ test("a changed duration is saved only with its own quote on screen; a failed qu
   fireEvent.submit(form);
   await waitFor(() => expect(saves).toHaveLength(1));
 });
+
+test("“Neu ermitteln” drops no unsaved change, and neither write starts while the other runs", async () => {
+  answer.current = { status: "refused", message: copy.errors.lesson_charged! };
+  const popover = await open({ resolvePayer: true });
+  const button = (name: string) =>
+    within(popover).getByRole("button", { name });
+  const note = within(popover).getByLabelText(copy.note);
+  fireEvent.change(note, { target: { value: "Länger gemacht" } });
+  fireEvent.click(button(copy.resolvePayer));
+  expect(within(popover).getByRole("alert").textContent).toBe(copy.unsaved);
+  expect(note).toHaveProperty("value", "Länger gemacht");
+
+  let release = () => {};
+  held.current = new Promise((resolve) => (release = resolve));
+  fireEvent.change(note, { target: { value: "" } });
+  fireEvent.click(button(copy.submit));
+  expect(button(copy.resolvePayer).getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button(copy.resolvePayer));
+  await act(async () => release());
+  // The refusal shows: nothing else took the popover away.
+  await within(popover).findByText(copy.errors.lesson_charged!);
+  expect(resolves).toEqual([]);
+
+  held.current = new Promise((resolve) => (release = resolve));
+  fireEvent.click(button(copy.resolvePayer));
+  expect(button(copy.submit).getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button(copy.submit));
+  await act(async () => release());
+  expect([saves.length, resolves.length]).toEqual([1, 1]);
+});
+
+// The row leaves with the page read again, before the answer or once the popover shows it: a stored duration answered
+// with an error starts the row afresh, and a list that could not be read again is gone.
+test.each([
+  [copy.submit, "before"],
+  [copy.resolvePayer, "after"],
+])(
+  "an open answer to “%s” whose row left %s it stays above the lists, and the focus moves to its list's heading",
+  async (name, when) => {
+    answer.current = "lost";
+    const page = (shown: boolean) => (
+      <main>
+        <ConfirmOutcomeProvider headingId="ready" fallbackFocusId="ready">
+          <h2 id="ready" tabIndex={-1}>
+            Bereit
+          </h2>
+          {shown ? (
+            <EditLessonPopover
+              lesson={lesson}
+              resolvePayer
+              listHeadingId="ready"
+            >
+              Nora Klein
+            </EditLessonPopover>
+          ) : null}
+        </ConfirmOutcomeProvider>
+      </main>
+    );
+    const { rerender } = render(page(true));
+    fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+    const popover = await screen.findByRole("dialog", { name: copy.title });
+    let release = () => {};
+    held.current = new Promise((resolve) => (release = resolve));
+    const button = within(popover).getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    if (when === "before") rerender(page(false));
+    await act(async () => release());
+    if (when === "after") {
+      await within(popover).findByRole("alert");
+      rerender(page(false));
+    }
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Nora Klein, Mo., 07.12., 18:00–19:30: ${copy.uncertain}`,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Bereit" }),
+    );
+  },
+);
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {
   const popover = await open({ lesson: { ...lesson, charged: true } });

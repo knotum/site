@@ -15,6 +15,7 @@ import { formatCents } from "@/lib/format";
 import { EditLessonPopover } from "@/modules/lessons";
 
 import {
+  READY_HEADING_ID,
   UNKNOWN_CODE,
   type BlockRow,
   type Mark,
@@ -106,6 +107,7 @@ function Row({ row, resolvePayer }: { row: BlockRow; resolvePayer: boolean }) {
         <EditLessonPopover
           lesson={row.edit}
           resolvePayer={resolvePayer}
+          listHeadingId={READY_HEADING_ID}
           className="max-w-full"
         >
           <span className="truncate" title={row.studentName}>

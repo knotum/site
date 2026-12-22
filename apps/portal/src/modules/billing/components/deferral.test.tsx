@@ -124,14 +124,15 @@ test.each([
   await waitFor(() => expect(sent).toEqual([["defer", PARTY, until]]));
 });
 
-test("the popover focuses its first choice, a double click defers once, a refusal stays in it", async () => {
+test("the popover focuses its choices, none of them, a double click defers once, a refusal stays in it", async () => {
   let reply!: (view: DeferralView) => void;
   answer.current = new Promise((resolve) => (reply = resolve));
   const { popover } = openPopover();
   const first = screen.getByRole("button", {
     name: new RegExp(copy.choices.nextLesson),
   });
-  expect(document.activeElement).toBe(first);
+  // A second or held Enter from opening it must not press the first choice.
+  expect(document.activeElement).toBe(first.closest("ul"));
   expect(screen.getByLabelText(copy.date).getAttribute("min")).toBe(
     offer.earliest,
   );
