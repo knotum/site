@@ -134,17 +134,19 @@ test("A3's aside shows each invoice as the API sent it and closes back to the li
   await logIn(page, adminAccount);
   const aside = page.getByRole("complementary", { name: "Rechnungsdetails" });
 
-  // Opened from the list: it takes the focus, its row is current, and closing keeps the tab and the search.
+  // Opened from the list by a click beside the number, the row's one tab stop: it takes the focus, its row is
+  // current, and closing keeps the tab and the search.
   await page.goto("/admin/rechnungen?status=offen&q=Klein");
-  await rows(page).getByRole("link", { name: "RE-2009" }).click();
+  const partlyPaid = rows(page).filter({ hasText: "RE-2009" });
+  await expect(partlyPaid.locator("a, button, [tabindex]")).toHaveText([
+    "RE-2009",
+  ]);
+  await partlyPaid.getByRole("cell", { name: "90,00 €" }).click();
   await expect(page).toHaveURL(
     `/admin/rechnungen?status=offen&q=Klein&rechnung=${invoiceCases.partlyPaid.id}`,
   );
   await expect(aside).toBeFocused();
-  await expect(rows(page).filter({ hasText: "RE-2009" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  await expect(partlyPaid).toHaveAttribute("aria-current", "true");
   // Beside the detail, on a tablet, the list still shows its amounts without scrolling sideways.
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(
@@ -156,7 +158,7 @@ test("A3's aside shows each invoice as the API sent it and closes back to the li
   await aside.getByRole("link", { name: "Schließen" }).click();
   await expect(page).toHaveURL("/admin/rechnungen?status=offen&q=Klein");
   await expect(aside).toHaveCount(0);
-  await expect(rows(page).getByRole("link", { name: "RE-2009" })).toBeFocused();
+  await expect(partlyPaid.getByRole("link")).toBeFocused();
 
   // Each state the check names, by its id.
   for (const [invoice, shown, sevdesk] of [
