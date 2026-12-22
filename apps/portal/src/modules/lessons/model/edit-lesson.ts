@@ -82,12 +82,13 @@ export function endTime(time: string, minutes: string): string | undefined {
 }
 
 /**
- * What the popover shows after "Speichern": `saved` closes it (the page is read again); any other answer keeps it
- * open with its message, and nothing claims success.
+ * What the popover shows after "Speichern": `saved` closes it (the page is read again), and so does `unchanged`,
+ * which sent nothing and so settles nothing; any other answer keeps it open with its message, and nothing claims
+ * success.
  */
 export type EditLessonState =
   | Readonly<{ status: "idle" }>
-  | Readonly<{ status: "saved" }>
+  | Readonly<{ status: "saved" | "unchanged" }>
   | Readonly<{ status: "refused" | "uncertain"; message: string }>;
 
 /**

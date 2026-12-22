@@ -553,7 +553,7 @@ test.each([
     confirmed,
     [],
     false,
-    { status: "saved" },
+    { status: "unchanged" },
   ],
   [
     "a lesson charged meanwhile",
@@ -611,7 +611,7 @@ test.each([
     expect(calls).toEqual(bodies.map((body) => ({ ...PATCH, body })));
     expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
     // A write logs one line with ids only; nothing changed is no write and logs nothing.
-    if (bodies.length === 0 && state.status === "saved") {
+    if (bodies.length === 0 && state.status === "unchanged") {
       expect(logLines()).toEqual([]);
     } else expectOneIdOnlyLine();
   },

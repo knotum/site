@@ -124,16 +124,17 @@ const suggesting =
     suggestBillable,
   });
 
-/** Stands for a row that writes, and for an open answer an earlier write of the lesson left above the lists. */
+/** Stands for a row that writes, and for the open answers earlier writes of this and another lesson left. */
 function Behind() {
   const report = useReportOutcome();
-  const leaveOpen = () =>
-    report?.({
-      lessonId: lesson.id,
-      lesson: "Elif",
-      message: "offen",
-      uncertain: true,
-    });
+  const leaveOpen = () => {
+    for (const [lessonId, name] of [
+      [lesson.id, "Elif"],
+      ["another", "Noah"],
+    ] as const) {
+      report?.({ lessonId, lesson: name, message: "offen", uncertain: true });
+    }
+  };
   return (
     <button data-testid="behind" disabled={useSettling()} onClick={leaveOpen} />
   );
@@ -416,6 +417,7 @@ test("a recorded cancellation settles the lesson's open answer, and once B4 clos
   await unlocked(dialog);
   save(dialog);
   await waitFor(() => expect(screen.queryByText("Elif: offen")).toBeNull());
+  expect(screen.getByText("Noah: offen")).toBeDefined();
   await free();
   fireEvent.click(
     within(dialog).getAllByRole("button", { name: copy.close }).at(-1)!,
