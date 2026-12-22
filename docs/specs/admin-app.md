@@ -280,7 +280,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   stored payer forms its own block under its student (`payer_missing`), which cannot be deferred and stays blocked until
   `resolve-payer` stores the lesson's payer (A-B20); the row's popover offers "Neu ermitteln" for it (Q16). The header's
   and the aside's numbers are the summary's and leave blocked blocks out.
-- **The cancellation chip** comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
+- **The cancellation chip** stands under the duration, before the amount, and comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
   reads "Absage < 24 h", `no_show` reads "Nicht erschienen".
 - **The check:** the API's preview of every lesson of the block (`POST /billing/invoices/preview`, SF5-4; AD-15):
   positions with their texts and amounts, the total, every blocker (create disabled) and the warnings, which block
@@ -348,6 +348,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
   the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
+  A choice made here is not sent either while the preview for a new time is on its way, as only that says whether it fits.
   For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
@@ -426,6 +427,9 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `payer_changed` and `no_invoice_recipient` get a message each; the codes the API sends on a block mark it in A2
 (`no_invoice_recipient` shows only in the check and the send). A code without a message shows the generic error and is
 logged.
+
+For a lesson, the message for `prepaid_account_closed` refuses the change, not the lesson: the API still takes what leaves
+its charge as it is, such as a note or another time on the same day.
 
 ## Requirements
 
@@ -620,7 +624,7 @@ SF2-8 for the held window)_
   screen, as in A4. The quote names the lesson and, like the `PATCH`, the own rate only when it changed, so it is the
   amount the save stores, also for a frozen rate; an edit the `PATCH` would refuse is refused there with its reason.
   An open answer whose row left with the page read again shows above both lists until "Schließen", like a
-  not-confirmed row's outcome.
+  not-confirmed row's outcome, or until the lesson's next write is confirmed: from its row, the popover or B4.
   For half a second after that answer "Speichern" sends nothing, and nothing goes out again while the popover closes
   after a stored write.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:

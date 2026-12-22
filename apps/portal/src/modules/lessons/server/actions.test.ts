@@ -564,6 +564,14 @@ test.each([
     { status: "refused", message: editCopy.errors.lesson_charged },
   ],
   [
+    "a new duration of a lesson settled to a closed credit account",
+    popover({ minutes: "60" }),
+    refusal(409, "prepaid_account_closed"),
+    [{ minutes: 60 }],
+    false,
+    { status: "refused", message: editCopy.errors.prepaid_account_closed },
+  ],
+  [
     "a start the student already has a lesson at",
     popover({ time: "17:00" }),
     refusal(409, "lesson_already_exists"),
