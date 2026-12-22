@@ -4,11 +4,11 @@
  * real API. It serves what the login needs (token, `/auth/me`, revoke), the
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
- * (L10), the payer blocks with their summary and rows (L4), the CRM's students
- * and billing's subject labels; a screen slice adds its routes here, typed
- * against `paths`. Each login works on its own copy of the lessons, events and
- * aliases, so parallel e2e specs never see each other's writes; the payer
- * blocks are read-only fixtures every login shares.
+ * (L10), the payer blocks with their summary and rows (L4), a lesson's update
+ * and its payer resolved afresh (L2), the CRM's students and billing's subject
+ * labels; a screen slice adds its routes here, typed against `paths`. Each
+ * login works on its own copy of the lessons, payer blocks, events and
+ * aliases, so parallel e2e specs never see each other's writes.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -70,6 +70,9 @@ type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 type PayerBlockPage =
   paths["/api/v1/billing/billable-payers"]["get"]["responses"][200]["content"]["application/json"];
+type PayerBlock = components["schemas"]["PayerBlockResponse"];
+type PayerBlockSummary = components["schemas"]["PayerBlockSummaryResponse"];
+type LessonPayer = components["schemas"]["LessonPayerResponse"];
 type BlockState = components["schemas"]["BlockState"];
 type LessonQuote = components["schemas"]["LessonQuote"];
 type StudentPayer = components["schemas"]["StudentPayerResponse"];
@@ -82,8 +85,10 @@ interface Session {
   current: string;
   replaced?: string;
   endsAt: number;
-  /** The session's own copy of the lessons: a write changes them for this login only. */
+  /** The session's own copy of the lessons, the open ones included: a write changes them for this login only. */
   lessons: Map<string, Lesson>;
+  /** Its own copy of the payer blocks, as the lessons' updates and resolved payers left them. */
+  blocks: PayerBlock[];
   /** Its own copy of the calendar's occurrences, as the assigns and dismisses left them. */
   events: CalendarEvent[];
   /** Occurrences without a lesson a dismiss took off the list. */
@@ -204,6 +209,13 @@ function flag(
   return value === "true" ? true : value === "false" ? false : null;
 }
 
+/** A start as the contract takes it: a date-time with its offset, on a whole minute. */
+const wholeMinute = (value: unknown) =>
+  typeof value === "string" &&
+  /(Z|[+-]\d{2}:\d{2})$/.test(value) &&
+  !Number.isNaN(Date.parse(value)) &&
+  new Date(value).getUTCSeconds() === 0;
+
 /** The assign's body as the contract describes it, or undefined. */
 function assignBody(raw: string): AssignBody | undefined {
   let body: unknown;
@@ -283,6 +295,12 @@ function closedAccountRefuses(
     next.own_rate_cents_per_hour !== lesson.own_rate_cents_per_hour
   );
 }
+
+/** What the price of a lesson rests on. */
+type Priced = Pick<
+  Lesson,
+  "student_id" | "starts_at" | "minutes" | "own_rate_cents_per_hour"
+>;
 
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
@@ -372,9 +390,11 @@ export function startStub({
           ...notConfirmedLessons,
           upcomingLesson(Date.now()),
           ...calendarLessons,
+          ...billableLessons,
           settledLesson,
         ].map((lesson) => [lesson.id, structuredClone(lesson)]),
       ),
+      blocks: structuredClone(Object.values(payerBlocks)) as PayerBlock[],
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
       aliases: calendarAliases.map(({ name }) => name),
@@ -541,43 +561,59 @@ export function startStub({
   }
 
   /**
-   * `GET /billing/billable-payers` (L4): the blocks in the API's order, filtered by `state`, a page at a time. The
-   * blocks are fixed fixtures, the same for every login: L4 only reads them.
+   * `GET /billing/billable-payers` (L4): the login's blocks in the API's order, filtered by `state`, a page at a
+   * time. They start as the fixtures; an update or a resolved payer (L2) changes them for this login only.
    */
   function handlePayerBlocks(
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
   ) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const bounds = pageOf(url.searchParams);
     const state = url.searchParams.get("state");
     if (!bounds || (state !== null && !BLOCK_STATES.includes(state))) {
       return fail(res, 422, "validation_error");
     }
-    const blocks = Object.values(payerBlocks).filter(
+    const blocks = session.blocks.filter(
       (block) => state === null || block.state === state,
     );
     const body: PayerBlockPage = page(blocks, bounds);
     return send(res, 200, body);
   }
 
+  /** The summary of the login's blocks, as the API counts and sums them; the fixtures' summary at the start. */
   function handlePayerBlockSummary(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
-    return send(res, 200, payerBlockSummary);
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const inState = (state: BlockState) =>
+      session.blocks.filter((block) => block.state === state);
+    const sum = (blocks: PayerBlock[]) =>
+      blocks.reduce((total, block) => total + block.total_cents, 0);
+    const body: PayerBlockSummary = {
+      ready_count: inState("ready").length,
+      ready_total_cents: sum(inState("ready")),
+      deferred_count: inState("deferred").length,
+      deferred_total_cents: sum(inState("deferred")),
+      blocked_count: inState("blocked").length,
+      unconfirmed_count: payerBlockSummary.unconfirmed_count,
+    };
+    return send(res, 200, body);
   }
 
   /**
-   * `GET /billing/billable-lessons` (L4): the open lessons by start, filtered by `payer_id` and the repeated
-   * `lesson_id` (at most 100, else a `422`), a page at a time: without `limit` a block's rows past 50 are cut off,
-   * as in the API.
+   * `GET /billing/billable-lessons` (L4): the login's open lessons (those its blocks name) by start, filtered by
+   * `payer_id` and the repeated `lesson_id` (at most 100, else a `422`), a page at a time: without `limit` a
+   * block's rows past 50 are cut off, as in the API.
    */
   function handleBillableLessons(
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
   ) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const query = url.searchParams;
     const bounds = pageOf(query);
     const ids = query.getAll("lesson_id");
@@ -590,11 +626,15 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const matching = billableLessons.filter(
-      (lesson) =>
-        (ids.length === 0 || ids.includes(lesson.id)) &&
-        (payerId === null || lesson.payer_id === payerId),
-    );
+    const open = new Set(session.blocks.flatMap((block) => block.lesson_ids));
+    const matching = [...session.lessons.values()]
+      .filter(
+        (lesson) =>
+          open.has(lesson.id) &&
+          (ids.length === 0 || ids.includes(lesson.id)) &&
+          (payerId === null || lesson.payer_id === payerId),
+      )
+      .sort(byStart);
     const body: LessonPage = page(matching, bounds);
     return send(res, 200, body);
   }
@@ -780,9 +820,15 @@ export function startStub({
     return { session, lesson, body: body as Record<string, unknown> };
   }
 
+  /** A field the contract lets a `PATCH` clear: absent, `null`, or a value `check` takes. */
+  const clearable = (value: unknown, check: (value: unknown) => boolean) =>
+    value === undefined || value === null || check(value);
+
   /**
-   * `PATCH /billing/lessons/{id}` for the fields the screens send so far (`status`, `minutes`, `billable`); any
-   * other field is a `422` here, so a screen that sends more fails against the stub until a slice serves it.
+   * `PATCH /billing/lessons/{id}` for the fields the screens send: `status`, `minutes`, `billable` (L1) and
+   * `starts_at`, `rate_cents_per_hour`, `note` (L2); any other field is a `422` here, so a screen that sends more
+   * fails against the stub until a slice serves it. A new start, duration or own rate prices the lesson afresh, and
+   * its block's sum follows by the difference, as the API's `total_cents` sums its lessons.
    */
   async function handleLessonUpdate(
     req: IncomingMessage,
@@ -793,8 +839,16 @@ export function startStub({
     if (!target) return;
     const { session, lesson } = target;
     const body = target.body as LessonUpdate;
-    const served = new Set(["status", "minutes", "billable"]);
-    const { status, minutes, billable } = body;
+    const served = new Set([
+      "status",
+      "minutes",
+      "billable",
+      "starts_at",
+      "rate_cents_per_hour",
+      "note",
+    ]);
+    const { status, minutes, billable, starts_at: startsAt, note } = body;
+    const rate = body.rate_cents_per_hour;
     if (
       Object.keys(body).some((field) => !served.has(field)) ||
       (status !== undefined && !LESSON_STATUSES.includes(status)) ||
@@ -805,31 +859,63 @@ export function startStub({
           minutes <= 1440 &&
           minutes % 15 === 0
         )) ||
-      (billable !== undefined && typeof billable !== "boolean")
+      (billable !== undefined && typeof billable !== "boolean") ||
+      (startsAt !== undefined && !wholeMinute(startsAt)) ||
+      !clearable(
+        rate,
+        (value) => Number.isInteger(value) && (value as number) >= 0,
+      ) ||
+      !clearable(
+        note,
+        (value) =>
+          typeof value === "string" &&
+          value.length >= 1 &&
+          value.length <= 2000,
+      )
     ) {
       return fail(res, 422, "validation_error");
     }
     if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
     const nextStatus = status ?? lesson.status;
+    const nextStart =
+      startsAt === undefined
+        ? lesson.starts_at
+        : new Date(startsAt).toISOString();
     // A new status sets its default `billable`; one sent along wins.
     const nextBillable =
       billable ??
       (nextStatus === lesson.status ? lesson.billable : nextStatus === "held");
+    const next: Priced = {
+      student_id: lesson.student_id,
+      starts_at: nextStart,
+      minutes: minutes ?? lesson.minutes,
+      own_rate_cents_per_hour:
+        rate === undefined ? lesson.own_rate_cents_per_hour : rate,
+    };
     if (
       nextBillable &&
       (nextStatus === "planned" || nextStatus === "not_held")
     ) {
       return fail(res, 422, "lesson_not_billable");
     }
-    if (nextStatus === "held" && notStarted(lesson.starts_at)) {
+    if (typeof rate === "number" && rate % 4 !== 0) {
+      return fail(res, 422, "rate_not_quarter_hour");
+    }
+    if (nextStatus === "held" && notStarted(nextStart)) {
       return fail(res, 422, "lesson_not_started");
     }
     if (
-      closedAccountRefuses(lesson, {
-        billable: nextBillable,
-        minutes: minutes ?? lesson.minutes,
-      })
+      startsAt !== undefined &&
+      [...session.lessons.values()].some(
+        (other) =>
+          other.id !== lesson.id &&
+          other.student_id === lesson.student_id &&
+          Date.parse(other.starts_at) === Date.parse(nextStart),
+      )
     ) {
+      return fail(res, 409, "lesson_already_exists");
+    }
+    if (closedAccountRefuses(lesson, { ...next, billable: nextBillable })) {
       return fail(res, 409, "prepaid_account_closed");
     }
     const now = new Date().toISOString();
@@ -845,12 +931,17 @@ export function startStub({
     }
     lesson.status = nextStatus;
     lesson.billable = nextBillable;
-    if (minutes !== undefined) {
-      lesson.minutes = minutes;
-      lesson.amount_cents = stubAmount(minutes);
+    if (note !== undefined) lesson.note = note;
+    if (minutes !== undefined || startsAt !== undefined || rate !== undefined) {
+      const before = lesson.amount_cents;
+      Object.assign(lesson, priceAfter(lesson, next), next);
       lesson.ends_at = new Date(
-        Date.parse(lesson.starts_at) + minutes * 60_000,
+        Date.parse(lesson.starts_at) + lesson.minutes * 60_000,
       ).toISOString();
+      const block = session.blocks.find((candidate) =>
+        candidate.lesson_ids.includes(lesson.id),
+      );
+      if (block) block.total_cents += lesson.amount_cents - before;
     }
     if (status === "planned") lesson.confirmed_at = null;
     else if (status !== undefined || billable !== undefined) {
@@ -858,6 +949,109 @@ export function startStub({
     }
     lesson.updated_at = now;
     return stored(res, lesson);
+  }
+
+  /** Takes `lesson` out of the login's block that holds it; a block left empty goes. */
+  function leaveBlock(session: Session, lesson: Lesson) {
+    const block = session.blocks.find((candidate) =>
+      candidate.lesson_ids.includes(lesson.id),
+    );
+    if (!block) return;
+    block.lesson_ids = block.lesson_ids.filter((id) => id !== lesson.id);
+    block.lesson_count = block.lesson_ids.length;
+    block.total_cents -= lesson.amount_cents;
+    block.blockers = block.blockers
+      .map((blocker) => ({
+        ...blocker,
+        lesson_ids: blocker.lesson_ids.filter((id) => id !== lesson.id),
+      }))
+      .filter((blocker) => blocker.lesson_ids.length > 0);
+    const stays = (studentId: string) =>
+      block.lesson_ids.some(
+        (id) => session.lessons.get(id)?.student_id === studentId,
+      );
+    block.students = block.students.filter((student) => stays(student.id));
+    if (block.lesson_ids.length === 0) {
+      session.blocks = session.blocks.filter((other) => other !== block);
+    }
+  }
+
+  /** Puts `lesson` into its payer's block on its route, by start; a payer without one gets a ready block. */
+  function joinBlock(session: Session, lesson: Lesson) {
+    let block = session.blocks.find(
+      (candidate) =>
+        candidate.payer_id === lesson.payer_id &&
+        candidate.route === lesson.route,
+    );
+    if (!block) {
+      block = {
+        payer_id: lesson.payer_id,
+        payer_name: lesson.payer_name,
+        route: lesson.route,
+        students: [],
+        lesson_ids: [],
+        lesson_count: 0,
+        total_cents: 0,
+        next_lesson_on: null,
+        until_next_lesson: null,
+        deferred_until: null,
+        prepaid_account_id: null,
+        state: "ready",
+        blockers: [],
+        warnings: [],
+      };
+      session.blocks.push(block);
+    }
+    const startOf = (id: string) =>
+      Date.parse(session.lessons.get(id)?.starts_at ?? "");
+    block.lesson_ids = [...block.lesson_ids, lesson.id].sort(
+      (a, b) => startOf(a) - startOf(b),
+    );
+    block.lesson_count = block.lesson_ids.length;
+    block.total_cents += lesson.amount_cents;
+    if (!block.students.some((student) => student.id === lesson.student_id)) {
+      block.students = [
+        ...block.students,
+        { id: lesson.student_id, name: lesson.student_name },
+      ].sort((a, b) => a.name.localeCompare(b.name, "de"));
+    }
+  }
+
+  /**
+   * `POST /billing/lessons/{id}/resolve-payer` (L2): the payer of a billable lesson resolved afresh from who pays
+   * for its student now. One payer is stored, and the lesson leaves its block for that payer's; several store none,
+   * and the lesson stays where it is; a lesson that is not billable stays as it is.
+   */
+  async function handleResolvePayer(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    await readBody(req);
+    const lesson = session.lessons.get(lessonId);
+    if (!lesson) return fail(res, 404, "lesson_not_found");
+    if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
+    const { payer } = payerOf(lesson.student_id);
+    if (lesson.billable && payer && payer.id !== lesson.payer_id) {
+      if (lesson.prepaid_account_id === closedAccountId) {
+        return fail(res, 409, "prepaid_account_closed");
+      }
+      leaveBlock(session, lesson);
+      lesson.payer_id = payer.id;
+      lesson.payer_name = payer.display_name;
+      lesson.updated_at = new Date().toISOString();
+      joinBlock(session, lesson);
+      storedLessons.push(structuredClone(lesson));
+    }
+    const body: LessonPayer = {
+      lesson_id: lesson.id,
+      student_id: lesson.student_id,
+      billable: lesson.billable,
+      payer_id: lesson.billable ? lesson.payer_id : null,
+    };
+    return send(res, 200, body);
   }
 
   /** `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel and `billable`. */
@@ -1004,6 +1198,37 @@ export function startStub({
   }
 
   /**
+   * The price an edit leaves a lesson at. One charged to a credit account keeps the charge's rate for new minutes and
+   * for another time on the same day, and is priced afresh for another student, day or own rate; one an invoice
+   * charged gets here only unchanged.
+   */
+  function priceAfter(lesson: Lesson, next: Priced) {
+    const day = (at: string) => berlinDay.format(new Date(at));
+    const keeps =
+      (lesson.prepaid_account_id !== null || onInvoice(lesson)) &&
+      next.student_id === lesson.student_id &&
+      day(next.starts_at) === day(lesson.starts_at) &&
+      next.own_rate_cents_per_hour === lesson.own_rate_cents_per_hour;
+    if (!keeps) {
+      return priced(
+        next.student_id,
+        next.minutes,
+        next.own_rate_cents_per_hour,
+      );
+    }
+    return {
+      rate_cents_per_hour: lesson.rate_cents_per_hour,
+      rate_source: lesson.rate_source,
+      own_rate_cents_per_hour: lesson.own_rate_cents_per_hour,
+      amount_cents:
+        next.minutes === lesson.minutes
+          ? lesson.amount_cents
+          : Math.floor(next.minutes / 15) *
+            Math.floor(lesson.rate_cents_per_hour / 4),
+    };
+  }
+
+  /**
    * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
    * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. An
    * edit the write would refuse for the lesson's charge is refused alike; one that keeps the charge answers its
@@ -1016,7 +1241,7 @@ export function startStub({
     if (typeof fields === "string") return fail(res, 422, fields);
     const lessonId = fields.body.lesson_id ?? null;
     let { ownRate } = fields;
-    let quoted: Lesson | undefined;
+    let edited: Lesson | undefined;
     if (lessonId !== null) {
       if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
         return fail(res, 422, "validation_error");
@@ -1034,23 +1259,21 @@ export function startStub({
       if (onInvoice(lesson) && changed) {
         return fail(res, 409, "lesson_charged");
       }
-      const refused = closedAccountRefuses(lesson, {
-        student_id: fields.studentId,
-        starts_at: fields.startsAt,
-        minutes: fields.minutes,
-        own_rate_cents_per_hour: ownRate,
-      });
-      if (refused) return fail(res, 409, "prepaid_account_closed");
-      quoted = lesson;
+      edited = lesson;
     }
-    // On an invoice or a closed account a lesson that gets here keeps its charge: its frozen price is the quote's.
-    const charged =
-      quoted &&
-      (onInvoice(quoted) || quoted.prepaid_account_id === closedAccountId)
-        ? quoted
-        : undefined;
+    const next: Priced = {
+      student_id: fields.studentId,
+      starts_at: fields.startsAt,
+      minutes: fields.minutes,
+      own_rate_cents_per_hour: ownRate,
+    };
+    if (edited && closedAccountRefuses(edited, next)) {
+      return fail(res, 409, "prepaid_account_closed");
+    }
     const { payer } = payerOf(fields.studentId);
-    const price = charged ?? priced(fields.studentId, fields.minutes, ownRate);
+    const price = edited
+      ? priceAfter(edited, next)
+      : priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {
       rate_cents_per_hour: price.rate_cents_per_hour,
       rate_source: price.rate_source,
@@ -1191,6 +1414,10 @@ export function startStub({
       handleDismiss,
     ],
     [/^PATCH \/api\/v1\/billing\/lessons\/([^/]+)$/, handleLessonUpdate],
+    [
+      /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/resolve-payer$/,
+      handleResolvePayer,
+    ],
     [
       /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
       handleCancellation,

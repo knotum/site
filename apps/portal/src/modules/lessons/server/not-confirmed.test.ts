@@ -44,6 +44,20 @@ test("the region asks for the lessons nobody confirmed that the API says can be 
       subject: "Python",
       minutes: 45,
       marks: ["cancelled"],
+      // The popover's start: the Berlin day and time its inputs hold, no own rate, the API's amount.
+      edit: {
+        id: cancelled!.id,
+        studentId: cancelled!.student_id,
+        studentName: "Elif Yılmaz",
+        planned: "Fr., 04.12. 10:00–10:45",
+        date: "2026-12-04",
+        time: "10:00",
+        minutes: 45,
+        rate: "",
+        note: "",
+        amountCents: cancelled!.amount_cents,
+        charged: false,
+      },
     },
     expect.objectContaining({ day: "Do., 03.12.", marks: ["vanished"] }),
   ]);

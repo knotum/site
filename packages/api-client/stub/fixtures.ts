@@ -667,6 +667,17 @@ export const billableLessons: readonly Lesson[] = [
     students.leaBecker,
     blockPayers.katrinBecker,
   ),
+  // Stored without a payer while Lea had two; the CRM names one now, so "Neu ermitteln" stores Katrin Becker (L2).
+  openLesson(
+    {
+      id: "00000000-0000-4000-8000-000000000762",
+      subject: "Physik",
+      starts_at: "2026-12-02T16:30:00Z",
+      minutes: 60,
+    },
+    students.leaBecker,
+    { payer_id: null, payer_name: null },
+  ),
   // The same payer on its other route: a second block of the payer and the student (A-B19).
   openLesson(
     {
@@ -802,6 +813,18 @@ export const payerBlocks = {
     state: "blocked",
     blockers: [{ code: "prepaid_payer", lesson_ids: lessonIds("751") }],
   }),
+  /**
+   * A lesson stored without a payer whose student has one payer now: "Neu ermitteln" moves it into the family's
+   * block (L2).
+   */
+  resolvable: block({
+    students: [studentOf(students.leaBecker)],
+    lesson_ids: lessonIds("762"),
+    total_cents: 4000,
+    next_lesson_on: "2026-12-09",
+    state: "blocked",
+    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("762") }],
+  }),
   /** Deferred, with a blocker that waits: the CRM names two payers now, though the lessons stored one. */
   deferred: block({
     ...blockPayers.thomasWagner,
@@ -858,14 +881,20 @@ export const payerBlocks = {
     next_lesson_on: "2026-12-11",
     until_next_lesson: "2026-12-11",
   }),
-  /** A lesson without a stored payer: its own block under its student, never deferrable. */
+  /**
+   * A lesson without a stored payer: its own block under its student, never deferrable. Its student still has two
+   * payers, so "Neu ermitteln" stores none and the block stays blocked (L2).
+   */
   noPayer: block({
     students: [studentOf(students.noraKlein)],
     lesson_ids: lessonIds("761"),
     total_cents: 6000,
     next_lesson_on: "2026-12-14",
     state: "blocked",
-    blockers: [{ code: "payer_missing", lesson_ids: lessonIds("761") }],
+    blockers: [
+      { code: "payer_ambiguous", lesson_ids: lessonIds("761") },
+      { code: "payer_missing", lesson_ids: lessonIds("761") },
+    ],
   }),
 } as const;
 
@@ -875,6 +904,6 @@ export const payerBlockSummary: PayerBlockSummary = {
   ready_total_cents: 16500,
   deferred_count: 1,
   deferred_total_cents: 8000,
-  blocked_count: 5,
+  blocked_count: 6,
   unconfirmed_count: notConfirmedLessons.length,
 };

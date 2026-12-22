@@ -77,12 +77,67 @@ async function create(
     : { result: "confirmed", lessonId: created };
 }
 
+/** The one field of `resolve-payer`'s answer the popover needs: whether a payer is stored now. */
+const LessonPayer = z.object({
+  billable: z.boolean(),
+  payer_id: z.nullable(z.string()),
+});
+
+/** How "Neu ermitteln" ended: as any write, and when the API took it, whether a billable lesson still has no payer. */
+export type ResolveOutcome =
+  /** `payerMissing`: a billable lesson that still has no payer (its student has several). */
+  | { result: "confirmed"; payerMissing: boolean }
+  | Exclude<WriteOutcome, { result: "confirmed" }>;
+
 /**
- * The three outcomes of a not-confirmed row (docs/specs/admin-app.md, L1), one API operation each; every one
- * confirms the lesson (`billing.md` decision AA).
+ * "Neu ermitteln" in the popover (docs/specs/admin-app.md, L2): one `POST /billing/lessons/{id}/resolve-payer`. A
+ * 2xx without its payer is off the contract: the payer may be stored, so it is `uncertain`, never retried. A lesson
+ * that is no longer billable needs no payer: its `payer_id: null` is no missing payer.
+ */
+async function resolvePayer(
+  api: KnotumApiClient,
+  lessonId: string,
+): Promise<ResolveOutcome> {
+  let payer: z.infer<typeof LessonPayer> | undefined;
+  const outcome = await send(async () => {
+    const answer = await api.POST(
+      "/api/v1/billing/lessons/{lesson_id}/resolve-payer",
+      { params: lesson(lessonId) },
+    );
+    payer = LessonPayer.safeParse(answer.data).data;
+    return answer;
+  });
+  if (outcome.result !== "confirmed") return outcome;
+  return payer === undefined
+    ? { result: "uncertain", cause: "off_contract" }
+    : {
+        result: "confirmed",
+        payerMissing: payer.billable && payer.payer_id === null,
+      };
+}
+
+/**
+ * The module's writes, one API operation each: A4's create (L3), the popover's update and "Neu ermitteln" (L2),
+ * and the three outcomes of a not-confirmed row (L1), each of which confirms the lesson (`billing.md` decision AA).
  */
 export const lessonWrites = {
   create,
+  resolvePayer,
+  /**
+   * "Speichern" in the popover (L2): one `PATCH` with the changed fields as built, never a `status`, so it
+   * confirms nothing (`billing.md` decision AA).
+   */
+  update: (
+    api: KnotumApiClient,
+    lessonId: string,
+    body: components["schemas"]["LessonUpdateRequest"],
+  ) =>
+    send(() =>
+      api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
+        params: lesson(lessonId),
+        body,
+      }),
+    ),
   /** "Gehalten": one `PATCH` with the status and the minutes only. */
   held: (api: KnotumApiClient, lessonId: string, minutes: number) =>
     send(() =>

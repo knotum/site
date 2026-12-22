@@ -11,15 +11,14 @@ import type {
   NotConfirmedList,
   NotConfirmedMark,
 } from "../model/not-confirmed";
+import { EditableLessonFields, toEditableLesson } from "./edit-lesson";
 
-/** The fields a row reads of the API's `LessonResponse`; an answer without them is off the contract. */
-const Lesson = z.object({
-  id: z.string(),
-  student_name: z.string(),
+/**
+ * The fields a row and its popover read of the API's `LessonResponse`; an answer without them is off the
+ * contract.
+ */
+const Lesson = z.extend(EditableLessonFields, {
   subject: z.string(),
-  starts_at: z.iso.datetime({ offset: true }),
-  ends_at: z.iso.datetime({ offset: true }),
-  minutes: z.int(),
   status: z.enum(["planned", "held", "cancelled", "not_held"]),
   calendar_state: z.enum(["none", "in_calendar", "changed", "vanished"]),
 });
@@ -50,6 +49,7 @@ function toRow(lesson: Lesson): NotConfirmedLesson {
     subject: lesson.subject,
     minutes: lesson.minutes,
     marks: marksOf(lesson),
+    edit: toEditableLesson(lesson),
   };
 }
 

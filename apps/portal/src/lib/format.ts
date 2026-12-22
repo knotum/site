@@ -11,7 +11,7 @@ const berlinWeekday = new Intl.DateTimeFormat("de-DE", {
   month: "2-digit",
 });
 
-const berlinDate = new Intl.DateTimeFormat("de-DE", {
+const berlinShortDate = new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin",
   day: "2-digit",
   month: "2-digit",
@@ -27,7 +27,7 @@ const berlinDayKey = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Berlin",
 });
 
-/** The Berlin day of an instant, "2026-12-08": only to compare two instants by it. */
+/** The Berlin day of an instant, "2026-12-08": to compare two instants by it, and what a date input holds. */
 export function berlinDay(instant: Date): string {
   return berlinDayKey.format(instant);
 }
@@ -42,6 +42,15 @@ export function formatBerlinTime(timestamp: string): string | undefined {
 export function formatBerlinDay(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
   return date && berlinWeekday.format(date);
+}
+
+/**
+ * The day of an API timestamp in Berlin as a date input holds it, "2026-12-07"; undefined when it is not a
+ * timestamp. The inverse of `berlinTimestamp`'s day.
+ */
+export function formatBerlinDate(timestamp: string): string | undefined {
+  const date = parseTimestamp(timestamp);
+  return date && berlinDay(date);
 }
 
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
@@ -67,7 +76,7 @@ export function formatBerlinMoment(
   const time = berlinTime.format(date);
   return berlinDay(date) === today
     ? time
-    : `${berlinDate.format(date)}, ${time}`;
+    : `${berlinShortDate.format(date)}, ${time}`;
 }
 
 const euros = new Intl.NumberFormat("de-DE", {

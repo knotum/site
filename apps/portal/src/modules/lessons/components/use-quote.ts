@@ -66,6 +66,8 @@ export interface Quote {
   pending: boolean;
   /** It could not be read; `retry` asks again. */
   failed: boolean;
+  /** Set with `failed` when the API refuses the edit itself: asking again changes nothing. */
+  refused?: string;
   /** Why the API refuses the own rate. */
   refusedRate?: string;
   /** The answer only just came: nothing is sent for a moment (`useAnswer`). */
@@ -98,6 +100,7 @@ export function useQuote(input: QuoteInput, enabled = true): Quote {
     quoted: view?.status === "quoted" ? view : undefined,
     pending: answer === "pending",
     failed: view?.status === "failed" && refusedRate === undefined,
+    refused: view?.status === "failed" ? view.message : undefined,
     refusedRate,
     settling,
     retry,
