@@ -11,7 +11,7 @@ const rows = (page: Page) =>
 const range = (page: Page) =>
   page.getByRole("navigation", { name: "Seiten der Rechnungen" });
 
-// I1's check against the stub's invoices (docs/specs/admin-app.md, I1): read-only, the same for every login.
+// I1's check against the stub's invoices (docs/specs/admin-app.md, I1): read-only; each login starts from the fixtures.
 test("A3 shows the API's counts, pages 50 at a time and opens each tab and search on its first page", async ({
   page,
 }) => {
@@ -221,6 +221,91 @@ test("A3's aside shows each invoice as the API sent it and closes back to the li
   );
   await expect(aside).toContainText("Diese Rechnung gibt es nicht.");
   await expect(rows(page)).toHaveCount(50);
+
+  expect(problems).toEqual([]);
+});
+
+// I3's check against the stub (docs/specs/admin-app.md, I3): each recording asks once more, then shows the API's
+// answer; a refused one, also a young pending invoice's, changes nothing. Each login has its own invoices.
+test("each recording in A3's aside asks first, then shows the API's answer, and a refused one changes nothing", async ({
+  page,
+}) => {
+  const problems = await collectProblems(page);
+  await logIn(page, adminAccount);
+  const aside = page.getByRole("complementary", { name: "Rechnungsdetails" });
+  const actions = aside.getByRole("region", { name: "Aktionen" });
+  const open = (invoice: { id: string }) =>
+    page.goto(`/admin/rechnungen?rechnung=${invoice.id}`);
+  /** The recording's button, then the confirmation's, which carries the same name. */
+  const record = async (name: string) => {
+    await actions.getByRole("button", { name }).click();
+    await expect(
+      actions.getByRole("button", { name: "Abbrechen" }),
+    ).toBeVisible();
+    // The question is answered only after a moment, so a double click sends nothing unread.
+    await expect(actions.getByRole("button", { name })).toBeEnabled();
+    await actions.getByRole("button", { name }).click();
+  };
+
+  // A draft deleted in sevDesk: the refresh flags it, then "Entwurf verworfen" records it.
+  await open(invoiceCases.draft);
+  await record("Aktualisieren");
+  await expect(actions.getByRole("alert")).toHaveText(
+    "sevDesk kennt diese Rechnung nicht.",
+  );
+  await expect(aside).toContainText("Fehlt in sevDesk");
+  await record("Entwurf verworfen");
+  await expect(actions.getByRole("status")).toHaveText(
+    "Als verworfen eingetragen.",
+  );
+  await expect(aside).toContainText("Verworfen");
+  // The API keeps its flag; there is nothing left to do about it.
+  await expect(aside).not.toContainText("Fehlt in sevDesk");
+  await expect(actions.getByRole("button")).toHaveCount(0);
+  // The page read again took the button that held the focus: it goes to the answer, not to the page's start.
+  await expect(actions.locator("[tabindex='-1']")).toBeFocused();
+
+  // A Storno sevDesk does not hold: refused, and the invoice stays as it was.
+  await open(invoiceCases.open);
+  await record("Storno eintragen");
+  await expect(actions.getByRole("alert")).toHaveText(
+    "Das geht bei dieser Rechnung gerade nicht. Nichts geändert. Die Rechnung ist neu geladen.",
+  );
+  await expect(aside).toContainText("Offen");
+  await expect(actions.getByRole("button")).toHaveText([
+    "Aktualisieren",
+    "Storno eintragen",
+  ]);
+
+  // One sevDesk holds: recorded.
+  await open(invoiceCases.needsCheck);
+  await record("Storno eintragen");
+  await expect(actions.getByRole("status")).toHaveText("Storno eingetragen.");
+  await expect(aside).toContainText("Storniert");
+
+  // An unknown invoice: the drafts the API cannot decide between, each with its way into sevDesk.
+  await open(invoiceCases.unknown);
+  await record("Abgleichen");
+  await expect(actions.getByRole("status")).toContainText("Nicht eindeutig.");
+  const candidates = actions.getByRole("list", { name: "Entwürfe in sevDesk" });
+  await expect(candidates.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    candidates.getByRole("link", { name: "In sevDesk öffnen" }),
+  ).toHaveCount(2);
+
+  // A young pending invoice: the API refuses, and the aside says that sevDesk may still be saving it.
+  await open(invoiceCases.pending);
+  await record("Abgleichen");
+  await expect(actions.getByRole("alert")).toContainText(
+    "sevDesk speichert den Entwurf vielleicht noch.",
+  );
+  await expect(aside).toContainText("Wird erstellt");
+
+  // A top-up whose sevDesk amount differs: accepted, and the mark leaves.
+  await open(invoiceCases.topup);
+  await record("Betrag übernehmen");
+  await expect(actions.getByRole("status")).toHaveText("Betrag übernommen.");
+  await expect(aside).not.toContainText("Betrag geändert");
 
   expect(problems).toEqual([]);
 });

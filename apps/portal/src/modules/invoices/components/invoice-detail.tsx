@@ -165,7 +165,7 @@ function History({ invoice }: { invoice: Invoice }) {
  * sent them.
  */
 export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
-  const { hours, deficitCents, lessons } = usage;
+  const { hours, creditCents, deficitCents, lessons } = usage;
   return (
     <Card surface="flat" className="flex flex-col gap-2 p-4">
       {hours === null ? (
@@ -181,6 +181,12 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
             .replace("{left}", hours.leftText)
             .replace("{total}", hours.totalText)}
         />
+      )}
+      {creditCents === null ? null : (
+        <p className="flex justify-between gap-3 text-small">
+          <span>{copy.usage.credit}</span>
+          <span className="tabular-nums">{formatCents(creditCents)}</span>
+        </p>
       )}
       {deficitCents === null ? null : (
         <p className="flex justify-between gap-3 text-small font-semibold text-on-status-critical">
@@ -217,15 +223,17 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
 /**
  * One invoice in A3's aside (docs/specs/admin-app.md, A3, Detail; I2): its number (none for a draft), date and
  * recipient, the state chip, the amount with its due label, sevDesk's sum and the part payment, a top-up's use
- * (`usage`, a region of its own), the positions, the history and the way into sevDesk. Every amount, state and
- * number is the API's (AD-03); none is added up here.
+ * (`usage`, a region of its own), the positions, the history, its recordings (`actions`, I3) and the way into
+ * sevDesk. Every amount, state and number is the API's (AD-03); none is added up here.
  */
 export function InvoiceDetail({
   read,
   usage,
+  actions,
 }: {
   read: InvoiceDetailRead;
   usage?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   if ("missing" in read) {
     return <Text size="small">{copy.missing[read.missing]}</Text>;
@@ -251,6 +259,11 @@ export function InvoiceDetail({
         </div>
       </header>
       <InvoiceMarks flags={invoice.flags} />
+      {invoice.flags.includes("sevdeskMissing") ? (
+        <Text size="small" className="font-semibold">
+          {copy.sevdeskMissing[invoice.state === "draft" ? "draft" : "issued"]}
+        </Text>
+      ) : null}
       <div className="flex items-baseline justify-between gap-3 rounded-xl bg-surface-2 px-4 py-3">
         <Text size="small" tone="muted">
           {dueLabel(invoice)}
@@ -263,6 +276,7 @@ export function InvoiceDetail({
       {usage}
       <Positions invoice={invoice} />
       <History invoice={invoice} />
+      {actions}
       {invoice.sevdeskId === null ? null : (
         <Button asChild variant="outline" size="sm" className="self-start">
           <SmartLink href={sevdeskInvoiceUrl(invoice.sevdeskId)}>

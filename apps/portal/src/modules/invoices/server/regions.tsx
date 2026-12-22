@@ -4,12 +4,15 @@ import { cache, Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { invoices as copy } from "@/content/invoices";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { apiFor, type Session } from "@/modules/auth/server";
 
 import { DetailAside } from "../components/detail-aside";
 import { InvoiceSearch, InvoiceTabs } from "../components/filters";
 import { InvoiceDetail, TopupUsageBox } from "../components/invoice-detail";
 import { InvoiceList } from "../components/invoice-list";
+import { InvoiceRecordings } from "../components/invoice-recordings";
+import { RecordingsElsewhere } from "../components/recordings-provider";
 import {
   InvoiceSummaryLine,
   OpenInvoices,
@@ -116,7 +119,8 @@ async function ListRead({
 
 /**
  * A3's list (docs/specs/admin-app.md, I1), self-contained: one page of the tab's view, behind its own error
- * boundary and `Suspense`, so a failed read takes only this region down.
+ * boundary and `Suspense`, so a failed read takes only this region down. Above it, how a recording went whose
+ * invoice is not open.
  */
 export function InvoiceListRegion({
   session,
@@ -126,11 +130,14 @@ export function InvoiceListRegion({
   searchParams: InvoicesSearchParams;
 }) {
   return (
-    <RegionBoundary title={copy.list.title}>
-      <Suspense fallback={null}>
-        <ListRead session={session} searchParams={searchParams} />
-      </Suspense>
-    </RegionBoundary>
+    <>
+      <RecordingsElsewhere />
+      <RegionBoundary title={copy.list.title}>
+        <Suspense fallback={null}>
+          <ListRead session={session} searchParams={searchParams} />
+        </Suspense>
+      </RegionBoundary>
+    </>
   );
 }
 
@@ -161,7 +168,14 @@ async function TopupUsageRead({
   invoice: Invoice;
 }) {
   const usage = await readTopupUsage(apiFor(session), invoice);
-  return usage === null ? null : <TopupUsageBox usage={usage} />;
+  if (usage === null) return null;
+  return (
+    <>
+      {/* The recordings below move down now. */}
+      <HoldWritesOnAppear />
+      <TopupUsageBox usage={usage} />
+    </>
+  );
 }
 
 /** A top-up's use, from its account: a failed read takes only this box down, the invoice stays. */
@@ -183,13 +197,29 @@ function TopupUsageRegion({
 
 async function DetailRead({ session, id }: { session: Session; id: string }) {
   const read = await readInvoiceDetail(apiFor(session), id);
+  if (!("invoice" in read)) return <InvoiceDetail read={read} />;
+  const { invoice } = read;
   return (
     <InvoiceDetail
       read={read}
       usage={
-        "invoice" in read && read.invoice.prepaidAccountId !== null ? (
-          <TopupUsageRegion session={session} invoice={read.invoice} />
-        ) : null
+        invoice.prepaidAccountId === null ? null : (
+          <TopupUsageRegion session={session} invoice={invoice} />
+        )
+      }
+      actions={
+        <InvoiceRecordings
+          invoice={{
+            id: invoice.id,
+            number: invoice.number,
+            date: invoice.date,
+            payerName: invoice.payerName,
+            state: invoice.state,
+            recordings: invoice.recordings,
+            totalCents: invoice.totalCents,
+            sevdeskTotalCents: invoice.sevdeskTotalCents,
+          }}
+        />
       }
     />
   );

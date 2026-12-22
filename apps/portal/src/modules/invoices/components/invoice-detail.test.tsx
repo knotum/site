@@ -39,22 +39,29 @@ const invoice: Invoice = {
   hoursTotal: null,
   positions: [position(2500), position(2500)],
   history: [{ event: "partly_paid", when: null, paidCents: 6000 }],
+  recordings: [],
 };
 
-test("more money paid than asked for shows on an invoice to check, and a balance in the red in euros without hours", () => {
+test("an invoice missing in sevDesk says what to do and shows the money paid, and a balance in the red in euros without hours", () => {
   render(
     <InvoiceDetail
       read={{
         invoice: {
           ...invoice,
           state: "needs_check",
+          flags: ["sevdeskMissing"],
           paidCents: 9500,
           openCents: null,
         },
       }}
       usage={
         <TopupUsageBox
-          usage={{ hours: null, deficitCents: -3750, lessons: [] }}
+          usage={{
+            hours: null,
+            creditCents: 38000,
+            deficitCents: -3750,
+            lessons: [],
+          }}
         />
       }
     />,
@@ -63,6 +70,12 @@ test("more money paid than asked for shows on an invoice to check, and a balance
     "95,00\u00a0€",
   );
   expect(screen.queryByText(/Noch offen/)).toBeNull();
+  expect(
+    screen.getByText(/Hier lässt sich das noch nicht eintragen/),
+  ).toBeDefined();
+  expect(
+    screen.getByText("Als Guthaben gebucht").nextSibling?.textContent,
+  ).toBe("380,00\u00a0€");
   expect(screen.getByText("Guthaben im Minus").nextSibling?.textContent).toBe(
     "-37,50\u00a0€",
   );
@@ -77,6 +90,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
         <TopupUsageBox
           usage={{
             hours: { left: "7", total: "10", leftText: "7", totalText: "10" },
+            creditCents: null,
             deficitCents: null,
             lessons: [
               {
