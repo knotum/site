@@ -152,4 +152,7 @@ export const editLesson = {
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   /** A timeout, a broken answer or a server error: the change may be stored, so the page was read again. */
   uncertain: "Unklar, ob das gespeichert wurde. Die Seite ist neu geladen.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Unklar, ob das gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };

@@ -8,30 +8,34 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
-import { editLesson as copy } from "@/content/lessons";
+import { addLesson as addCopy, editLesson as copy } from "@/content/lessons";
 
 import type { EditableLesson, EditLessonState } from "../model/edit-lesson";
 import type { NotConfirmedLesson } from "../model/not-confirmed";
 
-const { saves, quotes, resolves, answer } = vi.hoisted(() => ({
+const { saves, quotes, quote, resolves, answer } = vi.hoisted(() => ({
   /** Each "Speichern": the lesson the popover opened with, and its form. */
   saves: [] as { start: unknown; form: Record<string, FormDataEntryValue> }[],
   /** The inputs each quote was asked for. */
   quotes: [] as unknown[],
+  /** What the quote answers. */
+  quote: { current: "quoted" as "quoted" | "failed" },
   /** The lessons "Neu ermitteln" was sent for. */
   resolves: [] as FormDataEntryValue[],
-  answer: { current: { status: "saved" } as EditLessonState },
+  /** What a save answers; `lost` when its answer never arrives. */
+  answer: { current: { status: "saved" } as EditLessonState | "lost" },
 }));
 
 vi.mock("../server/actions", () => ({
   editLesson: async (start: unknown, _previous: unknown, form: FormData) => {
     saves.push({ start, form: Object.fromEntries(form) });
+    if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
   // 31,25 € is no product of the minutes and any rate on screen: an amount the popover worked out would differ.
   quoteLesson: async (input: unknown) => {
     quotes.push(input);
-    return { status: "quoted", amountCents: 3125, payerName: null };
+    return { status: quote.current, amountCents: 3125, payerName: null };
   },
   resolveLessonPayer: async (_previous: unknown, form: FormData) => {
     resolves.push(form.get("lessonId")!);
@@ -39,6 +43,8 @@ vi.mock("../server/actions", () => ({
   },
   confirmLesson: async () => ({}),
 }));
+
+vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { NotConfirmedLessons } from "./not-confirmed-lessons";
@@ -56,6 +62,7 @@ afterEach(() => {
   cleanup();
   saves.length = 0;
   quotes.length = 0;
+  quote.current = "quoted";
   resolves.length = 0;
   answer.current = { status: "saved" };
 });
@@ -89,6 +96,8 @@ async function open(
 
 const amountOf = (popover: HTMLElement) =>
   within(popover).getByLabelText(copy.amount).textContent;
+const quoted = (popover: HTMLElement) =>
+  waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
 
 test("“Betrag” is the lesson's API amount, and the quote's for an unsaved change of the inputs it depends on", async () => {
   const popover = await open();
@@ -103,8 +112,8 @@ test("“Betrag” is the lesson's API amount, and the quote's for an unsaved ch
 
   fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
   // Until its own quote came, a changed input shows no amount.
-  expect(amountOf(popover)).toBe("");
-  await waitFor(() => expect(amountOf(popover)).toBe("31,25\u00a0€"));
+  expect(amountOf(popover)).toBe(addCopy.amountPending);
+  await quoted(popover);
   expect(quotes).toEqual([
     {
       studentId: lesson.studentId,
@@ -123,6 +132,7 @@ test("“Speichern” sends the inputs on screen with the lesson as it opened, a
     within(popover).getByLabelText(copy.otherDuration, { exact: false }),
     { target: { value: "75" } },
   );
+  await quoted(popover);
   fireEvent.click(within(popover).getByRole("button", { name: copy.submit }));
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0]).toEqual({
@@ -160,15 +170,19 @@ test.each([
     { status: "uncertain", message: copy.uncertain },
     false,
   ],
+  ["a save whose answer is lost counts as uncertain", "lost", false],
 ] as const)("%s", async (_name, state, savesAgain) => {
   answer.current = state;
   const popover = await open();
   fireEvent.click(within(popover).getByRole("radio", { name: "45" }));
+  await quoted(popover);
   const submit = within(popover).getByRole("button", { name: copy.submit });
   submit.focus();
   fireEvent.click(submit);
   const alert = await within(popover).findByRole("alert");
-  expect(alert.textContent).toBe(state.message);
+  expect(alert.textContent).toBe(
+    state === "lost" ? copy.uncertain : state.message,
+  );
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(popover);
   for (const name of [copy.submit, copy.cancel]) {
     expect(within(popover).queryByRole("button", { name }) !== null).toBe(
@@ -189,6 +203,26 @@ test.each([
   expect(saves[1]!.form.minutes).toBe("45");
   // The same refusal is a new alert, so it is announced again.
   expect(await within(popover).findByRole("alert")).not.toBe(alert);
+});
+
+test("a changed duration is saved only with its own quote on screen; a failed quote says so and loads again", async () => {
+  quote.current = "failed";
+  const popover = await open();
+  const form = within(popover).getByRole("form");
+  fireEvent.click(within(popover).getByRole("radio", { name: "60" }));
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(amountOf(popover)).toContain(addCopy.amountFailed),
+  );
+  fireEvent.submit(form);
+
+  quote.current = "quoted";
+  fireEvent.click(within(popover).getByText(addCopy.amountRetry));
+  fireEvent.submit(form);
+  await quoted(popover);
+  expect(saves).toHaveLength(0);
+  fireEvent.submit(form);
+  await waitFor(() => expect(saves).toHaveLength(1));
 });
 
 test("a lesson charged on an invoice opens read-only: no “Speichern”, no quote, nothing to send", async () => {

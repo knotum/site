@@ -596,7 +596,11 @@ SF2-8 for the held window)_
 - _Technique:_ the popover of [_A2_](#a2-abrechnen) in `modules/lessons/components/`, opened from a row of a ready or a
   blocked block or of "Noch nicht bestätigt" (Q9); one `PATCH` with the changed fields; a lesson charged on an invoice
   opens read-only, and a refusal `lesson_charged` is shown; on a row of a `payer_missing` block, "Neu ermitteln"
-  (`resolve-payer`) as its own server action.
+  (`resolve-payer`) as its own server action. **Decided 2026-12-21 by the maintainer:** a change of the duration alone
+  keeps the lesson's frozen rate, an explicit change of the rate prices it anew; the API applies both, as the `PATCH`
+  names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
+  screen, as in A4. That quote prices a lesson as if it were added now; for one whose rate is frozen it can differ
+  until the quote takes the lesson's id.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
   its popover saves a new duration and the row stays in "Noch nicht bestätigt" (a `PATCH` without a status confirms
   nothing, `billing.md` decision AA), and it offers no "Neu ermitteln"; a lesson without a payer resolved, and one whose
@@ -605,8 +609,7 @@ SF2-8 for the held window)_
 - _Acceptance criteria:_
   - [x] An unchanged field is not sent; "Betrag" shows the API's value after saving and the quote's
         (`POST /billing/lessons/quote`) for an unsaved change (evidence: `modules/lessons/server/actions.test.ts`,
-        `modules/lessons/components/edit-lesson-popover.test.tsx`; `e2e/edit-lesson.spec.ts` has not run in a browser
-        yet).
+        `modules/lessons/components/edit-lesson-popover.test.tsx`, `e2e/edit-lesson.spec.ts`).
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5; SF2-8 for the held window)_
 
