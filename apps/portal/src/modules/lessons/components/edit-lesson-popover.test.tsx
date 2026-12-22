@@ -322,8 +322,12 @@ test("“Neu ermitteln” drops no unsaved change, and neither write starts whil
   fireEvent.click(button(copy.submit));
   expect(button(copy.resolvePayer).getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button(copy.resolvePayer));
+  // Closed now, it would take the answer with it.
+  fireEvent.click(button(copy.close));
+  fireEvent.click(button(copy.cancel));
+  fireEvent.keyDown(popover, { key: "Escape" });
   await act(async () => release());
-  // The refusal shows: nothing else took the popover away.
+  // The refusal shows: nothing took the popover away.
   await within(popover).findByText(copy.errors.lesson_charged!);
   expect(resolves).toEqual([]);
 
