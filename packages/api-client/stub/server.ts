@@ -7,11 +7,12 @@
  * (L10), the payer blocks with their summary and rows (L4), a lesson's update
  * and its payer resolved afresh (L2), a cancellation with its preview (L6), the
  * invoice check and create (L5, `invoice-check.ts`), the deferral (L7,
- * `deferral.ts`), the settle of a credit account (L11, `prepaid.ts`), the CRM's
- * students and billing's subject labels; a screen slice adds its routes here,
- * typed against `paths`. Each login works on its own copy of the lessons, payer
- * blocks (`blocks.ts`), events and aliases, its own deferrals and balances, so
- * parallel e2e specs never see each other's writes.
+ * `deferral.ts`), the settle of a credit account (L11, `prepaid.ts`), the
+ * invoice list with its summary (I1), the CRM's students and billing's subject
+ * labels; a screen slice adds its routes here, typed against `paths`. Each login
+ * works on its own copy of the lessons, payer blocks (`blocks.ts`), events and
+ * aliases, its own deferrals and balances, so parallel e2e specs never see each
+ * other's writes; the invoices are read-only fixtures every login shares.
  *
  *   pnpm --filter @knotum/api-client stub [--port 3901]
  *
@@ -34,6 +35,8 @@ import {
   calendarAliases,
   calendarEvents,
   calendarLessons,
+  invoiceList,
+  invoiceRefreshSucceededAt,
   billableLessons,
   billableSubjects,
   closedAccountId,
@@ -109,6 +112,11 @@ type PayerBlock = components["schemas"]["PayerBlockResponse"];
 type LessonPayer = components["schemas"]["LessonPayerResponse"];
 type BlockState = components["schemas"]["BlockState"];
 type LessonQuote = components["schemas"]["LessonQuote"];
+type Invoice = components["schemas"]["InvoiceResponse"];
+type InvoiceView = components["schemas"]["InvoiceView"];
+type InvoicePage =
+  paths["/api/v1/billing/invoices"]["get"]["responses"][200]["content"]["application/json"];
+type InvoiceSummary = components["schemas"]["InvoiceSummaryResponse"];
 type StudentPayer = components["schemas"]["StudentPayerResponse"];
 
 /** A login's session: it ends at a fixed time, refreshing does not extend it. */
@@ -210,6 +218,45 @@ const BLOCK_STATES: readonly string[] = [
 ] satisfies readonly BlockState[];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Which invoices each view of `GET /billing/invoices` holds, by display state and flags, as the contract
+ * describes `view`; the summary counts the same.
+ */
+const INVOICE_VIEWS: Record<InvoiceView, (invoice: Invoice) => boolean> = {
+  all: () => true,
+  draft: ({ display_state }) => display_state === "draft",
+  open: ({ display_state }) =>
+    ["open", "partly_paid", "overdue"].includes(display_state),
+  overdue: ({ display_state }) => display_state === "overdue",
+  paid: ({ display_state }) => display_state === "paid",
+  cancelled: ({ display_state }) =>
+    ["cancelled", "discarded"].includes(display_state),
+  attention: (invoice) =>
+    ["pending", "unknown", "needs_check"].includes(invoice.display_state) ||
+    (["created", "issued"].includes(invoice.state) &&
+      (invoice.drift || invoice.sevdesk_missing)) ||
+    (invoice.state === "issued" &&
+      invoice.kind === "topup" &&
+      invoice.sevdesk_amount_differs),
+};
+
+/** Newest first: by invoice date, then by when it was stored, then by id, as the API pages them. */
+const newestFirst = (a: Invoice, b: Invoice) =>
+  b.invoice_date.localeCompare(a.invoice_date) ||
+  Date.parse(b.created_at) - Date.parse(a.created_at) ||
+  b.id.localeCompare(a.id);
+
+/** The API's search: every word in the sevDesk number, or every word in the payer's name, ignoring case. */
+function matchesSearch(invoice: Invoice, q: string): boolean {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const number = invoice.sevdesk_number?.toLowerCase() ?? "";
+  const payer = invoice.payer_name.toLowerCase();
+  return (
+    words.every((word) => number.includes(word)) ||
+    words.every((word) => payer.includes(word))
+  );
+}
 
 /** `limit` and `offset` of a list request, with the API's bounds; undefined when one is off them. */
 function pageOf(query: URLSearchParams) {
@@ -668,6 +715,66 @@ export function startStub({
     const session = personWith(req, res, "billing:read");
     if (!session) return;
     return send(res, 200, summaryOf(blocksOf(session)));
+  }
+
+  /**
+   * `GET /billing/invoices` (I1): one view, the search `q` (2 to 200 characters), `payer_id` and `kind`, newest
+   * first, a page at a time. The invoices are fixed fixtures, the same for every login: I1 only reads them.
+   */
+  function handleInvoices(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (!personWith(req, res, "billing:read")) return;
+    const query = url.searchParams;
+    const bounds = pageOf(query);
+    const view = (query.get("view") ?? "all") as InvoiceView;
+    const q = query.get("q");
+    const payerId = query.get("payer_id");
+    const kind = query.get("kind");
+    if (
+      !bounds ||
+      !Object.hasOwn(INVOICE_VIEWS, view) ||
+      // The API counts characters (code points), not UTF-16 units.
+      (q !== null &&
+        (Array.from(q).length < 2 || Array.from(q).length > 200)) ||
+      (payerId !== null && !UUID.test(payerId)) ||
+      (kind !== null && kind !== "lessons" && kind !== "topup")
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const matching = invoiceList
+      .filter(
+        (invoice) =>
+          INVOICE_VIEWS[view](invoice) &&
+          (q === null || matchesSearch(invoice, q)) &&
+          (payerId === null || invoice.payer_id === payerId) &&
+          (kind === null || invoice.kind === kind),
+      )
+      .sort(newestFirst);
+    const body: InvoicePage = page(matching, bounds);
+    return send(res, 200, body);
+  }
+
+  /** `GET /billing/invoices/summary` (I1): each view's count and the open sum, from the same fixtures. */
+  function handleInvoiceSummary(req: IncomingMessage, res: ServerResponse) {
+    if (!personWith(req, res, "billing:read")) return;
+    const count = (view: InvoiceView) =>
+      invoiceList.filter(INVOICE_VIEWS[view]).length;
+    const body: InvoiceSummary = {
+      counts: {
+        all: count("all"),
+        draft: count("draft"),
+        open: count("open"),
+        overdue: count("overdue"),
+        paid: count("paid"),
+        cancelled: count("cancelled"),
+        attention: count("attention"),
+      },
+      open_cents: invoiceList
+        .filter(INVOICE_VIEWS.open)
+        .reduce((sum, invoice) => sum + (invoice.open_cents ?? 0), 0),
+      refresh_succeeded_at: invoiceRefreshSucceededAt,
+      sending_enabled: false,
+    };
+    return send(res, 200, body);
   }
 
   /**
@@ -1668,6 +1775,10 @@ export function startStub({
         return handlePayerBlockSummary(req, res);
       case "GET /api/v1/billing/billable-lessons":
         return handleBillableLessons(req, res, url);
+      case "GET /api/v1/billing/invoices":
+        return handleInvoices(req, res, url);
+      case "GET /api/v1/billing/invoices/summary":
+        return handleInvoiceSummary(req, res);
       case "GET /api/v1/billing/calendar/events":
         return handleCalendarEvents(req, res, url);
       case "GET /api/v1/crm/parties":

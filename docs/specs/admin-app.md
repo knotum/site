@@ -373,7 +373,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   "Verworfen"). No tab for `attention`, which the mockup does not draw: its items appear under "Alle" with their state
   chip (A-B24: pending, unknown, needs check, a mark, a draft whose send is open or failed). Search `?q=` (number,
   recipient; the API matches no student). A new filter or search goes to page 1.
-- **Table:** fixed column widths, ellipsis on the recipient: Status (`display_state`, a dunning level replacing its text
+- **Table:** fixed column widths, ellipsis on the recipient, which wraps where its column is narrow: Status (`display_state`, a dunning level replacing its text
   from SF6-6, with marks for `drift`, from SF6-5 `sevdesk_missing` and, on an issued top-up from SFP-2b,
   `sevdesk_amount_differs`), Nummer (`sevdesk_number`), Datum (`invoice_date`), Empfänger (`payer_name`; "Vorkasse" for
   `kind` `topup`, "BuT" for `kind` `manual` from SF6-9), Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig
@@ -788,12 +788,16 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 
 - _Technique:_ `modules/invoices`: tabs, search, table, pager from search params; counts and the header from
   `GET /billing/invoices/summary`; the A2 aside's open-invoices box from the summary and the first items of the view
-  `overdue`.
+  `overdue`. **Decided 2026-12-21 by the maintainer:** the box shows what is still open on an invoice (`open_cents`),
+  the list the invoice's amount. An overpaid invoice is the API's `needs_check`: it has no open sum and never lowers the
+  summary's.
 - _Check:_ `/admin/rechnungen` against the stub: each tab, a search without hits, page 2 of 7, a long recipient; the
   box in A2.
 - _Tests:_ money display.
 - _Acceptance criteria:_
-  - [ ] A filter or search change lands on page 1; 50 rows per page.
+  - [x] A filter or search change lands on page 1; 50 rows per page (evidence:
+        `modules/invoices/components/invoice-list.test.tsx`, `modules/invoices/server/invoices.test.ts`,
+        `e2e/invoices.spec.ts`).
 
 **I2 - Detail.** _(after I1; the top-up usage after the API's SFP-1c, the dunning level after SF6-6, the PDF after
 SF6-7)_
