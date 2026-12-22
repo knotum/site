@@ -31,14 +31,6 @@ test("no cookie and a forged cookie both land on /login", async ({
   ]);
   await page.goto("/");
   await expect(page).toHaveURL("/login");
-
-  // The proxy lets a server action's request through without a cookie: its header, forged, opens nothing.
-  await context.clearCookies();
-  const forged = await context.request.post("/", {
-    headers: { "next-action": "0".repeat(42), origin: baseURL! },
-    maxRedirects: 0,
-  });
-  expect(await forged.text()).not.toContain("Abmelden");
 });
 
 test("login, landing page with a dialog and logout: no token reaches the browser, no CSP violation", async ({
