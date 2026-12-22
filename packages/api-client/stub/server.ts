@@ -1089,8 +1089,6 @@ export function startStub({
     if (!target) return;
     const { lesson } = target;
     const body = target.body as CancellationBody;
-    const frozen = frozenCode(lesson);
-    if (frozen) return fail(res, 409, frozen);
     const statuses: Record<string, readonly string[]> = {
       family: ["cancelled", "not_held"],
       maintainer: ["not_held"],
@@ -1108,6 +1106,11 @@ export function startStub({
       (cancelledAt !== null && !wholeMinute(cancelledAt))
     ) {
       return fail(res, 422, "validation_error");
+    }
+    // A closed credit account takes a cancellation that stays billable: its charge stays as it is.
+    const frozen = frozenCode(lesson);
+    if (frozen === "lesson_charged" || (frozen && !body.billable)) {
+      return fail(res, 409, frozen);
     }
     const now = new Date().toISOString();
     lesson.status = body.status;

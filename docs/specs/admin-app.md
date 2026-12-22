@@ -345,7 +345,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   B4 flags it when it does not fit the new `notice`. A new
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
-  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
+  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
+  For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
   late family cancellation or a no-show), as the API takes a reason only then; they come with its SF2-5b once the

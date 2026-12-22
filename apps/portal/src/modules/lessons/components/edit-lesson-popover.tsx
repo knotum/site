@@ -52,6 +52,7 @@ import { useReportOutcome, type Outcome } from "./confirm-outcome";
 import { QuoteAmount } from "./quote-amount";
 import { useOpenCancellation } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
+import { useShownAnswer } from "./use-shown-answer";
 import { WriteAlert } from "./write-alert";
 
 /** What a write answers whose own answer never reached the browser. */
@@ -194,16 +195,7 @@ function EditLessonForm({
   const inputs = { date, time, minutes, rate, note };
   const changed = pricedInputsChanged(start, inputs);
   const unsaved = inputsChanged(start, inputs);
-  /** A refusal is about what was entered, so it goes once that changes; an open outcome stays. */
-  const entered = JSON.stringify(inputs);
-  const [shown, setShown] = useState({ state, entered });
-  if (shown.state !== state) setShown({ state, entered });
-  const answered =
-    !pending &&
-    (state.status === "uncertain" ||
-      (state.status === "refused" && shown.entered === entered))
-      ? state
-      : undefined;
+  const answered = useShownAnswer(state, pending, Object.values(inputs));
   /** The button that was pressed over an unsaved change, which it would lose: it does nothing until that is gone. */
   const [heldBack, setHeldBack] = useState<"resolve" | "cancellation">();
   const fresh = useFreshOutcome(uncertain);
@@ -402,7 +394,6 @@ function EditLessonForm({
             {copy.charged}
           </Text>
         ) : null}
-        {/* Gone while a save runs, so the same refusal again is a new alert, announced again. */}
         {answered ? <WriteAlert>{answered.message}</WriteAlert> : null}
         {heldBack === "cancellation" && unsaved ? (
           <WriteAlert>{copy.unsaved}</WriteAlert>
