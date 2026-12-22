@@ -53,14 +53,19 @@ export async function submitLogin(
 }
 
 /**
- * Log in and wait for the landing page: `/` sends the admin to A2. Each login gets a name of its own, a tag on the
- * account's (`admin+<tag>@example.test`), and returns it: the stub answers for this login alone under it, however
- * many tests run beside it.
+ * Log in and wait for the landing page: `/` sends the admin to A2. Its regions load on their own, and one that comes
+ * late moves the rows below it, with a popover open on one of them, out of the window: a spec starts once the regions
+ * that stand above others are there. Each login gets a name of its own, a tag on the account's
+ * (`admin+<tag>@example.test`), and returns it: the stub answers for this login alone under it, however many tests
+ * run beside it.
  */
 export async function logIn(page: Page, account: StubAccount): Promise<string> {
   const username = account.username.replace("@", `+${randomUUID()}@`);
   await submitLogin(page, { ...account, username });
   await expect(page).toHaveURL("/admin/abrechnen");
+  for (const name of ["Aus dem Kalender", "Noch nicht bestätigt", "Bereit"]) {
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  }
   return username;
 }
 
