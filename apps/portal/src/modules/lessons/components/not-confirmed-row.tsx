@@ -98,11 +98,12 @@ export function NotConfirmedRow({
     <li tabIndex={-1} aria-labelledby={describedBy} className="py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* Day, time and name open the popover (L2, Q9); the row itself is no button. Its form follows, not
-            around it: the popover holds forms of its own. */}
+            around it: the popover holds forms of its own. Its width leaves the name 13 rem beside day and time, and
+            grows with a longer name: what does not fit beside it goes to the next line, never over the name. */}
         <EditLessonPopover
           lesson={lesson.edit}
           listHeadingId={listHeadingId}
-          className="min-w-48 flex-1 gap-x-4 whitespace-normal"
+          className="max-w-full flex-auto gap-x-4 whitespace-normal max-sm:min-w-full sm:min-w-108"
         >
           <Text
             as="span"
