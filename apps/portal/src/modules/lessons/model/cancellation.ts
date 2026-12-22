@@ -62,6 +62,11 @@ export type CancellableLesson = Readonly<{
   /** Whether it had started when the page read it: only before its start does "Abgesagt am" default to now. */
   started: boolean;
   /**
+   * Whether somebody had confirmed it when the page read it. If not, a save reads the lesson again first, so an
+   * outdated page never overwrites a decision.
+   */
+  confirmed: boolean;
+  /**
    * The recorded cancellation, as the `PUT` replaces it all: B4 starts from it. These are stored values, not a
    * preselection (L6). Null without one.
    */
@@ -163,10 +168,14 @@ export function noticeSpan(minutesBefore: number): NoticeSpan {
 }
 
 /**
- * What B4 shows after "Absage speichern": `recorded` says so and `uncertain` that it is open, each until "Schließen",
- * as the row may have left its list meanwhile; a refusal keeps the fields to correct.
+ * What B4 shows after "Absage speichern": `recorded` says so, `uncertain` that it is open and `outdated` that somebody
+ * confirmed the lesson first, each until "Schließen", as the row may have left its list meanwhile; a refusal keeps
+ * the fields to correct.
  */
 export type RecordCancellationState =
   | Readonly<{ status: "idle" }>
   | Readonly<{ status: "recorded" }>
-  | Readonly<{ status: "refused" | "uncertain"; message: string }>;
+  | Readonly<{
+      status: "refused" | "uncertain" | "outdated";
+      message: string;
+    }>;

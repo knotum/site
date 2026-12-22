@@ -47,6 +47,7 @@ export const CancellableLessonFields = {
   status: z.enum(["planned", "held", "cancelled", "not_held"]),
   billable: z.boolean(),
   cancellation: z.nullable(LessonCancellationFields),
+  confirmed_at: z.nullable(timestamp),
 };
 
 type Lesson = {
@@ -56,6 +57,7 @@ type Lesson = {
   status: "planned" | "held" | "cancelled" | "not_held";
   billable: boolean;
   cancellation: z.infer<typeof LessonCancellationFields> | null;
+  confirmed_at: string | null;
 };
 
 /** An instant as a `datetime-local` input holds it in Berlin, `2026-12-07T16:30`. */
@@ -89,7 +91,7 @@ function storedOf(lesson: Lesson): CancellationInputs | null {
 
 /**
  * What B4 starts from (docs/specs/admin-app.md, L6): the lesson's day and time in Berlin, whether it had started at
- * this server's clock when the page read it, and its recorded cancellation.
+ * this server's clock when the page read it, whether somebody had confirmed it, and its recorded cancellation.
  */
 export function toCancellableLesson(
   lesson: Lesson & { id: string },
@@ -104,6 +106,7 @@ export function toCancellableLesson(
     day,
     time,
     started: Date.parse(lesson.starts_at) <= Date.now(),
+    confirmed: lesson.confirmed_at !== null,
     stored: storedOf(lesson),
   };
 }

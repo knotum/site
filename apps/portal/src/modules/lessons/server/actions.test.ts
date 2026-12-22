@@ -13,9 +13,11 @@ import {
   recordCancellation as cancelCopy,
 } from "@/content/lessons";
 
-const { calls, answer, refresh, requireSession } = vi.hoisted(() => ({
+const { calls, read, answer, refresh, requireSession } = vi.hoisted(() => ({
   /** Every request the API received: method, path and body. */
   calls: [] as { method: string; path: string; body: unknown }[],
+  /** What the read of a not-confirmed lesson before its write answers. */
+  read: { current: (): Response | Promise<Response> => new Response() },
   answer: { current: (): Response | Promise<Response> => new Response() },
   refresh: vi.fn(),
   requireSession: vi.fn(async () => ({
@@ -38,7 +40,7 @@ vi.mock("@/modules/auth/server", () => ({
           // `resolve-payer` sends no body.
           body: request.body === null ? undefined : await request.json(),
         });
-        return answer.current();
+        return request.method === "GET" ? read.current() : answer.current();
       },
     }),
 }));
@@ -79,6 +81,9 @@ const PUT = {
   path: `/api/v1/billing/lessons/${lesson.id}/cancellation`,
 };
 
+const READ = { method: "GET", path: PATCH.path, body: undefined };
+const stillOpen = json(200, { ...lesson, confirmed_at: null });
+
 /** The `[admin]` lines the actions logged, every level. */
 const logLines = () =>
   [console.info, console.warn, console.error].flatMap((log) =>
@@ -99,6 +104,7 @@ function expectOneIdOnlyLine() {
 
 beforeEach(() => {
   calls.length = 0;
+  read.current = stillOpen;
   refresh.mockClear();
   requireSession.mockClear();
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -225,7 +231,8 @@ test.each([
           : { message },
     );
     expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
-    expect(calls).toEqual(requests);
+    // The lesson is read again before its one write.
+    expect(calls).toEqual(requests.length === 0 ? [] : [READ, ...requests]);
     expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
 
     // One `[admin]` line per write, with ids only.
@@ -711,6 +718,9 @@ const LATE = {
   reason: "emergency",
 };
 
+/** B4 as it opened on a lesson shown as confirmed: its decision may be changed, so nothing is read before. */
+const shown = { lessonId: lesson.id, confirmed: true };
+
 // "Absage speichern": one PUT whose kind, status, time, channel, billing decision and reason are the form's, the
 // fields following the kind (B4); after `recorded` or an open answer B4 offers only "Schließen". A form that misses a
 // choice sends nothing.
@@ -805,9 +815,9 @@ test.each([
   ],
 ])("B4's “Absage speichern”: %s", async (_name, input, bodies, state) => {
   answer.current = confirmed;
-  expect(
-    await recordCancellation(lesson.id, { status: "idle" }, input),
-  ).toEqual(state);
+  expect(await recordCancellation(shown, { status: "idle" }, input)).toEqual(
+    state,
+  );
   expect(calls).toEqual(bodies.map((body) => ({ ...PUT, body })));
   expect(refresh).toHaveBeenCalledTimes(bodies.length);
   expectOneIdOnlyLine();
@@ -854,13 +864,103 @@ test.each([
   async (_name, lessonId, response, sent, readsAgain, state) => {
     answer.current = response;
     expect(
-      await recordCancellation(lessonId, { status: "idle" }, b4()),
+      await recordCancellation(
+        { ...shown, lessonId },
+        { status: "idle" },
+        b4(),
+      ),
     ).toEqual(state);
     expect(calls).toHaveLength(sent);
     expect(refresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
     expectOneIdOnlyLine();
   },
 );
+
+const fromB4 = () =>
+  recordCancellation({ ...shown, confirmed: false }, { status: "idle" }, b4());
+const decided = json(200, {
+  ...lesson,
+  status: "cancelled",
+  billable: false,
+  confirmed_at: lesson.ends_at,
+});
+
+// A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
+// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it.
+test.each([
+  [
+    "“Gehalten” on a lesson confirmed meanwhile",
+    () => confirmLesson({}, row("held")),
+    decided,
+    1,
+    { message: notConfirmed.outdated, outdated: true },
+  ],
+  [
+    "“Ausgefallen” on a lesson confirmed meanwhile",
+    () => confirmLesson({}, row("not_held")),
+    decided,
+    1,
+    { message: notConfirmed.outdated, outdated: true },
+  ],
+  [
+    "“Absage < 24 h” on a lesson confirmed meanwhile",
+    () => confirmLesson({}, row("late_cancellation")),
+    decided,
+    1,
+    { message: notConfirmed.outdated, outdated: true },
+  ],
+  [
+    "B4 on a lesson confirmed meanwhile",
+    fromB4,
+    decided,
+    1,
+    { status: "outdated", message: cancelCopy.outdated },
+  ],
+  [
+    "“Gehalten” when the read fails",
+    () => confirmLesson({}, row("held")),
+    refusal(503, "unavailable"),
+    0,
+    { message: notConfirmed.unchecked },
+  ],
+  [
+    "B4 when the read gets no answer",
+    fromB4,
+    () => Promise.reject(new TypeError("fetch failed")),
+    0,
+    { status: "refused", message: cancelCopy.unchecked },
+  ],
+  [
+    "“Gehalten” when the read does not say whether the lesson is confirmed",
+    () => confirmLesson({}, row("held")),
+    json(200, { id: lesson.id }),
+    0,
+    { message: notConfirmed.unchecked },
+  ],
+  [
+    "“Ausgefallen” on a lesson that is gone",
+    () => confirmLesson({}, row("not_held")),
+    refusal(404, "lesson_not_found"),
+    0,
+    { message: notConfirmed.errors.lesson_not_found },
+  ],
+])(
+  "an outdated row writes nothing: %s",
+  async (_name, act, now, rereads, state) => {
+    read.current = now;
+    answer.current = confirmed;
+    expect(await act()).toEqual(state);
+    expect(calls).toEqual([READ]);
+    expect(refresh).toHaveBeenCalledTimes(rereads);
+    expectOneIdOnlyLine();
+  },
+);
+
+test("B4 on a lesson shown as not confirmed records it once nobody else did", async () => {
+  answer.current = confirmed;
+  expect(await fromB4()).toEqual({ status: "recorded" });
+  expect(calls).toEqual([READ, { ...PUT, body: LATE }]);
+});
 
 const PREVIEW = { method: "POST", path: `${PUT.path}/preview` };
 const previewed = json(200, {
@@ -941,7 +1041,7 @@ test.each([
   ],
   [
     "B4's “Absage speichern”",
-    () => recordCancellation(lesson.id, { status: "idle" }, b4()),
+    () => recordCancellation(shown, { status: "idle" }, b4()),
   ],
   [
     "B4's preview",

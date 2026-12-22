@@ -88,6 +88,7 @@ const lesson: NotConfirmedLesson = {
       day: "Mo., 07.12.",
       time: "16:00–17:30",
       started: true,
+      confirmed: false,
       stored: null,
     },
   },
@@ -199,6 +200,11 @@ test.each<[string, ConfirmState, string]>([
     "an open answer",
     { message: copy.uncertain, uncertain: true },
     copy.uncertain,
+  ],
+  [
+    "a lesson confirmed meanwhile",
+    { message: copy.outdated, outdated: true },
+    copy.outdated,
   ],
 ])(
   "%s stays shown after its row left, until “Schließen”",

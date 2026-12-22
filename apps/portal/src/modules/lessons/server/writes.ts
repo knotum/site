@@ -49,6 +49,57 @@ async function send(write: () => Answer): Promise<WriteOutcome> {
 
 const lesson = (lessonId: string) => ({ path: { lesson_id: lessonId } });
 
+/** Why a write from a row that may be outdated was not sent. */
+export type NotSent =
+  /** Somebody confirmed the lesson since the page showed it as not confirmed. */
+  | { result: "outdated" }
+  /** The lesson could not be read, so whether somebody did is open. */
+  | {
+      result: "unchecked";
+      code?: string;
+      status?: number;
+      cause?: string;
+      requestId?: string;
+    };
+
+/** The one field of a lesson the check before a write needs. */
+const Confirmation = z.object({ confirmed_at: z.nullable(z.string()) });
+
+/**
+ * Before a write from a lesson the page showed as not confirmed (docs/specs/admin-app.md, L1 and L6): reads the lesson
+ * again. A status set by `PATCH` clears a recorded cancellation and a `PUT` replaces it, so a row older than the
+ * lesson would overwrite a decision unseen. Undefined while nobody confirmed it: the write may go out, still once and
+ * never retried. Two clicks within the same moment can overtake each other; the contract has no condition for a write.
+ */
+export async function outdatedRow(
+  api: KnotumApiClient,
+  lessonId: string,
+): Promise<NotSent | undefined> {
+  try {
+    const { data, error, response } = await api.GET(
+      "/api/v1/billing/lessons/{lesson_id}",
+      { params: lesson(lessonId) },
+    );
+    if (!response.ok) {
+      return {
+        result: "unchecked",
+        code: error?.code,
+        status: response.status,
+      };
+    }
+    const read = Confirmation.safeParse(data);
+    if (!read.success) return { result: "unchecked", cause: "off_contract" };
+    return read.data.confirmed_at === null ? undefined : { result: "outdated" };
+  } catch (error) {
+    if (!(error instanceof KnotumApiError)) throw error;
+    return {
+      result: "unchecked",
+      cause: error.reason,
+      requestId: error.requestId,
+    };
+  }
+}
+
 /** The one field of a created lesson the site needs: its id, for the log. */
 const Created = z.object({ id: z.string() });
 
