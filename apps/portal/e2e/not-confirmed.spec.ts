@@ -52,10 +52,8 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await lea.getByRole("button", { name: "Gehalten" }).click();
   await expect(lea).toHaveCount(0);
   await expect(count).toHaveText("6");
-  // Focus moves to the row now in its place.
-  await expect(
-    row("Mia Wagner").getByRole("button", { name: "Gehalten" }),
-  ).toBeFocused();
+  // Focus moves to the row now in its place, not to a button that writes.
+  await expect(row("Mia Wagner")).toBeFocused();
 
   await row("Jonas Becker")
     .getByRole("button", { name: "Ausgefallen" })

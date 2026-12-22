@@ -1,46 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { QuoteInput, QuoteView } from "../model/add-lesson";
 import { quoteLesson } from "../server/actions";
 
-/** How long the inputs rest before a quote is asked for: typing a rate asks once, not per key. */
-const QUOTE_DELAY_MS = 300;
+/** How long the inputs rest before a read is asked for: typing a rate asks once, not per key. */
+const ANSWER_DELAY_MS = 300;
 
 /**
- * The API's quote (`POST /billing/lessons/quote`) for the inputs on screen, or `pending` while it is asked for;
- * undefined while `enabled` is false or student, day, time or minutes are missing. An answer for inputs that
- * changed meanwhile is never shown. Used by A4 (L3) and the popover (L2).
+ * The answer of a read (a server action that stores nothing) for the inputs on screen, or `pending` while it is
+ * asked for; undefined while `ready` is false. The inputs rest for a moment first, and an answer for inputs that
+ * changed meanwhile is never given; a read that throws gives `failed`. `retry` asks again for the same inputs.
+ * `ask` and `failed` are module constants of the caller, so only the input and `retry` ask again.
  */
-export function useQuote(
-  input: QuoteInput,
-  enabled = true,
-): QuoteView | "pending" | undefined {
-  const [answer, setAnswer] = useState<{ key: string; view: QuoteView }>();
-  const key = JSON.stringify(input);
+export function useAnswer<I, V>(
+  input: I,
+  ask: (input: I) => Promise<V>,
+  ready: boolean,
+  failed: V,
+): { answer: V | "pending" | undefined; retry: () => void } {
+  const [last, setLast] = useState<{ key: string; view: V }>();
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify([input, attempt]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      const [asked] = JSON.parse(key) as [I, number];
+      ask(asked).then(
+        (view) => current && setLast({ key, view }),
+        () => current && setLast({ key, view: failed }),
+      );
+    }, ANSWER_DELAY_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [key, ready, ask, failed]);
+
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  if (!ready) return { answer: undefined, retry };
+  return { answer: last?.key === key ? last.view : "pending", retry };
+}
+
+/** The API's quote for the inputs on screen; at most one of `pending`, `quoted`, `failed` and `refusedRate` is set. */
+export interface Quote {
+  /** The quote of exactly the current inputs, else undefined: whatever is billed as shown waits for it. */
+  quoted?: Extract<QuoteView, { status: "quoted" }>;
+  /** The quote for the current inputs is on its way. */
+  pending: boolean;
+  /** It could not be read; `retry` asks again. */
+  failed: boolean;
+  /** Why the API refuses the own rate. */
+  refusedRate?: string;
+  retry: () => void;
+}
+
+const QUOTE_FAILED: QuoteView = { status: "failed" };
+
+/**
+ * The API's quote (`POST /billing/lessons/quote`) for the inputs on screen. Nothing is asked for, and nothing set,
+ * while `enabled` is false, or student, day, time or minutes are missing or off the contract.
+ */
+export function useQuote(input: QuoteInput, enabled = true): Quote {
   const ready =
     enabled &&
     input.studentId !== "" &&
     input.date !== "" &&
     input.time !== "" &&
     input.minutes !== "";
-
-  useEffect(() => {
-    if (!ready) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      quoteLesson(JSON.parse(key) as QuoteInput).then(
-        (view) => current && setAnswer({ key, view }),
-        () => current && setAnswer({ key, view: { status: "failed" } }),
-      );
-    }, QUOTE_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [key, ready]);
-
-  if (!ready) return undefined;
-  return answer?.key === key ? answer.view : "pending";
+  const { answer, retry } = useAnswer(input, quoteLesson, ready, QUOTE_FAILED);
+  const view = typeof answer === "object" ? answer : undefined;
+  const refusedRate = view?.status === "failed" ? view.rateMessage : undefined;
+  return {
+    quoted: view?.status === "quoted" ? view : undefined,
+    pending: answer === "pending",
+    failed: view?.status === "failed" && refusedRate === undefined,
+    refusedRate,
+    retry,
+  };
 }

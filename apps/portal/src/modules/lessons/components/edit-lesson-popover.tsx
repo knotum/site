@@ -171,11 +171,7 @@ function EditLessonForm({
     { studentId: lesson.studentId, date, time, minutes, rate },
     changed && !readOnly,
   );
-  const amountCents = !changed
-    ? lesson.amountCents
-    : typeof quote === "object" && quote.status === "quoted"
-      ? quote.amountCents
-      : undefined;
+  const amountCents = !changed ? lesson.amountCents : quote.quoted?.amountCents;
 
   const id = useId();
   /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
@@ -294,11 +290,7 @@ function EditLessonForm({
             label={copy.rate}
             htmlFor={`${id}-rate`}
             hint={copy.rateHint}
-            error={
-              typeof quote === "object" && quote.status === "failed"
-                ? quote.rateMessage
-                : undefined
-            }
+            error={quote.refusedRate}
           >
             <Input
               id={`${id}-rate`}
