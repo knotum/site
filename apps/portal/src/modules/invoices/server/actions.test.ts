@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { createKnotumApiClient } from "@knotum/api-client";
+import { createKnotumApiClient, RequestNotSent } from "@knotum/api-client";
 import {
   startStub,
   type RunningStub,
@@ -17,7 +18,13 @@ import type { Recording } from "../model/recordings";
 
 const { api, refresh, requireSession } = vi.hoisted(() => ({
   /** The stub and the access token of this test's own login: each login has its own copy of the invoices. */
-  api: { url: "", token: "", unreachable: false, attempts: 0 },
+  api: {
+    url: "",
+    token: "",
+    unreachable: false,
+    sessionEnded: false,
+    attempts: 0,
+  },
   /** `refresh()` re-reads the page: the only way the aside shows what a recording changed. */
   refresh: vi.fn(),
   requireSession: vi.fn(async () => ({
@@ -34,6 +41,14 @@ vi.mock("@/modules/auth/server", () => ({
     createKnotumApiClient({
       baseUrl: api.url,
       fetch: (request) => {
+        // The session ended meanwhile: its client sends nothing and throws the login's redirect.
+        if (api.sessionEnded) {
+          return new Promise<Response>(() => redirect("/login")).catch(
+            (error) => {
+              throw new RequestNotSent(error);
+            },
+          );
+        }
         api.attempts += 1;
         // An API that does not answer: the request may have reached it, or not.
         if (api.unreachable)
@@ -80,6 +95,7 @@ beforeAll(async () => {
 afterAll(() => stub.close());
 beforeEach(async () => {
   api.unreachable = false;
+  api.sessionEnded = false;
   refresh.mockClear();
   requireSession.mockClear();
   for (const level of ["info", "warn", "error"] as const) {
@@ -111,6 +127,15 @@ test.each([
     after: { display_state: "draft", drift: true },
     line: "invoice_refresh confirmed",
     state: "created",
+  },
+  {
+    recording: "refresh",
+    invoice: invoiceCases.sevdeskMissing,
+    operation: "refresh",
+    shown: { status: "missing" },
+    after: { sevdesk_missing: true },
+    line: "invoice_refresh confirmed",
+    state: "issued",
   },
   {
     recording: "discard",
@@ -302,4 +327,12 @@ test("a recording without an admin session sends nothing", async () => {
     refused,
   );
   expect(stub.recordings.length).toBe(sent);
+
+  // Ended between the page and the click: the login follows, and nothing is logged or shown as open.
+  api.sessionEnded = true;
+  await expect(
+    record(invoiceCases.needsCheck, "markCancelled"),
+  ).rejects.toThrow("NEXT_REDIRECT");
+  expect(stub.recordings.length).toBe(sent);
+  expect(adminLines()).toEqual([]);
 });

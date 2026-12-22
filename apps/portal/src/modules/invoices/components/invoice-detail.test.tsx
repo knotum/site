@@ -42,10 +42,17 @@ const invoice: Invoice = {
   recordings: [],
 };
 
-test("money paid shows on an invoice to check, and a balance in the red in euros without hours", () => {
+test("an invoice missing in sevDesk says what to do and shows the money paid, and a balance in the red in euros without hours", () => {
   render(
     <InvoiceDetail
-      read={{ invoice: { ...invoice, state: "needs_check", openCents: null } }}
+      read={{
+        invoice: {
+          ...invoice,
+          state: "needs_check",
+          flags: ["sevdeskMissing"],
+          openCents: null,
+        },
+      }}
       usage={
         <TopupUsageBox
           usage={{ hours: null, deficitCents: -3750, lessons: [] }}
@@ -57,6 +64,9 @@ test("money paid shows on an invoice to check, and a balance in the red in euros
     "60,00\u00a0€",
   );
   expect(screen.queryByText(/Noch offen/)).toBeNull();
+  expect(
+    screen.getByText(/Hier lässt sich das noch nicht eintragen/),
+  ).toBeDefined();
   expect(screen.getByText("Guthaben im Minus").nextSibling?.textContent).toBe(
     "-37,50\u00a0€",
   );

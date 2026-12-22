@@ -797,13 +797,14 @@ SF6-7)_
 
 - _Technique:_ "Aktualisieren", "Entwurf verworfen", "Storno eintragen", "Abgleichen" (an invoice in `pending` or
   `unknown`; its answer shows the candidates the API reports) and
-  "Betrag übernehmen" as server actions; a confirmation before each recording.
+  "Betrag übernehmen" as server actions; a confirmation before each recording. **Decided 2026-12-21 by the
+  maintainer:** the refresh asks first as well; an invoice missing in sevDesk is settled only by an explicit step, a
+  draft by "Entwurf verworfen", while the contract has no operation for an issued one yet.
 - _Check:_ each recording against the stub, also the refusal `invoice_state` and a young pending row.
 - _Tests:_ recordings.
 - _Acceptance criteria:_
   - [x] A refused recording changes nothing on screen (evidence: `modules/invoices/server/actions.test.ts`,
-        `modules/invoices/components/invoice-recordings.test.tsx`; `e2e/invoices.spec.ts` has not run in a browser
-        yet).
+        `modules/invoices/components/invoice-recordings.test.tsx`, `e2e/invoices.spec.ts`).
 
 **I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22)_
 

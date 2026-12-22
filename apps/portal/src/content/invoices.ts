@@ -122,6 +122,13 @@ export const invoices = {
       lessons: "Verrechnete Termine",
     },
     sevdesk: "In sevDesk öffnen",
+    /** What to do while the API flags the invoice `sevdesk_missing`: nothing settles it on its own. */
+    sevdeskMissing: {
+      draft:
+        "sevDesk kennt diesen Entwurf nicht mehr. Ist er dort gelöscht, trage ihn mit „Entwurf verworfen“ ein.",
+      issued:
+        "sevDesk kennt diese Rechnung nicht mehr. Bitte prüfe sie in sevDesk. Hier lässt sich das noch nicht eintragen.",
+    },
   },
   /**
    * The recordings in the aside (I3): each asks once more, then sends one API operation; the answer by the API's
@@ -187,6 +194,10 @@ export const invoices = {
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
     /** After a timeout, a server error or an answer off the contract: it may have happened, the page is read again. */
     uncertain: "Ob das geklappt hat, ist offen. Die Rechnung ist neu geladen.",
+    /** The answer was lost, and the page could not be read again either. */
+    uncertainStale: billing.unclearStale,
+    /** A refresh whose answer says that sevDesk does not know the invoice. */
+    missing: "sevDesk kennt diese Rechnung nicht.",
   },
   pager: { ...billing.pager, navigation: "Seiten der Rechnungen" },
   /** A2's box of open invoices (A2, Aside). */

@@ -13,12 +13,13 @@ import { invoices } from "@/content/invoices";
 import type { RecordingState } from "../model/recordings";
 
 const { answers, sent } = vi.hoisted(() => ({
-  /** The answer the next recording gets. */
+  /** The answer the next recording gets; none is an answer lost on the way. */
   answers: [] as RecordingState[],
   /** The recordings the action received, by invoice. */
   sent: [] as { invoiceId: string; recording: FormDataEntryValue | null }[],
 }));
 
+vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 vi.mock("../server/actions", () => ({
   recordInvoice: async (
     invoiceId: string,
@@ -26,7 +27,9 @@ vi.mock("../server/actions", () => ({
     form: FormData,
   ) => {
     sent.push({ invoiceId, recording: form.get("recording") });
-    return answers.shift() ?? { status: "idle" };
+    const answer = answers.shift();
+    if (answer === undefined) throw new Error("the connection broke");
+    return answer;
   },
 }));
 
@@ -42,6 +45,15 @@ afterEach(() => {
 });
 
 const button = (name: string) => screen.getByRole("button", { name });
+/** Waits until a button answers a click again. */
+const usable = (name: string) =>
+  waitFor(() => expect(button(name).getAttribute("aria-disabled")).toBeNull());
+/** The recording's button, then the confirmation's once it takes a click. */
+const record = async (name: string) => {
+  fireEvent.click(button(name));
+  await usable(name);
+  fireEvent.click(button(name));
+};
 
 test("a recording is sent only after its confirmation, once, and a cancelled one not at all; the answer hands the focus back", async () => {
   answers.push({ status: "done", recording: "markCancelled", differences: [] });
@@ -61,7 +73,11 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   fireEvent.click(button(copy.actions.markCancelled));
   expect(screen.getByText(copy.questions.markCancelled)).toBeTruthy();
   expect(sent).toEqual([]);
+  // The question stands where the button was: the second click of a double click does not answer it unread.
   const confirm = button(copy.actions.markCancelled);
+  fireEvent.click(confirm);
+  expect(sent).toEqual([]);
+  await usable(copy.actions.markCancelled);
   fireEvent.click(confirm);
   // While it runs the pressed button keeps the focus (a disabled one would lose it) and drops a second click.
   expect(confirm).toHaveProperty("disabled", false);
@@ -75,6 +91,10 @@ test("a recording is sent only after its confirmation, once, and a cancelled one
   await waitFor(() =>
     expect(document.activeElement).toBe(button(copy.actions.markCancelled)),
   );
+  // An answer lost on the way is open, in the aside, and nothing is sent again.
+  await record(copy.actions.refresh);
+  expect((await screen.findByRole("alert")).textContent).toBe(copy.uncertain);
+  expect(sent).toHaveLength(2);
 });
 
 // The aside shows what the API answered, and a refusal only its message (A3; I3).
@@ -86,6 +106,13 @@ test.each<
     { status: "done", recording: "refresh", differences: ["sum", "positions"] },
     "draft",
     `${copy.done.refresh} In sevDesk anders: Summe, Positionen`,
+    [],
+  ],
+  [
+    "a refresh that finds the invoice missing",
+    { status: "missing" },
+    "draft",
+    copy.missing,
     [],
   ],
   [
@@ -140,11 +167,12 @@ test.each<
   render(
     <InvoiceRecordings invoiceId={ID} state={state} recordings={[recording]} />,
   );
-  fireEvent.click(button(copy.actions[recording]));
-  fireEvent.click(button(copy.actions[recording]));
+  await record(copy.actions[recording]);
 
   const shown = await screen.findByRole(
-    answer.status === "refused" ? "alert" : "status",
+    answer.status === "refused" || answer.status === "missing"
+      ? "alert"
+      : "status",
   );
   expect(shown.textContent).toContain(text);
   if (answer.status === "refused") {
@@ -165,8 +193,7 @@ test.each<
   if (answer.status !== "refused") return;
   // The same refusal again is a new alert, so it is announced again.
   answers.push(answer);
-  fireEvent.click(button(copy.actions[recording]));
-  fireEvent.click(button(copy.actions[recording]));
+  await record(copy.actions[recording]);
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(await screen.findByRole("alert")).not.toBe(shown);
 });

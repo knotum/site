@@ -244,6 +244,11 @@ export function InvoiceDetail({
         </div>
       </header>
       <InvoiceMarks flags={invoice.flags} />
+      {invoice.flags.includes("sevdeskMissing") ? (
+        <Text size="small" className="font-semibold">
+          {copy.sevdeskMissing[invoice.state === "draft" ? "draft" : "issued"]}
+        </Text>
+      ) : null}
       <div className="flex items-baseline justify-between gap-3 rounded-xl bg-surface-2 px-4 py-3">
         <Text size="small" tone="muted">
           {dueLabel(invoice)}

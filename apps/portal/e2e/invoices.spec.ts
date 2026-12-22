@@ -232,13 +232,17 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
     await expect(
       actions.getByRole("button", { name: "Abbrechen" }),
     ).toBeVisible();
+    // The question is answered only after a moment, so a double click sends nothing unread.
+    await expect(actions.getByRole("button", { name })).toBeEnabled();
     await actions.getByRole("button", { name }).click();
   };
 
   // A draft deleted in sevDesk: the refresh flags it, then "Entwurf verworfen" records it.
   await open(invoiceCases.draft);
   await record("Aktualisieren");
-  await expect(actions.getByRole("status")).toHaveText("Aus sevDesk gelesen.");
+  await expect(actions.getByRole("alert")).toHaveText(
+    "sevDesk kennt diese Rechnung nicht.",
+  );
   await expect(aside).toContainText("Fehlt in sevDesk");
   await record("Entwurf verworfen");
   await expect(actions.getByRole("status")).toHaveText(

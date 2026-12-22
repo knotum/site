@@ -81,6 +81,8 @@ export type RecordingState =
       /** A refresh's `differences`; empty for every other recording. */
       differences: readonly Difference[];
     }>
+  /** A refresh found the invoice missing in sevDesk: the API flags it, and the aside says what settles it. */
+  | Readonly<{ status: "missing" }>
   /** A reconcile's answer: the invoice now `created` or `failed`, or as it was with the drafts it lists. */
   | Readonly<{
       status: "reconciled";

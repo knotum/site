@@ -14,6 +14,8 @@ import { TextLink } from "@knotum/ui/primitives/link";
 import { Text } from "@knotum/ui/typography/text";
 import { invoices } from "@/content/invoices";
 import { formatCents } from "@/lib/format";
+import { holdWrites, useSettling } from "@/lib/list-change";
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import {
   sevdeskInvoiceUrl,
@@ -24,6 +26,14 @@ import { IDLE, type Recording, type RecordingState } from "../model/recordings";
 import { recordInvoice } from "../server/actions";
 
 const copy = invoices.recordings;
+
+const recordOrUnclear = uncertainWhenLost(
+  recordInvoice,
+  (reread): RecordingState => ({
+    status: "uncertain",
+    message: reread ? copy.uncertain : copy.uncertainStale,
+  }),
+);
 
 /** The API's answer to the last recording: what it did, the drafts a reconcile lists, or why nothing changed. */
 function Answer({
@@ -48,6 +58,12 @@ function Answer({
                   .map((difference) => copy.difference[difference])
                   .join(", "),
               )}`}
+        </Text>
+      );
+    case "missing":
+      return (
+        <Text as="p" size="small" role="alert" className="font-semibold">
+          {copy.missing}
         </Text>
       );
     case "reconciled":
@@ -107,7 +123,8 @@ function Answer({
 
 /**
  * The recordings an invoice offers in A3's aside (docs/specs/admin-app.md, A3, Actions per state; I3), as the
- * server listed them for its state. Each asks once more before it sends; then one server action calls one API
+ * server listed them for its state. Each asks once more before it sends, and the question takes the place of the
+ * button just pressed, so it is answered only after a moment: a double click sends nothing unread. Then one server action calls one API
  * operation, and the aside shows the API's answer. A refusal changes nothing on screen but its message; the page
  * is read again only when the API took the recording or the outcome is open.
  */
@@ -128,13 +145,14 @@ export function InvoiceRecordings({
     async (_previous: RecordingState, form: FormData) => {
       sent.current = form.get("recording") as Recording;
       // The server needs no earlier answer: it is not sent back.
-      const next = await recordInvoice(invoiceId, IDLE, form);
+      const next = await recordOrUnclear(invoiceId, IDLE, form);
       // After the await, a state update belongs to the transition only when wrapped: one commit with the answer.
       startTransition(() => setConfirming(null));
       return next;
     },
     IDLE,
   );
+  const settling = useSettling();
   const triggers = useRef(new Map<Recording, HTMLButtonElement>());
   const confirmRef = useRef<HTMLButtonElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
@@ -169,6 +187,7 @@ export function InvoiceRecordings({
   const ask = (recording: Recording) => {
     if (inFlight.current) return;
     focusNext.current = "confirm";
+    holdWrites();
     setConfirming(recording);
   };
   const cancel = (recording: Recording) => {
@@ -205,8 +224,8 @@ export function InvoiceRecordings({
         <form
           action={action}
           onSubmit={(event) => {
-            if (inFlight.current) event.preventDefault();
-            inFlight.current = true;
+            if (inFlight.current || settling) event.preventDefault();
+            else inFlight.current = true;
           }}
           className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3"
         >
@@ -220,7 +239,7 @@ export function InvoiceRecordings({
               type="submit"
               variant="secondary"
               size="sm"
-              aria-disabled={pending || undefined}
+              aria-disabled={pending || settling || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.actions[confirming]}
