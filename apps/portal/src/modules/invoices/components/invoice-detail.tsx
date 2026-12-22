@@ -46,7 +46,8 @@ function dueLabel({ state, due }: Invoice): string {
 
 /**
  * The amounts beside the total, each as the API sent it: sevDesk's sum while the API marks a difference, and
- * what sevDesk reports paid and open whenever it sends both (an overpaid invoice's negative rest included).
+ * what sevDesk reports paid and open whenever it sends both (an overpaid invoice's negative rest included). Money
+ * paid on an invoice without an open sum (one to check, or cancelled) shows too.
  */
 function AmountLines({ invoice }: { invoice: Invoice }) {
   const differs =
@@ -56,8 +57,10 @@ function AmountLines({ invoice }: { invoice: Invoice }) {
   if (differs && invoice.sevdeskTotalCents !== null) {
     lines.push([copy.sevdeskTotal, invoice.sevdeskTotalCents]);
   }
-  if (invoice.paidCents !== null && invoice.openCents !== null) {
-    lines.push([copy.paid, invoice.paidCents], [copy.open, invoice.openCents]);
+  const { paidCents: paid, openCents: open } = invoice;
+  if (paid !== null && (open !== null || paid !== 0)) {
+    lines.push([copy.paid, paid]);
+    if (open !== null) lines.push([open < 0 ? copy.overpaid : copy.open, open]);
   }
   if (lines.length === 0) return null;
   return (
@@ -150,10 +153,11 @@ function History({ invoice }: { invoice: Invoice }) {
 
 /**
  * A top-up's use (SFP-1c): the hours left of the hours bought as a `Meter` while it is the account's current
- * top-up, and the lessons charged against it, each as the API sent them.
+ * top-up, the account's euros instead while they are negative, and the lessons charged against it, each as the API
+ * sent them.
  */
 export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
-  const { hours, lessons } = usage;
+  const { hours, deficitCents, lessons } = usage;
   return (
     <Card surface="flat" className="flex flex-col gap-2 p-4">
       {hours === null ? (
@@ -169,6 +173,12 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
             .replace("{left}", hours.leftText)
             .replace("{total}", hours.totalText)}
         />
+      )}
+      {deficitCents === null ? null : (
+        <p className="flex justify-between gap-3 text-small font-semibold text-on-status-critical">
+          <span>{copy.usage.deficit}</span>
+          <span className="tabular-nums">{formatCents(deficitCents)}</span>
+        </p>
       )}
       {lessons.length === 0 ? null : (
         <ul aria-label={copy.usage.lessons} className="flex flex-col">
