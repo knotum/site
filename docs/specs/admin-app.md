@@ -798,7 +798,8 @@ SF6-7)_
 - _Technique:_ the aside: header, amount box, part payment, drift, top-up usage (`Meter`), positions, history, "PDF"
   (`rechnung.pdf/route.ts`, through `SmartLink`) and "In sevDesk öffnen". **Decided 2026-12-21 by the maintainer:** a
   negative balance shows as the API's exact euros and without hours; the rest after a part payment, an overpayment and
-  an invoice missing in sevDesk are shown.
+  an invoice missing in sevDesk are shown. The API sends an overpaid invoice as `needs_check` without an open sum and a
+  negative balance without `hours_left`, so the first shows its sum and what was paid.
 - _Check:_ a draft, an open, an overdue with a dunning level, a part-paid, a prepaid, a cancelled and an `unknown`
   invoice.
 - _Tests:_ money display.

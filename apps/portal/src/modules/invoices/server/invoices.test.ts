@@ -318,7 +318,7 @@ test("any other refusal of the detail is the aside's error state", async () => {
 });
 
 // A top-up's use is its section of the statement; the hours only while it is the account's current top-up (Q16), and
-// a negative balance as the API's euros, never as its rounded hours.
+// a negative balance as the API's euros, never as hours, which the API leaves out.
 test.each([
   [
     "the current top-up",
@@ -331,7 +331,7 @@ test.each([
   [
     "the current top-up of an account in the red",
     topupStatement,
-    { ...topupAccount, balance_cents: -3750, hours_left: "-1" },
+    { ...topupAccount, balance_cents: -3750, hours_left: null },
     null,
     -3750,
     2,
