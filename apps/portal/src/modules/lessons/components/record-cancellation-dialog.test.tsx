@@ -25,7 +25,7 @@ import { useSettling } from "@/lib/list-change";
 import type { EditableLesson } from "../model/edit-lesson";
 import type { CancellationStart } from "../server/actions";
 
-const { records, previews, preview, answer } = vi.hoisted(() => ({
+const { records, previews, preview, opening, answer } = vi.hoisted(() => ({
   /** Each "Absage speichern": the lesson it was bound to, whether the page showed it as confirmed, and its form. */
   records: [] as {
     lessonId: string;
@@ -39,6 +39,8 @@ const { records, previews, preview, answer } = vi.hoisted(() => ({
       input: CancellationPreviewInput,
     ) => CancellationPreviewView,
   },
+  /** "Abgesagt am" as the server gives it when B4 opens: none, as the lesson started. */
+  opening: { current: "" as string | Promise<string> },
   /** What a save answers; a promise holds it open, as a slow API would; `lost` when its answer never arrives. */
   answer: {
     current: { status: "recorded" } as
@@ -60,6 +62,7 @@ vi.mock("../server/actions", () => ({
     previews.push(input);
     return preview.current(input);
   },
+  readCancelledAt: async () => ({ cancelledAt: await opening.current }),
   editLesson: async () => ({ status: "saved" }),
   quoteLesson: async () => ({ status: "failed" }),
   resolveLessonPayer: async () => ({ status: "resolved" }),
@@ -89,6 +92,7 @@ afterEach(() => {
   records.length = 0;
   previews.length = 0;
   preview.current = () => ({ status: "failed" });
+  opening.current = "";
   answer.current = { status: "recorded" };
 });
 
@@ -108,7 +112,6 @@ const lesson: EditableLesson = {
     subject: "Python",
     day: "Mo., 07.12.",
     time: "10:00–10:45",
-    started: true,
     confirmed: false,
     stored: null,
   },
@@ -234,7 +237,8 @@ test.each([
   [
     "a family's cancellation picked “rechtzeitig” against a late suggestion",
     suggesting("late", true),
-    (dialog: HTMLElement) => {
+    async (dialog: HTMLElement) => {
+      await unlocked(dialog);
       at(dialog, "2026-12-06T13:00");
       // Nothing is checked yet, and the preview is about to: the save waits for it.
       save(dialog);
@@ -253,7 +257,8 @@ test.each([
   [
     "“Nicht erschienen”: no time and no channel, billed as suggested, with “Schule”",
     suggesting(null, true),
-    (dialog: HTMLElement) => {
+    async (dialog: HTMLElement) => {
+      await unlocked(dialog);
       fireEvent.click(radio(dialog, copy.kinds.no_show));
       save(dialog);
     },
@@ -279,7 +284,7 @@ test.each([
 ])("B4 sends what it shows: %s", async (_name, answers, fill, pick, sent) => {
   preview.current = answers;
   const dialog = await openB4();
-  fill(dialog);
+  await fill(dialog);
   // The suggestion is checked once the preview answered.
   await waitFor(() => expect(previews).toHaveLength(1));
   if (sent.kind !== "maintainer") {
@@ -467,15 +472,17 @@ test("“Berechnen” is sent only with the preview's amount on screen; a failed
 // The one click "Absage < 24 h" stores no time: B4 adds the channel and says so, and makes no time up. Without that
 // stored cancellation a missing time goes out as missing, which the action refuses.
 test.each([
-  ["stored without a time", false, { ...stored, cancelledAt: "" }, "stored"],
-  ["of a lesson that started, not stored yet", true, null, undefined],
+  ["stored without a time", { ...stored, cancelledAt: "" }, "stored"],
+  ["of a lesson that started, not stored yet", null, undefined],
 ] as const)(
   "a cancellation %s opens without one and makes none up",
-  async (_name, started, start, timeUnknown) => {
+  async (_name, start, timeUnknown) => {
     preview.current = suggesting(null, null);
+    // A time the server would say for a new cancellation: a stored one asks for none.
+    if (start) opening.current = "2026-12-07T09:58";
     const dialog = await openB4({
       ...lesson,
-      cancellation: { ...lesson.cancellation, started, stored: start },
+      cancellation: { ...lesson.cancellation, stored: start },
     });
     expect(within(dialog).getByLabelText(copy.cancelledAt)).toHaveProperty(
       "value",
@@ -493,6 +500,32 @@ test.each([
     expect(records[0]!.form.timeUnknown).toBe(timeUnknown);
   },
 );
+
+test("“Abgesagt am” starts with what the server says as B4 opens; nothing goes out before that, and a time being entered stays", async () => {
+  let reply!: (now: string) => void;
+  const opens = async () => {
+    opening.current = new Promise((resolve) => (reply = resolve));
+    const dialog = await openB4();
+    const field = within(dialog).getByLabelText<HTMLInputElement>(
+      copy.cancelledAt,
+    );
+    fireEvent.click(radio(dialog, copy.statuses.not_held));
+    save(dialog);
+    expect(field.value).toBe("");
+    return { dialog, field };
+  };
+  const first = await opens();
+  await act(async () => reply("2026-12-07T09:58"));
+  await waitFor(() => expect(first.field.value).toBe("2026-12-07T09:58"));
+  expect(records).toEqual([]);
+  cleanup();
+
+  const second = await opens();
+  second.field.focus();
+  await act(async () => reply("2026-12-07T09:59"));
+  await unlocked(second.dialog);
+  expect(second.field.value).toBe("");
+});
 
 test("a recorded cancellation opens with its stored values over the suggestion, and a new channel keeps the reason", async () => {
   preview.current = suggesting("late", true);

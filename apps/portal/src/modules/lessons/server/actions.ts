@@ -21,6 +21,7 @@ import {
   CANCELLATION_KINDS,
   type CancellationPreviewInput,
   type CancellationPreviewView,
+  type OpeningTime,
   type RecordCancellationState,
 } from "../model/cancellation";
 import type {
@@ -40,6 +41,7 @@ import {
   cancellationRequest,
   previewRequest,
   readCancellationPreview,
+  readOpeningTime,
 } from "./cancellation";
 import { updateRequest } from "./edit-lesson";
 import { logLessonWrite } from "./log";
@@ -411,6 +413,16 @@ export async function recordCancellation(
         ),
       };
   }
+}
+
+/**
+ * "Abgesagt am" as B4 opens on a lesson without a recorded cancellation (docs/specs/admin-app.md, B4): a read that
+ * stores nothing, so no refresh and no log line.
+ */
+export async function readCancelledAt(lessonId: string): Promise<OpeningTime> {
+  const session = await requireSession({ role: "admin" });
+  if (!z.guid().safeParse(lessonId).success) return { cancelledAt: "" };
+  return readOpeningTime(apiFor(session), lessonId);
 }
 
 /**

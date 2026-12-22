@@ -339,9 +339,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
   - "Familie sagt ab": "Abgesagt am" (date and time; defaults to now, cut to the whole minute, only for a lesson that
-    has not started, otherwise required); "Über" (WhatsApp, Telefon, E-Mail, optional); "verspätet" or "rechtzeitig"
-    (`cancelled` or `not_held`; preselected only from the API's `notice`, Q10); for "verspätet" the "Abrechnung"
-    ("Berechnen" with the API's amount, or "Kulanz").
+    has not started, otherwise required; the site's server decides as B4 opens, by its own clock and the lesson read
+    anew, and a failed read leaves the field empty); "Über" (WhatsApp, Telefon, E-Mail, optional); "verspätet" or
+    "rechtzeitig" (`cancelled` or `not_held`; preselected only from the API's `notice`, Q10); for "verspätet" the
+    "Abrechnung" ("Berechnen" with the API's amount, or "Kulanz").
   - "Ich sage ab": "Abgesagt am" (required) and "Über"; no "Abrechnung" (`not_held`, not billable).
   - "Nicht erschienen": no time and no channel; the "Abrechnung".
 
@@ -723,6 +724,8 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
         `record-cancellation-dialog.test.tsx`, `e2e/record-cancellation.spec.ts`).
   - [x] From "Absage speichern" until the answer no field changes and the focus stays; a refusal frees the fields with
         the values sent (mutation probe; evidence: `record-cancellation-dialog.test.tsx`).
+  - [x] "Abgesagt am" is empty for a lesson that started, however long the page has been open (mutation probe; evidence:
+        `modules/lessons/server/actions.test.ts`, `record-cancellation-dialog.test.tsx`).
 
 **L7 - Defer a block.** _(after L4 and the API's SF5-6)_
 

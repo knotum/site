@@ -59,8 +59,6 @@ export type CancellableLesson = Readonly<{
   day: string;
   /** "16:00–17:00", its start and end in Berlin */
   time: string;
-  /** Whether it had started when the page read it: only before its start does "Abgesagt am" default to now. */
-  started: boolean;
   /**
    * Whether somebody had confirmed it when the page read it. If not, a save reads the lesson again first, so an
    * outdated page never overwrites a decision.
@@ -72,6 +70,9 @@ export type CancellableLesson = Readonly<{
    */
   stored: CancellationInputs | null;
 }>;
+
+/** "Abgesagt am" as B4 opens without a recorded cancellation: `""` once the lesson started. */
+export type OpeningTime = Readonly<{ cancelledAt: string }>;
 
 /** The inputs of a preview: kind and "Abgesagt am", as B4 holds them. */
 export type CancellationPreviewInput = Readonly<{

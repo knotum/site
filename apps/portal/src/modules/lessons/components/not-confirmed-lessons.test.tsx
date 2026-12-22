@@ -87,7 +87,6 @@ const lesson: NotConfirmedLesson = {
       subject: "Physik",
       day: "Mo., 07.12.",
       time: "16:00–17:30",
-      started: true,
       confirmed: false,
       stored: null,
     },
