@@ -12,7 +12,7 @@ import {
 } from "react";
 
 /** Longer than the gap between the clicks of a double click, shorter than a deliberate next one. */
-const SETTLE_MS = 500;
+export const SETTLE_MS = 500;
 
 let settling = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
