@@ -9,13 +9,14 @@ import {
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { billing } from "@/content/billing";
+import { holdWrites } from "@/lib/list-change";
 
 import type { CheckView, CreateView } from "../model/check";
 
 const copy = billing.createAll;
 
-const { previews, creates, answer, pending, routerRefresh } = vi.hoisted(
-  () => ({
+const { previews, creates, answer, pending, routerRefresh, rereadPage } =
+  vi.hoisted(() => ({
     /** The lessons each preview was asked for. */
     previews: [] as string[][],
     /** The check ids each create was sent with. */
@@ -29,14 +30,17 @@ const { previews, creates, answer, pending, routerRefresh } = vi.hoisted(
     /** Set to hold every create's answer open, as a slow API would. */
     pending: { current: undefined as Promise<void> | undefined },
     routerRefresh: vi.fn(),
-  }),
-);
+    rereadPage: vi.fn(async () => {}),
+  }));
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh: routerRefresh }),
 }));
+vi.mock("@/lib/reread-page", () => ({ rereadPage }));
 
 vi.mock("../server/actions", () => ({
+  resolveCheckPayers: async () => ({ status: "resolved" }),
   listReadyBlocks: async () => ({
     status: "listed",
     blocks: ["a", "b", "c", "d"].map((key) => ({
@@ -76,6 +80,11 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  // A dialog that closes holds writes back for a moment; the next test starts after it.
+  vi.useFakeTimers();
+  holdWrites();
+  vi.runAllTimers();
+  vi.useRealTimers();
   previews.length = 0;
   creates.length = 0;
   answer.create = {};
@@ -182,6 +191,9 @@ test("a double click starts one run; while it creates, the progress is announced
   expect(screen.queryByRole("dialog")).not.toBeNull();
   release();
   await within(dialog).findByText(copy.ended.settled);
+  // "Schließen" stands where the button was: a second click just after the result does not take it away.
+  fireEvent.click(within(dialog).getByText(billing.check.close));
+  expect(screen.queryByRole("dialog")).not.toBeNull();
   expect(creates).toEqual(["check-a", "check-d"]);
 });
 
@@ -205,7 +217,7 @@ test("a create whose answer is lost stops the run, and later blocks are not crea
   await within(dialog).findByText(copy.ended.stopped);
   expect(creates).toEqual(["check-a"]);
   expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
-  expect(routerRefresh).toHaveBeenCalledTimes(2);
+  expect(rereadPage).toHaveBeenCalledTimes(1);
 });
 
 test("leaving the page mid-run sends no further create", async () => {
