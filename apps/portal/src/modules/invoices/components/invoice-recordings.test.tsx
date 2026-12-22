@@ -164,18 +164,18 @@ test.each<
     ["Ohne Nummer · Di., 08.12., 17:58 · 80,00\u00a0€", "RE-2106"],
   ],
   [
-    "a refusal of a pending invoice",
+    "a reconcile that came too early",
     {
       status: "refused",
-      code: "invoice_state",
-      message: copy.errors.invoice_state,
+      code: "invoice_reconcile_too_early",
+      message: copy.errors.invoice_reconcile_too_early,
     },
     "pending",
-    `${copy.errors.invoice_state} ${copy.stillPending}`,
+    copy.errors.invoice_reconcile_too_early,
     [],
   ],
   [
-    "the same refusal of an unknown invoice",
+    "a refused state",
     {
       status: "refused",
       code: "invoice_state",

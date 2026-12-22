@@ -50,19 +50,11 @@ function questionOf(recording: Recording, invoice: RecordedInvoice): string {
     .join(" ");
 }
 
-/**
- * What the invoice on screen adds to a refused state: it was read again. A pending one may be too young: the API
- * refuses that with the same code, and the site compares no clocks.
- */
-function moreOf(
-  answer: RecordingState,
-  { state }: RecordedInvoice,
-): string | undefined {
-  if (answer.status !== "refused" || answer.code !== "invoice_state") {
-    return undefined;
-  }
-  return state === "pending" ? copy.stillPending : copy.reread;
-}
+/** What a refused state adds: the invoice on screen may have been out of date, so it was read again. */
+const moreOf = (answer: RecordingState): string | undefined =>
+  answer.status === "refused" && answer.code === "invoice_state"
+    ? copy.reread
+    : undefined;
 
 /**
  * The recordings an invoice offers in A3's aside (docs/specs/admin-app.md, A3, Actions per state; I3), as the
@@ -170,7 +162,7 @@ export function InvoiceRecordings({ invoice }: { invoice: RecordedInvoice }) {
         {outcome === undefined ? null : (
           <RecordingAnswer
             answer={outcome.answer}
-            more={moreOf(outcome.answer, invoice)}
+            more={moreOf(outcome.answer)}
           />
         )}
       </div>

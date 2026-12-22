@@ -1423,8 +1423,8 @@ export const stubSevdesk = {
   /** Issued invoices sevDesk holds one whole cancellation (`SR`) of: `mark-cancelled` records it. */
   cancelled: [invoiceCases.needsCheck.id] as readonly string[],
   /**
-   * `pending` invoices whose create may still be running, stored less than three minutes ago: the API refuses
-   * their reconcile with `invoice_state` (a young pending row; the site compares no clocks).
+   * Invoices whose draft sevDesk may still be saving: the API refuses to reconcile a `pending` one for three minutes
+   * and an `unknown` one for 15 with `invoice_reconcile_too_early` (the site compares no clocks).
    */
   young: [invoiceCases.pending.id] as readonly string[],
   /** sevDesk's drafts a reconcile cannot decide between, by the invoice they may belong to: it stays as it is. */

@@ -937,11 +937,11 @@ export function startStub({
     const found = await recorded(req, res, invoiceId, "reconcile");
     if (!found) return;
     const { session, invoice } = found;
-    if (
-      (invoice.state !== "pending" && invoice.state !== "unknown") ||
-      stubSevdesk.young.includes(invoice.id)
-    ) {
+    if (invoice.state !== "pending" && invoice.state !== "unknown") {
       return fail(res, 409, "invoice_state");
+    }
+    if (stubSevdesk.young.includes(invoice.id)) {
+      return fail(res, 409, "invoice_reconcile_too_early");
     }
     const candidates = stubSevdesk.candidates[invoice.id] ?? [];
     const body: InvoiceReconcile =

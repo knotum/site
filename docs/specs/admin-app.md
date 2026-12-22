@@ -400,9 +400,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 
 "PDF" waits for the API's SF6-7 (its M24); until then "In sevDesk öffnen" is the way to the document. "Aktualisieren"
 stays until the API's scheduled refresh ships (SF6-5, pending its M17). A recording the API refuses says so and
-changes nothing. `invoice_state` may mean that the page was out of date: it is read again, and the message says so; on a
-`pending` row it adds "still being created, try again shortly" instead, as the API refuses a young pending row with the
-same code and the site compares no clocks. An answer outlives a failed re-read, and one whose invoice is no longer open
+changes nothing. `invoice_state` may mean that the page was out of date: it is read again, and the message says so.
+`invoice_reconcile_too_early` says that sevDesk may still be saving the draft, by the API's clock (three minutes for a
+`pending` invoice, 15 for an `unknown` one); the site compares none. An answer outlives a failed re-read, and one whose invoice is no longer open
 shows above the list with the invoice's name.
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
@@ -422,7 +422,7 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
 `calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
 `mixed_payers`, for the check's "Neu ermitteln" `prepaid_account_closed`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
-`sevdesk_refused`, and from the recordings' contract `invoice_not_found` and `prepaid_account_not_settled`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
+`sevdesk_refused`, and from the recordings' contract `invoice_not_found`, `invoice_reconcile_too_early` and `prepaid_account_closed`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
 `validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
 `payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer`, `subject_without_part`) and its warnings
 `payer_changed` and `no_invoice_recipient` get a message each; the codes the API sends on a block mark it in A2

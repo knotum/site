@@ -193,17 +193,17 @@ export const invoices = {
       invoice_state:
         "Das geht bei dieser Rechnung gerade nicht. Nichts geändert.",
       invoice_not_found: "Diese Rechnung gibt es nicht.",
-      prepaid_account_not_settled:
-        "Das Vorkasse-Konto ist geschlossen. Nichts geändert.",
+      /** A reconcile while sevDesk may still be saving the draft: `pending` or `unknown`, by the API's clock. */
+      invoice_reconcile_too_early:
+        "Zu früh zum Abgleichen: sevDesk speichert den Entwurf vielleicht noch. Bitte in ein paar Minuten noch einmal versuchen.",
+      prepaid_account_closed:
+        "Das Vorkasse-Konto ist abgeschlossen. Nichts geändert.",
       sevdesk_unavailable:
         "sevDesk ist gerade nicht erreichbar. Nichts geändert.",
       sevdesk_refused:
         "Die knotum API nutzt sevDesk gerade nicht. Nichts geändert.",
     },
-    /** Added to `invoice_state` on a `pending` invoice: the API refuses a young one with the same code. */
-    stillPending:
-      "Die Rechnung wird vielleicht noch erstellt. Bitte gleich noch einmal versuchen.",
-    /** Added to `invoice_state` on any other invoice: what was on screen may have been out of date. */
+    /** Added to `invoice_state`: what was on screen may have been out of date. */
     reread: "Die Rechnung ist neu geladen.",
     /** Any code without a message of its own. */
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",

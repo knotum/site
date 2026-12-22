@@ -291,11 +291,11 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
     candidates.getByRole("link", { name: "In sevDesk öffnen" }),
   ).toHaveCount(2);
 
-  // A young pending invoice: the API refuses, and the aside says it may still be being created.
+  // A young pending invoice: the API refuses, and the aside says that sevDesk may still be saving it.
   await open(invoiceCases.pending);
   await record("Abgleichen");
   await expect(actions.getByRole("alert")).toContainText(
-    "Die Rechnung wird vielleicht noch erstellt.",
+    "sevDesk speichert den Entwurf vielleicht noch.",
   );
   await expect(aside).toContainText("Wird erstellt");
 
