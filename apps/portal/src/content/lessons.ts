@@ -191,6 +191,10 @@ export const recordCancellation = {
     hours: { one: "Stunde", many: "Stunden" },
     days: { one: "Tag", many: "Tage" },
   },
+  /** The preview for the current kind and time: on its way, or not read; the button asks again. */
+  previewPending: "Wird geladen …",
+  previewFailed: "Frist und Betrag nicht geladen",
+  previewRetry: "Erneut laden",
   before: "{value} {unit} vorher",
   after: "{value} {unit} nach Beginn",
   /** The preview's `notice`, beside the time. */
@@ -228,4 +232,7 @@ export const recordCancellation = {
   /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
   uncertain:
     "Unklar, ob die Absage gespeichert wurde. Die Seite ist neu geladen.",
+  /** The same, but the page could not be read again either. */
+  uncertainStale:
+    "Unklar, ob die Absage gespeichert wurde. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
 };

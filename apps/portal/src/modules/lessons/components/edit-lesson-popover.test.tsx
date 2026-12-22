@@ -40,6 +40,7 @@ vi.mock("../server/actions", () => ({
     quotes.push(input);
     return { status: quote.current, amountCents: 3125, payerName: null };
   },
+  recordCancellation: async () => ({ status: "idle" }),
   confirmLesson: async () => {
     confirms.push(1);
     return {};

@@ -32,6 +32,7 @@ vi.mock("../server/actions", () => ({
   },
   // The row's popover (L2); these tests never open it.
   editLesson: async () => ({ status: "idle" }),
+  recordCancellation: async () => ({ status: "idle" }),
   resolveLessonPayer: async () => ({ status: "idle" }),
   quoteLesson: async () => ({ status: "failed" }),
 }));

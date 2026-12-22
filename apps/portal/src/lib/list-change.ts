@@ -81,3 +81,14 @@ export function useSettling(): boolean {
     () => false,
   );
 }
+
+/**
+ * True for a moment after `shown` turned true: an outcome took the place of the button just pressed, and the second
+ * click of a double click would dismiss it unread, on "Schließen" or beside the shrunken dialog. Ignore closing then.
+ */
+export function useFreshOutcome(shown: boolean): boolean {
+  useLayoutEffect(() => {
+    if (shown) holdWrites();
+  }, [shown]);
+  return useSettling() && shown;
+}

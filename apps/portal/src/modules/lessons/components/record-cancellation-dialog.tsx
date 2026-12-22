@@ -26,7 +26,8 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
 import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { useFreshOutcome } from "@/lib/list-change";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
   CANCELLATION_CHANNELS,
@@ -51,6 +52,14 @@ import { useAnswer } from "./use-quote";
 import { WriteAlert } from "./write-alert";
 
 const PREVIEW_FAILED: CancellationPreviewView = { status: "failed" };
+
+const recordOrUncertain = uncertainWhenLost(
+  recordCancellation,
+  (reread): RecordCancellationState => ({
+    status: "uncertain",
+    message: reread ? copy.uncertain : copy.uncertainStale,
+  }),
+);
 
 /** Now in Berlin, cut to the whole minute, as a `datetime-local` input holds it: "Abgesagt am"'s default. */
 function berlinNow(): string {
@@ -111,18 +120,22 @@ function OptionalChips<T extends string>({
 
 /**
  * The preview's `minutes_before` and, for a family's cancellation, its `notice`, as the banner words them;
- * nothing without a time. Below it, `conflict` flags a choice the notice does not fit. The live region stays
- * mounted, so a new answer is announced.
+ * nothing without a time. Below it, `conflict` flags a choice the notice does not fit. While the preview loads or when
+ * it failed, it says so, and `retry` asks again. The live region stays mounted, so a new answer is announced.
  */
 function Banner({
   kind,
-  preview,
+  answer,
   conflict,
+  retry,
 }: {
   kind: CancellationKind;
-  preview: CancellationPreviewView | undefined;
+  answer: CancellationPreviewView | "pending" | undefined;
   conflict: CancellationConflict | undefined;
+  retry: () => void;
 }) {
+  const region = useRef<HTMLDivElement>(null);
+  const preview = typeof answer === "object" ? answer : undefined;
   const shown =
     preview?.status === "previewed" && preview.minutesBefore !== null
       ? preview
@@ -136,7 +149,36 @@ function Banner({
       .replace("{unit}", span.value === "1" ? one : many);
   }
   return (
-    <div role="status" className="flex flex-col gap-2 empty:hidden">
+    <div
+      ref={region}
+      role="status"
+      tabIndex={-1}
+      className="flex flex-col gap-2 empty:hidden"
+    >
+      {answer === "pending" ? (
+        <Text size="small" tone="muted">
+          {copy.previewPending}
+        </Text>
+      ) : null}
+      {preview?.status === "failed" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Text as="span" size="small">
+            {copy.previewFailed}
+          </Text>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              // The button leaves while the preview loads, so focus moves to where the answer shows.
+              region.current?.focus();
+              retry();
+            }}
+          >
+            {copy.previewRetry}
+          </Button>
+        </div>
+      ) : null}
       {shown && text ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-4 py-3">
           <Text as="span" size="small" className="font-semibold tabular-nums">
@@ -169,7 +211,9 @@ function Banner({
  * time, and what it suggests is checked until the maintainer picks (Q10). A stored decision is no pick: it is checked
  * only while kind and time are the stored ones, so a corrected time asks for the suggestion anew. A pick made here
  * holds over a new time, flagged when the new notice does not fit it; a new kind drops it. What is checked on screen
- * is what the hidden inputs send. Once recorded, or after an open answer, it says so and offers only "Schließen".
+ * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
+ * exactly this kind and time is on screen. Once recorded, or after an open answer, it says so and offers only
+ * "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,
@@ -181,11 +225,11 @@ function CancellationForm({
   titleId: string;
   /** Closes the dialog: "Abbrechen" or "Schließen". */
   onDone: () => void;
-  /** Tells the dialog while the write runs, so it stays open until the answer. */
+  /** Tells the dialog while the write runs and just after, so it stays open until the answer is seen. */
   onPendingChange: (pending: boolean) => void;
 }) {
   const [start] = useState(() => startOf(lesson));
-  const [save] = useState(() => recordCancellation.bind(null, lesson.id));
+  const [save] = useState(() => recordOrUncertain.bind(null, lesson.id));
   const [state, submit, pending] = useActionState<
     RecordCancellationState,
     FormData
@@ -221,7 +265,7 @@ function CancellationForm({
     kind,
     cancelledAt: timed ? cancelledAt : "",
   };
-  const { answer } = useAnswer(
+  const { answer, retry } = useAnswer(
     previewInput,
     previewCancellation,
     !timed || cancelledAt !== "" || timeUnknown,
@@ -235,6 +279,12 @@ function CancellationForm({
   const billing = cancelled
     ? (picked.billing ?? stored.billing ?? suggestion.billing ?? "")
     : "";
+  /** Billed without its amount on screen; without a time nothing can be asked, and the save says what is missing. */
+  const unquoted =
+    billing === "bill" &&
+    answer !== undefined &&
+    preview?.status !== "previewed";
+  const fresh = useFreshOutcome(readOnly);
 
   const id = useId();
   const kindRef = useRef<HTMLDivElement>(null);
@@ -252,8 +302,8 @@ function CancellationForm({
     if (!pending) inFlight.current = false;
   }, [pending]);
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(pending || fresh);
+  }, [pending, fresh, onPendingChange]);
   // The outcome takes the pressed button away: the focus it held stays in the dialog.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -265,7 +315,7 @@ function CancellationForm({
       action={submit}
       aria-labelledby={titleId}
       onSubmit={(event) => {
-        if (readOnly || inFlight.current || pending) {
+        if (readOnly || inFlight.current || pending || unquoted) {
           event.preventDefault();
           return;
         }
@@ -333,7 +383,8 @@ function CancellationForm({
       ) : null}
       <Banner
         kind={kind}
-        preview={preview}
+        answer={readOnly && preview?.status === "failed" ? undefined : answer}
+        retry={retry}
         conflict={
           readOnly
             ? undefined
@@ -404,6 +455,7 @@ function CancellationForm({
           type="button"
           variant="ghost"
           size="sm"
+          aria-disabled={fresh || undefined}
           onClick={onDone}
         >
           {readOnly ? copy.close : copy.cancel}
@@ -413,7 +465,7 @@ function CancellationForm({
             type="submit"
             variant="secondary"
             size="sm"
-            aria-disabled={pending || undefined}
+            aria-disabled={pending || unquoted || undefined}
             className="aria-disabled:opacity-60"
           >
             {copy.submit}
