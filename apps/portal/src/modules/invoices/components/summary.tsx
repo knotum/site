@@ -78,6 +78,7 @@ export function OpenInvoices({
                     as="span"
                     size="small"
                     className="truncate font-semibold"
+                    title={row.payerName}
                   >
                     {row.payerName}
                   </Text>

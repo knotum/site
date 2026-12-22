@@ -38,6 +38,10 @@ test("A3 shows the API's counts, pages 50 at a time and opens each tab and searc
   await range(page).getByRole("link", { name: "Seite 2" }).click();
   await expect(page).toHaveURL("/admin/rechnungen?seite=2");
   await expect(range(page)).toContainText("51–100 von 316");
+  // The next page is read from its top.
+  await expect(
+    page.getByRole("region", { name: "Rechnungsliste" }),
+  ).toBeFocused();
   await expect(
     range(page).getByRole("link", { name: "Seite 7" }),
   ).toBeVisible();
