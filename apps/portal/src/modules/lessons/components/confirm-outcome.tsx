@@ -41,8 +41,9 @@ export const useReportOutcome = () => use(Reporter);
  * Shows how the writes of the not-confirmed rows ended (docs/specs/admin-app.md, L1), above the region's error
  * boundary: the message stays until "Schließen" when the row leaves with the page read again, or when that read
  * fails. The last confirmed write shows; an open one stays beside it, whatever another row answers later, until the
- * same lesson's next write. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves focus to the list's heading (`headingId`), or without the list to the element
- * `fallbackFocusId` names. When the last row left and took the focus with it, the message gets it.
+ * same lesson's next write. As the message comes or goes the rows move, so writes wait a moment. "Schließen" moves
+ * focus to the list's heading (`headingId`), or without the list to the element `fallbackFocusId` names. When the last
+ * row left and took the focus with it, the message gets it.
  */
 export function ConfirmOutcomeProvider({
   headingId,
@@ -72,9 +73,12 @@ export function ConfirmOutcomeProvider({
   // After every render: the page read again renders this provider with its region.
   useEffect(() => {
     const active = document.activeElement;
-    if (!watching.current || (active !== null && active !== document.body)) {
-      return;
-    }
+    // The list that left hands its focus to `<main>` (`useRowList`); the message is the closer place.
+    const lost =
+      active === null ||
+      active === document.body ||
+      active === panel.current?.closest("main");
+    if (!watching.current || !lost) return;
     if (document.getElementById(headingId) !== null) return;
     watching.current = false;
     panel.current?.focus();

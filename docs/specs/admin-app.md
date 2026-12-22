@@ -109,9 +109,10 @@ sevDesk look like today's. Then the time tracker is switched off.
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
   such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
   the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
-- **One click, one write.** Once a row left a list, focus moves to the row in its place, never to a button that
-  writes, and for half a second no row of the page sends anything (`lib/list-change.ts`): the second click of a
-  double click lands on a row nobody chose.
+- **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
+  one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
+  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
+  (`useHoldOnClose`).
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -217,7 +218,10 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
   `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
-  header.
+  header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
+  here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
+  The action's own `requireSession()` answers with the login. The header opens nothing, as every action that needs a
+  session and every page checks it itself.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -305,8 +309,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`; the API's codes for it
-  (`calendar_unavailable`) are a closed list, never a text to match.
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`: the vendored contract has it as a plain string, and the API's next push makes it a closed list of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`); it is never a text to match.
 
 ### A4 and B4
 
