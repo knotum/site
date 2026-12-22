@@ -290,6 +290,14 @@ test.each([
     { status: "refused", message: addCopy.errors.lesson_already_exists },
   ],
   [
+    "ticked by hand on a lesson that cannot be held yet",
+    a4(),
+    refusal(422, "lesson_not_started"),
+    [held],
+    false,
+    { status: "refused", message: addCopy.errors.lesson_not_started },
+  ],
+  [
     "a rate the API refuses",
     a4({ rate: "40,01" }),
     refusal(422, "rate_not_quarter_hour"),
@@ -356,12 +364,13 @@ const quoted = json(200, {
   payer_id: "00000000-0000-4000-8000-000000000601",
   payer_name: "Sandra Schneider",
   route: "invoice",
+  holdable: true,
 });
 
 // The quote is a read: one request for the inputs on screen, never a refresh or a log line (AD-13).
 test.each([
   [
-    "the API's amount and payer",
+    "the API's amount, payer and whether it can be held",
     quoteInput(),
     quoted,
     [
@@ -371,7 +380,12 @@ test.each([
         minutes: 60,
       },
     ],
-    { status: "quoted", amountCents: 3125, payerName: "Sandra Schneider" },
+    {
+      status: "quoted",
+      amountCents: 3125,
+      payerName: "Sandra Schneider",
+      holdable: true,
+    },
   ],
   [
     "a rate the API refuses",

@@ -41,6 +41,9 @@ async function open(page: Page): Promise<Locator> {
   return dialog;
 }
 
+const held = (dialog: Locator) =>
+  dialog.getByRole("checkbox", { name: "Als gehalten abhaken" });
+
 /** Student, subject, day and time; the duration stays at its chip unless one is named. */
 async function fill(
   page: Page,
@@ -89,9 +92,7 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
   });
   await expect(dialog.getByLabel("Betrag")).toHaveText("30,00 €");
   await expect(dialog).toContainText("Sandra Schneider");
-  await expect(
-    dialog.getByRole("checkbox", { name: "Als gehalten abhaken" }),
-  ).toBeChecked();
+  await expect(held(dialog)).toBeChecked();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -113,7 +114,7 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
   );
   await expect(dialog).toBeVisible();
 
-  // An own rate the API refuses: no amount, so nothing goes out as held; left unticked, the create is refused.
+  // An own rate the API refuses: no amount and no answer whether it can be held, so it is unticked and refused.
   await dialog.getByLabel("Eigener Satz").fill("40,01");
   await dialog.getByLabel("Datum").fill("2026-12-09");
   // The quote settled as refused: its reason shows under the rate, and no amount.
@@ -123,12 +124,8 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
     ),
   ).toBeVisible();
   await expect(dialog.getByLabel("Betrag")).toHaveText("");
-  await expect(
-    dialog.getByRole("button", { name: "Eintragen" }),
-  ).toBeDisabled();
-  await dialog
-    .getByRole("checkbox", { name: "Als gehalten abhaken" })
-    .uncheck();
+  await expect(dialog.getByRole("button", { name: "Eintragen" })).toBeEnabled();
+  await expect(held(dialog)).not.toBeChecked();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
     "Diesen Satz nimmt die API nicht: in Cent muss er durch 4 teilbar sein.",
@@ -175,9 +172,9 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
     minutes: "45",
   });
   await expect(dialog).toContainText("Mehrere Zahler");
-  await dialog
-    .getByRole("checkbox", { name: "Als gehalten abhaken" })
-    .uncheck();
+  // Ticked once the API said that it can be held.
+  await expect(held(dialog)).toBeChecked();
+  await held(dialog).uncheck();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(
@@ -185,7 +182,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   ).toContainText("17:00–17:45");
   await expect(count).toHaveText("7");
 
-  // A future lesson, left planned: nothing to confirm yet.
+  // A future lesson: the API says it cannot be held yet, so the first click stores it planned.
   dialog = await open(page);
   await fill(page, dialog, {
     student: "Lea Becker",
@@ -194,9 +191,8 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
     time: "16:00",
     minutes: "90",
   });
-  await dialog
-    .getByRole("checkbox", { name: "Als gehalten abhaken" })
-    .uncheck();
+  await expect(dialog.getByLabel("Betrag")).toHaveText("60,00 €");
+  await expect(held(dialog)).not.toBeChecked();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(count).toHaveText("7");
