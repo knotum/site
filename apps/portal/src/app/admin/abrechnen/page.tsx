@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Heading } from "@knotum/ui/typography/heading";
 import { billingPage } from "@/content/admin";
 import { requireSession } from "@/modules/auth/server";
+import { CalendarEventsRegion } from "@/modules/calendar/server";
 import { NotConfirmedRegion } from "@/modules/lessons/server";
 
 export const metadata: Metadata = billingPage.metadata;
@@ -15,6 +16,7 @@ export default async function BillingPage() {
       <Heading as="h1" size="h4">
         {billingPage.title}
       </Heading>
+      <CalendarEventsRegion session={session} />
       <NotConfirmedRegion session={session} />
     </>
   );

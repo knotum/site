@@ -111,7 +111,8 @@ sevDesk look like today's. Then the time tracker is switched off.
   the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
 - **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
   one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
-  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose.
+  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
+  (`useHoldOnClose`).
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -393,7 +394,8 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
-`calendar_alias_already_exists`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
+`calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
+`calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
 `mixed_payers`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
 `sevdesk_refused`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
 `validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
@@ -689,11 +691,20 @@ upper bound after its M28)_
 - _Technique:_ a region above "Noch nicht bestätigt" from `GET /billing/calendar/events`: assign (student, subject,
   minutes, optional alias) or dismiss (SF4-2, SF4-3; the calendar routes stay under `/billing`, and the scheduling
   domain keeps no unassigned list); an occurrence whose reason is `tentative` (`calendar-week.md` CW-1) gets its own
-  label in `content/`.
-- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence.
+  label in `content/`. The minutes field starts at the occurrence's `minutes` and stays empty when it is null; a row
+  with a lesson names its `student_name` (SF4-6); the site computes neither. **Decided 2026-12-21 by the maintainer:**
+  the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
+  vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
+  lesson whose cancellation was taken back while Outlook kept the category is flagged by the next import (`changed` and
+  `cancelled`: "Abgesagt", knotum/api#454) and stays listed until "Gesehen"; `cancelled` is already true from taking it
+  back until that import. The API keeps both flags; the site shows them and infers none. A refusal
+  that says the row was stale stays in the region's status line after the row left.
+- _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
+  lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer.
+  - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
+        ticked in the commit that syncs the released contract, once CI's portal e2e is green).
 
 **L11 - Manual and prepaid blocks.** _(after L4; the API's SFP-1b and the block's `prepaid_account_id` (SF5-6 or
 SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
