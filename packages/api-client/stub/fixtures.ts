@@ -471,3 +471,42 @@ export const calendarEvents = {
     reason: "unmatched",
   }),
 } as const;
+
+/** Parties that pay for students (`pays_for` in the CRM) and are no students themselves; ids 06xx. */
+export const payers = {
+  sandraSchneider: {
+    id: "00000000-0000-4000-8000-000000000601",
+    display_name: "Sandra Schneider",
+  },
+  katrinBecker: {
+    id: "00000000-0000-4000-8000-000000000602",
+    display_name: "Katrin Becker",
+  },
+  janKlein: {
+    id: "00000000-0000-4000-8000-000000000603",
+    display_name: "Jan Klein",
+  },
+  evaKlein: {
+    id: "00000000-0000-4000-8000-000000000604",
+    display_name: "Eva Klein",
+  },
+} as const;
+
+type Payer = (typeof payers)[keyof typeof payers];
+
+/**
+ * Who pays for a student (`GET /billing/students/{id}/payer`, the quote's payer): one party, or two (`ambiguous`,
+ * the Klein children); a student not listed pays for themselves.
+ */
+export const studentPayers: Readonly<Record<string, readonly Payer[]>> = {
+  [students.miaSchneider.id]: [payers.sandraSchneider],
+  [students.leaBecker.id]: [payers.katrinBecker],
+  [students.jonasBecker.id]: [payers.katrinBecker],
+  [students.noahKlein.id]: [payers.janKlein, payers.evaKlein],
+  [students.noraKlein.id]: [payers.janKlein, payers.evaKlein],
+};
+
+/** A student's own rate in cents per hour; every other lesson without an own rate takes `stubRate`. */
+export const studentRates: Readonly<Record<string, number>> = {
+  [students.miaSchneider.id]: 3000,
+};
