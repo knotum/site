@@ -7,7 +7,7 @@ import {
   type components,
   type KnotumApiClient,
 } from "@knotum/api-client";
-import { addLesson as copy } from "@/content/lessons";
+import { addLesson as copy, editLesson as editCopy } from "@/content/lessons";
 import { berlinTimestamp } from "@/lib/format";
 import { readAllPages } from "@/lib/read-pages";
 
@@ -25,6 +25,7 @@ type QuoteBody = components["schemas"]["LessonQuoteRequest"];
 export type InputProblem = "invalid" | "invalid_rate";
 
 const StudentId = z.guid();
+const LessonId = z.guid();
 // The contract's minutes: a multiple of 15, above 0, at most a day.
 const Minutes = z.int().check(z.positive(), z.multipleOf(15), z.lte(1440));
 const SubjectLabel = z.string().check(z.minLength(1), z.maxLength(100));
@@ -65,9 +66,39 @@ function lessonCore(input: QuoteInput): QuoteBody | InputProblem {
   };
 }
 
-/** The quote's request for the dialog's current inputs (`POST /billing/lessons/quote`). */
-export const quoteRequest = (input: QuoteInput): QuoteBody | InputProblem =>
-  lessonCore(input);
+/**
+ * An edit's own rate as the `PATCH` and the quote with the lesson's id both read it: left out while it is the one the
+ * popover opened with, so a lesson keeps its frozen rate; `null` once emptied (the student's rate or the default).
+ * One place for both, so the amount shown is the amount stored.
+ */
+export function changedRate(
+  opened: string,
+  typed: string,
+): { rate_cents_per_hour?: number | null } {
+  const rate = rateCents(typed);
+  return rate === rateCents(opened)
+    ? {}
+    : { rate_cents_per_hour: rate ?? null };
+}
+
+/**
+ * The quote's request for the inputs on screen (`POST /billing/lessons/quote`): of a lesson not yet added, or, with
+ * the lesson's id, of what the `PATCH` with the same values would leave it at.
+ */
+export function quoteRequest(input: QuoteInput): QuoteBody | InputProblem {
+  const core = lessonCore(input);
+  if (typeof core === "string" || input.lesson === undefined) return core;
+  const lessonId = LessonId.safeParse(input.lesson.id);
+  if (!lessonId.success) return "invalid";
+  const { student_id, starts_at, minutes } = core;
+  return {
+    lesson_id: lessonId.data,
+    student_id,
+    starts_at,
+    minutes,
+    ...changedRate(input.lesson.rate, input.rate),
+  };
+}
 
 const field = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -102,11 +133,14 @@ export function createRequest(form: FormData): CreateBody | InputProblem {
 const Quote = z.object({
   amount_cents: z.int(),
   payer_name: z.nullable(z.string()),
+  holdable: z.boolean(),
 });
 
 /**
- * The API's quote for a lesson not yet added: its amount and payer, shown as they come. Read-only: no refresh, no
- * log line (AD-13). A refusal, no answer or one off the contract shows no amount; a refused rate says why.
+ * The API's quote for a lesson not yet added or an edit not yet saved: its amount and payer, shown as they come.
+ * Read-only: no refresh, no log line (AD-13). A refusal, no answer or one off the contract shows no amount; a refused
+ * rate says why, and so does an edit the `PATCH` would refuse too (a lesson charged on an invoice or on a closed credit
+ * account, one that is gone).
  */
 export async function readQuote(
   api: KnotumApiClient,
@@ -117,8 +151,15 @@ export async function readQuote(
       body,
     });
     if (error) {
-      return error.code === "rate_not_quarter_hour"
-        ? { status: "failed", rateMessage: copy.errors.rate_not_quarter_hour }
+      if (error.code === "rate_not_quarter_hour") {
+        return {
+          status: "failed",
+          rateMessage: copy.errors.rate_not_quarter_hour,
+        };
+      }
+      return body.lesson_id != null &&
+        Object.hasOwn(editCopy.errors, error.code)
+        ? { status: "failed", message: editCopy.errors[error.code] }
         : { status: "failed" };
     }
     const quote = Quote.safeParse(data);
@@ -127,6 +168,7 @@ export async function readQuote(
           status: "quoted",
           amountCents: quote.data.amount_cents,
           payerName: quote.data.payer_name,
+          holdable: quote.data.holdable,
         }
       : { status: "failed" };
   } catch (error) {
