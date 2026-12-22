@@ -166,9 +166,9 @@ function AddLessonForm({
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);
   /**
-   * Set from the submit until the create answered. `pending` turns true only on React's next render; the ref
-   * also drops a submit that arrives before it (two submits in one task). Belt and braces, as a second create
-   * would be a second lesson.
+   * Set from the submit until the create was refused or its outcome is open. `pending` turns true only on React's
+   * next render; the ref also drops a submit that arrives before it (two submits in one task), and one that arrives
+   * while the dialog of a created lesson closes. Belt and braces, as a second create would be a second lesson.
    */
   const inFlight = useRef(false);
 
@@ -183,8 +183,9 @@ function AddLessonForm({
   // Layout effects: a passive one may run after the first click on the answer just shown, and swallow it.
   useLayoutEffect(() => {
     onPendingChange(pending);
-    if (!pending) inFlight.current = false;
-  }, [pending, onPendingChange]);
+    // Created, the form stays locked while its dialog closes; the next opening mounts a new one.
+    if (!pending && state.status !== "created") inFlight.current = false;
+  }, [pending, state, onPendingChange]);
 
   useEffect(() => {
     if (state.status === "created") onCreated();
