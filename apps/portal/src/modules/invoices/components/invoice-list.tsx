@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { Pager } from "@knotum/ui/data/pager";
 import {
   Table,
@@ -102,6 +104,16 @@ function RecipientCell({ row }: { row: InvoiceRow }) {
   );
 }
 
+/** An invoice number that may wrap after its hyphens, so a long one never runs into the next column. */
+function InvoiceNumber({ number }: { number: string }) {
+  return number.split(/(?<=-)/).map((part, index) => (
+    <Fragment key={index}>
+      {index === 0 ? null : <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
   ["status", "xl", "start"],
@@ -129,7 +141,7 @@ function InvoiceTableRow({
       <TableCell>
         <StatusCell row={row} />
       </TableCell>
-      <TableCell numeric className="font-semibold">
+      <TableCell className="font-semibold tabular-nums">
         <TextLink
           variant="underline"
           href={invoiceHref(address, row.id)}
@@ -141,7 +153,7 @@ function InvoiceTableRow({
               : undefined
           }
         >
-          {row.number ?? "–"}
+          {row.number === null ? "–" : <InvoiceNumber number={row.number} />}
         </TextLink>
       </TableCell>
       <TableCell numeric>{row.date}</TableCell>
