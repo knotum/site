@@ -3,6 +3,9 @@
   "globalPassThroughEnv": [
     "CAL_API_KEY",
     "CLAUDECODE",
+    "KNOTUM_API_URL",
+    "KNOTUM_API_CLIENT_ID",
+    "KNOTUM_API_CLIENT_SECRET",
     "NODE_USE_ENV_PROXY",
     "HTTP_PROXY",
     "HTTPS_PROXY",

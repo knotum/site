@@ -11,23 +11,24 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 | implement a slice or write a spec           | its spec in `docs/specs/`, its task plan in `docs/plans/`; the pattern is in [`docs/specs/README.md`](docs/specs/README.md)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | build the admin or write an admin spec      | [`docs/admin/roadmap.md`](docs/admin/roadmap.md): goals, decisions and order across knotum API and knotum Site; the screens in [`docs/admin/mockups/`](docs/admin/mockups/README.md)                                                                                                                                                                                                                                                                                                                                         |
 | change a route, a section or the booking    | `apps/marketing/src/`: `app/` (routes, `<route>/_components/`), `components/` (`layout/`, `sections/`), `lib/` (env, log, routes, metadata, health), `modules/` (`booking/`, `payment/`)                                                                                                                                                                                                                                                                                                                                     |
-| change visible text                         | `apps/marketing/src/content/` - all of it, in German; every legal text (AGB, privacy policy, Impressum) as Markdown in `packages/documents/content/`, shared sections in `partials/`                                                                                                                                                                                                                                                                                                                                         |
+| build the portal                            | `apps/portal/src/` (`@knotum/portal`, the admin; [`docs/specs/admin-app.md`](docs/specs/admin-app.md#target-shape)): `app/` (routes, `_components/`), `components/layout/`, `lib/` (env, csp, metadata, routes, health), `proxy.ts` (the CSP and its nonce on every response)                                                                                                                                                                                                                                                |
+| change visible text                         | `apps/marketing/src/content/` and `apps/portal/src/content/` - all of it, in German; every legal text (AGB, privacy policy, Impressum) as Markdown in `packages/documents/content/`, shared sections in `partials/`                                                                                                                                                                                                                                                                                                          |
 | change the legal-text pipeline              | `packages/documents/` (`@knotum/documents`): `src/schema/` (node registry), `src/parse/`, `src/build.ts` (`content/*.md` -> `dist/`: trees, versions, PDFs), `src/text.ts` (a tree's text, for the wording tests); provider data and legal labels in `src/`; the web renderer in `apps/marketing/src/components/docs/document.tsx`, the PDF renderer in `typst/` (one function per node type), run by `src/pdf.ts`; the PDF routes `apps/marketing/src/app/<slug>.pdf/route.ts`, their paths in `pdfPaths` (`lib/routes.ts`) |
 | change the print layout of a PDF            | `packages/print-kit/` (`@knotum/print-kit`, Typst, API in its `README.md`): `lib.typ`, `src/`, `fonts/`; `bin/typst.mjs` runs the Typst pinned in `toolchain.json`, never one on the PATH. No workspace dependency, brand data only as arguments; tests: `node --test`                                                                                                                                                                                                                                                       |
 | build a component, a token or shared config | `packages/ui/` (`@knotum/ui`, Storybook): `src/<group>/<name>` is `@knotum/ui/<group>/<name>`, `styles/theme.css` imports tokens, base, components, motion; `packages/config/`: tsconfig, ESLint, Prettier presets, Next security headers                                                                                                                                                                                                                                                                                    |
 | decide which layer a test belongs to        | [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `tests/` (turbo's passthrough of the empty `CAL_API_KEY` and of `CLAUDECODE`, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                                                                   |
+| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `apps/portal/e2e/` (smoke: headers, CSP), `tests/` (turbo's passthrough of the empty `CAL_API_KEY` and of `CLAUDECODE`, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                         |
 | pick up, open or hand back work             | the [workflow][workflow] in knotum/api: issues, the board, a PR's open questions                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | brief an agent or write a handoff           | the [agent work guide][agent-work] in knotum/api                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | rely on a Next.js API                       | `apps/marketing/node_modules/next/dist/docs/` - Next.js 16 differs from older versions                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Commands
 
-- `just dev` - the site (`http://localhost:3000`); `just test` - the tests only; `pnpm storybook` - the workbench.
+- `just dev` - the site (`http://localhost:3000`) and the portal (`http://localhost:3001`); `just test` - the tests only; `pnpm storybook` - the workbench.
 - `just verify` - static checks plus logic and component tests: the agent loop, while working and before every
   push. `just check` - the full suite; before a push also when the change touches routes, the booking UI or
   `packages/ui` widgets: run `just format` first, then `CAL_API_KEY= just check`.
-- `just build` - production build and type check of `apps/marketing`; `just typecheck` covers the other packages;
+- `just build` - production build and type check of the apps; `just typecheck` covers the other packages;
   `just docker-build` / `just docker-run` - the production image.
 - `just smoke` - smoke test on the production build; `just widgets` - Storybook keyboard checks. Both need, once,
   `pnpm --filter @knotum/marketing exec playwright install chromium`.
@@ -38,7 +39,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 ## Conventions
 
 - English in code, comments, identifiers, specs and commits; German only in visible content, which lives in
-  `apps/marketing/src/content/*.ts`, every legal text as Markdown in `packages/documents/content/` (shared sections
+  `apps/<app>/src/content/*.ts`, every legal text as Markdown in `packages/documents/content/` (shared sections
   in `partials/`), its labels and the provider data in `packages/documents/src/`, not in components. Developer
   artifacts name no person: write "the maintainer".
 - Clean, modular, schema-driven structures, no quick fixes. Pages use `@knotum/ui` and the type scale
@@ -62,8 +63,9 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
   `"use server"` module. The `import/no-restricted-paths` zones of `packages/config/eslint/boundaries.mjs` enforce
   this. A block one page uses lives in `app/<route>/_components/`, one that several pages use in
   `components/sections/`.
-- The app reads its environment only through `apps/marketing/src/lib/env.ts` (`serverEnv()`, `appVersion()`,
-  `isProduction()`); ESLint rejects `process.env` elsewhere in `src/`. A new variable gets its rule in that schema,
+- An app (`apps/marketing`, `apps/portal`) reads its environment only through its `src/lib/env.ts` (`serverEnv()`,
+  `appVersion()`, `isProduction()`); ESLint (`envAccess()`) rejects `process.env` elsewhere in `src/`, except in
+  `instrumentation.ts` and tests. A new variable gets its rule in that schema,
   which `instrumentation.ts` checks at server start: a present but malformed value stops the server.
 - Vitest runs only these globs: `packages/ui` `src/**/*.test.ts` (node) and `src/**/*.test.tsx` (jsdom, Testing
   Library); `packages/documents` `src/**/*.test.ts` (node); `apps/marketing` `src/**/*.test.{ts,mts}` (node) and
@@ -228,14 +230,14 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - `next-themes` runs with `disableTransitionOnChange`: theme switches do not animate, on purpose.
 - `next/font/google` downloads the fonts at build time: `just build` needs network access to Google Fonts.
 - Keep exactly one `<footer>`: the iOS 26 Safari toolbar tint follows it (`components/layout/ios-toolbar-tint.tsx`).
-- `next dev` writes its own `AGENTS.md` into the project directory, `apps/marketing/`, not the repo root.
-  `agentRules: false` and `experimental.agentUpgrade: false` in `apps/marketing/next.config.ts` switch that off; the
+- `next dev` writes its own `AGENTS.md` into the project directory, `apps/<app>/`, not the repo root.
+  `agentRules: false` and `experimental.agentUpgrade: false` in each app's `next.config.ts` switch that off; the
   root `AGENTS.md` is the only anchor.
 - A component passed to `Reveal as={…}` from a server page must be a client module (`"use client"`); a lifting card
   stays a child of a `Reveal`, not merged via `as` - on one element the `.reveal` rules beat `lift`'s hover.
 - Import `@knotum/ui/shell/fonts` before `globals.css` in `app/layout.tsx` and `global-error.tsx`: imported after
   it, next/font moves its `@font-face` rules to the end of the built CSS.
-- Tailwind's `@source` (`apps/marketing/src/app/globals.css`) scans `packages/ui/src`: a name that happens to be a
+- Tailwind's `@source` (`apps/<app>/src/app/globals.css`) scans `packages/ui/src`: a name that happens to be a
   utility (`inline-doc`, `resize`) emits a stray rule - rename the identifier, never allow-list the rule.
 
 [agent-work]: https://github.com/knotum/api/blob/main/docs/agent-work.md
