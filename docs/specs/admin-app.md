@@ -373,7 +373,9 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `kind` `topup`, "BuT" for `kind` `manual` from SF6-9), Termine (`lesson_count`; a top-up its `topup_minutes`), Fällig
   (`due_on`), Betrag (`total_cents`); newest first; 50 per page with the pager at the bottom (`?seite=n` is
   `offset=(n-1)*50`, `limit=50`; the pager reads `total`). The number is a link to `?rechnung=<id>`, which opens the
-  detail in the aside (below 1024 px it follows the list); the selected row carries `aria-current="true"`. The list
+  detail in the aside (below 1024 px it follows the list); the selected row carries `aria-current="true"`. Beside the
+  detail the list gives up "Datum" and "Fällig" below 1280 px and "Termine" below 1536 px, so that status, number,
+  recipient and amount stay whole without scrolling sideways; closing gives the focus back to the number. The list
   holds the invoices the knotum API created; older ones stay in sevDesk (`billing.md` M18; Q16).
 - **Detail** (`GET /billing/invoices/{id}`): number (none for a draft), date, recipient, state chip (a dunning level
   replaces its text, from SF6-6), amount and due label, part payment (`paid_cents`, `open_cents`), a drift mark,

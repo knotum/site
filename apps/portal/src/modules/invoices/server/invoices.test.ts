@@ -245,10 +245,10 @@ test.each([
       paidCents: 3000,
       openCents: 6000,
       history: [
-        { event: "created", when: "Di., 24.11., 18:00", paidCents: null },
-        { event: "sent", when: "Di., 24.11., 19:00", paidCents: null },
+        { event: "created", when: "24.11.2026, 18:00", paidCents: null },
+        { event: "sent", when: "24.11.2026, 19:00", paidCents: null },
         { event: "partly_paid", when: null, paidCents: 3000 },
-        { event: "overdue", when: "Mo., 07.12.", paidCents: null },
+        { event: "overdue", when: "07.12.2026", paidCents: null },
       ],
     },
   ],

@@ -133,7 +133,7 @@ function History({ invoice }: { invoice: Invoice }) {
       <ol className="flex flex-col text-small">
         {invoice.history.map((entry, index) => (
           <li key={index} className="flex gap-3 border-t border-line py-1.5">
-            <span className="w-28 shrink-0 text-ink-soft tabular-nums">
+            <span className="w-32 shrink-0 text-ink-soft tabular-nums">
               {entry.when ?? ""}
             </span>
             <span>

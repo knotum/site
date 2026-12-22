@@ -10,11 +10,13 @@ import {
 import { TextLink } from "@knotum/ui/primitives/link";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
+import { cn } from "@knotum/ui/utils/cn";
 import { invoices as copy } from "@/content/invoices";
 import { formatCents } from "@/lib/format";
 
 import {
   invoiceHref,
+  invoiceLinkId,
   pageHref,
   searchOf,
   type InvoiceAddress,
@@ -96,13 +98,19 @@ export function KindTag({ kind }: { kind: InvoiceRow["kind"] }) {
   );
 }
 
-/** The recipient and, below it, a mark of its kind: beside it, the mark would cut the name. */
-function RecipientCell({ row }: { row: InvoiceRow }) {
+/**
+ * The recipient and, below it, a mark of its kind: beside it, the mark would cut the name. Beside the detail
+ * (`detail`) the column is narrow, so a long name wraps instead of being cut.
+ */
+function RecipientCell({ row, detail }: { row: InvoiceRow; detail: boolean }) {
   return (
     <TableCell>
       <div className="flex min-w-0 flex-col items-start gap-1">
         <span
-          className="max-w-full truncate font-semibold"
+          className={cn(
+            "max-w-full truncate font-semibold",
+            detail && "lg:whitespace-normal",
+          )}
           title={row.payerName}
         >
           {row.payerName}
@@ -112,6 +120,23 @@ function RecipientCell({ row }: { row: InvoiceRow }) {
     </TableCell>
   );
 }
+
+/**
+ * What gives way to the detail beside the list, so that status, number, recipient and amount stay whole without
+ * scrolling sideways: "Datum" and "Fällig" below 1280 px, "Termine" below 1536 px. Below 1024 px the detail follows
+ * the list, which keeps every column.
+ */
+const HIDDEN_BESIDE_DETAIL: Partial<Record<keyof typeof copy.columns, string>> =
+  {
+    date: "lg:max-xl:hidden",
+    due: "lg:max-xl:hidden",
+    lessons: "lg:max-2xl:hidden",
+  };
+
+/** The columns that hold short figures get narrower there, which leaves the recipient the room of a whole word. */
+const WIDTH_BESIDE_DETAIL: Partial<
+  Record<keyof typeof copy.columns, "sm" | "md">
+> = { number: "sm", date: "md", due: "md" };
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
@@ -135,6 +160,8 @@ function InvoiceTableRow({
   row: InvoiceRow;
   address: InvoiceAddress;
 }) {
+  const detail = address.invoice !== undefined;
+  const hidden = detail ? HIDDEN_BESIDE_DETAIL : {};
   return (
     <TableRow current={row.id === address.invoice}>
       <TableCell>
@@ -142,8 +169,10 @@ function InvoiceTableRow({
       </TableCell>
       <TableCell numeric className="font-semibold">
         <TextLink
+          id={invoiceLinkId(row.id)}
           variant="underline"
           href={invoiceHref(address, row.id)}
+          scroll={false}
           aria-label={
             row.number === null
               ? copy.noNumber
@@ -155,14 +184,18 @@ function InvoiceTableRow({
           {row.number ?? "–"}
         </TextLink>
       </TableCell>
-      <TableCell numeric>{row.date}</TableCell>
-      <RecipientCell row={row} />
-      <TableCell numeric align="end">
+      <TableCell numeric className={hidden.date}>
+        {row.date}
+      </TableCell>
+      <RecipientCell row={row} detail={detail} />
+      <TableCell numeric align="end" className={hidden.lessons}>
         {row.topupMinutes === null
           ? row.lessonCount
           : copy.minutes.replace("{minutes}", String(row.topupMinutes))}
       </TableCell>
-      <TableCell numeric>{row.due ?? "–"}</TableCell>
+      <TableCell numeric className={hidden.due}>
+        {row.due ?? "–"}
+      </TableCell>
       <TableCell numeric align="end" className="font-semibold">
         {formatCents(row.totalCents)}
       </TableCell>
@@ -182,6 +215,8 @@ export function InvoiceList({
   list: InvoicePage;
   address: InvoiceAddress;
 }) {
+  const detail = address.invoice !== undefined;
+  const hidden = detail ? HIDDEN_BESIDE_DETAIL : {};
   return (
     <PagedList
       label={copy.list.title}
@@ -207,12 +242,16 @@ export function InvoiceList({
       ) : (
         <Table
           label={copy.list.title}
-          columns={COLUMNS.map(([, width]) => width)}
+          columns={COLUMNS.map(([name, width]) => ({
+            width: (detail && WIDTH_BESIDE_DETAIL[name]) || width,
+            className: hidden[name],
+          }))}
+          className={detail ? "lg:min-w-0" : undefined}
         >
           <TableHead>
             <TableRow>
               {COLUMNS.map(([name, , align]) => (
-                <TableHeader key={name} align={align}>
+                <TableHeader key={name} align={align} className={hidden[name]}>
                   {copy.columns[name]}
                 </TableHeader>
               ))}
