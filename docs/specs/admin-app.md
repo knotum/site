@@ -417,7 +417,7 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
 `calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
 `calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
-`mixed_payers`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
+`mixed_payers`, for the check's "Neu ermitteln" `prepaid_account_closed`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
 `sevdesk_refused`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
 `validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
 `payer_missing`, `no_sevdesk_contact`, `manual_payer`, `prepaid_payer`, `subject_without_part`) and its warnings
