@@ -51,8 +51,8 @@ const lesson = (lessonId: string) => ({ path: { lesson_id: lessonId } });
 
 /** Why a write from a row that may be outdated was not sent. */
 export type NotSent =
-  /** Somebody confirmed the lesson since the page showed it as not confirmed. */
-  | { result: "outdated" }
+  /** Since the page showed the lesson, somebody confirmed it or changed its duration. */
+  | { result: "outdated"; cause: "confirmed" | "minutes" }
   /** The lesson could not be read, so whether somebody did is open. */
   | {
       result: "unchecked";
@@ -62,18 +62,24 @@ export type NotSent =
       requestId?: string;
     };
 
-/** The one field of a lesson the check before a write needs. */
-const Confirmation = z.object({ confirmed_at: z.nullable(z.string()) });
+/** The fields of a lesson the check before a write needs. */
+const Current = z.object({
+  confirmed_at: z.nullable(z.string()),
+  minutes: z.int(),
+});
 
 /**
  * Before a write from a lesson the page showed as not confirmed (docs/specs/admin-app.md, L1 and L6): reads the lesson
  * again. A status set by `PATCH` clears a recorded cancellation and a `PUT` replaces it, so a row older than the
- * lesson would overwrite a decision unseen. Undefined while nobody confirmed it: the write may go out, still once and
- * never retried. Two clicks within the same moment can overtake each other; the contract has no condition for a write.
+ * lesson would overwrite a decision unseen; and "Gehalten" sends minutes, so with `shownMinutes`, the lesson's duration
+ * on the page, a duration saved since would be lost too. Undefined while neither happened: the write may go out, still
+ * once and never retried. Two clicks within the same moment can overtake each other; the contract has no condition for
+ * a write.
  */
 export async function outdatedRow(
   api: KnotumApiClient,
   lessonId: string,
+  shownMinutes?: number,
 ): Promise<NotSent | undefined> {
   try {
     const { data, error, response } = await api.GET(
@@ -87,9 +93,14 @@ export async function outdatedRow(
         status: response.status,
       };
     }
-    const read = Confirmation.safeParse(data);
+    const read = Current.safeParse(data);
     if (!read.success) return { result: "unchecked", cause: "off_contract" };
-    return read.data.confirmed_at === null ? undefined : { result: "outdated" };
+    if (read.data.confirmed_at !== null) {
+      return { result: "outdated", cause: "confirmed" };
+    }
+    return shownMinutes !== undefined && read.data.minutes !== shownMinutes
+      ? { result: "outdated", cause: "minutes" }
+      : undefined;
   } catch (error) {
     if (!(error instanceof KnotumApiError)) throw error;
     return {

@@ -54,6 +54,9 @@ export const notConfirmed = {
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   outdated: lessonOutdated,
+  /** "Gehalten" with a duration on the row that is no longer the lesson's: nothing was sent. */
+  changed:
+    "Die Dauer dieses Termins wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.",
   unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
   uncertain:

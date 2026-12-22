@@ -50,13 +50,17 @@ import {
   type WriteOutcome,
 } from "./writes";
 
-/** A row's form: the lesson, the outcome its button names and, for "Gehalten", the chosen minutes. */
+/**
+ * A row's form: the lesson, the outcome its button names and, for "Gehalten", the chosen minutes and the lesson's as
+ * the page showed them.
+ */
 const ConfirmInput = z.union([
   z.object({
     lessonId: z.guid(),
     outcome: z.literal("held"),
     // The contract's minutes: a multiple of 15, above 0, at most a day.
     minutes: z.int().check(z.positive(), z.multipleOf(15), z.lte(1440)),
+    shownMinutes: z.int(),
   }),
   z.object({
     lessonId: z.guid(),
@@ -100,7 +104,13 @@ function stateFor(
     case "uncertain":
       return { message: notConfirmed.uncertain, uncertain: true };
     case "outdated":
-      return { message: notConfirmed.outdated, outdated: true };
+      return {
+        message:
+          outcome.cause === "minutes"
+            ? notConfirmed.changed
+            : notConfirmed.outdated,
+        outdated: true,
+      };
     case "unchecked":
       return {
         message: messageByCode(errors, outcome.code, notConfirmed.unchecked),
@@ -115,8 +125,9 @@ function stateFor(
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. The lesson is read before it: once
- * somebody confirmed it, or when that read fails, nothing is sent. A refusal or a failed read leaves the list as it is
- * and shows its message on the row; an uncertain answer or an outdated row reads the list again and says so above it.
+ * somebody confirmed it or, for "Gehalten", changed its duration, or when that read fails, nothing is sent. A refusal
+ * or a failed read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row
+ * reads the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -124,10 +135,12 @@ export async function confirmLesson(
 ): Promise<ConfirmState> {
   const session = await requireSession({ role: "admin" });
   const minutes = field(form, "minutes");
+  const shownMinutes = field(form, "shownMinutes");
   const input = ConfirmInput.safeParse({
     lessonId: field(form, "lessonId"),
     outcome: field(form, "outcome"),
     minutes: minutes === undefined ? undefined : Number(minutes),
+    shownMinutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
   });
   if (!input.success) {
     logLessonWrite("invalid_input", {});
@@ -135,9 +148,11 @@ export async function confirmLesson(
   }
 
   const { lessonId, outcome } = input.data;
+  const shown =
+    input.data.outcome === "held" ? input.data.shownMinutes : undefined;
   const api = apiFor(session);
   const written =
-    (await outdatedRow(api, lessonId)) ?? (await write(api, input.data));
+    (await outdatedRow(api, lessonId, shown)) ?? (await write(api, input.data));
   const { result, ...context } = written;
   logLessonWrite(`${outcome} ${result}`, { lessonId, ...context });
 
