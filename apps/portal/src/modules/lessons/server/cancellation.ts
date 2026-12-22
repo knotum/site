@@ -26,6 +26,7 @@ import {
   type CancellationInputs,
   type CancellationPreviewInput,
   type CancellationPreviewView,
+  type OpeningTime,
 } from "../model/cancellation";
 
 type CancellationBody = components["schemas"]["CancellationRequest"];
@@ -90,8 +91,8 @@ function storedOf(lesson: Lesson): CancellationInputs | null {
 }
 
 /**
- * What B4 starts from (docs/specs/admin-app.md, L6): the lesson's day and time in Berlin, whether it had started at
- * this server's clock when the page read it, whether somebody had confirmed it, and its recorded cancellation.
+ * What B4 starts from (docs/specs/admin-app.md, L6): the lesson's day and time in Berlin, whether somebody had
+ * confirmed it when the page read it, and its recorded cancellation.
  */
 export function toCancellableLesson(
   lesson: Lesson & { id: string },
@@ -105,10 +106,39 @@ export function toCancellableLesson(
     subject: lesson.subject,
     day,
     time,
-    started: Date.parse(lesson.starts_at) <= Date.now(),
     confirmed: lesson.confirmed_at !== null,
     stored: storedOf(lesson),
   };
+}
+
+const Start = z.object({ starts_at: timestamp });
+
+/**
+ * "Abgesagt am" as B4 opens on a lesson without a recorded cancellation: now in Berlin, cut to the whole minute, while
+ * the lesson has not started, else empty. The lesson is read anew and this server's clock decides, as the page may be
+ * hours old and the browser's clock may be wrong. A read that fails, or is off the contract, leaves it empty too: a
+ * time to enter, never one made up.
+ */
+export async function readOpeningTime(
+  api: KnotumApiClient,
+  lessonId: string,
+): Promise<OpeningTime> {
+  try {
+    const { data } = await api.GET("/api/v1/billing/lessons/{lesson_id}", {
+      params: { path: { lesson_id: lessonId } },
+    });
+    const lesson = Start.safeParse(data);
+    const now = Date.now();
+    return {
+      cancelledAt:
+        lesson.success && now < Date.parse(lesson.data.starts_at)
+          ? berlinDateTime(new Date(now).toISOString())
+          : "",
+    };
+  } catch (error) {
+    if (error instanceof KnotumApiError) return { cancelledAt: "" };
+    throw error;
+  }
 }
 
 /** "Abgesagt am" as the API takes it: the Berlin wall time with its offset, on the whole minute. */
