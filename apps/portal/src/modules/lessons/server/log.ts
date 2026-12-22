@@ -4,13 +4,19 @@ import { createLogger, type LogLevel } from "@knotum/server/log";
 
 import { LESSON_OUTCOMES } from "../model/not-confirmed";
 
-/** How a write ended: the API confirmed it, refused it, or gave no sure answer (the list is read again). */
-export type WriteResult = "confirmed" | "refused" | "uncertain";
+/**
+ * How a write ended: the API confirmed it, refused it, or gave no sure answer (the list is read again); or it was not
+ * sent, as the lesson was confirmed meanwhile (`outdated`) or could not be read before (`unchecked`).
+ */
+export type WriteResult =
+  "confirmed" | "refused" | "uncertain" | "outdated" | "unchecked";
 
 const LEVELS: Record<WriteResult, LogLevel> = {
   confirmed: "info",
   refused: "warn",
   uncertain: "error",
+  outdated: "warn",
+  unchecked: "error",
 };
 
 /**

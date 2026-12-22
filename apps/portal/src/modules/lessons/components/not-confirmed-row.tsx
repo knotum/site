@@ -38,6 +38,10 @@ const confirmOrUncertain = uncertainWhenLost(
   }),
 );
 
+/** Whether the row may leave with the page read again, so its message shows above the list. */
+const leaves = ({ message, uncertain, outdated }: ConfirmState) =>
+  message === undefined || uncertain || outdated;
+
 const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
   held: notConfirmed.outcomes.held,
   late_cancellation: notConfirmed.outcomes.lateCancellation,
@@ -51,8 +55,8 @@ const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
  * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
  * changed, a submit is ignored (one click, one write) and the buttons are dimmed; they stay focusable, so focus stays
- * in the row. A refusal shows on the row; a confirmed or an open write, after which the row may leave, shows above the
- * list (`ConfirmOutcomeProvider`).
+ * in the row. A refusal shows on the row; a confirmed or an open write, or a lesson somebody else confirmed first, after
+ * which the row may leave, shows above the list (`ConfirmOutcomeProvider`).
  */
 export function NotConfirmedRow({
   lesson,
@@ -67,7 +71,7 @@ export function NotConfirmedRow({
   const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
     async (previous, form) => {
       const next = await confirmOrUncertain(previous, form);
-      if (next.message === undefined || next.uncertain) {
+      if (leaves(next)) {
         const name = [lesson.studentName, lesson.day, lesson.time].join(", ");
         const outcome = form.get("outcome") as LessonOutcome;
         // The row may be gone by now: the page above it says how the write ended, in one commit with the answer.
@@ -185,7 +189,7 @@ export function NotConfirmedRow({
             ))}
           </div>
         </form>
-        {state.message && !pending && !(state.uncertain && report) ? (
+        {state.message && !pending && !(leaves(state) && report) ? (
           <WriteAlert className="basis-full">{state.message}</WriteAlert>
         ) : null}
       </div>

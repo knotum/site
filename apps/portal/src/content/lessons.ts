@@ -9,6 +9,14 @@ const lessonNotStarted =
 const lessonSettled =
   "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet. Diese Änderung ist nicht mehr möglich.";
 
+/** Somebody confirmed the lesson since the page showed it as not confirmed: nothing was sent. */
+const lessonOutdated =
+  "Dieser Termin wurde inzwischen schon bestätigt. Nichts geändert. Die Seite ist neu geladen.";
+
+/** The read before a write of such a lesson failed: nothing was sent either. */
+const lessonUnchecked =
+  "Der Termin konnte nicht geprüft werden. Nichts gespeichert. Bitte versuch es noch einmal.";
+
 /**
  * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): lessons nobody confirmed, from 30
  * minutes before their start, their marks, the three outcomes and a message per error code the writes meet (Error codes).
@@ -42,6 +50,8 @@ export const notConfirmed = {
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  outdated: lessonOutdated,
+  unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
   uncertain:
     "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
@@ -241,6 +251,8 @@ export const recordCancellation = {
     invalid: "Diese Angaben lassen sich nicht senden. Bitte prüfen.",
   },
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  outdated: lessonOutdated,
+  unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
   uncertain:
     "Unklar, ob die Absage gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",

@@ -43,7 +43,12 @@ import {
 } from "./cancellation";
 import { updateRequest } from "./edit-lesson";
 import { logLessonWrite } from "./log";
-import { lessonWrites, type WriteOutcome } from "./writes";
+import {
+  lessonWrites,
+  outdatedRow,
+  type NotSent,
+  type WriteOutcome,
+} from "./writes";
 
 /** A row's form: the lesson, the outcome its button names and, for "Gehalten", the chosen minutes. */
 const ConfirmInput = z.union([
@@ -78,18 +83,40 @@ function write(api: ReturnType<typeof apiFor>, input: ConfirmInput) {
   }
 }
 
-/** The row's message for a write that did not confirm: by the API's code, never its `detail`. */
-function messageFor(outcome: Exclude<WriteOutcome, { result: "confirmed" }>) {
-  if (outcome.result === "uncertain") return notConfirmed.uncertain;
-  return Object.hasOwn(notConfirmed.errors, outcome.code)
-    ? notConfirmed.errors[outcome.code]!
-    : notConfirmed.failed;
+/** The message for the API's code, never its `detail`; `otherwise` for a code without one. */
+const messageByCode = (
+  errors: Readonly<Record<string, string>>,
+  code: string | undefined,
+  otherwise: string,
+) =>
+  code !== undefined && Object.hasOwn(errors, code) ? errors[code]! : otherwise;
+
+/** The row's state for a write that did not confirm. */
+function stateFor(
+  outcome: Exclude<WriteOutcome, { result: "confirmed" }> | NotSent,
+): ConfirmState {
+  const { errors } = notConfirmed;
+  switch (outcome.result) {
+    case "uncertain":
+      return { message: notConfirmed.uncertain, uncertain: true };
+    case "outdated":
+      return { message: notConfirmed.outdated, outdated: true };
+    case "unchecked":
+      return {
+        message: messageByCode(errors, outcome.code, notConfirmed.unchecked),
+      };
+    case "refused":
+      return {
+        message: messageByCode(errors, outcome.code, notConfirmed.failed),
+      };
+  }
 }
 
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
- * write, then the page is read again, so the row leaves only once the API confirmed. A refusal leaves the list
- * as it is and shows its message on the row; an uncertain answer reads the list again and says so above it.
+ * write, then the page is read again, so the row leaves only once the API confirmed. The lesson is read before it: once
+ * somebody confirmed it, or when that read fails, nothing is sent. A refusal or a failed read leaves the list as it is
+ * and shows its message on the row; an uncertain answer or an outdated row reads the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -108,19 +135,14 @@ export async function confirmLesson(
   }
 
   const { lessonId, outcome } = input.data;
-  const written = await write(apiFor(session), input.data);
+  const api = apiFor(session);
+  const written =
+    (await outdatedRow(api, lessonId)) ?? (await write(api, input.data));
   const { result, ...context } = written;
   logLessonWrite(`${outcome} ${result}`, { lessonId, ...context });
 
-  if (written.result !== "refused") refresh();
-  switch (written.result) {
-    case "confirmed":
-      return {};
-    case "uncertain":
-      return { message: messageFor(written), uncertain: true };
-    case "refused":
-      return { message: messageFor(written) };
-  }
+  if (result !== "refused" && result !== "unchecked") refresh();
+  return written.result === "confirmed" ? {} : stateFor(written);
 }
 
 const inputMessage = (problem: InputProblem) =>
@@ -157,9 +179,7 @@ export async function addLesson(
     case "refused":
       return {
         status: "refused",
-        message: Object.hasOwn(addCopy.errors, written.code)
-          ? addCopy.errors[written.code]!
-          : addCopy.failed,
+        message: messageByCode(addCopy.errors, written.code, addCopy.failed),
       };
   }
 }
@@ -209,11 +229,8 @@ const EditStart = z.object({
 });
 export type EditStart = Readonly<{ lessonId: string }> & LessonInputs;
 
-/** A message by the API's code, never its `detail`; a code without one shows the generic error. */
 const editMessage = (code: string) =>
-  Object.hasOwn(editCopy.errors, code)
-    ? editCopy.errors[code]!
-    : editCopy.failed;
+  messageByCode(editCopy.errors, code, editCopy.failed);
 
 /**
  * "Speichern" in the popover "Termin bearbeiten" (docs/specs/admin-app.md, L2): one `PATCH` with the fields that
@@ -307,21 +324,29 @@ export async function resolveLessonPayer(
   }
 }
 
+/** The lesson as B4 opened on it, bound to its action: its id and whether the page showed it as confirmed. */
+const CancellationStart = z.object({
+  lessonId: z.guid(),
+  confirmed: z.boolean(),
+});
+export type CancellationStart = Readonly<z.infer<typeof CancellationStart>>;
+
 /**
  * "Absage speichern" in B4 (docs/specs/admin-app.md, B4 and L6): one `PUT /billing/lessons/{id}/cancellation` with
  * kind, time, channel, status, the billing decision and the reason as the dialog shows them, then the page is read
- * again: the lesson is confirmed and its row shows the API's record. A refusal keeps the dialog open with its
+ * again: the lesson is confirmed and its row shows the API's record. A lesson the page showed as not confirmed is read
+ * first, as in `confirmLesson`; one shown as confirmed is changed on purpose. A refusal keeps the dialog open with its
  * message by code and changes nothing; an answer that leaves it open whether the cancellation is stored reads the
  * page again and is never retried.
  */
 export async function recordCancellation(
-  lessonId: string,
+  start: CancellationStart,
   _previous: RecordCancellationState,
   form: FormData,
 ): Promise<RecordCancellationState> {
   const session = await requireSession({ role: "admin" });
-  const id = z.guid().safeParse(lessonId);
-  const body = id.success
+  const opened = CancellationStart.safeParse(start);
+  const body = opened.success
     ? cancellationRequest({
         kind: field(form, "kind"),
         cancelledAt: field(form, "cancelledAt"),
@@ -332,7 +357,7 @@ export async function recordCancellation(
         timeUnknown: field(form, "timeUnknown"),
       })
     : "invalid";
-  if (!id.success || typeof body === "string") {
+  if (!opened.success || typeof body === "string") {
     logLessonWrite("lesson_cancellation invalid_input", {});
     return {
       status: "refused",
@@ -340,16 +365,13 @@ export async function recordCancellation(
     };
   }
 
-  const written = await lessonWrites.cancellation(
-    apiFor(session),
-    id.data,
-    body,
-  );
+  const { lessonId, confirmed } = opened.data;
+  const api = apiFor(session);
+  const written =
+    (confirmed ? undefined : await outdatedRow(api, lessonId)) ??
+    (await lessonWrites.cancellation(api, lessonId, body));
   const { result, ...context } = written;
-  logLessonWrite(`lesson_cancellation ${result}`, {
-    lessonId: id.data,
-    ...context,
-  });
+  logLessonWrite(`lesson_cancellation ${result}`, { lessonId, ...context });
 
   switch (written.result) {
     case "confirmed":
@@ -358,12 +380,20 @@ export async function recordCancellation(
     case "uncertain":
       refresh();
       return { status: "uncertain", message: cancelCopy.uncertain };
+    case "outdated":
+      refresh();
+      return { status: "outdated", message: cancelCopy.outdated };
+    case "unchecked":
     case "refused":
       return {
         status: "refused",
-        message: Object.hasOwn(cancelCopy.errors, written.code)
-          ? cancelCopy.errors[written.code]!
-          : cancelCopy.failed,
+        message: messageByCode(
+          cancelCopy.errors,
+          written.code,
+          written.result === "refused"
+            ? cancelCopy.failed
+            : cancelCopy.unchecked,
+        ),
       };
   }
 }
