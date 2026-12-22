@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { SETTLE_MS } from "@/lib/list-change";
+
 import type { QuoteInput, QuoteView } from "../model/add-lesson";
 import { quoteLesson } from "../server/actions";
 
@@ -13,14 +15,19 @@ const ANSWER_DELAY_MS = 300;
  * asked for; undefined while `ready` is false. The inputs rest for a moment first, and an answer for inputs that
  * changed meanwhile is never given; a read that throws gives `failed`. `retry` asks again for the same inputs.
  * `ask` and `failed` are module constants of the caller, so only the input and `retry` ask again.
+ *
+ * `settling` is true for a moment from the render that shows a new answer on: a button the answer unlocks, or whose
+ * write it changes, sends nothing meanwhile, so the second click of a double click never stores what appeared
+ * between the two.
  */
 export function useAnswer<I, V>(
   input: I,
   ask: (input: I) => Promise<V>,
   ready: boolean,
   failed: V,
-): { answer: V | "pending" | undefined; retry: () => void } {
+): { answer: V | "pending" | undefined; settling: boolean; retry: () => void } {
   const [last, setLast] = useState<{ key: string; view: V }>();
+  const [settled, setSettled] = useState<typeof last>();
   const [attempt, setAttempt] = useState(0);
   const key = JSON.stringify([input, attempt]);
 
@@ -40,9 +47,15 @@ export function useAnswer<I, V>(
     };
   }, [key, ready, ask, failed]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(last), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [last]);
+
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
-  if (!ready) return { answer: undefined, retry };
-  return { answer: last?.key === key ? last.view : "pending", retry };
+  if (!ready) return { answer: undefined, settling: false, retry };
+  if (last?.key !== key) return { answer: "pending", settling: false, retry };
+  return { answer: last.view, settling: last !== settled, retry };
 }
 
 /** The API's quote for the inputs on screen; at most one of `pending`, `quoted`, `failed` and `refusedRate` is set. */
@@ -57,6 +70,8 @@ export interface Quote {
   refused?: string;
   /** Why the API refuses the own rate. */
   refusedRate?: string;
+  /** The answer only just came: nothing is sent for a moment (`useAnswer`). */
+  settling: boolean;
   retry: () => void;
 }
 
@@ -73,7 +88,12 @@ export function useQuote(input: QuoteInput, enabled = true): Quote {
     input.date !== "" &&
     input.time !== "" &&
     input.minutes !== "";
-  const { answer, retry } = useAnswer(input, quoteLesson, ready, QUOTE_FAILED);
+  const { answer, settling, retry } = useAnswer(
+    input,
+    quoteLesson,
+    ready,
+    QUOTE_FAILED,
+  );
   const view = typeof answer === "object" ? answer : undefined;
   const refusedRate = view?.status === "failed" ? view.rateMessage : undefined;
   return {
@@ -82,6 +102,7 @@ export function useQuote(input: QuoteInput, enabled = true): Quote {
     failed: view?.status === "failed" && refusedRate === undefined,
     refused: view?.status === "failed" ? view.message : undefined,
     refusedRate,
+    settling,
     retry,
   };
 }

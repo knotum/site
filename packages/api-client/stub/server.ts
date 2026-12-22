@@ -259,10 +259,7 @@ const HELD_WINDOW_MS = 30 * 60_000;
 const notStarted = (startsAt: string) =>
   Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
 
-/**
- * Why the API changes nothing about a lesson's charge: it is on an invoice, or on a closed credit account. The
- * screens' writes all touch the charge, as they change the status, the length or `billable`.
- */
+/** Why the API changes nothing that touches a lesson's charge: it is on an invoice, or on a closed credit account. */
 const frozenCode = (lesson: Lesson) =>
   lesson.id === refusedLessonId
     ? "lesson_charged"
@@ -502,7 +499,14 @@ export function startStub({
     const ended = flag(query, "ended");
     const confirmed = flag(query, "confirmed");
     const holdable = flag(query, "holdable");
-    if (!bounds || ended === null || confirmed === null || holdable === null) {
+    if (
+      !bounds ||
+      ended === null ||
+      confirmed === null ||
+      holdable === null ||
+      // Gone from the API, which refuses it: `holdable` took its place.
+      query.has("starts_before")
+    ) {
       return fail(res, 422, "validation_error");
     }
     const now = Date.now();
@@ -778,11 +782,6 @@ export function startStub({
       fail(res, 404, "lesson_not_found");
       return undefined;
     }
-    const frozen = frozenCode(lesson);
-    if (frozen) {
-      fail(res, 409, frozen);
-      return undefined;
-    }
     return { session, lesson, body: body as Record<string, unknown> };
   }
 
@@ -843,6 +842,22 @@ export function startStub({
     }
     if (typeof rate === "number" && rate % 4 !== 0) {
       return fail(res, 422, "rate_not_quarter_hour");
+    }
+    const frozen = frozenCode(lesson);
+    // A lesson on an invoice takes no change at all, one on a closed account none of what its charge rests on.
+    if (
+      frozen &&
+      ((status !== undefined && status !== lesson.status) ||
+        (minutes !== undefined && minutes !== lesson.minutes) ||
+        (billable !== undefined && billable !== lesson.billable) ||
+        (startsAt !== undefined &&
+          Date.parse(startsAt) !== Date.parse(lesson.starts_at)) ||
+        (rate !== undefined && rate !== lesson.own_rate_cents_per_hour) ||
+        (frozen === "lesson_charged" &&
+          note !== undefined &&
+          note !== lesson.note))
+    ) {
+      return fail(res, 409, frozen);
     }
     const nextStatus = status ?? lesson.status;
     const nextStart =
@@ -1023,6 +1038,8 @@ export function startStub({
     if (!target) return;
     const { lesson } = target;
     const body = target.body as CancellationBody;
+    const frozen = frozenCode(lesson);
+    if (frozen) return fail(res, 409, frozen);
     const statuses: Record<string, readonly string[]> = {
       family: ["cancelled", "not_held"],
       maintainer: ["not_held"],
@@ -1154,8 +1171,8 @@ export function startStub({
 
   /**
    * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
-   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. It
-   * stores nothing.
+   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. A
+   * charged lesson answers its frozen price while nothing changes, else the refusal of the edit. It stores nothing.
    */
   async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:read");
@@ -1164,20 +1181,30 @@ export function startStub({
     if (typeof fields === "string") return fail(res, 422, fields);
     const lessonId = fields.body.lesson_id ?? null;
     let { ownRate } = fields;
+    /** A lesson whose charge nothing changes: its own frozen price is the quote's. */
+    let charged: Lesson | undefined;
     if (lessonId !== null) {
       if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
         return fail(res, 422, "validation_error");
       }
       const lesson = session.lessons.get(lessonId);
       if (!lesson) return fail(res, 404, "lesson_not_found");
-      const frozen = frozenCode(lesson);
-      if (frozen) return fail(res, 409, frozen);
       if (!("rate_cents_per_hour" in fields.body)) {
         ownRate = lesson.own_rate_cents_per_hour;
       }
+      const frozen = frozenCode(lesson);
+      if (frozen) {
+        const changed =
+          fields.studentId !== lesson.student_id ||
+          Date.parse(fields.startsAt) !== Date.parse(lesson.starts_at) ||
+          fields.minutes !== lesson.minutes ||
+          ownRate !== lesson.own_rate_cents_per_hour;
+        if (changed) return fail(res, 409, frozen);
+        charged = lesson;
+      }
     }
     const { payer } = payerOf(fields.studentId);
-    const price = priced(fields.studentId, fields.minutes, ownRate);
+    const price = charged ?? priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {
       rate_cents_per_hour: price.rate_cents_per_hour,
       rate_source: price.rate_source,

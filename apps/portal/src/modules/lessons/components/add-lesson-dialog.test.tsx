@@ -130,20 +130,35 @@ const submit = (dialog: HTMLElement) =>
   fireEvent.click(within(dialog).getByText(copy.submit));
 const amountOf = (dialog: HTMLElement) =>
   within(dialog).getByLabelText(copy.amount);
-const quoted = (dialog: HTMLElement) =>
-  waitFor(() => expect(amountOf(dialog).textContent).toBe("31,25\u00a0€"));
+const shows = (dialog: HTMLElement, amount: string) =>
+  waitFor(() => expect(amountOf(dialog).textContent).toBe(amount));
+/** "Eintragen" sends again: a moment after the last answer of the quote. */
+const unlocked = (dialog: HTMLElement) =>
+  waitFor(() =>
+    expect(
+      within(dialog)
+        .getByRole("button", { name: copy.submit })
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
+  );
+const quoted = async (dialog: HTMLElement) => {
+  await shows(dialog, "31,25\u00a0€");
+  await unlocked(dialog);
+};
 
 // The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
 // only while the box is ticked. It starts as the API's `holdable` says, so a lesson that cannot be held yet goes out
-// at the first click.
+// at the first click; one whose quote failed (no `holdable`) can still be stored unticked.
 test.each([
   { holdable: true, tick: undefined, held: "on" },
   { holdable: true, tick: false, held: undefined },
   { holdable: false, tick: undefined, held: undefined },
+  { holdable: undefined, tick: undefined, held: undefined },
 ])(
   "the quote and “Eintragen” send the fields on screen: holdable $holdable, held $held",
   async ({ holdable, tick, held }) => {
-    quote.current = { ...QUOTE, holdable };
+    quote.current =
+      holdable === undefined ? { status: "failed" } : { ...QUOTE, holdable };
     const dialog = await openAndFill();
     fireEvent.change(
       within(dialog).getByLabelText(copy.rate, { exact: false }),
@@ -165,8 +180,12 @@ test.each([
         rate: "40,5",
       }),
     );
-    await quoted(dialog);
-    expect(box).toHaveProperty("checked", holdable);
+    await shows(
+      dialog,
+      holdable === undefined ? copy.amountFailed : "31,25\u00a0€",
+    );
+    await unlocked(dialog);
+    expect(box).toHaveProperty("checked", holdable ?? false);
     if (tick === false) fireEvent.click(box);
     submit(dialog);
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -208,7 +227,14 @@ test("“Als gehalten abhaken” follows the API for each start: a tick made for
   const dialog = await openAndFill();
   const box = within(dialog).getByRole("checkbox", { name: copy.held });
   await quoted(dialog);
+  // Unticked by hand it stays so, also for another start that can be held.
   fireEvent.click(box);
+  fireEvent.change(within(dialog).getByLabelText(copy.time), {
+    target: { value: "16:30" },
+  });
+  await waitFor(() => expect(quotes.at(-1)).toMatchObject({ time: "16:30" }));
+  await quoted(dialog);
+  expect(box).toHaveProperty("checked", false);
   fireEvent.click(box);
   expect(box).toHaveProperty("checked", true);
   quote.current = { ...QUOTE, holdable: false };
@@ -220,6 +246,29 @@ test("“Als gehalten abhaken” follows the API for each start: a tick made for
   submit(dialog);
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).not.toHaveProperty("held");
+});
+
+test("an answer that ticks the box or shows another amount: the second click of a double click stores nothing", async () => {
+  const dialog = await openAndFill();
+  const form = within(dialog).getByRole("form");
+  submit(dialog);
+  await shows(dialog, "31,25\u00a0€");
+  submit(dialog);
+  fireEvent.submit(form);
+  await unlocked(dialog);
+
+  // An own rate, and Enter pressed until its amount is there.
+  quote.current = { ...QUOTE, amountCents: 4050 };
+  fireEvent.change(within(dialog).getByLabelText(copy.rate, { exact: false }), {
+    target: { value: "40,5" },
+  });
+  fireEvent.submit(form);
+  await shows(dialog, "40,50\u00a0€");
+  fireEvent.submit(form);
+  await unlocked(dialog);
+  expect(sent).toHaveLength(0);
+  submit(dialog);
+  await waitFor(() => expect(sent).toHaveLength(1));
 });
 
 test("a lesson ticked as held is sent only with its own quote on screen; a failed quote says so and loads again", async () => {
@@ -263,6 +312,7 @@ test("a rate the API refuses says why at its field, and a held lesson is not sen
   submit(dialog);
   // One left unticked bills nothing yet, so it is the first to go out.
   fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
+  await unlocked(dialog);
   submit(dialog);
   await waitFor(() => expect(sent).not.toHaveLength(0));
   expect(sent.map(({ held }) => held)).toEqual([undefined]);
@@ -315,6 +365,14 @@ test.each([
       time: "15:30",
     });
     expect(sent[1]).not.toHaveProperty("held");
+    // A refusal goes once what it is about changes; an open outcome stays.
+    await within(dialog).findByRole("alert");
+    fireEvent.change(within(dialog).getByLabelText(copy.note), {
+      target: { value: "Klausur" },
+    });
+    expect(within(dialog).queryAllByRole("alert")).toHaveLength(
+      state.status === "uncertain" ? 1 : 0,
+    );
   },
 );
 
