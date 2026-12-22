@@ -289,7 +289,7 @@ test.each([
   },
 );
 
-test("closing the dialog holds the writes back: the second click on “Abbrechen” reaches the row behind it", async () => {
+test("a double click: the one that opens the dialog does not close it, the one on “Abbrechen” writes nothing to the row behind it", async () => {
   const lesson = {
     id: "row",
     day: "Mo., 07.12.",
@@ -306,7 +306,15 @@ test("closing the dialog holds the writes back: the second click on “Abbrechen
     </>,
   );
   fireEvent.click(screen.getByRole("button", { name: copy.open }));
-  fireEvent.click(await screen.findByText(copy.cancel));
+  const dialog = await screen.findByRole("dialog", { name: copy.title });
+  // The second click falls on whatever of the dialog, or its backdrop, lies over the button.
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  fireEvent.click(screen.getByText(copy.cancel));
+  expect(screen.queryByRole("dialog", { name: copy.title })).toBe(dialog);
+  await waitFor(() => {
+    fireEvent.click(screen.getByText(copy.cancel));
+    expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull();
+  });
   const behind = screen.getByText("Gehalten");
   fireEvent.click(behind);
   await waitFor(() => expect(behind.getAttribute("aria-disabled")).toBeNull());

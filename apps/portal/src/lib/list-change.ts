@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -34,6 +35,20 @@ export function holdWrites(): void {
  */
 export function useHoldOnClose(open: boolean): void {
   useLayoutEffect(() => (open ? holdWrites : undefined), [open]);
+}
+
+/**
+ * For a dialog that a click opens: its `close`, except for a moment after it opened. The second click of a double
+ * click on the opening button hits the backdrop, or whatever of the dialog lies there, and would close it unseen.
+ */
+export function useCloseOnceSeen(open: boolean, close: () => void): () => void {
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  return useCallback(() => {
+    if (performance.now() - openedAt.current >= SETTLE_MS) close();
+  }, [close]);
 }
 
 /** For a region that loads after the ones below it: they move down when it appears, so writes are held back then. */
