@@ -99,13 +99,11 @@ export async function resolveCheckPayers(
     logCheck("resolve_payer no_check", {});
     return { status: "stale" };
   }
-  const { view, lines } = await resolvePayers(
+  const view = await resolvePayers(
     apiFor(session),
     check.payerChanged,
+    ({ outcome, context }) => logCheck(`resolve_payer ${outcome}`, context),
   );
-  for (const { outcome, context } of lines) {
-    logCheck(`resolve_payer ${outcome}`, context);
-  }
   refresh();
   return view;
 }

@@ -4,7 +4,7 @@ const berlinTime = new Intl.DateTimeFormat("de-DE", {
   minute: "2-digit",
 });
 
-const berlinDay = new Intl.DateTimeFormat("de-DE", {
+const berlinWeekday = new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin",
   weekday: "short",
   day: "2-digit",
@@ -23,6 +23,15 @@ function parseTimestamp(timestamp: string): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+const berlinDayKey = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+});
+
+/** The Berlin day of an instant, "2026-12-08": to compare two instants by it, and what a date input holds. */
+export function berlinDay(instant: Date): string {
+  return berlinDayKey.format(instant);
+}
+
 /** The clock time of an API timestamp in Berlin, "15:04"; undefined when it is not a timestamp. */
 export function formatBerlinTime(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
@@ -32,25 +41,7 @@ export function formatBerlinTime(timestamp: string): string | undefined {
 /** The day of an API timestamp in Berlin, "Mo., 07.12."; undefined when it is not a timestamp. */
 export function formatBerlinDay(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
-  return date && berlinDay.format(date);
-}
-
-const berlinDate = new Intl.DateTimeFormat("de-DE", {
-  timeZone: "Europe/Berlin",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/**
- * The calendar day in Berlin at an instant, "2026-12-07". Built from the parts, not the formatted string: no
- * locale's order or separators to rely on.
- */
-function berlinDayAt(instant: number | Date): string {
-  const parts = berlinDate.formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((item) => item.type === type)?.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return date && berlinWeekday.format(date);
 }
 
 /**
@@ -59,7 +50,7 @@ function berlinDayAt(instant: number | Date): string {
  */
 export function formatBerlinDate(timestamp: string): string | undefined {
   const date = parseTimestamp(timestamp);
-  return date && berlinDayAt(date);
+  return date && berlinDay(date);
 }
 
 /**
@@ -67,7 +58,7 @@ export function formatBerlinDate(timestamp: string): string | undefined {
  * deferral's `until` against (`DeferralPutRequest`), never the browser's.
  */
 export function berlinToday(now = Date.now()): string {
-  return berlinDayAt(now);
+  return berlinDay(new Date(now));
 }
 
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
@@ -81,17 +72,17 @@ export function formatBerlinTimeRange(
 }
 
 /**
- * An API timestamp in Berlin as read at `now`: the clock time alone on the same Berlin day ("15:04"), else with
- * its date ("14.12., 15:04"); undefined when it is not a timestamp.
+ * An API timestamp in Berlin as read on the Berlin day `today` (`berlinDay`): the clock time alone on that day
+ * ("15:04"), else with its date ("14.12., 15:04"); undefined when it is not a timestamp.
  */
 export function formatBerlinMoment(
   timestamp: string,
-  now: Date,
+  today: string,
 ): string | undefined {
   const date = parseTimestamp(timestamp);
   if (date === undefined) return undefined;
   const time = berlinTime.format(date);
-  return berlinDayAt(date) === berlinDayAt(now)
+  return berlinDay(date) === today
     ? time
     : `${berlinShortDate.format(date)}, ${time}`;
 }

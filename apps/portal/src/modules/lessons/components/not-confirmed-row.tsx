@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
 import { Button } from "@knotum/ui/primitives/button";
 import { Tag } from "@knotum/ui/primitives/tag";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
-import { submitKeepingFields } from "@/lib/submit-form";
+import { useSettling } from "@/lib/list-change";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
   durationChoices,
@@ -16,6 +17,7 @@ import {
   type NotConfirmedLesson,
 } from "../model/not-confirmed";
 import { confirmLesson } from "../server/actions";
+import { useReportOutcome } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { WriteAlert } from "./write-alert";
 
@@ -37,32 +39,65 @@ const OUTCOME_BUTTONS: readonly {
   },
 ];
 
+const confirmOrUncertain = uncertainWhenLost(
+  confirmLesson,
+  (reread): ConfirmState => ({
+    message: reread ? notConfirmed.uncertain : notConfirmed.uncertainStale,
+    uncertain: true,
+  }),
+);
+
 /**
  * One not-confirmed lesson: day, time, full name and subject (the trigger of the popover "Termin bearbeiten", L2),
  * its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
- * minutes sent are always the ones a chip shows. While a write runs, a further submit is ignored (one click, one
- * write); the buttons stay focusable, so focus stays in the row.
+ * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
+ * changed, a submit is ignored (one click, one write); the buttons stay focusable, so focus stays in the row. A
+ * refusal shows on the row; a confirmed or an open write, after which the row may leave, shows above the list
+ * (`ConfirmOutcomeProvider`).
  */
-export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
+export function NotConfirmedRow({
+  lesson,
+  listHeadingId,
+}: {
+  lesson: NotConfirmedLesson;
+  /** The list's heading, where focus goes when B4 closes after the row left (L6). */
+  listHeadingId: string;
+}) {
   const [minutes, setMinutes] = useState(lesson.minutes);
+  const report = useReportOutcome();
   const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
-    confirmLesson,
+    async (previous, form) => {
+      const next = await confirmOrUncertain(previous, form);
+      if (next.message === undefined || next.uncertain) {
+        // The row may be gone by now: the region above it says how the write ended, in one commit with the answer.
+        startTransition(() =>
+          report?.({
+            lesson,
+            outcome: form.get("outcome") as LessonOutcome,
+            uncertain: next.message,
+          }),
+        );
+      }
+      return next;
+    },
     {},
   );
+  const settling = useSettling();
   const id = useId();
   const describedBy = ["day", "time", "name"]
     .map((part) => `${id}-${part}`)
     .join(" ");
 
   return (
-    <li className="py-3">
+    <li tabIndex={-1} aria-labelledby={describedBy} className="py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* Day, time and name open the popover (L2, Q9); the row itself is no button. Its form follows, not
             around it: the popover holds forms of its own. */}
         <EditLessonPopover
           lesson={lesson.edit}
+          listHeadingId={listHeadingId}
           className="min-w-48 flex-1 gap-x-4 whitespace-normal"
         >
           <Text
@@ -101,7 +136,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
         <form
           action={confirm}
           onSubmit={(event) => {
-            if (pending) event.preventDefault();
+            if (pending || settling) event.preventDefault();
             else submitKeepingFields(event, confirm);
           }}
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -137,15 +172,15 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
                 variant={variant}
                 size="sm"
                 aria-describedby={describedBy}
-                aria-disabled={pending || undefined}
-                className="aria-disabled:opacity-60"
+                aria-disabled={pending || settling || undefined}
+                className={pending ? "opacity-60" : undefined}
               >
                 {label}
               </Button>
             ))}
           </div>
         </form>
-        {state.message ? (
+        {state.message && !pending && !(state.uncertain && report) ? (
           <WriteAlert className="basis-full">{state.message}</WriteAlert>
         ) : null}
       </div>
