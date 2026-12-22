@@ -26,7 +26,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
 import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
-import { useFreshOutcome } from "@/lib/list-change";
+import { holdWrites, useFreshOutcome } from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import {
@@ -456,6 +456,7 @@ function CancellationForm({
           variant="ghost"
           size="sm"
           aria-disabled={fresh || undefined}
+          className="aria-disabled:opacity-60"
           onClick={onDone}
         >
           {readOnly ? copy.close : copy.cancel}
@@ -535,8 +536,10 @@ export function RecordCancellationProvider({
     [],
   );
   const close = useCallback(() => {
-    if (!recording.current)
-      setState((previous) => ({ ...previous, open: false }));
+    if (recording.current) return;
+    // The rows below come under the pointer: the second click of a double click writes to none of them.
+    holdWrites();
+    setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackRecording = useCallback((pending: boolean) => {
     recording.current = pending;
