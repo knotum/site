@@ -12,8 +12,13 @@ import {
 } from "./radio-group";
 
 type ChoiceChipsProps = {
-  /** The visible label above the chips; it names the group. */
+  /** The label above the chips; it names the group. */
   label: string;
+  /**
+   * Keep the label for assistive technology only (the group's `aria-label`), where the context names the chips
+   * already: a duration in a dense row of a list.
+   */
+  hideLabel?: boolean;
   options: ChoiceOption[];
   /**
    * Announced as required on single choice; ARIA has no required state for a
@@ -129,16 +134,21 @@ function ChipContent({
  * order they were pressed.
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
-  const { label, options, required, disabled, className } = props;
+  const { label, hideLabel, options, required, disabled, className } = props;
   const variant = props.variant ?? "chips";
   const labelId = `${useId()}-label`;
   const groupClass = groupVariants({ variant });
+  const groupName = hideLabel
+    ? { "aria-label": label }
+    : { "aria-labelledby": labelId };
 
   return (
     <div className={className}>
-      <p id={labelId} className="mb-1.5 text-small font-semibold text-ink">
-        {label}
-      </p>
+      {hideLabel ? null : (
+        <p id={labelId} className="mb-1.5 text-small font-semibold text-ink">
+          {label}
+        </p>
+      )}
       {props.multiple ? (
         <ToggleGroupPrimitive.Root
           type="multiple"
@@ -148,7 +158,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           value={props.value}
           onValueChange={props.onChange}
           disabled={disabled}
-          aria-labelledby={labelId}
+          {...groupName}
           className={groupClass}
         >
           {options.map((option) => {
@@ -175,7 +185,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           onChange={props.onChange}
           required={required}
           disabled={disabled}
-          aria-labelledby={labelId}
+          {...groupName}
           className={groupClass}
         >
           {options.map((option) => {

@@ -107,3 +107,144 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
     counts: null,
   },
 };
+
+type Lesson = components["schemas"]["LessonResponse"];
+
+/** The default rate the stub prices every lesson at, in cents per hour. */
+export const stubRate = 4000;
+
+/** A lesson's amount at the stub's rate, as the API computes it: `minutes // 15 * (rate_cents_per_hour // 4)`. */
+export const stubAmount = (minutes: number) =>
+  Math.floor(minutes / 15) * Math.floor(stubRate / 4);
+
+/** A lesson as the import made it from its appointment: planned, nobody confirmed it, no payer stored yet. */
+function importedLesson(
+  lesson: Pick<
+    Lesson,
+    | "id"
+    | "student_id"
+    | "student_name"
+    | "subject"
+    | "starts_at"
+    | "minutes"
+    | "ends_at"
+  > &
+    Partial<Pick<Lesson, "status" | "calendar_state">>,
+): Lesson {
+  return {
+    status: "planned",
+    calendar_state: "in_calendar",
+    billable: false,
+    cancellation: null,
+    payer_id: null,
+    payer_name: null,
+    confirmed_at: null,
+    planned_starts_at: lesson.starts_at,
+    planned_minutes: lesson.minutes,
+    rate_cents_per_hour: stubRate,
+    rate_source: "default",
+    own_rate_cents_per_hour: null,
+    amount_cents: stubAmount(lesson.minutes),
+    route: "invoice",
+    invoice_id: null,
+    prepaid_account_id: null,
+    note: null,
+    created_at: "2026-11-30T05:00:00+00:00",
+    updated_at: "2026-11-30T05:00:00+00:00",
+    ...lesson,
+  };
+}
+
+/**
+ * The lesson the stub refuses every write to with `lesson_charged`, as the API does for a lesson an invoice
+ * charged meanwhile: the screen's API error.
+ */
+export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
+
+/**
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?ended=true&confirmed=false`), in the week before the
+ * fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import made
+ * `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused one.
+ * Each stub login gets its own copy, so a write in one session leaves the next login's list whole.
+ */
+export const notConfirmedLessons: readonly Lesson[] = [
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000301",
+    student_id: "00000000-0000-4000-8000-000000000201",
+    student_name: "Lea Becker",
+    subject: "Physik",
+    starts_at: "2026-12-07T15:00:00+00:00",
+    minutes: 90,
+    ends_at: "2026-12-07T16:30:00+00:00",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000302",
+    student_id: "00000000-0000-4000-8000-000000000202",
+    student_name: "Jonas Becker",
+    subject: "Mathe",
+    starts_at: "2026-12-08T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-08T14:00:00+00:00",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000303",
+    student_id: "00000000-0000-4000-8000-000000000203",
+    student_name: "Elif Yılmaz",
+    subject: "Python",
+    starts_at: "2026-12-04T09:00:00+00:00",
+    minutes: 45,
+    ends_at: "2026-12-04T09:45:00+00:00",
+    status: "cancelled",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000304",
+    student_id: "00000000-0000-4000-8000-000000000204",
+    student_name: "Tim Hoffmann",
+    subject: "Physik",
+    starts_at: "2026-12-03T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-03T14:00:00+00:00",
+    calendar_state: "vanished",
+  }),
+  importedLesson({
+    id: "00000000-0000-4000-8000-000000000305",
+    student_id: "00000000-0000-4000-8000-000000000205",
+    student_name: "Mia Wagner",
+    subject: "Deutsch",
+    starts_at: "2026-12-07T16:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-07T17:00:00+00:00",
+    calendar_state: "changed",
+  }),
+  importedLesson({
+    id: refusedLessonId,
+    student_id: "00000000-0000-4000-8000-000000000206",
+    student_name: "Noah Klein",
+    subject: "Englisch",
+    starts_at: "2026-12-01T14:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-12-01T15:00:00+00:00",
+  }),
+];
+
+/** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
+export const closedAccountId = "00000000-0000-4000-8000-000000000809";
+
+/** A held lesson charged to the closed account: a write that would change the charge is `prepaid_account_closed`. */
+export const settledLesson: Lesson = {
+  ...importedLesson({
+    id: "00000000-0000-4000-8000-000000000309",
+    student_id: "00000000-0000-4000-8000-000000000204",
+    student_name: "Tim Hoffmann",
+    subject: "Physik",
+    starts_at: "2026-10-20T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-10-20T14:00:00+00:00",
+    status: "held",
+  }),
+  billable: true,
+  confirmed_at: "2026-10-20T14:05:00+00:00",
+  payer_id: "00000000-0000-4000-8000-000000000204",
+  payer_name: "Tim Hoffmann",
+  prepaid_account_id: closedAccountId,
+};

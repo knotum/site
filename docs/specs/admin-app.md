@@ -106,7 +106,12 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Branch on the error `code`**, never on `detail` (the API's ADR 0006); each code a screen meets has its German
   message in `content/` ([_Error codes_](#error-codes)).
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
-  by `reconcile` (`billing.md`, "Create").
+  by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
+  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
+  the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
+- **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
+  one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
+  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose.
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -382,7 +387,8 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 
 ### Error codes
 
-`content/` holds a message for each code a screen meets: the popover and A4 (`lesson_already_exists`,
+`content/` holds a message for each code a screen meets: the not-confirmed rows (L1: `lesson_charged`,
+`prepaid_account_closed`, `lesson_not_found`, `validation_error`); the popover and A4 (`lesson_already_exists`,
 `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `unknown_student`); B4 (`lesson_charged`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
 `party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
@@ -395,6 +401,9 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `payer_changed` and `no_invoice_recipient` get a message each; the codes the API sends on a block mark it in A2
 (`no_invoice_recipient` shows only in the check and the send). A code without a message shows the generic error and is
 logged.
+
+For a lesson, the message for `prepaid_account_closed` refuses the change, not the lesson: the API still takes what leaves
+its charge as it is, such as a note or another time on the same day.
 
 ## Requirements
 
@@ -560,13 +569,15 @@ others come with its amendment (knotum/api #326).
 - _Technique:_ `modules/lessons`: ended lessons nobody confirmed, `GET /billing/lessons?ended=true&confirmed=false`
   (SF2-4; the read's `total` is the region's count): past `planned` lessons and the `cancelled` ones the import made
   from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`) and the one click
-  "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions.
+  "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions. **Decided 2026-12-21 by the
+  maintainer:** the labels of the marks and the row errors are the ones in `content/lessons.ts`; which lessons can be
+  confirmed is the API's rule (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, an API error.
 - _Tests:_ lesson writes, cancellation.
 - _Acceptance criteria:_
-  - [ ] "Gehalten" sends one `PATCH` with `status` and `minutes` only; the row leaves only after the API confirmed.
-  - [ ] "Absage < 24 h" sends `kind` `family`, `status` `cancelled`, `billable` true and no time.
+  - [x] "Gehalten" sends one `PATCH` with `status` and `minutes` only; the row leaves only after the API confirmed.
+  - [x] "Absage < 24 h" sends `kind` `family`, `status` `cancelled`, `billable` true and no time.
 
 **L2 - Edit a lesson.** _(after L1 and L4; the quote after the API's SF5-5)_
 

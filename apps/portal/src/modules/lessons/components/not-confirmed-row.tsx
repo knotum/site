@@ -1,0 +1,161 @@
+"use client";
+
+import { useActionState, useId, useState } from "react";
+
+import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
+import { Button } from "@knotum/ui/primitives/button";
+import { Tag } from "@knotum/ui/primitives/tag";
+import { Text } from "@knotum/ui/typography/text";
+import { notConfirmed } from "@/content/lessons";
+import { useSettling } from "@/lib/list-change";
+import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
+
+import {
+  durationChoices,
+  type ConfirmState,
+  type LessonOutcome,
+  type NotConfirmedLesson,
+} from "../model/not-confirmed";
+import { confirmLesson } from "../server/actions";
+
+const OUTCOME_BUTTONS: readonly {
+  outcome: LessonOutcome;
+  label: string;
+  variant: "secondary" | "outline";
+}[] = [
+  { outcome: "held", label: notConfirmed.outcomes.held, variant: "secondary" },
+  {
+    outcome: "late_cancellation",
+    label: notConfirmed.outcomes.lateCancellation,
+    variant: "outline",
+  },
+  {
+    outcome: "not_held",
+    label: notConfirmed.outcomes.notHeld,
+    variant: "outline",
+  },
+];
+
+const confirmOrUncertain = uncertainWhenLost(
+  confirmLesson,
+  (reread): ConfirmState => ({
+    message: reread ? notConfirmed.uncertain : notConfirmed.uncertainStale,
+  }),
+);
+
+/**
+ * One not-confirmed lesson: day, time, full name, subject, its marks, the duration chips and the three outcomes.
+ * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
+ * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
+ * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
+ * changed, a submit is ignored (one click, one write) and the buttons are dimmed; they stay focusable, so focus stays
+ * in the row.
+ */
+export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
+  const [minutes, setMinutes] = useState(lesson.minutes);
+  const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
+    confirmOrUncertain,
+    {},
+  );
+  const settling = useSettling();
+  const id = useId();
+  const describedBy = ["day", "time", "name"]
+    .map((part) => `${id}-${part}`)
+    .join(" ");
+
+  return (
+    <li tabIndex={-1} aria-labelledby={describedBy} className="py-3">
+      <form
+        action={confirm}
+        onSubmit={(event) => {
+          if (pending || settling) event.preventDefault();
+          else submitKeepingFields(event, confirm);
+        }}
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
+      >
+        <input type="hidden" name="lessonId" value={lesson.id} />
+        <input type="hidden" name="minutes" value={minutes} />
+        <Text
+          as="span"
+          id={`${id}-day`}
+          size="small"
+          className="w-24 font-semibold"
+        >
+          {lesson.day}
+        </Text>
+        <Text
+          as="span"
+          id={`${id}-time`}
+          size="small"
+          tone="muted"
+          className="w-24"
+        >
+          {lesson.time}
+        </Text>
+        <Text
+          as="span"
+          id={`${id}-name`}
+          size="small"
+          className="min-w-48 flex-1"
+        >
+          <span className="font-semibold">{lesson.studentName}</span>
+          <span className="text-ink-soft"> · {lesson.subject}</span>
+        </Text>
+        {lesson.marks.map((mark) => (
+          <Tag key={mark} tone="caution">
+            {notConfirmed.marks[mark]}
+          </Tag>
+        ))}
+        {/* One group, so a mark never moves the chips alone to the next line: every row breaks at the same place. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ChoiceChips
+            variant="segmented"
+            label={notConfirmed.duration}
+            hideLabel
+            disabled={pending}
+            value={String(minutes)}
+            onChange={(value) => setMinutes(Number(value))}
+            options={durationChoices(lesson.minutes).map((choice) => ({
+              value: String(choice),
+              label:
+                choice === lesson.minutes
+                  ? notConfirmed.minutes.replace("{minutes}", String(choice))
+                  : String(choice),
+            }))}
+          />
+          <div
+            role="group"
+            aria-label={notConfirmed.outcome}
+            className="flex flex-wrap gap-1"
+          >
+            {OUTCOME_BUTTONS.map(({ outcome, label, variant }) => (
+              <Button
+                key={outcome}
+                type="submit"
+                name="outcome"
+                value={outcome}
+                variant={variant}
+                size="sm"
+                aria-describedby={describedBy}
+                aria-disabled={pending || settling || undefined}
+                className="aria-disabled:opacity-60"
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {state.message && !pending ? (
+          <Text
+            role="alert"
+            size="small"
+            tone="inherit"
+            className="basis-full font-semibold text-on-status-critical"
+          >
+            {state.message}
+          </Text>
+        ) : null}
+      </form>
+    </li>
+  );
+}
