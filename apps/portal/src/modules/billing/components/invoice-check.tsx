@@ -31,7 +31,7 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
 import { formatCents } from "@/lib/format";
-import { useFreshOutcome } from "@/lib/list-change";
+import { holdWrites, useFreshOutcome } from "@/lib/list-change";
 import { routes } from "@/lib/routes";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
@@ -643,7 +643,10 @@ export function InvoiceCheckProvider({
     }));
   }, []);
   const close = useCallback(() => {
-    if (!busy.current) setState((previous) => ({ ...previous, open: false }));
+    if (busy.current) return;
+    // The page below comes under the pointer: the second click of a double click writes to none of its rows.
+    holdWrites();
+    setState((previous) => ({ ...previous, open: false }));
   }, []);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
