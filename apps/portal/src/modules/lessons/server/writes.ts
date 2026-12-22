@@ -84,11 +84,11 @@ const Current = z.object({
  * Before a write from a lesson the page showed as not confirmed (docs/specs/admin-app.md, L1 and L6): reads the lesson
  * again and compares it with what the page showed. A status set by `PATCH` clears a recorded cancellation and a `PUT`
  * replaces it, so a row older than the lesson would overwrite a decision unseen. What the calendar import changes
- * confirms nothing: a lesson cancelled in the calendar shows it in its status or, once a person touched the lesson, only
- * in its mark, and "Gehalten" would bill it; one moved to another day would get a cancellation for a day nobody saw. And
- * "Gehalten" sends minutes, so with the `minutes` shown a duration saved since would be lost too. Undefined while the
- * lesson is as shown: the write may go out, still once and never retried. Two clicks within the same moment can overtake
- * each other; the contract has no condition for a write.
+ * confirms nothing: a lesson cancelled in the calendar shows it in its status or, once a person touched the lesson,
+ * only in its mark, and "Gehalten" would bill it; one moved to another day would get a cancellation for a day nobody
+ * saw. And "Gehalten" sends minutes, so with the `minutes` shown a duration saved since would be lost too. Undefined
+ * while the lesson is as shown: the write may go out, still once and never retried. Two clicks within the same moment
+ * can overtake each other; the contract has no condition for a write.
  */
 export async function outdatedRow(
   api: KnotumApiClient,
