@@ -769,14 +769,15 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 
 - _Technique:_ `modules/invoices`: tabs, search, table, pager from search params; counts and the header from
   `GET /billing/invoices/summary`; the A2 aside's open-invoices box from the summary and the first items of the view
-  `overdue`.
+  `overdue`. **Decided 2026-12-21 by the maintainer:** the box shows what is still open on an invoice (`open_cents`),
+  the list the invoice's amount.
 - _Check:_ `/admin/rechnungen` against the stub: each tab, a search without hits, page 2 of 7, a long recipient; the
   box in A2.
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [x] A filter or search change lands on page 1; 50 rows per page (evidence:
-        `modules/invoices/components/invoice-list.test.tsx`, `modules/invoices/server/invoices.test.ts`;
-        `e2e/invoices.spec.ts` has not run in a browser yet).
+        `modules/invoices/components/invoice-list.test.tsx`, `modules/invoices/server/invoices.test.ts`,
+        `e2e/invoices.spec.ts`).
 
 **I2 - Detail.** _(after I1; the top-up usage after the API's SFP-1c, the dunning level after SF6-6, the PDF after
 SF6-7)_
