@@ -451,6 +451,7 @@ test("a double click: the one that opens the dialog does not close it, the one o
         subject: "Physik",
         day: "Mo., 07.12.",
         time: "16:00–17:30",
+        status: "planned" as const,
         confirmed: false,
         stored: null,
       },

@@ -56,7 +56,7 @@ const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
  * minutes sent are always the ones a chip shows. While a write of the row or of its popover runs, and for a moment
  * after a list on the page changed, a submit is ignored (one click, one write; the minutes on the chips would
  * overwrite the ones the popover saves) and the buttons are dimmed; they stay focusable, so focus stays in the row.
- * A refusal shows on the row; a confirmed or an open write, or a lesson somebody else confirmed or changed first,
+ * A refusal shows on the row; a confirmed or an open write, or a lesson that was confirmed or changed first,
  * after which the row may leave, shows above the list (`ConfirmOutcomeProvider`).
  */
 export function NotConfirmedRow({
@@ -158,6 +158,11 @@ export function NotConfirmedRow({
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="minutes" value={minutes} />
           <input type="hidden" name="shownMinutes" value={lesson.minutes} />
+          <input
+            type="hidden"
+            name="shownStatus"
+            value={lesson.edit.cancellation.status}
+          />
           <ChoiceChips
             variant="segmented"
             label={notConfirmed.duration}

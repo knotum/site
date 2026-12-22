@@ -17,6 +17,15 @@ export type CancellationChannel = (typeof CANCELLATION_CHANNELS)[number];
 export const CANCELLATION_REASONS = ["emergency", "school", "other"] as const;
 export type CancellationReason = (typeof CANCELLATION_REASONS)[number];
 
+/** A lesson's status: the contract's `LessonStatus`. */
+export const LESSON_STATUSES = [
+  "planned",
+  "held",
+  "cancelled",
+  "not_held",
+] as const;
+export type LessonStatus = (typeof LESSON_STATUSES)[number];
+
 /** The status a cancellation records: `cancelled` (late, or a no-show) or `not_held`. */
 export const CANCELLATION_STATUSES = ["cancelled", "not_held"] as const;
 export type CancellationStatus = (typeof CANCELLATION_STATUSES)[number];
@@ -59,9 +68,11 @@ export type CancellableLesson = Readonly<{
   day: string;
   /** "16:00–17:00", its start and end in Berlin */
   time: string;
+  /** Its status when the page read it: while nobody confirmed it, `planned`, or `cancelled` by the import. */
+  status: LessonStatus;
   /**
-   * Whether somebody had confirmed it when the page read it. If not, a save reads the lesson again first, so an
-   * outdated page never overwrites a decision.
+   * Whether somebody had confirmed it when the page read it. If not, a write reads the lesson again first, so an
+   * outdated page never overwrites a decision, nor what the import marked "Abgesagt" since.
    */
   confirmed: boolean;
   /**
@@ -169,9 +180,9 @@ export function noticeSpan(minutesBefore: number): NoticeSpan {
 }
 
 /**
- * What B4 shows after "Absage speichern": `recorded` says so, `uncertain` that it is open and `outdated` that somebody
- * confirmed the lesson first, each until "Schließen", as the row may have left its list meanwhile; a refusal keeps
- * the fields to correct.
+ * What B4 shows after "Absage speichern": `recorded` says so, `uncertain` that it is open and `outdated` that the
+ * lesson was confirmed or got another status first, each until "Schließen", as the row may have left its list
+ * meanwhile; a refusal keeps the fields to correct.
  */
 export type RecordCancellationState =
   | Readonly<{ status: "idle" }>

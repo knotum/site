@@ -19,6 +19,7 @@ import type {
 } from "../model/add-lesson";
 import {
   CANCELLATION_KINDS,
+  LESSON_STATUSES,
   type CancellationPreviewInput,
   type CancellationPreviewView,
   type OpeningTime,
@@ -53,12 +54,13 @@ import {
 } from "./writes";
 
 /**
- * A row's form: the lesson, the outcome its button names and, for "Gehalten", the chosen minutes and the lesson's as
- * the page showed them.
+ * A row's form: the lesson, the outcome its button names, the lesson's status as the page showed it and, for
+ * "Gehalten", the chosen minutes and the lesson's as shown. What the page showed is only compared, never sent.
  */
 const ConfirmInput = z.union([
   z.object({
     lessonId: z.guid(),
+    shownStatus: z.enum(LESSON_STATUSES),
     outcome: z.literal("held"),
     // The contract's minutes: a multiple of 15, above 0, at most a day.
     minutes: z.int().check(z.positive(), z.multipleOf(15), z.lte(1440)),
@@ -66,6 +68,7 @@ const ConfirmInput = z.union([
   }),
   z.object({
     lessonId: z.guid(),
+    shownStatus: z.enum(LESSON_STATUSES),
     outcome: z.enum(["not_held", "late_cancellation"]),
   }),
 ]);
@@ -107,10 +110,11 @@ function stateFor(
       return { message: notConfirmed.uncertain, uncertain: true };
     case "outdated":
       return {
-        message:
-          outcome.cause === "minutes"
-            ? notConfirmed.changed
-            : notConfirmed.outdated,
+        message: {
+          confirmed: notConfirmed.outdated,
+          status: notConfirmed.statusChanged,
+          minutes: notConfirmed.minutesChanged,
+        }[outcome.cause],
         outdated: true,
       };
     case "unchecked":
@@ -127,9 +131,9 @@ function stateFor(
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. The lesson is read before it: once
- * somebody confirmed it or, for "Gehalten", changed its duration, or when that read fails, nothing is sent. A refusal
- * or a failed read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row
- * reads the list again and says so above it.
+ * it was confirmed, has another status than the page showed or, for "Gehalten", another duration, or when that read
+ * fails, nothing is sent. A refusal or a failed read leaves the list as it is and shows its message on the row; an
+ * uncertain answer or an outdated row reads the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -140,6 +144,7 @@ export async function confirmLesson(
   const shownMinutes = field(form, "shownMinutes");
   const input = ConfirmInput.safeParse({
     lessonId: field(form, "lessonId"),
+    shownStatus: field(form, "shownStatus"),
     outcome: field(form, "outcome"),
     minutes: minutes === undefined ? undefined : Number(minutes),
     shownMinutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
@@ -150,8 +155,11 @@ export async function confirmLesson(
   }
 
   const { lessonId, outcome } = input.data;
-  const shown =
-    input.data.outcome === "held" ? input.data.shownMinutes : undefined;
+  const shown = {
+    status: input.data.shownStatus,
+    minutes:
+      input.data.outcome === "held" ? input.data.shownMinutes : undefined,
+  };
   const api = apiFor(session);
   const written =
     (await outdatedRow(api, lessonId, shown)) ?? (await write(api, input.data));
@@ -341,10 +349,11 @@ export async function resolveLessonPayer(
   }
 }
 
-/** The lesson as B4 opened on it, bound to its action: its id and whether the page showed it as confirmed. */
+/** The lesson as B4 opened on it, bound to its action: its id, and its status and confirmation as the page showed them. */
 const CancellationStart = z.object({
   lessonId: z.guid(),
   confirmed: z.boolean(),
+  status: z.enum(LESSON_STATUSES),
 });
 export type CancellationStart = Readonly<z.infer<typeof CancellationStart>>;
 
@@ -382,10 +391,10 @@ export async function recordCancellation(
     };
   }
 
-  const { lessonId, confirmed } = opened.data;
+  const { lessonId, confirmed, status } = opened.data;
   const api = apiFor(session);
   const written =
-    (confirmed ? undefined : await outdatedRow(api, lessonId)) ??
+    (confirmed ? undefined : await outdatedRow(api, lessonId, { status })) ??
     (await lessonWrites.cancellation(api, lessonId, body));
   const { result, ...context } = written;
   logLessonWrite(`lesson_cancellation ${result}`, { lessonId, ...context });
@@ -399,7 +408,13 @@ export async function recordCancellation(
       return { status: "uncertain", message: cancelCopy.uncertain };
     case "outdated":
       refresh();
-      return { status: "outdated", message: cancelCopy.outdated };
+      return {
+        status: "outdated",
+        message:
+          written.cause === "status"
+            ? cancelCopy.statusChanged
+            : cancelCopy.outdated,
+      };
     case "unchecked":
     case "refused":
       return {

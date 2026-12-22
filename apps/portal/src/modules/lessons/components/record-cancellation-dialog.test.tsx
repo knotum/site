@@ -26,10 +26,11 @@ import type { EditableLesson } from "../model/edit-lesson";
 import type { CancellationStart } from "../server/actions";
 
 const { records, previews, preview, opening, answer } = vi.hoisted(() => ({
-  /** Each "Absage speichern": the lesson it was bound to, whether the page showed it as confirmed, and its form. */
+  /** Each "Absage speichern": the lesson as the page showed it, which it was bound to, and its form. */
   records: [] as {
     lessonId: string;
     confirmed: boolean;
+    status: string;
     form: Record<string, FormDataEntryValue>;
   }[],
   /** The inputs each preview was asked for. */
@@ -112,6 +113,7 @@ const lesson: EditableLesson = {
     subject: "Python",
     day: "Mo., 07.12.",
     time: "10:00–10:45",
+    status: "planned",
     confirmed: false,
     stored: null,
   },
@@ -301,6 +303,7 @@ test.each([
   expect(records[0]).toEqual({
     lessonId: lesson.id,
     confirmed: false,
+    status: "planned",
     form: sent,
   });
   await within(dialog).findByText(copy.recorded);

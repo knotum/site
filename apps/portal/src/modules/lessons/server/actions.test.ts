@@ -73,9 +73,15 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
-/** The row's form: the chip 45 chosen on a lesson the page showed with 90 minutes. */
+/** The row's form: the chip 45 chosen on a lesson the page showed as planned, with 90 minutes. */
 const row = (outcome: string, minutes = "45") =>
-  form({ lessonId: lesson.id, outcome, minutes, shownMinutes: "90" });
+  form({
+    lessonId: lesson.id,
+    outcome,
+    minutes,
+    shownMinutes: "90",
+    shownStatus: "planned",
+  });
 
 const PATCH = { method: "PATCH", path: `/api/v1/billing/lessons/${lesson.id}` };
 const PUT = {
@@ -207,7 +213,12 @@ test.each([
   ],
   [
     '"Gehalten" without minutes',
-    form({ lessonId: lesson.id, outcome: "held", shownMinutes: "90" }),
+    form({
+      lessonId: lesson.id,
+      outcome: "held",
+      shownMinutes: "90",
+      shownStatus: "planned",
+    }),
     confirmed,
     [],
     false,
@@ -721,7 +732,7 @@ const LATE = {
 };
 
 /** B4 as it opened on a lesson shown as confirmed: its decision may be changed, so nothing is read before. */
-const shown = { lessonId: lesson.id, confirmed: true };
+const shown = { lessonId: lesson.id, confirmed: true, status: "held" } as const;
 
 // "Absage speichern": one PUT whose kind, status, time, channel, billing decision and reason are the form's, the
 // fields following the kind (B4); after `recorded` or an open answer B4 offers only "Schließen". A form that misses a
@@ -878,8 +889,19 @@ test.each([
   },
 );
 
-const fromB4 = () =>
-  recordCancellation({ ...shown, confirmed: false }, { status: "idle" }, b4());
+/** B4 opened from a row shown as not confirmed, planned or marked “Abgesagt”. */
+const fromB4 = (status: "planned" | "cancelled" = "planned") =>
+  recordCancellation(
+    { ...shown, confirmed: false, status },
+    { status: "idle" },
+    b4(),
+  );
+/** The import read "Abgesagt" from the calendar: cancelled, and still nobody confirmed it. */
+const imported = json(200, {
+  ...lesson,
+  status: "cancelled",
+  confirmed_at: null,
+});
 const decided = json(200, {
   ...lesson,
   status: "cancelled",
@@ -888,8 +910,8 @@ const decided = json(200, {
 });
 
 // A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
-// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it; “Gehalten” only
-// while its duration is still the one shown (#448).
+// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it, and only while
+// its status (#457) and for “Gehalten” its duration (#448) are the ones shown.
 test.each([
   [
     "“Gehalten” on a lesson confirmed meanwhile",
@@ -914,17 +936,31 @@ test.each([
   ],
   [
     "B4 on a lesson confirmed meanwhile",
-    fromB4,
+    () => fromB4(),
     decided,
     1,
     { status: "outdated", message: cancelCopy.outdated },
+  ],
+  [
+    "“Gehalten” on a lesson the import marked “Abgesagt” meanwhile",
+    () => confirmLesson({}, row("held")),
+    imported,
+    1,
+    { message: notConfirmed.statusChanged, outdated: true },
+  ],
+  [
+    "B4 on a lesson the import marked “Abgesagt” meanwhile",
+    () => fromB4(),
+    imported,
+    1,
+    { status: "outdated", message: cancelCopy.statusChanged },
   ],
   [
     "“Gehalten” on a lesson whose duration was changed meanwhile",
     () => confirmLesson({}, row("held", "90")),
     json(200, { ...lesson, confirmed_at: null, minutes: 60 }),
     1,
-    { message: notConfirmed.changed, outdated: true },
+    { message: notConfirmed.minutesChanged, outdated: true },
   ],
   [
     "“Gehalten” when the read fails",
@@ -935,7 +971,7 @@ test.each([
   ],
   [
     "B4 when the read gets no answer",
-    fromB4,
+    () => fromB4(),
     () => Promise.reject(new TypeError("fetch failed")),
     0,
     { status: "refused", message: cancelCopy.unchecked },
@@ -970,6 +1006,21 @@ test("B4 on a lesson shown as not confirmed records it once nobody else did", as
   answer.current = confirmed;
   expect(await fromB4()).toEqual({ status: "recorded" });
   expect(calls).toEqual([READ, { ...PUT, body: LATE }]);
+});
+
+test("a lesson the page showed as “Abgesagt” keeps its outcomes: the maintainer decides knowingly", async () => {
+  read.current = imported;
+  answer.current = confirmed;
+  const shownCancelled = row("held");
+  shownCancelled.set("shownStatus", "cancelled");
+  expect(await confirmLesson({}, shownCancelled)).toEqual({});
+  expect(await fromB4("cancelled")).toEqual({ status: "recorded" });
+  expect(calls.map(({ method }) => method)).toEqual([
+    "GET",
+    "PATCH",
+    "GET",
+    "PUT",
+  ]);
 });
 
 const PREVIEW = { method: "POST", path: `${PUT.path}/preview` };

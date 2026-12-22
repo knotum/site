@@ -48,6 +48,7 @@ const row = (id: string, studentName: string, amountCents: number) => ({
       subject: "Mathe",
       day: "Di., 01.12.",
       time: "14:00–15:00",
+      status: "held" as const,
       confirmed: true,
       stored: null,
     },

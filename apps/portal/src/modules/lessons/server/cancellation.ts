@@ -22,10 +22,12 @@ import {
   CANCELLATION_REASONS,
   CANCELLATION_STATUSES,
   KIND_FIELDS,
+  LESSON_STATUSES,
   type CancellableLesson,
   type CancellationInputs,
   type CancellationPreviewInput,
   type CancellationPreviewView,
+  type LessonStatus,
   type OpeningTime,
 } from "../model/cancellation";
 
@@ -45,7 +47,7 @@ export const LessonCancellationFields = z.object({
 /** The fields of the API's `LessonResponse` B4 reads, beside the popover's. */
 export const CancellableLessonFields = {
   subject: z.string(),
-  status: z.enum(["planned", "held", "cancelled", "not_held"]),
+  status: z.enum(LESSON_STATUSES),
   billable: z.boolean(),
   cancellation: z.nullable(LessonCancellationFields),
   confirmed_at: z.nullable(timestamp),
@@ -55,7 +57,7 @@ type Lesson = {
   starts_at: string;
   ends_at: string;
   subject: string;
-  status: "planned" | "held" | "cancelled" | "not_held";
+  status: LessonStatus;
   billable: boolean;
   cancellation: z.infer<typeof LessonCancellationFields> | null;
   confirmed_at: string | null;
@@ -91,8 +93,8 @@ function storedOf(lesson: Lesson): CancellationInputs | null {
 }
 
 /**
- * What B4 starts from (docs/specs/admin-app.md, L6): the lesson's day and time in Berlin, whether somebody had
- * confirmed it when the page read it, and its recorded cancellation.
+ * What B4 starts from (docs/specs/admin-app.md, L6): the lesson's day and time in Berlin, its status and whether
+ * somebody had confirmed it when the page read it, and its recorded cancellation.
  */
 export function toCancellableLesson(
   lesson: Lesson & { id: string },
@@ -106,6 +108,7 @@ export function toCancellableLesson(
     subject: lesson.subject,
     day,
     time,
+    status: lesson.status,
     confirmed: lesson.confirmed_at !== null,
     stored: storedOf(lesson),
   };
