@@ -182,7 +182,7 @@ test("a click anywhere on a row follows its number once, the row's one link; mar
   const recipient = screen.getByText("Katrin Becker");
   const click = (target: Element, to: MouseEventInit = {}) => {
     fireEvent.mouseDown(target, { clientX: 10 });
-    fireEvent.click(target, { clientX: 10, ...to });
+    fireEvent.click(target, { detail: 1, clientX: 10, ...to });
   };
 
   click(recipient, { clientX: 40 });
@@ -192,6 +192,10 @@ test("a click anywhere on a row follows its number once, the row's one link; mar
   expect(followed).toEqual(["/admin/rechnungen?rechnung=1"]);
   click(within(screen.getByRole("table")).getByRole("link"));
   expect(followed).toHaveLength(2);
+  // Assistive technology clicks without a press of its own; one released elsewhere came before.
+  fireEvent.mouseDown(recipient, { clientX: 90 });
+  fireEvent.click(recipient);
+  expect(followed).toHaveLength(3);
 });
 
 // The API's own display state `unknown` keeps its label; only a state without a label is the generic mark.
