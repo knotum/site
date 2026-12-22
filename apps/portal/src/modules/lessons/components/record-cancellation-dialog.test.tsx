@@ -20,6 +20,8 @@ import type {
   CancellationPreviewView,
   RecordCancellationState,
 } from "../model/cancellation";
+import { useSettling } from "@/lib/list-change";
+
 import type { EditableLesson } from "../model/edit-lesson";
 
 const { records, previews, preview, answer } = vi.hoisted(() => ({
@@ -62,6 +64,7 @@ vi.mock("../server/actions", () => ({
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
+import { ConfirmOutcomeProvider, useReportOutcome } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { RecordCancellationProvider } from "./record-cancellation-dialog";
 
@@ -121,11 +124,29 @@ const suggesting =
     suggestBillable,
   });
 
+/** Stands for a row that writes, and for an open answer an earlier write of the lesson left above the lists. */
+function Behind() {
+  const report = useReportOutcome();
+  const leaveOpen = () =>
+    report?.({
+      lessonId: lesson.id,
+      lesson: "Elif",
+      message: "offen",
+      uncertain: true,
+    });
+  return (
+    <button data-testid="behind" disabled={useSettling()} onClick={leaveOpen} />
+  );
+}
+
 /** A list below B4's provider, as A2 holds them, with the lesson's row or, once it left, without it. */
 const page = (row: EditableLesson | null) => (
-  <RecordCancellationProvider fallbackFocusId="list">
-    {row && <EditLessonPopover lesson={row}>Elif Yılmaz</EditLessonPopover>}
-  </RecordCancellationProvider>
+  <ConfirmOutcomeProvider headingId="behind" fallbackFocusId="behind">
+    <RecordCancellationProvider fallbackFocusId="list">
+      {row && <EditLessonPopover lesson={row}>Elif Yılmaz</EditLessonPopover>}
+      <Behind />
+    </RecordCancellationProvider>
+  </ConfirmOutcomeProvider>
 );
 
 /** Opens the popover of the row, then B4 from it; `leave` takes the row out of its list, as a re-read does. */
@@ -188,10 +209,13 @@ test.each([
       fireEvent.click(radio(dialog, copy.billings.waive));
       fireEvent.click(chip(dialog, "Notfall"));
       at(dialog, "2026-12-06T14:00");
+      // Whether the pick fits the new time is not on screen yet.
+      save(dialog);
       await waitFor(() => expect(previews).toHaveLength(2));
       await waitFor(() =>
         expect(banner(dialog).textContent).toContain("vorher"),
       );
+      expect(records).toEqual([]);
     },
     {
       kind: "family",
@@ -351,6 +375,52 @@ test("a corrected time asks for the suggestion anew over the stored decision; a 
     status: "cancelled",
     billing: "bill",
   });
+});
+
+test("a new kind drops the stored “Kulanz” and a picked one: each kind starts from its own suggestion", async () => {
+  preview.current = suggesting("late", true);
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: { ...lesson.cancellation, stored },
+  });
+  const billed = () =>
+    waitFor(() =>
+      expect(
+        radio(dialog, copy.billings.bill).getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+  fireEvent.click(radio(dialog, copy.kinds.no_show));
+  await billed();
+  fireEvent.click(radio(dialog, copy.billings.waive));
+  fireEvent.click(radio(dialog, copy.kinds.family));
+  await billed();
+});
+
+test("Escape closes B4 at once, also right after it opened", async () => {
+  fireEvent.keyDown(await openB4(), { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull();
+});
+
+test("a recorded cancellation settles the lesson's open answer, and once B4 closes the rows behind it wait", async () => {
+  preview.current = suggesting("late", true);
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: { ...lesson.cancellation, stored },
+  });
+  const behind = screen.getByTestId("behind");
+  const free = () =>
+    waitFor(() => expect(behind).toHaveProperty("disabled", false));
+  await free();
+  fireEvent.click(behind);
+  expect(screen.getByText("Elif: offen")).toBeDefined();
+  await unlocked(dialog);
+  save(dialog);
+  await waitFor(() => expect(screen.queryByText("Elif: offen")).toBeNull());
+  await free();
+  fireEvent.click(
+    within(dialog).getAllByRole("button", { name: copy.close }).at(-1)!,
+  );
+  expect(behind).toHaveProperty("disabled", true);
 });
 
 test("“Berechnen” is sent only with the preview's amount on screen; a failed preview says so and loads again", async () => {
