@@ -250,8 +250,9 @@ export function ReleaseButton({
 }) {
   const { busy, message, run } = useWrite(copy.releaseOpen, fallbackFocusId);
   const held = useSettling() || busy;
+  // No gap: the empty message lines would lift the button off the day beside it.
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-end">
       <Button
         type="button"
         variant="ghost"
