@@ -1,24 +1,12 @@
-import { StatusPage } from "@knotum/ui/layout/status-page";
-import { homePage } from "@/content/home";
-import { LogoutButton } from "@/modules/auth";
+import { notFound, redirect } from "next/navigation";
+
+import { landingFor } from "@/lib/routes";
 import { requireSession } from "@/modules/auth/server";
 
-import { BuildStatus } from "./_components/build-status";
-
-/** The placeholder behind the login until the app shell exists; then `/` redirects by role (AD-12). */
+/** `/` sends the session to its area by role (AD-12): the admin to A2 until A1 exists. */
 export default async function Home() {
-  await requireSession();
-  return (
-    <StatusPage
-      eyebrow={homePage.eyebrow}
-      title={homePage.title}
-      lead={homePage.lead}
-      actions={
-        <>
-          <BuildStatus />
-          <LogoutButton label={homePage.actions.logout} />
-        </>
-      }
-    />
-  );
+  const { roles } = await requireSession();
+  const landing = landingFor(roles);
+  if (landing === undefined) notFound();
+  redirect(landing);
 }

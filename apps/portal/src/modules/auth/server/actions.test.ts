@@ -44,6 +44,9 @@ vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw Object.assign(new Error(`redirect to ${path}`), { path });
   },
+  notFound: () => {
+    throw Object.assign(new Error("not found"), { notFound: true });
+  },
 }));
 vi.mock("next/server", () => ({
   after: (task: () => unknown) => pending.push(task),
@@ -179,6 +182,24 @@ test("a login without the admin role looks like a wrong password and is revoked"
     '[auth] invalid_grant {"status":400,"code":"invalid_grant"}',
     `[auth] not_admin {"userId":"${scopedTutorAccount.me.user_id}"}`,
   ]);
+});
+
+test("a page that needs the admin role answers a session of another role with a 404", async () => {
+  await expect(login({}, form(adminAccount))).rejects.toMatchObject({
+    path: "/",
+  });
+  await expect(requireSession({ role: "admin" })).resolves.toMatchObject({
+    roles: ["admin"],
+  });
+
+  // The login gate admits only the admin: a session of another role is built in the store.
+  Object.assign(sessionStore().get(jar.get(COOKIE)!.value)!, {
+    roles: ["tutor"],
+  });
+  await expect(requireSession({ role: "admin" })).rejects.toMatchObject({
+    notFound: true,
+  });
+  await expect(requireSession()).resolves.toMatchObject({ roles: ["tutor"] });
 });
 
 test("a session id the store does not know lands on /login", async () => {

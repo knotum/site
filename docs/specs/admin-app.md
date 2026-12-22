@@ -209,7 +209,8 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
+  `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
+  `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
   header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
   here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
@@ -295,7 +296,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
-  `GET /billing/sync-status` (SF4-4).
+  `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no
+  `failure`; it is one of a closed set of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`), never
+  a text to match.
 
 ### A4 and B4
 
@@ -373,8 +377,8 @@ as the API refuses a young pending row with the same code and the site compares 
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
-`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `struck`
-(cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
+`critical` (overdue, a dunning level, failed), `info` (prepaid), `outline` (open), `neutral` (draft), `neutral`
+with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show only from the API's `notice` (Q10).
 
 ### Error codes
 
@@ -492,13 +496,15 @@ logged.
 
 - _Technique:_ `components/layout/navigation.ts` (seven entries with icon, label, route and goal; only shipped goals
   render), `AppShell` with `SideNav`, the brand block (`@knotum/ui/shell/logo` and a label), the last calendar import
-  from `GET /billing/sync-status` once the API release carrying SF4-4 ships, logout in the navigation footer; `/`
-  redirects by role (AD-12).
+  from `GET /billing/sync-status` (read on a contract synced with `--unreleased` until the API release carrying SF4-4
+  ships; `calendar_import.succeeded_at` only, nothing when it is null or the read fails), logout in the navigation
+  footer; `/` redirects by role (AD-12).
 - _Check:_ `/admin/abrechnen` and `/admin/rechnungen` (placeholders): navigation, current page, logout; at 1180 px
   and 1440 px.
-- _Tests:_ none beyond U3's.
+- _Tests:_ the navigation model and the redirect by role (logic); the footer's sync time (logic); page: both pages
+  after the login, the current page marked, logout from the footer, no CSP violation.
 - _Acceptance criteria:_
-  - [ ] Entries of later goals are not in the DOM.
+  - [x] Entries of later goals are not in the DOM.
 
 ### Phase U - Components in `@knotum/ui`
 
@@ -512,7 +518,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook, the tag story with every tone.
 - _Tests:_ none (token values and variants are configuration).
 - _Acceptance criteria:_
-  - [ ] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
+  - [x] No hex value outside `tokens.css`; `just ratchet` does not rise; no second pill component.
 
 **U2 - Checkbox and segmented chips.** _(after U1)_
 
@@ -521,7 +527,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook: both stories, keyboard and pointer.
 - _Tests:_ none new (the checkbox is native; the existing choice widget tests cover the segmented variant).
 - _Acceptance criteria:_
-  - [ ] Existing `ChoiceChips` stories and widget tests pass unchanged.
+  - [x] Existing `ChoiceChips` stories and widget tests pass unchanged.
 
 **U3 - App shell, side navigation and tabs.** _(after U2)_
 
@@ -531,7 +537,7 @@ Parallel to phase S, in the order U1, U2, U3, U4: each adds exports to `packages
 - _Check:_ Storybook at 1440 px, 1180 px and 800 px.
 - _Tests:_ component: the current side item and the current tab carry `aria-current="page"`.
 - _Acceptance criteria:_
-  - [ ] The navigation is one landmark with a name; the current page is marked.
+  - [x] The navigation is one landmark with a name; the current page is marked.
 
 **U4 - Table, pager, meter and search.** _(after U3)_
 
