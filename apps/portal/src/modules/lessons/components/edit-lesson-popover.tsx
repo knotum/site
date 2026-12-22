@@ -217,7 +217,11 @@ function EditLessonForm({
   const id = useId();
   /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
-  const stored = state.status === "saved" || resolved.status === "resolved";
+  /** The popover is done: a write was stored, or there was nothing to store. */
+  const stored =
+    state.status === "saved" ||
+    state.status === "unchanged" ||
+    resolved.status === "resolved";
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
   // Not after a stored write: the popover is still there for a moment while it closes.
   useLayoutEffect(() => {
@@ -491,7 +495,9 @@ export function EditLessonPopover({
   }, []);
   const onAnswered = (answer: EditLessonState | ResolvePayerState) => {
     if (!("message" in answer)) {
-      startTransition(() => report?.({ lessonId: lesson.id }));
+      // Nothing was sent for an unchanged lesson: what is open about it stays open.
+      if (answer.status !== "unchanged")
+        startTransition(() => report?.({ lessonId: lesson.id }));
       return;
     }
     const outcome = {

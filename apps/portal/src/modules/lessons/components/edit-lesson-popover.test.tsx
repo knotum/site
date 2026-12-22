@@ -396,12 +396,20 @@ test.each([
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "Bereit" }),
     );
-    // The lesson's next write is confirmed: nothing about it is open any more.
     held.current = undefined;
-    answer.current = { status: "saved" };
     rerender(page(true));
-    fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
-    fireEvent.click(await screen.findByRole("button", { name }));
+    const press = async (pressed: string) => {
+      fireEvent.click(screen.getByRole("button", { name: /Nora Klein/ }));
+      fireEvent.click(await screen.findByRole("button", { name: pressed }));
+    };
+    // "Speichern" without a change sends nothing, so it settles nothing.
+    answer.current = { status: "unchanged" };
+    await press(copy.submit);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("alert")).toBeDefined();
+    // The lesson's next write is confirmed: nothing about it is open any more.
+    answer.current = { status: "saved" };
+    await press(name);
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   },
 );
