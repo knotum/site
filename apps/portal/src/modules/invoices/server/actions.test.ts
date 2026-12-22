@@ -228,13 +228,13 @@ test.each([
 );
 
 // What the invoice's end means for what it billed (#451), by the state and kind the API answers: a draft of a top-up
-// never carried credit, a Storno voids it. A state the recording does not end says nothing.
+// never carried credit, a Storno voids it. A kind the site does not know and an invoice that stands say nothing.
 test.each([
   ["reconcile", "failed", "lessons", "lessonsOpen"],
   ["reconcile", "failed", "topup", "noCredit"],
   ["discard", "discarded", "topup", "noCredit"],
   ["markCancelled", "cancelled", "topup", "creditVoided"],
-  ["reconcile", "created", "lessons", undefined],
+  ["markCancelled", "cancelled", "manual", undefined],
   ["markCancelled", "issued", "lessons", undefined],
 ] as const)(
   "%s answered %s on an invoice of kind %s means %s",

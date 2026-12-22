@@ -149,10 +149,11 @@ function answered(
 /**
  * A recording of A3's aside (docs/specs/admin-app.md, A3, Actions per state; I3), after its confirmation: one API
  * operation, no body. The API decides whether the invoice's state allows it. When it took the recording, the page
- * is read again and the aside shows the API's answer (a refresh's differences, a reconcile's outcome and
- * candidates, that the lessons of an ended invoice are open again). A refusal, by its code, changes nothing; `invoice_state` may come from a page that is out of date, so
- * it reads the page again, and any other keeps the screen as it is. An answer that leaves it open whether it happened (a timeout, a server error, an answer off the contract) reads the page again and is never
- * retried (Rules of the arc).
+ * is read again and the aside shows the API's answer (a refresh's differences, a reconcile's outcome and candidates,
+ * what the invoice's end means for its lessons or credit). A refusal, by its code, changes nothing; `invoice_state`
+ * may come from a page that is out of date, so it reads the page again, and any other keeps the screen as it is. An
+ * answer that leaves it open whether it happened (a timeout, a server error, an answer off the contract) reads the
+ * page again and is never retried (Rules of the arc).
  */
 export async function recordInvoice(
   invoiceId: string,
