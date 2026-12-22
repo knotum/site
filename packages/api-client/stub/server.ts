@@ -230,13 +230,42 @@ const HELD_WINDOW_MS = 30 * 60_000;
 const notStarted = (startsAt: string) =>
   Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
 
-/** Why the API changes nothing that touches a lesson's charge: it is on an invoice, or on a closed credit account. */
-const frozenCode = (lesson: Lesson) =>
-  lesson.id === refusedLessonId
-    ? "lesson_charged"
-    : lesson.prepaid_account_id === closedAccountId
-      ? "prepaid_account_closed"
-      : undefined;
+/** Whether an invoice charged the lesson: the API then refuses every write as `lesson_charged`, whatever it sends. */
+const onInvoice = (lesson: Lesson) =>
+  lesson.id === refusedLessonId || lesson.invoice_id !== null;
+
+const berlinDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+});
+
+/**
+ * Whether a write is `prepaid_account_closed`: the lesson is charged to a closed credit account, and the write's
+ * `changes` would void, rebook or re-rate that charge. Any other change of such a lesson is stored.
+ */
+function closedAccountRefuses(
+  lesson: Lesson,
+  changes: Partial<
+    Pick<
+      Lesson,
+      | "student_id"
+      | "starts_at"
+      | "minutes"
+      | "own_rate_cents_per_hour"
+      | "billable"
+    >
+  >,
+): boolean {
+  if (lesson.prepaid_account_id !== closedAccountId) return false;
+  const next = { ...lesson, ...changes };
+  const day = (at: string) => berlinDay.format(new Date(at));
+  return (
+    !next.billable ||
+    next.student_id !== lesson.student_id ||
+    day(next.starts_at) !== day(lesson.starts_at) ||
+    next.minutes !== lesson.minutes ||
+    next.own_rate_cents_per_hour !== lesson.own_rate_cents_per_hour
+  );
+}
 
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
@@ -701,19 +730,12 @@ export function startStub({
     ) {
       return fail(res, 422, "validation_error");
     }
-    const frozen = frozenCode(lesson);
-    if (frozen) {
-      // Every field served here touches the charge; a write that leaves them as they are is no change.
-      const changed =
-        (status !== undefined && status !== lesson.status) ||
-        (minutes !== undefined && minutes !== lesson.minutes) ||
-        (billable !== undefined && billable !== lesson.billable);
-      return changed ? fail(res, 409, frozen) : send(res, 200, lesson);
-    }
+    if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
     const nextStatus = status ?? lesson.status;
     // A new status sets its default `billable`; one sent along wins.
     const nextBillable =
-      billable ?? (status === undefined ? lesson.billable : status === "held");
+      billable ??
+      (nextStatus === lesson.status ? lesson.billable : nextStatus === "held");
     if (
       nextBillable &&
       (nextStatus === "planned" || nextStatus === "not_held")
@@ -722,6 +744,14 @@ export function startStub({
     }
     if (nextStatus === "held" && notStarted(lesson.starts_at)) {
       return fail(res, 422, "lesson_not_started");
+    }
+    if (
+      closedAccountRefuses(lesson, {
+        billable: nextBillable,
+        minutes: minutes ?? lesson.minutes,
+      })
+    ) {
+      return fail(res, 409, "prepaid_account_closed");
     }
     const now = new Date().toISOString();
     if (status !== undefined && status !== lesson.status) {
@@ -759,8 +789,6 @@ export function startStub({
     if (!target) return;
     const { lesson } = target;
     const body = target.body as CancellationBody;
-    const frozen = frozenCode(lesson);
-    if (frozen) return fail(res, 409, frozen);
     const statuses: Record<string, readonly string[]> = {
       family: ["cancelled", "not_held"],
       maintainer: ["not_held"],
@@ -778,6 +806,10 @@ export function startStub({
       (cancelledAt !== null && Number.isNaN(Date.parse(cancelledAt)))
     ) {
       return fail(res, 422, "validation_error");
+    }
+    if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
+    if (closedAccountRefuses(lesson, { billable: body.billable ?? false })) {
+      return fail(res, 409, "prepaid_account_closed");
     }
     const minutesBefore =
       cancelledAt === null
