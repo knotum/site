@@ -178,7 +178,7 @@ export const invoices = {
      */
     consequences: {
       lessonsOpen: "Die Termine sind wieder offen.",
-      creditVoided: "Das Guthaben daraus zählt nicht mehr.",
+      creditVoided: "Das Guthaben aus dieser Rechnung entfällt.",
       noCredit: "Am Guthaben ändert sich nichts.",
     },
     /** A refresh's `differences`: what sevDesk holds differently from what was sent. */
