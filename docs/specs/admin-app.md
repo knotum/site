@@ -276,7 +276,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   stored payer forms its own block under its student (`payer_missing`), which cannot be deferred and stays blocked until
   `resolve-payer` stores the lesson's payer (A-B20); the row's popover offers "Neu ermitteln" for it (Q16). The header's
   and the aside's numbers are the summary's and leave blocked blocks out.
-- **The cancellation chip** comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
+- **The cancellation chip** stands under the duration, before the amount, and comes from `cancellation.kind` and `status`, never from times: `family` with `cancelled`
   reads "Absage < 24 h", `no_show` reads "Nicht erschienen".
 - **The check:** the API's preview of every lesson of the block (`POST /billing/invoices/preview`, SF5-4; AD-15):
   positions with their texts and amounts, the total, every blocker (create disabled) and the warnings, which block
