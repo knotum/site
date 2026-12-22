@@ -70,10 +70,8 @@ type Phase =
   | Readonly<{ step: "done"; outcome: Outcome }>;
 
 /** The writes; an answer that never reached the browser counts as open: a draft may exist, a payer be stored. */
-export const createOrOpen = uncertainWhenLost(
-  createInvoice,
-  (reread): CreateView =>
-    reread ? { status: "open" } : { status: "open", stale: true },
+const createOrOpen = uncertainWhenLost(createInvoice, (reread): CreateView =>
+  reread ? { status: "open" } : { status: "open", stale: true },
 );
 const resolveOrOpen = uncertainWhenLost(
   resolveCheckPayers,

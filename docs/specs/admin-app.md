@@ -703,7 +703,8 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   order (and, with `sending_enabled`, one send per invoice), the outcome per block; the button's label after AD-04.
   **Decided 2026-12-21 by the maintainer:** the run stops at the first unknown or open result and goes on past a
   refusal, a failure and a dry run; "skipped" reads differently from "unresolved"; a deferred block never takes part,
-  however close its day is.
+  however close its day is. The server therefore reads the ready blocks again right before each create of the run: a
+  block no longer among them is skipped, and when they cannot be read the run stops.
 - _Check:_ against the stub: three ready blocks and a blocked one, which is not offered; a ready block whose preview
   turns up a blocker meanwhile.
 - _Tests:_ create invoice.

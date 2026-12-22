@@ -181,6 +181,12 @@ export const billing = {
     /** The create answered `preview_outdated`: the block's check is reloaded, and this run creates nothing for it. */
     outdated:
       "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    /** Another tab deferred the block, say, after its preview: it left the ready blocks, so nothing was sent. */
+    notReady:
+      "Übersprungen: Der Block ist nicht mehr bereit, zum Beispiel weil er zurückgestellt wurde. Erstellt wurde nichts.",
+    /** The ready blocks could not be read again right before the create, so nothing was sent. */
+    notChecked:
+      "Nicht erstellt: Ob der Block noch bereit ist, ließ sich nicht prüfen.",
     /** Not created: the run stopped at an open outcome before this block. */
     notRun: "Nicht erstellt: Der Lauf wurde vorher angehalten.",
     /**
@@ -192,6 +198,9 @@ export const billing = {
       open: "Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat.",
       stopped:
         "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+      /** The ready blocks could not be read again: nothing is open, but no further block may be created unchecked. */
+      notChecked:
+        "Angehalten: Die bereiten Blöcke ließen sich nicht noch einmal laden. Weitere Entwürfe wurden nicht erstellt.",
     },
   },
   /**
