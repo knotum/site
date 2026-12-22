@@ -98,9 +98,9 @@ function useHeld(start: string, quote: Quote) {
 /**
  * The form of A4: every field holds its state, so a refused create keeps what was entered. "Eintragen" sends
  * once per click: while the create runs, a further submit is ignored, the button says so (`aria-disabled`, still
- * focusable) and no field changes. It closes only once the API created the lesson. A lesson created as held is billed as it is, so
- * it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent as soon as
- * the API said whether it starts ticked. Nothing is sent right after such an answer (`settling`).
+ * focusable) and no field changes. It closes only once the API created the lesson. A lesson created as held is billed
+ * as it is, so it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent
+ * as soon as the API said whether it starts ticked. Nothing is sent right after such an answer (`settling`).
  */
 function AddLessonForm({
   titleId,
@@ -325,7 +325,7 @@ function AddLessonForm({
           />
         </Field>
         <Field label={copy.amount} htmlFor={`${id}-amount`}>
-          <QuoteAmount id={`${id}-amount`} quote={quote} />
+          <QuoteAmount id={`${id}-amount`} quote={quote} locked={pending} />
         </Field>
       </div>
       <Field label={copy.note} htmlFor={`${id}-note`}>

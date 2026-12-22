@@ -109,8 +109,8 @@ sevDesk look like today's. Then the time tracker is switched off.
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
   such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
   the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so. From the submit until
-  the answer no field of a lesson's dialogs or of the deferral changes, so an answer never stands beside values that
-  were not sent; the fields are `readOnly`, never `disabled`, which would take the focus.
+  the answer no field of a lesson's dialogs or of the deferral changes, by hand or by an API read, so an answer never
+  stands beside values that were not sent; the fields are `readOnly`, never `disabled`, which would take the focus.
 - **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
   one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
   (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
@@ -353,7 +353,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
   supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
   the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again.
-  A choice made here is not sent either while the preview for a new time is on its way, as only that says whether it fits.
+  A choice made here, or one still open, is not sent either while the preview is on its way: only that says whether the
+  one fits, and it may check the other.
   For half a second after its answer, which may check another choice, "Absage speichern" sends nothing. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a

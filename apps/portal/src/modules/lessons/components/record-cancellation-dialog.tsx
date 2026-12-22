@@ -136,11 +136,14 @@ function Banner({
   answer,
   conflict,
   retry,
+  locked,
 }: {
   kind: CancellationKind;
   answer: CancellationPreviewView | "pending" | undefined;
   conflict: CancellationConflict | undefined;
   retry: () => void;
+  /** While the write runs, as a preview also checks what it suggests. */
+  locked: boolean;
 }) {
   const region = useRef<HTMLDivElement>(null);
   const preview = typeof answer === "object" ? answer : undefined;
@@ -177,7 +180,9 @@ function Banner({
             type="button"
             variant="outline"
             size="sm"
+            aria-disabled={locked || undefined}
             onClick={() => {
+              if (locked) return;
               // The button leaves while the preview loads, so focus moves to where the answer shows.
               region.current?.focus();
               retry();
@@ -222,9 +227,10 @@ function Banner({
  * "verspätet" it needs; a new kind drops it. What is checked on screen
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
  * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
- * checked another choice. Nor does a pick while the preview for a new time is on its way: whether it fits that time is
- * not on screen yet. While the write runs no field changes, so its answer stands beside what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and
- * offers only "Schließen", which a double click on "Absage speichern" does not reach.
+ * checked another choice. Nor while a preview is on its way does a choice still open, which it may check, or a pick:
+ * whether that fits a new time is not on screen yet. While the write runs no field changes, so its answer stands beside
+ * what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers
+ * only "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,
@@ -299,14 +305,17 @@ function CancellationForm({
     ? (picked.billing ?? stored.billing ?? suggestion.billing ?? "")
     : "";
   /**
-   * Billed without its amount on screen, or picked before the preview says whether that fits the time; without a time
-   * nothing can be asked, and the save says what is missing.
+   * Billed without its amount on screen, or a preview on its way that may check a choice still open or says whether
+   * the pick fits the time; without a time nothing can be asked, and the save says what is missing.
    */
   const unquoted =
     (billing === "bill" &&
       answer !== undefined &&
       preview?.status !== "previewed") ||
-    (answer === "pending" && picked.status !== undefined);
+    (answer === "pending" &&
+      (picked.status !== undefined ||
+        status === "" ||
+        (cancelled && billing === "")));
   const fresh = useFreshOutcome(readOnly);
   const answered = useShownAnswer(state, pending, [
     kind,
@@ -421,6 +430,7 @@ function CancellationForm({
         kind={kind}
         answer={readOnly && preview?.status === "failed" ? undefined : answer}
         retry={retry}
+        locked={pending}
         conflict={readOnly ? undefined : conflictOf(kind, preview, status)}
       />
       {kind === "family" ? (
