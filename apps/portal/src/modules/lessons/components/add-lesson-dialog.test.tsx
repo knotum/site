@@ -33,11 +33,12 @@ const { sent, quotes, quote, payer, answer, pending } = vi.hoisted(() => ({
  * The quote the API sends: 31,25 € for 60 minutes is no product of minutes and any rate on screen, so an amount
  * the dialog worked out itself would show otherwise.
  */
-const QUOTE: QuoteView = {
+const QUOTE = {
   status: "quoted",
   amountCents: 3125,
   payerName: "Sandra Schneider",
-};
+  holdable: true,
+} as const satisfies QuoteView;
 
 vi.mock("../server/actions", () => ({
   addLesson: async (_previous: unknown, form: FormData) => {
@@ -130,13 +131,16 @@ const quoted = (dialog: HTMLElement) =>
   waitFor(() => expect(amountOf(dialog).textContent).toBe("31,25\u00a0€"));
 
 // The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
-// only while the box is ticked (it starts ticked).
+// only while the box is ticked. It starts as the API's `holdable` says, so a lesson that cannot be held yet goes out
+// at the first click.
 test.each([
-  { tick: undefined, held: "on" },
-  { tick: false, held: undefined },
+  { holdable: true, tick: undefined, held: "on" },
+  { holdable: true, tick: false, held: undefined },
+  { holdable: false, tick: undefined, held: undefined },
 ])(
-  "the quote and “Eintragen” send the fields on screen, held $held",
-  async ({ tick, held }) => {
+  "the quote and “Eintragen” send the fields on screen: holdable $holdable, held $held",
+  async ({ holdable, tick, held }) => {
+    quote.current = { ...QUOTE, holdable };
     const dialog = await openAndFill();
     fireEvent.change(
       within(dialog).getByLabelText(copy.rate, { exact: false }),
@@ -149,8 +153,6 @@ test.each([
       { target: { value: "75" } },
     );
     const box = within(dialog).getByRole("checkbox", { name: copy.held });
-    expect(box).toHaveProperty("checked", true);
-    if (tick === false) fireEvent.click(box);
     await waitFor(() =>
       expect(quotes.at(-1)).toEqual({
         studentId: STUDENT,
@@ -160,7 +162,9 @@ test.each([
         rate: "40,5",
       }),
     );
-    if (held) await quoted(dialog);
+    await quoted(dialog);
+    expect(box).toHaveProperty("checked", holdable);
+    if (tick === false) fireEvent.click(box);
     submit(dialog);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({
@@ -197,6 +201,24 @@ test("“Betrag” and “Rechnung an” are the quote's, asked for the inputs o
   await quoted(dialog);
 });
 
+test("“Als gehalten abhaken” follows the API for each start: a tick made for another one does not count", async () => {
+  const dialog = await openAndFill();
+  const box = within(dialog).getByRole("checkbox", { name: copy.held });
+  await quoted(dialog);
+  fireEvent.click(box);
+  fireEvent.click(box);
+  expect(box).toHaveProperty("checked", true);
+  quote.current = { ...QUOTE, holdable: false };
+  fireEvent.change(within(dialog).getByLabelText(copy.date), {
+    target: { value: "2026-12-09" },
+  });
+  expect(box).toHaveProperty("checked", false);
+  await quoted(dialog);
+  submit(dialog);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).not.toHaveProperty("held");
+});
+
 test("a lesson ticked as held is sent only with its own quote on screen; a failed quote says so and loads again", async () => {
   quote.current = { status: "failed" };
   payer.current = null;
@@ -207,6 +229,8 @@ test("a lesson ticked as held is sent only with its own quote on screen; a faile
     expect(amountOf(dialog).textContent).toBe(copy.amountFailed),
   );
   expect(dialog.textContent).toContain(copy.payerFailed);
+  // Without the API's answer the box is unticked; ticked by hand, the lesson waits for its amount.
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
   fireEvent.submit(form);
 
   quote.current = undefined;
@@ -232,6 +256,7 @@ test("a rate the API refuses says why at its field, and a held lesson is not sen
   quote.current = { status: "failed", rateMessage: refusal };
   const dialog = await openAndFill();
   await within(dialog).findByText(refusal);
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
   submit(dialog);
   // One left unticked bills nothing yet, so it is the first to go out.
   fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
@@ -269,6 +294,7 @@ test.each([
     answer.current = state;
     const dialog = await openAndFill();
     fireEvent.click(within(dialog).getByRole("radio", { name: "90" }));
+    await quoted(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
     submit(dialog);
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
@@ -328,6 +354,7 @@ test("a lost answer keeps the dialog with what was entered; when its options can
     lose = () => reject(new TypeError("Failed to fetch"));
   });
   const dialog = await openAndFill(false);
+  await quoted(dialog);
   fireEvent.click(within(dialog).getByRole("checkbox", { name: copy.held }));
   submit(dialog);
   await waitFor(() => expect(sent).toHaveLength(1));

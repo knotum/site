@@ -206,7 +206,7 @@ function importedLesson(
 export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 
 /**
- * Ended lessons nobody confirmed yet (`GET /billing/lessons?starts_before=<now + 30 min>&confirmed=false`), in the
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?holdable=true&confirmed=false`), in the
  * week before the fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import
  * made `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused
  * one; each login adds `upcomingLesson`. Each stub login gets its own copy, so a write in one session leaves the
@@ -265,6 +265,27 @@ export const notConfirmedLessons: readonly Lesson[] = [
     ends_at: "2026-12-01T15:00:00+00:00",
   }),
 ];
+
+/** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
+export const closedAccountId = "00000000-0000-4000-8000-000000000809";
+
+/** A held lesson charged to the closed account: a write to it is `prepaid_account_closed`. */
+export const settledLesson: Lesson = {
+  ...importedLesson({
+    id: "00000000-0000-4000-8000-000000000309",
+    ...of(students.timHoffmann),
+    subject: "Physik",
+    starts_at: "2026-10-20T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-10-20T14:00:00+00:00",
+    status: "held",
+  }),
+  billable: true,
+  confirmed_at: "2026-10-20T14:05:00+00:00",
+  payer_id: students.timHoffmann.id,
+  payer_name: students.timHoffmann.display_name,
+  prepaid_account_id: closedAccountId,
+};
 
 /**
  * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
