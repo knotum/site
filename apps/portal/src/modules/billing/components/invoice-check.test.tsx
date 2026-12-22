@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -117,8 +118,8 @@ const READY: CheckView = {
 };
 const CREATE = `Entwurf erstellen · 105,00\u00a0€`;
 
-/** Opens the check of the family's block and waits for its preview. */
-async function openCheck(...views: CheckView[]) {
+/** Opens the check of the family's block and waits for its preview, whose buttons do not send yet. */
+async function openUnread(...views: CheckView[]) {
   answer.preview = views.length > 0 ? views : [READY];
   render(
     <InvoiceCheckProvider fallbackFocusId="ready">
@@ -140,6 +141,16 @@ async function openCheck(...views: CheckView[]) {
 
 const createButton = (dialog: HTMLElement) =>
   within(dialog).queryByRole("button", { name: CREATE });
+
+const sends = (button: HTMLElement | null) =>
+  waitFor(() => expect(button?.ariaDisabled ?? null).toBeNull());
+
+/** The check once it takes an answer. */
+async function openCheck(...views: CheckView[]) {
+  const dialog = await openUnread(...views);
+  await sends(createButton(dialog));
+  return dialog;
+}
 
 test("the check shows the API's planned invoice and total, never its positions added up", async () => {
   const dialog = await openCheck();
@@ -259,6 +270,13 @@ test("an outdated preview reloads the check and sends no create", async () => {
   expect(creates).toEqual(["check-1"]);
 });
 
+test("the second click of a double click on “Rechnung erstellen” creates nothing", async () => {
+  const dialog = await openUnread();
+  fireEvent.click(createButton(dialog)!);
+  await sends(createButton(dialog));
+  expect(creates).toEqual([]);
+});
+
 test("a double click sends one create; the button says it is busy until the answer", async () => {
   let release = () => {};
   pending.current = new Promise((resolve) => (release = resolve));
@@ -270,8 +288,12 @@ test("a double click sends one create; the button says it is busy until the answ
   await waitFor(() =>
     expect(button.getAttribute("aria-disabled")).toBe("true"),
   );
-  fireEvent.click(button);
-  release();
+  // The answer is there, React has not drawn it yet: the old button still sends nothing.
+  await act(async () => {
+    release();
+    for (let i = 0; i < 9; i++) await Promise.resolve();
+    button.click();
+  });
   await within(dialog).findByRole("alert");
   expect(creates).toEqual(["check-1"]);
   // A slower second click lands on "Schließen" or beside the smaller dialog: the outcome stays until it was seen.
