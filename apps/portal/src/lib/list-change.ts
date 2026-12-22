@@ -190,6 +190,7 @@ export function useSettling(): boolean {
 /**
  * True for a moment after `shown` turned true: an outcome took the place of the button just pressed, and the second
  * click of a double click would dismiss it unread, on "Schließen" or beside the shrunken dialog. Ignore closing then.
+ * The same for a question that opens under the pointer: ignore its answer then, or that click confirms it unread.
  */
 export function useFreshOutcome(shown: boolean): boolean {
   useLayoutEffect(() => {

@@ -292,7 +292,8 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
  * sends nothing; no outcome is ever retried from here. What the check says while it loads, creates or reloads goes
  * into one live region that stays mounted, so it is announced; when a reload takes the focused button away, focus
  * moves to the element `anchorId` names. An outcome or a note takes the place of the button just pressed: for a moment
- * after it shows, the dialog neither closes nor sends, so a double click does not take it away.
+ * after it shows, the dialog neither closes nor sends, so a double click does not take it away. The preview opens under
+ * the pointer as well: for the same moment it sends nothing, so the second click never creates an invoice unread.
  */
 function InvoiceCheck({
   target,
@@ -308,10 +309,14 @@ function InvoiceCheck({
   const [phase, setPhase] = useState<Phase>({ step: "loading" });
   const [loads, setLoads] = useState(0);
   /**
-   * Set from a create's or a resolve's click until its answer. The phase turns `busy` only on React's next render;
-   * the ref also drops a click that arrives before it. A second create would be a second invoice.
+   * Set from a create's or a resolve's click until its answer is on screen. The phase turns `busy`, and later shows
+   * the answer, only on React's next render; the ref also drops a click that arrives before it. A second create would
+   * be a second invoice, or say of the first one that nothing was created.
    */
   const inFlight = useRef(false);
+  useLayoutEffect(() => {
+    if (phase.step !== "busy") inFlight.current = false;
+  }, [phase.step]);
   /** The check the dialog shows: a reload drops it on the server. */
   const shownCheck = useRef<string | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
@@ -350,6 +355,7 @@ function InvoiceCheck({
     phase.step === "loading" || phase.step === "check" ? phase.note : undefined;
   const fresh = useFreshOutcome(phase.step === "done" || note !== undefined);
   const busy = phase.step === "busy" || fresh;
+  const unread = useFreshOutcome(phase.step === "check");
   // A layout effect: the dialog knows before the next click.
   useLayoutEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
@@ -367,14 +373,10 @@ function InvoiceCheck({
     action: "create" | "resolve",
     work: () => Promise<void>,
   ) {
-    if (inFlight.current || fresh) return;
+    if (inFlight.current || fresh || unread) return;
     inFlight.current = true;
     setPhase({ step: "busy", view, action });
-    try {
-      await work();
-    } finally {
-      inFlight.current = false;
-    }
+    await work();
   }
 
   const create = (view: ShownView) =>
@@ -423,6 +425,7 @@ function InvoiceCheck({
       <CheckBody
         phase={phase}
         busy={busy}
+        unread={unread}
         outcomeRef={outcomeRef}
         onClose={onClose}
         onRetry={() => reload()}
@@ -433,10 +436,11 @@ function InvoiceCheck({
   );
 }
 
-/** What the check shows below its live region, by phase. While `busy`, its buttons neither close nor send. */
+/** What the check shows below its live region. While `busy`, its buttons neither close nor send; `unread`, none sends. */
 function CheckBody({
   phase,
   busy: isBusy,
+  unread,
   outcomeRef,
   onClose,
   onRetry,
@@ -445,6 +449,7 @@ function CheckBody({
 }: {
   phase: Phase;
   busy: boolean;
+  unread: boolean;
   outcomeRef: RefObject<HTMLDivElement | null>;
   onClose: () => void;
   onRetry: () => void;
@@ -453,6 +458,7 @@ function CheckBody({
 }) {
   if (phase.step === "loading") return null;
   const busy = isBusy || undefined;
+  const held = isBusy || unread || undefined;
 
   if (phase.step === "done") {
     return (
@@ -514,7 +520,7 @@ function CheckBody({
               type="button"
               variant="outline"
               size="sm"
-              aria-disabled={busy}
+              aria-disabled={held}
               className="aria-disabled:opacity-60"
               onClick={() => onResolve(view)}
             >
@@ -542,7 +548,7 @@ function CheckBody({
             type="button"
             variant="secondary"
             size="sm"
-            aria-disabled={busy}
+            aria-disabled={held}
             className="aria-disabled:opacity-60"
             onClick={() => onCreate(view)}
           >
