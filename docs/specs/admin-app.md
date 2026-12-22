@@ -324,7 +324,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 
   The banner shows the preview's `minutes_before`, worded as hours or days, and the API's suggestion (its M12, Q10); the
   preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the maintainer
-  decides. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
+  decides. **Decided 2026-12-21 by the maintainer:** a new time asks for the suggestion anew, also over a stored
+  decision; a choice made in this dialog holds, and B4 flags it when it does not fit the new `notice`. A new
+  cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
+  supplemented without a time: B4 says that none is recorded and never makes one up. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
   late family cancellation or a no-show), as the API takes a reason only then; they come with its SF2-5b once the
@@ -332,7 +335,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `PUT /billing/lessons/{id}/cancellation` with `kind`, `cancelled_at`, `channel`, `status`, `billable` and, from
   SF2-5b, `reason` in one call (a `PUT` without it clears it). B4 opened on a lesson with a recorded cancellation starts
   from its stored `cancellation` (kind, `cancelled_at`, channel, status, `billable` and, from SF2-5b, `reason`), as the
-  `PUT` replaces them all; these are stored values, not a preselection (L6). A recorded `cancelled` (late or a no-show)
+  `PUT` replaces them all; these are stored values, not a preselection (L6). The outcome stays in the dialog until
+  "Schließen", also when the lesson's row left its list; focus then goes to that list's heading (#433). A recorded `cancelled` (late or a no-show)
   makes the API set "Abgesagt" in Outlook once its job is live (SF2-7); any other cancellation writes nothing there, and
   the maintainer deletes that appointment. Hidden in goal 1: "Ersatztermin anbieten" (goal 2) and "Betrifft" (goal 3).
 
@@ -572,7 +576,8 @@ SF2-8 for the held window)_
   count): `planned` lessons and the `cancelled`
   ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
   and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
-  `lesson_not_started` is shown on the row. **Decided 2026-12-21 by the maintainer:** the labels of the
+  `lesson_not_started` is shown on the row. How a confirmed or open write ended shows above the list until
+  "Schließen", as its row may have left (#433). **Decided 2026-12-21 by the maintainer:** the labels of the
   marks and the row errors are the ones in `content/lessons.ts`; which lessons can be confirmed is the API's rule
   (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an

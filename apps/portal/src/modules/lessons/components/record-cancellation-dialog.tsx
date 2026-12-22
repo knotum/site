@@ -2,10 +2,14 @@
 
 import { X } from "lucide-react";
 import {
+  createContext,
+  use,
   useActionState,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -29,9 +33,11 @@ import {
   CANCELLATION_KINDS,
   CANCELLATION_REASONS,
   KIND_FIELDS,
+  conflictOf,
   noticeSpan,
   suggestionOf,
   type Billing,
+  type CancellationConflict,
   type CancellationInputs,
   type CancellationKind,
   type CancellationPreviewInput,
@@ -105,14 +111,17 @@ function OptionalChips<T extends string>({
 
 /**
  * The preview's `minutes_before` and, for a family's cancellation, its `notice`, as the banner words them;
- * nothing without a time. The live region stays mounted, so a new answer is announced.
+ * nothing without a time. Below it, `conflict` flags a choice the notice does not fit. The live region stays
+ * mounted, so a new answer is announced.
  */
 function Banner({
   kind,
   preview,
+  conflict,
 }: {
   kind: CancellationKind;
   preview: CancellationPreviewView | undefined;
+  conflict: CancellationConflict | undefined;
 }) {
   const shown =
     preview?.status === "previewed" && preview.minutesBefore !== null
@@ -127,7 +136,7 @@ function Banner({
       .replace("{unit}", span.value === "1" ? one : many);
   }
   return (
-    <div role="status">
+    <div role="status" className="flex flex-col gap-2 empty:hidden">
       {shown && text ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-4 py-3">
           <Text as="span" size="small" className="font-semibold tabular-nums">
@@ -140,6 +149,15 @@ function Banner({
           )}
         </div>
       ) : null}
+      {conflict === undefined ? null : (
+        <Text
+          size="small"
+          tone="inherit"
+          className="font-semibold text-on-status-caution"
+        >
+          {copy.conflicts[conflict]}
+        </Text>
+      )}
     </div>
   );
 }
@@ -148,8 +166,10 @@ function Banner({
  * B4's form. The fields follow the kind (the spec's B4): a family's and the maintainer's cancellation take
  * "Abgesagt am" and "Über", a no-show neither; only a family chooses "verspätet" or "rechtzeitig"; the
  * "Abrechnung" and "Grund" show while the status is `cancelled`. The preview runs on every change of kind or
- * time, and what it suggests is checked until the maintainer picks (Q10); a new kind drops the picks. What is
- * checked on screen is what the hidden inputs send. After an open answer it offers only "Schließen".
+ * time, and what it suggests is checked until the maintainer picks (Q10). A stored decision is no pick: it is checked
+ * only while kind and time are the stored ones, so a corrected time asks for the suggestion anew. A pick made here
+ * holds over a new time, flagged when the new notice does not fit it; a new kind drops it. What is checked on screen
+ * is what the hidden inputs send. Once recorded, or after an open answer, it says so and offers only "Schließen".
  */
 function CancellationForm({
   lesson,
@@ -159,7 +179,7 @@ function CancellationForm({
 }: {
   lesson: EditableLesson;
   titleId: string;
-  /** Closes the dialog: after a recorded cancellation, "Abbrechen" or "Schließen". */
+  /** Closes the dialog: "Abbrechen" or "Schließen". */
   onDone: () => void;
   /** Tells the dialog while the write runs, so it stays open until the answer. */
   onPendingChange: (pending: boolean) => void;
@@ -174,16 +194,27 @@ function CancellationForm({
   const [cancelledAt, setCancelledAt] = useState(start.cancelledAt);
   const [channel, setChannel] = useState(start.channel);
   const [reason, setReason] = useState(start.reason);
-  /** The maintainer's picks, the stored ones to begin with; unpicked, the API's suggestion is checked. */
+  /** The maintainer's picks in this dialog; unpicked, the stored decision or the API's suggestion is checked. */
   const [picked, setPicked] = useState<{
     status?: CancellationStatus;
     billing?: Billing;
-  }>(() => ({
-    status: start.status || undefined,
-    billing: start.billing || undefined,
-  }));
+  }>({});
+  /** Whether the kind is still the one the dialog opened with: a new one drops the stored decision for good. */
+  const [kindKept, setKindKept] = useState(true);
+  const stored =
+    kindKept && cancelledAt === start.cancelledAt
+      ? {
+          status: start.status || undefined,
+          billing: start.billing || undefined,
+        }
+      : {};
 
-  const readOnly = state.status === "uncertain";
+  const readOnly = state.status === "recorded" || state.status === "uncertain";
+  /** Stored as a family's without a time (the one click "Absage < 24 h"): it may stay so, none is made up. */
+  const timeUnknown =
+    kind === "family" &&
+    lesson.cancellation.stored?.kind === "family" &&
+    lesson.cancellation.stored.cancelledAt === "";
   const { timed, status: kindStatus } = KIND_FIELDS[kind];
   const previewInput: CancellationPreviewInput = {
     lessonId: lesson.id,
@@ -193,14 +224,17 @@ function CancellationForm({
   const answer = useAnswer(
     previewInput,
     previewCancellation,
-    !timed || cancelledAt !== "",
+    !timed || cancelledAt !== "" || timeUnknown,
     PREVIEW_FAILED,
   );
   const preview = typeof answer === "object" ? answer : undefined;
   const suggestion = suggestionOf(kind, preview);
-  const status = kindStatus ?? picked.status ?? suggestion.status ?? "";
+  const status =
+    kindStatus ?? picked.status ?? stored.status ?? suggestion.status ?? "";
   const cancelled = status === "cancelled";
-  const billing = cancelled ? (picked.billing ?? suggestion.billing ?? "") : "";
+  const billing = cancelled
+    ? (picked.billing ?? stored.billing ?? suggestion.billing ?? "")
+    : "";
 
   const id = useId();
   const kindRef = useRef<HTMLDivElement>(null);
@@ -220,9 +254,11 @@ function CancellationForm({
   useEffect(() => {
     onPendingChange(pending);
   }, [pending, onPendingChange]);
+  // The outcome takes the pressed button away: the focus it held stays in the dialog.
+  const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (state.status === "recorded") onDone();
-  }, [state, onDone]);
+    if (readOnly) closeRef.current?.focus();
+  }, [readOnly]);
 
   return (
     <form
@@ -245,6 +281,9 @@ function CancellationForm({
       ) : null}
       {timed ? <input type="hidden" name="channel" value={channel} /> : null}
       {cancelled ? <input type="hidden" name="reason" value={reason} /> : null}
+      {timeUnknown ? (
+        <input type="hidden" name="timeUnknown" value="stored" />
+      ) : null}
       <div ref={kindRef}>
         <ChoiceChips
           variant="segmented"
@@ -255,6 +294,7 @@ function CancellationForm({
           onChange={(next) => {
             setKind(next as CancellationKind);
             setPicked({});
+            setKindKept(false);
           }}
           options={CANCELLATION_KINDS.map((value) => ({
             value,
@@ -270,11 +310,17 @@ function CancellationForm({
               name="cancelledAt"
               type="datetime-local"
               readOnly={readOnly}
+              aria-describedby={timeUnknown ? `${id}-unknown` : undefined}
               value={cancelledAt}
               onChange={(event) => setCancelledAt(event.currentTarget.value)}
               className="w-fit"
             />
           </Field>
+          {timeUnknown ? (
+            <Text id={`${id}-unknown`} size="caption" tone="muted">
+              {copy.timeUnknown}
+            </Text>
+          ) : null}
           <OptionalChips
             label={copy.channel}
             values={CANCELLATION_CHANNELS}
@@ -285,7 +331,15 @@ function CancellationForm({
           />
         </>
       ) : null}
-      <Banner kind={kind} preview={preview} />
+      <Banner
+        kind={kind}
+        preview={preview}
+        conflict={
+          readOnly
+            ? undefined
+            : conflictOf(kind, preview, status, picked.billing)
+        }
+      />
       {kind === "family" ? (
         <ChoiceChips
           variant="segmented"
@@ -341,8 +395,17 @@ function CancellationForm({
       (state.status === "refused" || state.status === "uncertain") ? (
         <WriteAlert>{state.message}</WriteAlert>
       ) : null}
+      <Text as="div" role="status" size="small" className="font-semibold">
+        {state.status === "recorded" ? copy.recorded : null}
+      </Text>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+        <Button
+          ref={closeRef}
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onDone}
+        >
           {readOnly ? copy.close : copy.cancel}
         </Button>
         {readOnly ? null : (
@@ -361,62 +424,124 @@ function CancellationForm({
   );
 }
 
+type OpenCancellation = (
+  lesson: EditableLesson,
+  trigger: HTMLElement | null,
+  /** The heading of the list the lesson's row is in, for the focus once the row has left. */
+  listHeadingId?: string,
+) => void;
+
+const CancellationOpener = createContext<OpenCancellation | null>(null);
+
+/** Opens B4 of a lesson; the popover "Termin bearbeiten" is its only caller (AD-16). */
+export function useOpenCancellation(): OpenCancellation {
+  const openCancellation = use(CancellationOpener);
+  return (...args) => {
+    if (openCancellation === null) {
+      throw new Error("B4 needs a RecordCancellationProvider.");
+    }
+    openCancellation(...args);
+  };
+}
+
 /**
- * "Absage eintragen" (B4, docs/specs/admin-app.md, "A4 and B4", AD-16 and L6), opened only from the popover of a
- * lesson A2 lists. Each opening starts from the lesson as the page last read it; focus goes back to the row's
- * trigger when it closes, by "Abbrechen", Escape or a recorded cancellation. While the write runs, it does not
+ * Holds "Absage eintragen" (B4, docs/specs/admin-app.md, "A4 and B4", AD-16 and L6) for the lists below it, above
+ * their regions' error boundaries: the outcome stays until "Schließen" when the page is read again and the lesson's
+ * row leaves, or when that read fails. Each opening starts from the lesson as the page last read it. Focus goes back
+ * to the row's trigger when the dialog closes, by "Abbrechen", "Schließen" or Escape; once the row has left, to its
+ * list's heading, or without that list to the element `fallbackFocusId` names. While the write runs, it does not
  * close.
  */
-export function RecordCancellationDialog({
-  lesson,
-  open,
-  opening,
-  onClose,
-  onPendingChange,
-  returnFocusRef,
+export function RecordCancellationProvider({
+  fallbackFocusId,
+  children,
 }: {
-  lesson: EditableLesson;
-  open: boolean;
-  /** Counts the openings: each one starts a fresh form. */
-  opening: number;
-  onClose: () => void;
-  onPendingChange: (pending: boolean) => void;
-  returnFocusRef: RefObject<HTMLElement | null>;
+  fallbackFocusId: string;
+  children: React.ReactNode;
 }) {
+  const [state, setState] = useState<{
+    open: boolean;
+    opening: number;
+    lesson?: EditableLesson;
+    listHeadingId?: string;
+  }>({ open: false, opening: 0 });
+  const trigger = useRef<HTMLElement | null>(null);
+  /** Closes nothing while the write runs: its answer shows in the dialog. */
+  const recording = useRef(false);
   const titleId = useId();
-  const { subject, day, time } = lesson.cancellation;
+
+  const openCancellation = useCallback<OpenCancellation>(
+    (lesson, element, listHeadingId) => {
+      trigger.current = element;
+      setState((previous) => ({
+        open: true,
+        opening: previous.opening + 1,
+        lesson,
+        listHeadingId,
+      }));
+    },
+    [],
+  );
+  const close = useCallback(() => {
+    if (!recording.current)
+      setState((previous) => ({ ...previous, open: false }));
+  }, []);
+  const trackRecording = useCallback((pending: boolean) => {
+    recording.current = pending;
+  }, []);
+  const { lesson, listHeadingId } = state;
+  const fallback = useMemo(
+    () => ({
+      get current() {
+        return (
+          (listHeadingId && document.getElementById(listHeadingId)) ||
+          document.getElementById(fallbackFocusId)
+        );
+      },
+    }),
+    [listHeadingId, fallbackFocusId],
+  );
+
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      labelledBy={titleId}
-      returnFocusRef={returnFocusRef}
-      className="max-h-dvh max-w-xl overflow-y-auto"
-    >
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          <Heading as="h2" size="title" id={titleId}>
-            {copy.title}
-          </Heading>
-          <Text size="caption" tone="muted" className="tabular-nums">
-            {copy.lesson
-              .replace("{name}", lesson.studentName)
-              .replace("{subject}", subject)
-              .replace("{day}", day)
-              .replace("{time}", time)}
-          </Text>
-        </div>
-        <IconButton size="sm" aria-label={copy.close} onClick={onClose}>
-          <X aria-hidden className="size-4" />
-        </IconButton>
-      </div>
-      <CancellationForm
-        key={opening}
-        lesson={lesson}
-        titleId={titleId}
-        onDone={onClose}
-        onPendingChange={onPendingChange}
-      />
-    </Dialog>
+    <CancellationOpener value={openCancellation}>
+      {children}
+      <Dialog
+        open={state.open}
+        onClose={close}
+        labelledBy={titleId}
+        returnFocusRef={trigger}
+        fallbackFocusRef={fallback as RefObject<HTMLElement | null>}
+        className="max-h-dvh max-w-xl overflow-y-auto"
+      >
+        {lesson === undefined ? null : (
+          <>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col">
+                <Heading as="h2" size="title" id={titleId}>
+                  {copy.title}
+                </Heading>
+                <Text size="caption" tone="muted" className="tabular-nums">
+                  {copy.lesson
+                    .replace("{name}", lesson.studentName)
+                    .replace("{subject}", lesson.cancellation.subject)
+                    .replace("{day}", lesson.cancellation.day)
+                    .replace("{time}", lesson.cancellation.time)}
+                </Text>
+              </div>
+              <IconButton size="sm" aria-label={copy.close} onClick={close}>
+                <X aria-hidden className="size-4" />
+              </IconButton>
+            </div>
+            <CancellationForm
+              key={state.opening}
+              lesson={lesson}
+              titleId={titleId}
+              onDone={close}
+              onPendingChange={trackRecording}
+            />
+          </>
+        )}
+      </Dialog>
+    </CancellationOpener>
   );
 }

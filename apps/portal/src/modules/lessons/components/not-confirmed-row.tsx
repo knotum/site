@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
 import { Button } from "@knotum/ui/primitives/button";
@@ -16,6 +16,7 @@ import {
   type NotConfirmedLesson,
 } from "../model/not-confirmed";
 import { confirmLesson } from "../server/actions";
+import { useReportOutcome } from "./confirm-outcome";
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { WriteAlert } from "./write-alert";
 
@@ -43,12 +44,34 @@ const OUTCOME_BUTTONS: readonly {
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
  * minutes sent are always the ones a chip shows. While a write runs, a further submit is ignored (one click, one
- * write); the buttons stay focusable, so focus stays in the row.
+ * write); the buttons stay focusable, so focus stays in the row. A refusal shows on the row; a confirmed or an open
+ * write, after which the row may leave, shows above the list (`ConfirmOutcomeProvider`).
  */
-export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
+export function NotConfirmedRow({
+  lesson,
+  listHeadingId,
+}: {
+  lesson: NotConfirmedLesson;
+  /** The list's heading, where focus goes when B4 closes after the row left (L6). */
+  listHeadingId: string;
+}) {
   const [minutes, setMinutes] = useState(lesson.minutes);
+  const report = useReportOutcome();
   const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
-    confirmLesson,
+    async (previous, form) => {
+      const next = await confirmLesson(previous, form);
+      if (next.message === undefined || next.uncertain) {
+        // The row may be gone by now: the region above it says how the write ended, in one commit with the answer.
+        startTransition(() =>
+          report?.({
+            lesson,
+            outcome: form.get("outcome") as LessonOutcome,
+            uncertain: next.message,
+          }),
+        );
+      }
+      return next;
+    },
     {},
   );
   const id = useId();
@@ -63,6 +86,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
             around it: the popover holds forms of its own. */}
         <EditLessonPopover
           lesson={lesson.edit}
+          listHeadingId={listHeadingId}
           className="min-w-48 flex-1 gap-x-4 whitespace-normal"
         >
           <Text
@@ -145,7 +169,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
             ))}
           </div>
         </form>
-        {state.message ? (
+        {state.message && !(state.uncertain && report) ? (
           <WriteAlert className="basis-full">{state.message}</WriteAlert>
         ) : null}
       </div>

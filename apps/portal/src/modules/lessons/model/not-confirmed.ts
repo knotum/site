@@ -4,6 +4,9 @@
  */
 import type { EditableLesson } from "./edit-lesson";
 
+/** The list's heading: where focus goes when a write's outcome closes after its row left (L1, L6). */
+export const NOT_CONFIRMED_HEADING_ID = "not-confirmed-heading";
+
 /** A mark from the API's state: a cancellation the calendar import made, an appointment that vanished or changed. */
 export type NotConfirmedMark = "cancelled" | "vanished" | "changed";
 
@@ -36,8 +39,11 @@ export const LESSON_OUTCOMES = [
 ] as const;
 export type LessonOutcome = (typeof LESSON_OUTCOMES)[number];
 
-/** What a row shows after an outcome: no message after a success, as the row leaves once the list is read again. */
-export type ConfirmState = Readonly<{ message?: string }>;
+/**
+ * How a row's write ended: no message once the API confirmed, a refusal's message, or an open answer's (`uncertain`).
+ * After a confirmed or an open one the row may leave its list, so the region shows it, not the row (L1).
+ */
+export type ConfirmState = Readonly<{ message?: string; uncertain?: true }>;
 
 /** The duration chips of the mockup, in minutes. */
 const DURATIONS: readonly number[] = [30, 45, 60, 90];

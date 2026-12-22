@@ -9,7 +9,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
@@ -41,7 +40,7 @@ import {
   type ResolvePayerState,
 } from "../model/edit-lesson";
 import { editLesson, resolveLessonPayer } from "../server/actions";
-import { RecordCancellationDialog } from "./record-cancellation-dialog";
+import { useOpenCancellation } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
 import { WriteAlert } from "./write-alert";
 
@@ -383,16 +382,20 @@ function EditLessonForm({
  * shows (`children`) and opens the popover beside it; each opening starts from the lesson as the page last read
  * it. Escape, "Abbrechen", "Schließen" and a click outside close it, sending nothing; while a write runs, it does
  * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only. "Absage eintragen"
- * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger.
+ * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger, or to
+ * `listHeadingId` once the row has left its list.
  */
 export function EditLessonPopover({
   lesson,
   resolvePayer = false,
+  listHeadingId,
   className,
   children,
 }: {
   lesson: EditableLesson;
   resolvePayer?: boolean;
+  /** The heading of the row's list; without one, B4's provider names where focus goes. */
+  listHeadingId?: string;
   /** The trigger's layout in its row. */
   className?: string;
   children: React.ReactNode;
@@ -410,93 +413,77 @@ export function EditLessonPopover({
   }, []);
 
   const trigger = useRef<HTMLButtonElement>(null);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelOpening, setCancelOpening] = useState(0);
-  /** While B4's write runs, closing it is ignored: its answer shows in the dialog. */
-  const recording = useRef(false);
-  const openCancellation = useCallback(() => {
+  const openB4 = useOpenCancellation();
+  /** Set while the popover closes for B4, which takes the focus. */
+  const cancelling = useRef(false);
+  const openCancellation = () => {
     if (writing.current) return;
+    cancelling.current = true;
     setOpen(false);
-    setCancelOpening((count) => count + 1);
-    setCancelling(true);
-  }, []);
-  const closeCancellation = useCallback(() => {
-    if (!recording.current) setCancelling(false);
-  }, []);
-  const trackRecording = useCallback((pending: boolean) => {
-    recording.current = pending;
-  }, []);
+    openB4(lesson, trigger.current, listHeadingId);
+  };
 
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) return close();
-          setOpening((count) => count + 1);
-          setOpen(true);
-        }}
-      >
-        <PopoverTrigger>
-          <Button
-            ref={trigger}
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={cn(
-              "-mx-2 min-w-0 justify-start rounded-lg px-2 text-start font-normal text-ink",
-              className,
-            )}
-          >
-            <span className="sr-only">{copy.open}: </span>
-            {children}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          label={copy.title}
-          align="start"
-          // B4 takes focus when it opens from here, and gives it back to the trigger when it closes.
-          onCloseAutoFocus={(event) => {
-            if (cancelling) event.preventDefault();
-          }}
-          scrollable
-          className="flex w-md flex-col gap-3 p-4 whitespace-normal"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) return close();
+        setOpening((count) => count + 1);
+        setOpen(true);
+      }}
+    >
+      <PopoverTrigger>
+        <Button
+          ref={trigger}
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn(
+            "-mx-2 min-w-0 justify-start rounded-lg px-2 text-start font-normal text-ink",
+            className,
+          )}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col">
-              <Heading as="h2" size="title" id={titleId}>
-                {copy.title}
-              </Heading>
-              <Text size="caption" tone="muted" className="tabular-nums">
-                {copy.planned
-                  .replace("{name}", lesson.studentName)
-                  .replace("{time}", lesson.planned)}
-              </Text>
-            </div>
-            <IconButton size="sm" aria-label={copy.close} onClick={close}>
-              <X aria-hidden className="size-4" />
-            </IconButton>
+          <span className="sr-only">{copy.open}: </span>
+          {children}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        label={copy.title}
+        align="start"
+        // B4 takes focus when it opens from here, and gives it back to the trigger when it closes.
+        onCloseAutoFocus={(event) => {
+          if (cancelling.current) event.preventDefault();
+          cancelling.current = false;
+        }}
+        scrollable
+        className="flex w-md flex-col gap-3 p-4 whitespace-normal"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col">
+            <Heading as="h2" size="title" id={titleId}>
+              {copy.title}
+            </Heading>
+            <Text size="caption" tone="muted" className="tabular-nums">
+              {copy.planned
+                .replace("{name}", lesson.studentName)
+                .replace("{time}", lesson.planned)}
+            </Text>
           </div>
-          {/* Keyed by the opening: each one starts from the lesson as the page last read it. */}
-          <EditLessonForm
-            key={opening}
-            lesson={lesson}
-            titleId={titleId}
-            resolvePayer={resolvePayer}
-            onDone={close}
-            onRecordCancellation={openCancellation}
-            onPendingChange={trackWrite}
-          />
-        </PopoverContent>
-      </Popover>
-      <RecordCancellationDialog
-        lesson={lesson}
-        open={cancelling}
-        opening={cancelOpening}
-        onClose={closeCancellation}
-        onPendingChange={trackRecording}
-        returnFocusRef={trigger as RefObject<HTMLElement | null>}
-      />
-    </>
+          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+            <X aria-hidden className="size-4" />
+          </IconButton>
+        </div>
+        {/* Keyed by the opening: each one starts from the lesson as the page last read it. */}
+        <EditLessonForm
+          key={opening}
+          lesson={lesson}
+          titleId={titleId}
+          resolvePayer={resolvePayer}
+          onDone={close}
+          onRecordCancellation={openCancellation}
+          onPendingChange={trackWrite}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }

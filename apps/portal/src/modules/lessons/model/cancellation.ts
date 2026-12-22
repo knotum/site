@@ -113,6 +113,29 @@ export function suggestionOf(
   return { status, billing };
 }
 
+/** Why B4 flags what is chosen: it does not fit the API's `notice` of the time entered. */
+export type CancellationConflict = "late" | "in_time" | "billing";
+
+/**
+ * Whether the status on screen, or a "Berechnen" picked in this dialog, does not fit the preview's `notice`. B4 says
+ * so and changes nothing: the maintainer decides. "Kulanz" on a late cancellation is a decision, not a conflict.
+ */
+export function conflictOf(
+  kind: CancellationKind,
+  preview: CancellationPreviewView | undefined,
+  status: CancellationStatus | "",
+  pickedBilling: Billing | undefined,
+): CancellationConflict | undefined {
+  const suggested = suggestionOf(kind, preview).status;
+  if (suggested === undefined || status === "") return undefined;
+  if (status !== suggested) {
+    return suggested === "cancelled" ? "late" : "in_time";
+  }
+  return status === "not_held" && pickedBilling === "bill"
+    ? "billing"
+    : undefined;
+}
+
 /** How far ahead of the start, as the banner words the preview's `minutes_before`. */
 export type NoticeSpan = Readonly<{
   unit: "minutes" | "hours" | "days";
@@ -144,8 +167,8 @@ export function noticeSpan(minutesBefore: number): NoticeSpan {
 }
 
 /**
- * What B4 shows after "Absage speichern": `recorded` closes it (the page is read again); any other answer keeps it
- * open with its message, and nothing claims success.
+ * What B4 shows after "Absage speichern": `recorded` says so and `uncertain` that it is open, each until "Schließen",
+ * as the row may have left its list meanwhile; a refusal keeps the fields to correct.
  */
 export type RecordCancellationState =
   | Readonly<{ status: "idle" }>

@@ -52,6 +52,10 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await lea.getByRole("button", { name: "Gehalten" }).click();
   await expect(lea).toHaveCount(0);
   await expect(count).toHaveText("6");
+  // How it ended stays above the list, whose row is gone.
+  await expect(page.getByRole("main")).toContainText(
+    "Gespeichert: Lea Becker, Mo., 07.12., 16:00–17:30 – Gehalten",
+  );
   // Focus moves to the row now in its place.
   await expect(
     row("Mia Wagner").getByRole("button", { name: "Gehalten" }),

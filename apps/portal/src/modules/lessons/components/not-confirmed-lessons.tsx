@@ -7,10 +7,11 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { notConfirmed } from "@/content/lessons";
 
-import type { NotConfirmedList } from "../model/not-confirmed";
+import {
+  NOT_CONFIRMED_HEADING_ID as HEADING_ID,
+  type NotConfirmedList,
+} from "../model/not-confirmed";
 import { NotConfirmedRow } from "./not-confirmed-row";
-
-const HEADING_ID = "not-confirmed-heading";
 
 /**
  * "Noch nicht bestätigt": the API's count and one row per lesson (docs/specs/admin-app.md, A2). When the row that
@@ -38,7 +39,7 @@ export function NotConfirmedLessons({ total, lessons }: NotConfirmedList) {
     <Card asChild surface="flat">
       <section aria-labelledby={HEADING_ID} className="flex flex-col px-5 pt-2">
         <div className="flex items-baseline justify-between gap-3 py-2">
-          <Heading as="h2" size="title" id={HEADING_ID}>
+          <Heading as="h2" size="title" id={HEADING_ID} tabIndex={-1}>
             {notConfirmed.title}
           </Heading>
           <Text
@@ -68,7 +69,11 @@ export function NotConfirmedLessons({ total, lessons }: NotConfirmedList) {
         >
           {lessons.map((lesson, index) => (
             // Keyed by lesson and minutes: a re-read with other minutes starts the row's chips afresh.
-            <NotConfirmedRow key={rows[index]} lesson={lesson} />
+            <NotConfirmedRow
+              key={rows[index]}
+              lesson={lesson}
+              listHeadingId={HEADING_ID}
+            />
           ))}
         </ul>
       </section>
