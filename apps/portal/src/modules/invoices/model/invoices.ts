@@ -113,6 +113,14 @@ export type InvoiceDetail = InvoiceRow &
     recordings: readonly Recording[];
   }>;
 
+/** An invoice as a message names it away from the aside: "RE-2001 · Eva Klein", without a number by its date. */
+export const invoiceName = ({
+  number,
+  date,
+  payerName,
+}: Pick<InvoiceRow, "number" | "date" | "payerName">): string =>
+  `${number ?? date} · ${payerName}`;
+
 /** The detail's read: the invoice, or the API's error code for an invoice it does not know. */
 export type InvoiceDetailRead =
   | Readonly<{ invoice: InvoiceDetail }>
@@ -133,6 +141,8 @@ export type CreditLesson = Readonly<{
 /** A top-up's use (SFP-1c): the lessons of its section of the statement and, for the current one, its hours or deficit. */
 export type TopupUsage = Readonly<{
   lessons: readonly CreditLesson[];
+  /** The credit the statement holds for the top-up, while it differs from the invoice's sum; else null. */
+  creditCents: number | null;
   /**
    * The account's `hours_left` of the top-up's `hours_total`, each as the API sent it and formatted ("7", "10");
    * null unless the top-up is the account's current one, its balance is not negative and the API sends both (Q16).

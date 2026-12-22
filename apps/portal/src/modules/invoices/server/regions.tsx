@@ -12,6 +12,7 @@ import { InvoiceSearch, InvoiceTabs } from "../components/filters";
 import { InvoiceDetail, TopupUsageBox } from "../components/invoice-detail";
 import { InvoiceList } from "../components/invoice-list";
 import { InvoiceRecordings } from "../components/invoice-recordings";
+import { RecordingsElsewhere } from "../components/recordings-provider";
 import {
   InvoiceSummaryLine,
   OpenInvoices,
@@ -118,7 +119,8 @@ async function ListRead({
 
 /**
  * A3's list (docs/specs/admin-app.md, I1), self-contained: one page of the tab's view, behind its own error
- * boundary and `Suspense`, so a failed read takes only this region down.
+ * boundary and `Suspense`, so a failed read takes only this region down. Above it, how a recording went whose
+ * invoice is not open.
  */
 export function InvoiceListRegion({
   session,
@@ -128,11 +130,14 @@ export function InvoiceListRegion({
   searchParams: InvoicesSearchParams;
 }) {
   return (
-    <RegionBoundary title={copy.list.title}>
-      <Suspense fallback={null}>
-        <ListRead session={session} searchParams={searchParams} />
-      </Suspense>
-    </RegionBoundary>
+    <>
+      <RecordingsElsewhere />
+      <RegionBoundary title={copy.list.title}>
+        <Suspense fallback={null}>
+          <ListRead session={session} searchParams={searchParams} />
+        </Suspense>
+      </RegionBoundary>
+    </>
   );
 }
 
@@ -204,9 +209,16 @@ async function DetailRead({ session, id }: { session: Session; id: string }) {
       }
       actions={
         <InvoiceRecordings
-          invoiceId={invoice.id}
-          state={invoice.state}
-          recordings={invoice.recordings}
+          invoice={{
+            id: invoice.id,
+            number: invoice.number,
+            date: invoice.date,
+            payerName: invoice.payerName,
+            state: invoice.state,
+            recordings: invoice.recordings,
+            totalCents: invoice.totalCents,
+            sevdeskTotalCents: invoice.sevdeskTotalCents,
+          }}
         />
       }
     />

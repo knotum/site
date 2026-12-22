@@ -879,7 +879,10 @@ export function startStub({
     return send(res, 200, body);
   }
 
-  /** `POST /billing/invoices/{id}/discard` (I3): only a draft the stub's sevDesk no longer holds. */
+  /**
+   * `POST /billing/invoices/{id}/discard` (I3): only a draft the stub's sevDesk no longer holds. As in the API only
+   * a refresh clears `sevdesk_missing`, so a discarded draft keeps it.
+   */
   async function handleInvoiceDiscard(
     req: IncomingMessage,
     res: ServerResponse,
@@ -898,7 +901,6 @@ export function startStub({
       ...invoice,
       state: "discarded",
       display_state: "discarded",
-      sevdesk_missing: false,
       drift: false,
     };
     return send(res, 200, store(session, discarded));

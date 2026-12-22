@@ -117,6 +117,8 @@ export const invoices = {
     usage: {
       title: "Vorkasse",
       hours: "{left} von {total} Stunden übrig",
+      /** The credit booked for the top-up, where it is not the invoice's sum ("Betrag übernehmen"). */
+      credit: "Als Guthaben gebucht",
       /** Beside a negative balance, in euros: hours would be rounded (A3, Detail). */
       deficit: "Guthaben im Minus",
       lessons: "Verrechnete Termine",
@@ -149,9 +151,22 @@ export const invoices = {
       discard: "Entwurf in sevDesk gelöscht? Dann als verworfen eintragen.",
       markCancelled: "Storno in sevDesk angelegt? Dann hier eintragen.",
       reconcile: "Rechnung mit sevDesk abgleichen?",
-      acceptSevdeskAmount: "Betrag aus sevDesk als Guthaben übernehmen?",
+      acceptSevdeskAmount: "Bruttobetrag aus sevDesk als Guthaben übernehmen?",
+    },
+    /** Before the question of "Betrag übernehmen": both sums as the API sent them. */
+    amounts: {
+      invoice: "Rechnung: {amount}.",
+      sevdesk: "Zuletzt in sevDesk gelesen: {amount}.",
     },
     cancel: "Abbrechen",
+    /** While a recording runs. */
+    running: {
+      refresh: "Wird aus sevDesk gelesen …",
+      discard: "Wird als verworfen eingetragen …",
+      markCancelled: "Storno wird eingetragen …",
+      reconcile: "Wird mit sevDesk abgeglichen …",
+      acceptSevdeskAmount: "Betrag wird übernommen …",
+    },
     /** After the API took a recording; the page shows the invoice as it is now. */
     done: {
       refresh: "Aus sevDesk gelesen.",
@@ -190,14 +205,19 @@ export const invoices = {
     /** Added to `invoice_state` on a `pending` invoice: the API refuses a young one with the same code. */
     stillPending:
       "Die Rechnung wird vielleicht noch erstellt. Bitte gleich noch einmal versuchen.",
+    /** Added to `invoice_state` on any other invoice: what was on screen may have been out of date. */
+    reread: "Die Rechnung ist neu geladen.",
     /** Any code without a message of its own. */
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-    /** After a timeout, a server error or an answer off the contract: it may have happened, the page is read again. */
-    uncertain: "Ob das geklappt hat, ist offen. Die Rechnung ist neu geladen.",
+    /** After a timeout, a server error or an answer off the contract: it may have happened. */
+    uncertain:
+      "Ob das geklappt hat, ist offen. Bitte die Rechnung prüfen, bevor du es noch einmal versuchst.",
     /** The answer was lost, and the page could not be read again either. */
     uncertainStale: billing.unclearStale,
     /** A refresh whose answer says that sevDesk does not know the invoice. */
     missing: "sevDesk kennt diese Rechnung nicht.",
+    /** Takes an answer away that stands above the list. */
+    close: "Schließen",
   },
   pager: { ...billing.pager, navigation: "Seiten der Rechnungen" },
   /** A2's box of open invoices (A2, Aside). */

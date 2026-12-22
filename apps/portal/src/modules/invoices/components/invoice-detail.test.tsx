@@ -55,7 +55,12 @@ test("an invoice missing in sevDesk says what to do and shows the money paid, an
       }}
       usage={
         <TopupUsageBox
-          usage={{ hours: null, deficitCents: -3750, lessons: [] }}
+          usage={{
+            hours: null,
+            creditCents: 38000,
+            deficitCents: -3750,
+            lessons: [],
+          }}
         />
       }
     />,
@@ -67,6 +72,9 @@ test("an invoice missing in sevDesk says what to do and shows the money paid, an
   expect(
     screen.getByText(/Hier lässt sich das noch nicht eintragen/),
   ).toBeDefined();
+  expect(
+    screen.getByText("Als Guthaben gebucht").nextSibling?.textContent,
+  ).toBe("380,00\u00a0€");
   expect(screen.getByText("Guthaben im Minus").nextSibling?.textContent).toBe(
     "-37,50\u00a0€",
   );
@@ -81,6 +89,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
         <TopupUsageBox
           usage={{
             hours: { left: "7", total: "10", leftText: "7", totalText: "10" },
+            creditCents: null,
             deficitCents: null,
             lessons: [
               {

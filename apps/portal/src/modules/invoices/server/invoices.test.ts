@@ -370,8 +370,11 @@ test.each([
         id: invoiceCases.topup.id,
         prepaidAccountId: topupAccount.id,
         hoursTotal: "10",
+        totalCents: 38000,
       },
     );
+    // Not the invoice's sum: the credit the statement holds.
+    expect(usage?.creditCents).toBe(40000);
     expect(usage?.hours).toEqual(hours);
     expect(usage?.deficitCents).toBe(deficit);
     expect(usage?.lessons.map((lesson) => lesson.amountCents)).toEqual([

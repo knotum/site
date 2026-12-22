@@ -157,7 +157,7 @@ function History({ invoice }: { invoice: Invoice }) {
  * sent them.
  */
 export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
-  const { hours, deficitCents, lessons } = usage;
+  const { hours, creditCents, deficitCents, lessons } = usage;
   return (
     <Card surface="flat" className="flex flex-col gap-2 p-4">
       {hours === null ? (
@@ -173,6 +173,12 @@ export function TopupUsageBox({ usage }: { usage: TopupUsage }) {
             .replace("{left}", hours.leftText)
             .replace("{total}", hours.totalText)}
         />
+      )}
+      {creditCents === null ? null : (
+        <p className="flex justify-between gap-3 text-small">
+          <span>{copy.usage.credit}</span>
+          <span className="tabular-nums">{formatCents(creditCents)}</span>
+        </p>
       )}
       {deficitCents === null ? null : (
         <p className="flex justify-between gap-3 text-small font-semibold text-on-status-critical">

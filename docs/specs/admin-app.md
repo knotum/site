@@ -396,9 +396,11 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 | failed, discarded          | none (final; a failed invoice's lessons are open again in A2)                                                                                                                                                                                                                                                      |
 
 "PDF" waits for the API's SF6-7 (its M24); until then "In sevDesk öffnen" is the way to the document. "Aktualisieren"
-stays until the API's scheduled refresh ships (SF6-5, pending its M17). A recording the API refuses
-(`invoice_state`) says so and changes nothing; on a `pending` row it adds "still being created, try again shortly",
-as the API refuses a young pending row with the same code and the site compares no clocks.
+stays until the API's scheduled refresh ships (SF6-5, pending its M17). A recording the API refuses says so and
+changes nothing. `invoice_state` may mean that the page was out of date: it is read again, and the message says so; on a
+`pending` row it adds "still being created, try again shortly" instead, as the API refuses a young pending row with the
+same code and the site compares no clocks. An answer outlives a failed re-read, and one whose invoice is no longer open
+shows above the list with the invoice's name.
 
 Status tones (U1, on `Tag`): `positive` (paid; B4 "kostenlos"), `caution` (partly paid, needs check, pending,
 unknown; A2 "Absage < 24 h", "Nicht erschienen", "Abgesagt", a vanished or changed appointment; B4 "unter 24 h"),
@@ -811,7 +813,7 @@ SF6-7)_
 - _Check:_ each recording against the stub, also the refusal `invoice_state` and a young pending row.
 - _Tests:_ recordings.
 - _Acceptance criteria:_
-  - [x] A refused recording changes nothing on screen (evidence: `modules/invoices/server/actions.test.ts`,
+  - [x] A refused recording changes nothing; `invoice_state` reads the page again (evidence: `modules/invoices/server/actions.test.ts`,
         `modules/invoices/components/invoice-recordings.test.tsx`, `e2e/invoices.spec.ts`).
 
 **I4 - Sending.** _(after I3 and L5; the API's SF6-8 and its M13 and M22)_
@@ -876,7 +878,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible                                                                                                         | logic (action), component (check)                                                                                |
 | Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success                                                                                                                                                                                        | logic, component                                                                                                 |
 | Cancellation   | Kind, status, time, channel, the billing decision and the reason reach the API as chosen; the suggestion is the API's                                                                                                                                                                              | logic                                                                                                            |
-| Recordings     | Refresh, discard, cancellation, reconcile, settle, the manual invoice and the accepted sevDesk amount send one call each and show the API's answer; A3's recordings are offered only in the states its table names and sent only after a confirmation, and a refused one changes nothing on screen | logic (action, offer), component (confirmation, answer), page (I3's check against the stub)                      |
+| Recordings     | Refresh, discard, cancellation, reconcile, settle, the manual invoice and the accepted sevDesk amount send one call each and show the API's answer; A3's recordings are offered only in the states its table names and sent only after a confirmation, and a refused one leaves the invoice intact | logic (action, offer), component (confirmation, answer), page (I3's check against the stub)                      |
 | Headers        | Every portal response is `noindex`, not frameable and carries the CSP                                                                                                                                                                                                                              | page (smoke)                                                                                                     |
 | Logs           | One line per login attempt and write, ids only                                                                                                                                                                                                                                                     | logic                                                                                                            |
 

@@ -71,9 +71,8 @@ export type Candidate = Readonly<{
   createdAt: string | null;
 }>;
 
-/** What the aside shows after a recording. */
+/** What the page shows after a recording. */
 export type RecordingState =
-  | Readonly<{ status: "idle" }>
   /** The API took it: its answer, and the page is read again. */
   | Readonly<{
       status: "done";
@@ -89,9 +88,7 @@ export type RecordingState =
       outcome: "created" | "failed" | "undecided";
       candidates: readonly Candidate[];
     }>
-  /** The API refused it, by its code: nothing changed, the screen stays. */
+  /** The API refused it, by its code: nothing changed. */
   | Readonly<{ status: "refused"; code: string; message: string }>
   /** No sure answer (a timeout, a server error, an answer off the contract): the page is read again, never retried. */
   | Readonly<{ status: "uncertain"; message: string }>;
-
-export const IDLE: RecordingState = { status: "idle" };
