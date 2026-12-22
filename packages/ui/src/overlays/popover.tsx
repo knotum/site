@@ -83,11 +83,18 @@ type PopoverContentProps = {
   scrollable?: boolean;
   /** Prevent default to let navigation choose its own focus destination. */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * Opt in to moving focus into the panel when it opens: the element focused
+   * once the panel is entered and visible (a hidden element takes no focus).
+   * Without it, opening never moves focus.
+   */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 };
 
 /**
  * The panel, rendered in place right after its trigger: it follows the trigger
- * in the tab order and inherits theme and stacking. Opening never moves focus.
+ * in the tab order and inherits theme and stacking. Opening moves focus only to
+ * `initialFocusRef`, when given.
  * Closing returns focus to the trigger only if the panel held it and no outside
  * pointer interaction closed it; Escape does so at once, other closes after the
  * exit transition.
@@ -100,6 +107,7 @@ export function PopoverContent({
   hitTestableExit = false,
   scrollable = false,
   onCloseAutoFocus,
+  initialFocusRef,
 }: PopoverContentProps) {
   const { open, triggerRef } = usePopover("PopoverContent");
   // Radix presence mounts the content a render after `open` turns true, so the
@@ -143,7 +151,21 @@ export function PopoverContent({
     surface.inert = !open;
     if (open) content.removeAttribute("aria-hidden");
     else content.setAttribute("aria-hidden", "true");
-  }, [open, mountedContent]);
+    // Only now is the panel entered and not inert, so it can take focus. While its
+    // visibility transition starts, a browser counts it hidden for some frames and
+    // drops the focus: it follows on the first frame that shows the panel.
+    const target = initialFocusRef?.current;
+    if (open && target && !content.contains(activeElement)) {
+      let frame = 0;
+      const focusOnceVisible = () => {
+        if (getComputedStyle(content).visibility === "visible")
+          target.focus({ preventScroll: true });
+        else frame = requestAnimationFrame(focusOnceVisible);
+      };
+      focusOnceVisible();
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [open, mountedContent, initialFocusRef]);
 
   // Only the content takes pointer hits, never Radix's positioning wrapper. A
   // closing panel either passes hits through at once or, for a hover consumer,

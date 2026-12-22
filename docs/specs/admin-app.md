@@ -416,7 +416,7 @@ with `struck` (cancelled, discarded). B4's "kostenlos" and "unter 24 h" show onl
 (`lesson_already_exists`, `rate_not_quarter_hour`, `lesson_not_billable`, `lesson_charged`, `prepaid_account_closed`, `unknown_student`, from the
 create's and the PATCH's contract `lesson_not_started`, and from the create's `validation_error`); B4 (`lesson_charged`, `prepaid_account_closed`, and the
 request model's `validation_error` for a combination off the API's table); L7 (`deferral_not_after_today`,
-`party_not_found`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
+`party_not_found`, and from the put's contract `validation_error`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
 `calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
 `calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
@@ -703,11 +703,13 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   week, end of month, a date), "Jetzt abrechnen". A choice is offered only when its day is after today, as the API
   refuses any other (`deferral_not_after_today`); "Nächster Termin" sends the block's `until_next_lesson`, which the API
   never refuses on the day it was read, and is hidden while it is `null` (A-B20). A block without a payer offers no
-  deferral.
+  deferral. **Decided 2026-12-21 by the maintainer:** any later day may be chosen, without an upper bound; end of week
+  and end of month are Berlin calendar days; a deferred block keeps showing what still blocks it.
 - _Check:_ defer each way, then "Jetzt abrechnen"; a reload on another device keeps the deferral.
 - _Tests:_ lesson writes (the deferral row).
 - _Acceptance criteria:_
-  - [ ] The until-date is the API's, not the browser's.
+  - [x] The until-date is the API's, not the browser's (evidence: `modules/billing/server/deferral.test.ts`,
+        `modules/billing/components/deferral.test.tsx`, `e2e/deferral.spec.ts`).
 
 **L8 - Create all.** _(after L5)_
 

@@ -4,6 +4,8 @@ import { cache, Suspense } from "react";
 
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { billing as copy } from "@/content/billing";
+import { berlinToday } from "@/lib/format";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { routes } from "@/lib/routes";
 import { apiFor, type Session } from "@/modules/auth/server";
 
@@ -12,6 +14,7 @@ import {
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
+import { DeferButton, ReleaseButton } from "../components/deferral";
 import {
   CreateInvoiceButton,
   InvoiceCheckProvider,
@@ -22,8 +25,10 @@ import {
   pageFromParam,
   READY_HEADING_ID,
   type BlockState,
+  type PayerBlock,
 } from "../model/blocks";
 import { readBlocks, readBlockSummary } from "./blocks";
+import { deferralOffer } from "./deferral";
 
 /** A2's search parameters, as the page receives them. */
 export type BillingSearchParams = Promise<
@@ -105,28 +110,45 @@ async function ReadyBlocksRead({
     readBlocks(api, "ready", pages.ready, { withRows: true }),
     readBlocks(api, "blocked", pages.blocked, { withRows: true }),
   ]);
+  // The choices are those of the Berlin day on the server when the page is read, never the browser's (L7).
+  const today = berlinToday();
+  const defer = (block: PayerBlock) => {
+    const offer = deferralOffer(block, today);
+    return offer === null ? null : (
+      <DeferButton offer={offer} fallbackFocusId={READY_HEADING_ID} />
+    );
+  };
   return (
-    <ReadyBlocks
-      ready={ready}
-      blocked={blocked}
-      readyHref={href("ready")}
-      blockedHref={href("blocked")}
-      readyActions={(block) => (
-        <CreateInvoiceButton
-          target={{
-            lessonIds: block.lessonIds,
-            totalCents: block.totalCents,
-          }}
-        />
-      )}
-    />
+    <>
+      {/* "Zurückgestellt" below, whose rows write, moves down now. */}
+      <HoldWritesOnAppear />
+      <ReadyBlocks
+        ready={ready}
+        blocked={blocked}
+        readyHref={href("ready")}
+        blockedHref={href("blocked")}
+        readyActions={(block) => (
+          <>
+            {defer(block)}
+            <CreateInvoiceButton
+              target={{
+                lessonIds: block.lessonIds,
+                totalCents: block.totalCents,
+              }}
+            />
+          </>
+        )}
+        blockedActions={defer}
+      />
+    </>
   );
 }
 
 /**
  * "Bereit" of A2 (docs/specs/admin-app.md, L4), self-contained: the ready and the blocked blocks with their rows,
- * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each ready block opens
- * the check (L5), whose dialog sits above the region's boundary: a create's outcome stays while its block leaves,
+ * behind its own error boundary and `Suspense`, so a failed read takes only this region down. Each block with a
+ * payer offers "Zurückstellen" (L7); each ready block opens the check (L5), whose dialog sits above the region's
+ * boundary: a create's outcome stays while its block leaves,
  * and also when reading "Bereit" again fails.
  */
 export function ReadyBlocksRegion({
@@ -161,10 +183,23 @@ async function DeferredBlocksRead({
     pages.deferred,
     { withRows: false },
   );
-  return <DeferredBlocks deferred={deferred} href={href("deferred")} />;
+  return (
+    <DeferredBlocks
+      deferred={deferred}
+      href={href("deferred")}
+      actions={(block) =>
+        block.payerId === null ? null : (
+          <ReleaseButton
+            partyId={block.payerId}
+            fallbackFocusId={READY_HEADING_ID}
+          />
+        )
+      }
+    />
+  );
 }
 
-/** "Zurückgestellt" of A2 (L4), self-contained; not rendered without a deferred block. */
+/** "Zurückgestellt" of A2 (L4), self-contained; not rendered without a deferred block. "Jetzt abrechnen" is L7's. */
 export function DeferredBlocksRegion({
   session,
   searchParams,

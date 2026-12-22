@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
@@ -188,4 +188,40 @@ test("the container is not focusable, so a click on its padding moves no focus t
   render(<Example initialOpen />);
   const dialog = await screen.findByRole("dialog");
   expect(dialog.hasAttribute("tabindex")).toBe(false);
+});
+
+test("an initial focus moves into the panel once it is entered and no longer inert", async () => {
+  const states: { entered: boolean; inert: boolean }[] = [];
+  function Harness() {
+    const [open, setOpen] = useState(false);
+    const first = useRef<HTMLAnchorElement>(null);
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger>
+          <button>Plattformen</button>
+        </PopoverTrigger>
+        <PopoverContent label="Plattformen" initialFocusRef={first}>
+          <a
+            ref={first}
+            href="#eins"
+            onFocus={(event) =>
+              states.push({
+                entered: !!event.currentTarget.closest("[data-entered]"),
+                inert: !!event.currentTarget.closest("div")?.inert,
+              })
+            }
+          >
+            Eins
+          </a>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByRole("button", { name: "Plattformen" }));
+  await screen.findByRole("dialog");
+  expect(document.activeElement).toBe(
+    screen.getByRole("link", { name: "Eins" }),
+  );
+  expect(states).toEqual([{ entered: true, inert: false }]);
 });
