@@ -107,7 +107,11 @@ sevDesk look like today's. Then the time tracker is switched off.
   message in `content/` ([_Error codes_](#error-codes)).
 - **Never retry a write blindly.** After a timeout or a 5xx on a write, re-read; an invoice in `unknown` is resolved
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
-  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it.
+  such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
+  the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
+- **One click, one write.** Once a row left a list, focus moves to the row in its place, never to a button that
+  writes, and for half a second no row of the page sends anything (`lib/list-change.ts`): the second click of a
+  double click lands on a row nobody chose.
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).
@@ -181,8 +185,9 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
   count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
   response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
-  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes no
-  sooner than 500 ms after the start, which hides the extra `/auth/me` of a login without the role. Only
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes at a
+  multiple of 500 ms after the start. That narrows what the extra `/auth/me` of a login without the role shows in the
+  answer's time; it does not remove it, and the API's own times stay the API's. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -229,7 +234,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
 - **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
   injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
-  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  `cal-client.ts` (abort timeout, typed causes). A call of a session that ended meanwhile is not sent (`RequestNotSent`)
+  and redirects to `/login`; it never counts as a write that may have happened. The token endpoint is form-encoded and its errors use the API's
   envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
@@ -280,12 +286,14 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   (`POST /billing/invoices`); with `sending_enabled` a second server action then sends it
   (`POST /billing/invoices/{id}/send`, I4), so create and send stay one API operation each (AD-13). Outcomes: the
   invoice in state `created` (a link to A3), `failed` (sevDesk refused the write; its lessons are open again) or
-  `unknown` ("being checked", reconcile in A3); in the API's dry run a `200` with the planned draft ("Probemodus", never
+  `unknown` (open: a mark of its own, reconcile in A3 before anything else); in the API's dry run a `200` with the planned draft ("Probemodus", never
   shown as created); the refusals `preview_outdated` (the check reloads), `lesson_charged`, `invoice_blocked` and
   `mixed_payers`; `sevdesk_unavailable` and `sevdesk_refused` from the API's sevDesk reads. After a create, the send's
   outcomes: sent; created but not sent (`failed`: "Senden" again in A3; `unknown`: "Abgleichen" in A3; a refusal,
   `invoice_sending_off`, `no_invoice_recipient` per the API's M13 or, per its M22, `invoice_state` for a draft with
-  drift). Each in its own words.
+  drift). Each in its own words. **Decided 2026-12-21 by the maintainer:** the check is the confirmation, and an
+  outcome that is still open (`unknown`, or no usable answer) is marked as such, never worded as a failure, and leads
+  to A3 to be settled first. An outcome or a note stays for half a second at least, whatever the second click hits.
 - **Popover "Termin bearbeiten":** subtitle full name and planned time; Datum, Beginn, Dauer, Ende (derived), own rate
   (empty: the student's rate or the default), Betrag (read-only, the API's), Notiz; "Speichern" sends one `PATCH` with
   the changed fields only; a lesson charged on an invoice (its active charge names an `invoice_id`) opens read-only,
@@ -297,7 +305,7 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
   `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
-  day) shows its date as well ("Abgeglichen 14.12., 15:04"). The footer shows no `failure`; the API's codes for it
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no `failure`; the API's codes for it
   (`calendar_unavailable`) are a closed list, never a text to match.
 
 ### A4 and B4
@@ -311,7 +319,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular rate); its
   copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the lesson can
   be held (from exactly 30 minutes before its start, knotum/api#481), so a future lesson saves at the first click.
-  That part waits for the quote's answer to it; until then the box always starts ticked.
+  That part waits for the quote's answer to it; until then the box always starts ticked. A lesson ticked as held is
+  billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until then the dialog
+  says that the amount loads or could not be loaded, and loads it again on request. One left unticked saves at once.
+  A payer read that failed says so, and a failed re-read of what the dialog offers never closes it.
 - **B4 "Absage eintragen":** opened from the popover of a lesson A2 lists (a row of a block or of "Noch nicht
   bestätigt", L2; AD-16); student, subject, day and time; kind ("Familie sagt ab", "Ich sage ab", "Nicht erschienen").
   The fields follow the kind, as the API's cancellation route allows (`billing.md`, "Cancellations"):
@@ -324,7 +335,11 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 
   The banner shows the preview's `minutes_before`, worded as hours or days, and the API's suggestion (its M12, Q10); the
   preview (`POST /billing/lessons/{id}/cancellation/preview`) reloads when kind or "Abgesagt am" change - the maintainer
-  decides. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
+  decides. **Decided 2026-12-21 by the maintainer:** a new time asks for the suggestion anew, also over a stored
+  decision; a choice made in this dialog holds, and B4 flags it when it does not fit the new `notice`. A new
+  cancellation needs its time. A family's cancellation stored without one (the one click "Absage < 24 h") can be
+  supplemented without a time: B4 says that none is recorded and never makes one up. "Berechnen" is sent only while
+  the preview's amount for exactly this kind and time is on screen; a preview that failed says so and loads again. "Grund" offers the mockup's chips without "krank": "Notfall", "Schule", "Sonstiges", one optional choice,
   stored with the cancellation; illness is recorded as "Notfall" or "Sonstiges", so no health data is stored, and B4 has
   no note field, as the lesson's note stays in the popover (Q11). The chips show only while the status is `cancelled` (a
   late family cancellation or a no-show), as the API takes a reason only then; they come with its SF2-5b once the
@@ -332,7 +347,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `PUT /billing/lessons/{id}/cancellation` with `kind`, `cancelled_at`, `channel`, `status`, `billable` and, from
   SF2-5b, `reason` in one call (a `PUT` without it clears it). B4 opened on a lesson with a recorded cancellation starts
   from its stored `cancellation` (kind, `cancelled_at`, channel, status, `billable` and, from SF2-5b, `reason`), as the
-  `PUT` replaces them all; these are stored values, not a preselection (L6). A recorded `cancelled` (late or a no-show)
+  `PUT` replaces them all; these are stored values, not a preselection (L6). The outcome stays in the dialog until
+  "Schließen", also when the lesson's row left its list; focus then goes to that list's heading (#433). A recorded `cancelled` (late or a no-show)
   makes the API set "Abgesagt" in Outlook once its job is live (SF2-7); any other cancellation writes nothing there, and
   the maintainer deletes that appointment. Hidden in goal 1: "Ersatztermin anbieten" (goal 2) and "Betrifft" (goal 3).
 
@@ -572,7 +588,8 @@ SF2-8 for the held window)_
   count): `planned` lessons and the `cancelled`
   ones the import made from "Abgesagt"; names from the read's `student_name`; "Gehalten" and "Ausgefallen" (`PATCH`)
   and the one click "Absage < 24 h" (`PUT /billing/lessons/{id}/cancellation`, AD-16) as server actions; the API's
-  `lesson_not_started` is shown on the row. **Decided 2026-12-21 by the maintainer:** the labels of the
+  `lesson_not_started` is shown on the row. How a confirmed or open write ended shows above the list until
+  "Schließen", as its row may have left (#433). **Decided 2026-12-21 by the maintainer:** the labels of the
   marks and the row errors are the ones in `content/lessons.ts`; which lessons can be confirmed is the API's rule
   (from exactly 30 minutes before the start, knotum/api#481), never the site's.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
@@ -587,7 +604,11 @@ SF2-8 for the held window)_
 - _Technique:_ the popover of [_A2_](#a2-abrechnen) in `modules/lessons/components/`, opened from a row of a ready or a
   blocked block or of "Noch nicht bestätigt" (Q9); one `PATCH` with the changed fields; a lesson charged on an invoice
   opens read-only, and a refusal `lesson_charged` is shown; on a row of a `payer_missing` block, "Neu ermitteln"
-  (`resolve-payer`) as its own server action.
+  (`resolve-payer`) as its own server action. **Decided 2026-12-21 by the maintainer:** a change of the duration alone
+  keeps the lesson's frozen rate, an explicit change of the rate prices it anew; the API applies both, as the `PATCH`
+  names only what changed. A change the amount depends on is saved only while the quote for exactly these inputs is on
+  screen, as in A4. That quote prices a lesson as if it were added now; for one whose rate is frozen it can differ
+  until the quote takes the lesson's id.
 - _Check:_ a ready row in A2: change start, duration and rate; cancel; Escape; a charged lesson; a not-confirmed row:
   its popover saves a new duration and the row stays in "Noch nicht bestätigt" (a `PATCH` without a status confirms
   nothing, `billing.md` decision AA), and it offers no "Neu ermitteln"; a lesson without a payer resolved, and one whose
@@ -596,8 +617,7 @@ SF2-8 for the held window)_
 - _Acceptance criteria:_
   - [x] An unchanged field is not sent; "Betrag" shows the API's value after saving and the quote's
         (`POST /billing/lessons/quote`) for an unsaved change (evidence: `modules/lessons/server/actions.test.ts`,
-        `modules/lessons/components/edit-lesson-popover.test.tsx`; `e2e/edit-lesson.spec.ts` has not run in a browser
-        yet).
+        `modules/lessons/components/edit-lesson-popover.test.tsx`, `e2e/edit-lesson.spec.ts`).
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5; SF2-8 for the held window)_
 
@@ -638,8 +658,7 @@ SF2-8 for the held window)_
 - _Acceptance criteria:_
   - [x] Mutation probes: dropping a lesson id the preview listed, adding one it did not, dropping the fingerprint or
         the double-click guard each fails a test (evidence: `modules/billing/server/actions.test.ts`,
-        `modules/billing/components/invoice-check.test.tsx`; `e2e/check-create.spec.ts` has not run in a browser
-        yet).
+        `modules/billing/components/invoice-check.test.tsx`, `e2e/check-create.spec.ts`).
   - [x] `preview_outdated` reloads the check and sends no create (`invoice-check.test.tsx`).
 
 **L6 - Record a cancellation (B4).** _(after L1, L2 (its popover opens B4), U2 and the API's SF2-5; the suggestion after
@@ -667,24 +686,28 @@ the API's SF2-6, its M12; the reason chips after its SF2-5b, its M21)_
   week, end of month, a date), "Jetzt abrechnen". A choice is offered only when its day is after today, as the API
   refuses any other (`deferral_not_after_today`); "Nächster Termin" sends the block's `until_next_lesson`, which the API
   never refuses on the day it was read, and is hidden while it is `null` (A-B20). A block without a payer offers no
-  deferral.
+  deferral. **Decided 2026-12-21 by the maintainer:** any later day may be chosen, without an upper bound; end of week
+  and end of month are Berlin calendar days; a deferred block keeps showing what still blocks it.
 - _Check:_ defer each way, then "Jetzt abrechnen"; a reload on another device keeps the deferral.
 - _Tests:_ lesson writes (the deferral row).
 - _Acceptance criteria:_
   - [x] The until-date is the API's, not the browser's (evidence: `modules/billing/server/deferral.test.ts`,
-        `modules/billing/components/deferral.test.tsx`; `e2e/deferral.spec.ts` has not run anywhere yet).
+        `modules/billing/components/deferral.test.tsx`, `e2e/deferral.spec.ts`).
 
 **L8 - Create all.** _(after L5)_
 
 - _Technique:_ one check listing every block in state `ready` with its own preview, then one create per block in
   order (and, with `sending_enabled`, one send per invoice), the outcome per block; the button's label after AD-04.
+  **Decided 2026-12-21 by the maintainer:** the run stops at the first unknown or open result and goes on past a
+  refusal, a failure and a dry run; "skipped" reads differently from "unresolved"; a deferred block never takes part,
+  however close its day is.
 - _Check:_ against the stub: three ready blocks and a blocked one, which is not offered; a ready block whose preview
   turns up a blocker meanwhile.
 - _Tests:_ create invoice.
 - _Acceptance criteria:_
   - [x] Only `ready` blocks are created, once each; a block whose preview turns up a blocker is skipped and named
         (evidence: `modules/billing/server/blocks.test.ts`, `modules/billing/model/create-all.test.ts`,
-        `modules/billing/components/create-all.test.tsx`; `e2e/create-all.spec.ts` has not run in a browser yet).
+        `modules/billing/components/create-all.test.tsx`, `e2e/create-all.spec.ts`).
         The send per invoice waits for I4.
 
 **L9 - Low credit and top-up.** _(after L5 and the API's SFP-1a to SFP-2b; hours after its SFP-2c, M20; the top-up's
@@ -713,7 +736,8 @@ upper bound after its M28)_
   the labels, actions and messages are the ones in `content/calendar-events.ts`. A started lesson whose appointment
   vanished stays listed until "Gesehen", also after the lesson was edited, confirmed or cancelled (knotum/api#452). A
   lesson whose cancellation was taken back stays listed while Outlook still shows the category (`changed` and
-  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none.
+  `cancelled`: "Abgesagt", knotum/api#454). The API keeps both flags; the site shows them and infers none. A refusal
+  that says the row was stale stays in the region's status line after the row left.
 - _Check:_ against the stub: an unmatched name, a changed and a vanished occurrence, one still "Abgesagt" after its
   lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
@@ -727,14 +751,16 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 - _Technique:_ per Q12: "Manuell abgerechnet" on a BuT block records the hand-written invoice by its sevDesk number
   (`POST /billing/invoices/manual` with the block's lesson ids); "Mit Vorkasse verrechnen" on a prepaid block calls
   `POST /billing/prepaid-accounts/{id}/settle` (the block's `prepaid_account_id`), which charges every open lesson in
-  the account's window and may leave a negative balance.
+  the account's window and may leave a negative balance. **Decided 2026-12-21 by the maintainer:** a warning before
+  every settle says that the balance may go negative; a block is either billed by hand or settled from an open credit
+  account, never both, which is the API's rule (its route on the block).
 - _Check:_ against the stub: a BuT block, a sevDesk number the API refuses (`sevdesk_invoice_not_recordable`), a prepaid
   block with enough and with too little credit.
 - _Tests:_ recordings (the manual invoice sends exactly the shown lessons; settle sends the account only).
 - _Acceptance criteria:_
   - [ ] After the API's answer the block leaves "Bereit"; nothing is computed on the site. Done for the prepaid part
         (evidence: `modules/billing/server/actions.test.ts`, `modules/billing/server/settle.test.ts`,
-        `modules/billing/components/settle.test.tsx`; `e2e/settle.spec.ts` has not run in a browser yet); the BuT part
+        `modules/billing/components/settle.test.tsx`, `e2e/settle.spec.ts`); the BuT part
         waits for the API's SF6-9 (M19), as the vendored contract has no `POST /billing/invoices/manual` yet.
 
 ### Phase I - Invoices (A3)

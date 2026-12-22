@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { createKnotumApiClient } from "@knotum/api-client";
+import { createKnotumApiClient, RequestNotSent } from "@knotum/api-client";
 import { billing } from "@/content/billing";
 
 const { calls, answers, refresh, requireSession } = vi.hoisted(() => ({
@@ -61,6 +61,9 @@ const json = (status: number, body: unknown) => () =>
   });
 const refusal = (status: number, code: string) =>
   json(status, { code, detail: "never shown" });
+/** The session ended meanwhile: its client sends nothing and throws the login's redirect. */
+const sessionEnded = () =>
+  Promise.reject(new RequestNotSent(new Error("NEXT_REDIRECT")));
 const unreachable = () => Promise.reject(new TypeError("fetch failed"));
 
 const position = (lessonId: string, amountCents: number) => ({
@@ -437,28 +440,51 @@ test("a blocked preview creates nothing", async () => {
   expect(calls.map(({ path }) => path)).toEqual([PREVIEW.path]);
 });
 
-// "Neu ermitteln" asks the CRM anew for the lessons of the preview's `payer_changed`, then the page is read again.
+// "Neu ermitteln" asks the CRM anew for the lessons of the preview's `payer_changed`, in order, then the page is read
+// again. Every write sent has its line, also when the session ends before the next one.
 test.each([
-  ["resolved", json(200, {}), { status: "resolved" }, "confirmed"],
   [
-    "refused",
-    refusal(409, "lesson_charged"),
-    { status: "refused", message: copy.errors.lesson_charged },
-    "refused",
+    "resolved",
+    [json(200, {}), json(200, {})],
+    { status: "resolved" },
+    ["confirmed", "confirmed"],
   ],
-])("“Neu ermitteln”: %s", async (_name, answer, view, outcome) => {
-  const checkId = await checked();
-  answers.push(answer);
-  expect(await resolveCheckPayers(checkId)).toEqual(view);
-  expect(calls.slice(1)).toEqual([
-    {
+  [
+    "refused, and stops there",
+    [refusal(409, "lesson_charged")],
+    { status: "refused", message: copy.errors.lesson_charged },
+    ["refused"],
+  ],
+  [
+    "the session ends after the first",
+    [json(200, {}), sessionEnded],
+    "NEXT_REDIRECT",
+    ["confirmed"],
+  ],
+])("“Neu ermitteln”: %s", async (_name, replies, view, outcomes) => {
+  const checkId = await checked(
+    preview({
+      warnings: [{ code: "payer_changed", lesson_ids: [JONAS, LEA] }],
+    }),
+  );
+  answers.push(...replies);
+  const answer = resolveCheckPayers(checkId);
+  if (typeof view === "string") await expect(answer).rejects.toThrow(view);
+  else {
+    expect(await answer).toEqual(view);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  }
+  expect(calls.slice(1)).toEqual(
+    [JONAS, LEA].slice(0, replies.length).map((lessonId) => ({
       method: "POST",
-      path: `/api/v1/billing/lessons/${LEA}/resolve-payer`,
+      path: `/api/v1/billing/lessons/${lessonId}/resolve-payer`,
       body: undefined,
-    },
+    })),
+  );
+  expectIdOnlyLines([
+    "invoice_preview ready",
+    ...outcomes.map((outcome) => `resolve_payer ${outcome}`),
   ]);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  expectIdOnlyLines(["invoice_preview ready", `resolve_payer ${outcome}`]);
 });
 
 // "Alle erstellen" (L8): a read of the ready blocks that fails offers nothing to create and logs its cause only.
