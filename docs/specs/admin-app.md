@@ -111,7 +111,8 @@ sevDesk look like today's. Then the time tracker is switched off.
   the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so.
 - **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
   one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
-  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose.
+  (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
+  (`useHoldOnClose`).
 - **Money is shown, not computed** (AD-03): one formatter for cents, one for minutes, no arithmetic on amounts; an
   amount the API does not send is not shown.
 - **Full names** of students and payers everywhere; **no help text** in the interface (mockups README).

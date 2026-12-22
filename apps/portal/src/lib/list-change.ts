@@ -27,6 +27,21 @@ export function holdWrites(): void {
   set(true);
 }
 
+/**
+ * For a dialog, popover, form or question on a page whose rows write: holds writes back when it closes, whatever
+ * closed it, or leaves the page while open. The second click of a double click on its last button would otherwise
+ * reach the row behind it, or the one that moves up. Call it with the state that shows it.
+ */
+export function useHoldOnClose(open: boolean): void {
+  useLayoutEffect(() => (open ? holdWrites : undefined), [open]);
+}
+
+/** For a region that loads after the ones below it: they move down when it appears, so writes are held back then. */
+export function HoldWritesOnAppear(): null {
+  useLayoutEffect(holdWrites, []);
+  return null;
+}
+
 /** Focus goes to the page's `<main>`, where the shell takes it, unless something else holds it already. */
 function focusMain() {
   const active = document.activeElement;
@@ -36,7 +51,7 @@ function focusMain() {
 
 /**
  * The props of a list (`<ul>`) whose rows leave once a write confirmed; `rows` are the keys of its `<li>`s, each
- * with `tabIndex={-1}` and a name. When they change or the list leaves the page, `useSettling` holds: another row
+ * with `tabIndex={-1}` and a name, and of whatever else comes and goes above them. When they change or the list leaves the page, `useSettling` holds: another row
  * may lie under the pointer now, in this list or in one below it. When the row that held focus leaves, focus moves
  * to the row now in its place (or to the last one), never to a control that writes; without any row left, to the
  * page's `<main>`.
