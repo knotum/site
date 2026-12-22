@@ -5,6 +5,7 @@ import { cache, Suspense } from "react";
 import { RegionBoundary } from "@/components/layout/region-boundary";
 import { billing as copy } from "@/content/billing";
 import { berlinToday } from "@/lib/format";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { routes } from "@/lib/routes";
 import { apiFor, type Session } from "@/modules/auth/server";
 
@@ -131,24 +132,28 @@ async function ReadyBlocksRead({
     );
   };
   return (
-    <ReadyBlocks
-      ready={ready}
-      blocked={blocked}
-      readyHref={href("ready")}
-      blockedHref={href("blocked")}
-      readyActions={(block) => (
-        <>
-          {defer(block)}
-          <CreateInvoiceButton
-            target={{
-              lessonIds: block.lessonIds,
-              totalCents: block.totalCents,
-            }}
-          />
-        </>
-      )}
-      blockedActions={defer}
-    />
+    <>
+      {/* "Zurückgestellt" below, whose rows write, moves down now. */}
+      <HoldWritesOnAppear />
+      <ReadyBlocks
+        ready={ready}
+        blocked={blocked}
+        readyHref={href("ready")}
+        blockedHref={href("blocked")}
+        readyActions={(block) => (
+          <>
+            {defer(block)}
+            <CreateInvoiceButton
+              target={{
+                lessonIds: block.lessonIds,
+                totalCents: block.totalCents,
+              }}
+            />
+          </>
+        )}
+        blockedActions={defer}
+      />
+    </>
   );
 }
 
