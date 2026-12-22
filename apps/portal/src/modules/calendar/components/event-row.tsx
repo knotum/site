@@ -350,21 +350,24 @@ export function EventRow({
       <span id={`${id}-time`} className="w-26 text-ink-soft tabular-nums">
         {row.time}
       </span>
-      <span id={`${id}-name`} className="min-w-0 flex-1 basis-44">
-        {row.name ? <span className="font-semibold">{row.name}</span> : null}
-        {row.name && row.subject ? " · " : null}
-        {row.subject ? (
-          <span className="text-ink-soft">{row.subject}</span>
-        ) : null}
+      {/* The marks stand under the name in every row: beside it their widths would break each row elsewhere. */}
+      <span className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-1.5">
+        <span id={`${id}-name`} className="max-w-full">
+          {row.name ? <span className="font-semibold">{row.name}</span> : null}
+          {row.name && row.subject ? " · " : null}
+          {row.subject ? (
+            <span className="text-ink-soft">{row.subject}</span>
+          ) : null}
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          {row.marks.map(({ label, tone }) => (
+            <Tag key={label} tone={tone}>
+              {label}
+            </Tag>
+          ))}
+        </span>
       </span>
-      <span className="flex flex-wrap gap-1.5">
-        {row.marks.map(({ label, tone }) => (
-          <Tag key={label} tone={tone}>
-            {label}
-          </Tag>
-        ))}
-      </span>
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {row.hasLesson ? null : (
           <Button
             ref={assignRef}

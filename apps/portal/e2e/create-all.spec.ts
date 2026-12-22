@@ -34,7 +34,9 @@ test("“Alle erstellen” creates each ready block once, skips and names the on
     .getByRole("region", { name: "Bereit zum Abrechnen" })
     .getByRole("button", { name: "Alle erstellen" });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "Alle Rechnungen prüfen" });
+  // Its title, and with it its name, follows the run.
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName("Alle Rechnungen prüfen");
   await expect(
     dialog
       .getByRole("list", { name: "Bereite Blöcke" })
@@ -47,6 +49,7 @@ test("“Alle erstellen” creates each ready block once, skips and names the on
   const actions = actionsFrom(page);
   await dialog.getByRole("button", { name: "Entwürfe erstellen" }).dblclick();
   await expect(dialog.getByText("Fertig.")).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("Entwürfe erstellt");
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.textContent))
     .toBe("Fertig.");

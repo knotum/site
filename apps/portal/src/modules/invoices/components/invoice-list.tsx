@@ -150,7 +150,7 @@ const numberWidth = (detail: boolean) => (detail ? "w-20" : "max-xl:w-24");
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
-  ["status", "xl", "start"],
+  ["status", "2xl", "start"],
   ["number", "xl", "start"],
   ["date", "md", "start"],
   ["recipient", "fill", "start"],
