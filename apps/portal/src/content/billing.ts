@@ -173,6 +173,8 @@ export const billing = {
       created: "Entwürfe erstellt",
       /** The run went through, yet no block got a draft. */
       none: "Kein Entwurf erstellt",
+      /** The run left no block out, yet whether sevDesk holds the last draft is open. */
+      open: "Ein Entwurf ist offen",
       stopped: "Erstellen angehalten",
     },
     /** The run's blocks, as a list. */
