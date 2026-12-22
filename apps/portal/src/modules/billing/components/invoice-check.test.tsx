@@ -19,8 +19,8 @@ import type {
 
 const copy = billing.check;
 
-const { previews, creates, resolves, answer, pending, routerRefresh } =
-  vi.hoisted(() => ({
+const { previews, creates, resolves, answer, pending, rereadPage } = vi.hoisted(
+  () => ({
     /** The lessons each preview was asked for. */
     previews: [] as unknown[],
     /** The check ids each create was sent with. */
@@ -34,12 +34,11 @@ const { previews, creates, resolves, answer, pending, routerRefresh } =
     },
     /** Set to hold the create's answer open, as a slow API would. */
     pending: { current: undefined as Promise<void> | undefined },
-    routerRefresh: vi.fn(),
-  }));
+    rereadPage: vi.fn(async () => {}),
+  }),
+);
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: routerRefresh }),
-}));
+vi.mock("@/lib/reread-page", () => ({ rereadPage }));
 
 vi.mock("../server/actions", () => ({
   previewInvoice: async (lessonIds: unknown) => {
@@ -73,7 +72,11 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // An outcome holds closing back for a moment; the next test starts after it.
+  vi.useFakeTimers();
   cleanup();
+  vi.runAllTimers();
+  vi.useRealTimers();
   previews.length = 0;
   creates.length = 0;
   resolves.length = 0;
@@ -81,7 +84,7 @@ afterEach(() => {
   answer.create = { status: "open" };
   answer.resolve = { status: "resolved" };
   pending.current = undefined;
-  routerRefresh.mockClear();
+  rereadPage.mockClear();
 });
 
 const position = (lessonId: string, amountCents: number) => ({
@@ -172,6 +175,8 @@ test("a blocked preview names its blockers and offers no create", async () => {
   expect(within(dialog).queryByRole("button", { name: /Entwurf/ })).toBeNull();
 });
 
+const DETAIL = "/admin/rechnungen?rechnung=inv-1";
+
 // Each outcome in its own words, one create each and no second create offered; only `created` says a draft exists,
 // and the dry run shows the planned draft as one. The server reads the page again on an answer; on a lost answer
 // the browser does, so "Die Seite ist neu geladen" holds.
@@ -180,13 +185,14 @@ test.each([
     name: "created",
     outcome: { status: "created", invoiceId: "inv-1", drift: false },
     text: copy.created,
-    link: true,
+    link: DETAIL,
   },
   {
     name: "unknown",
     outcome: { status: "unknown", invoiceId: "inv-1" },
     text: copy.unknown,
-    link: true,
+    link: DETAIL,
+    open: true,
   },
   { name: "failed", outcome: { status: "failed" }, text: copy.failed },
   {
@@ -199,22 +205,31 @@ test.each([
     outcome: { status: "refused", message: copy.errors.mixed_payers! },
     text: copy.errors.mixed_payers!,
   },
-  { name: "open", outcome: { status: "open" }, text: copy.open },
+  {
+    name: "open",
+    outcome: { status: "open" },
+    text: copy.open,
+    link: "/admin/rechnungen",
+    open: true,
+  },
   {
     name: "nothing, its answer lost,",
     outcome: "lost",
     text: copy.open,
+    link: "/admin/rechnungen",
+    open: true,
     readsAgain: true,
   },
 ] as {
   name: string;
   outcome: CreateView | "lost";
   text: string;
-  link?: boolean;
+  link?: string;
+  open?: boolean;
   readsAgain?: boolean;
 }[])(
   "a create answered $name says so and offers no second create",
-  async ({ outcome, text, link = false, readsAgain = false }) => {
+  async ({ outcome, text, link, open = false, readsAgain = false }) => {
     answer.create = outcome;
     const dialog = await openCheck();
     fireEvent.click(createButton(dialog)!);
@@ -227,10 +242,10 @@ test.each([
     const toInvoices = within(dialog).queryByRole("link", {
       name: copy.toInvoices,
     });
-    expect(toInvoices?.getAttribute("href") ?? null).toBe(
-      link ? "/admin/rechnungen?rechnung=inv-1" : null,
-    );
-    expect(routerRefresh).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
+    expect(toInvoices?.getAttribute("href")).toBe(link);
+    // An open outcome carries its own mark, a failure none.
+    expect(within(dialog).queryByText(copy.openMark) !== null).toBe(open);
+    expect(rereadPage).toHaveBeenCalledTimes(readsAgain ? 1 : 0);
   },
 );
 
@@ -259,21 +274,41 @@ test("a double click sends one create; the button says it is busy until the answ
   release();
   await within(dialog).findByRole("alert");
   expect(creates).toEqual(["check-1"]);
+  // A slower second click lands on "Schließen" or beside the smaller dialog: the outcome stays until it was seen.
+  const close = within(dialog).getByText(copy.close);
+  fireEvent.click(close);
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
+  await waitFor(() => expect(close.getAttribute("aria-disabled")).toBeNull());
+  fireEvent.click(close);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("“Neu ermitteln” on a changed payer resolves it and reloads the check", async () => {
-  const dialog = await openCheck(
-    { ...READY, warnings: ["payer_changed"] },
-    { ...READY, checkId: "check-2" },
-  );
-  expect(dialog.textContent).toContain(billing.warnings.payer_changed);
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: copy.resolvePayer }),
-  );
-  await waitFor(() => expect(previews).toHaveLength(2));
-  await waitFor(() =>
-    expect(dialog.textContent).not.toContain(billing.warnings.payer_changed),
-  );
-  expect(resolves).toEqual(["check-1"]);
-  expect(creates).toEqual([]);
-});
+test.each<[string, ResolveView, string]>([
+  ["resolves it", { status: "resolved" }, ""],
+  [
+    "whose check is gone says that nothing was sent",
+    { status: "stale" },
+    copy.resolveStale,
+  ],
+])(
+  "“Neu ermitteln” on a changed payer %s and reloads the check",
+  async (_name, resolved, note) => {
+    answer.resolve = resolved;
+    const dialog = await openCheck(
+      { ...READY, warnings: ["payer_changed"] },
+      { ...READY, checkId: "check-2" },
+    );
+    expect(dialog.textContent).toContain(billing.warnings.payer_changed);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: copy.resolvePayer }),
+    );
+    await waitFor(() => expect(previews).toHaveLength(2));
+    await waitFor(() =>
+      expect(dialog.textContent).not.toContain(billing.warnings.payer_changed),
+    );
+    expect(within(dialog).getByRole("status").textContent).toBe(note);
+    expect(resolves).toEqual(["check-1"]);
+    expect(creates).toEqual([]);
+  },
+);
