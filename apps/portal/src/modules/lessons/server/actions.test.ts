@@ -227,6 +227,7 @@ test.each([
 );
 
 const STUDENT = students.miaSchneider.id;
+const LESSON = lesson.id;
 const CREATE = { method: "POST", path: "/api/v1/billing/lessons" };
 const QUOTE = { method: "POST", path: "/api/v1/billing/lessons/quote" };
 /** A4's form as the dialog sends it: the box "Als gehalten abhaken" ticked. */
@@ -432,13 +433,47 @@ test.each([
     { status: "failed" },
   ],
   [
+    "an edit of the duration alone: the lesson, and no rate, as the PATCH sends none",
+    { ...quoteInput({ rate: "40,50" }), lesson: { id: LESSON, rate: "40.5" } },
+    quoted,
+    [
+      {
+        lesson_id: LESSON,
+        student_id: STUDENT,
+        starts_at: "2026-12-08T15:30:00+01:00",
+        minutes: 60,
+      },
+    ],
+    {
+      status: "quoted",
+      amountCents: 3125,
+      payerName: "Sandra Schneider",
+      holdable: true,
+    },
+  ],
+  [
+    "an edit that empties the own rate of a lesson settled to a closed credit account",
+    { ...quoteInput(), lesson: { id: LESSON, rate: "40,50" } },
+    refusal(409, "prepaid_account_closed"),
+    [
+      {
+        lesson_id: LESSON,
+        student_id: STUDENT,
+        starts_at: "2026-12-08T15:30:00+01:00",
+        minutes: 60,
+        rate_cents_per_hour: null,
+      },
+    ],
+    { status: "failed", message: editCopy.errors.prepaid_account_closed },
+  ],
+  [
     "a thousands separator, never read as cents",
     quoteInput({ rate: "1.000" }),
     quoted,
     [],
     { status: "failed", rateMessage: addCopy.invalidRate },
   ],
-])("A4's quote: %s", async (_name, input, response, bodies, view) => {
+])("the quote: %s", async (_name, input, response, bodies, view) => {
   answer.current = response;
   expect(await quoteLesson(input)).toEqual(view);
   expect(calls).toEqual(bodies.map((body) => ({ ...QUOTE, body })));

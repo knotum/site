@@ -2,6 +2,10 @@
 const lessonNotStarted =
   "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.";
 
+/** Charged to a credit account that is closed: the API freezes its charge, in L1's row and in the popover. */
+const lessonSettled =
+  "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.";
+
 /**
  * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): lessons nobody confirmed, from 30
  * minutes before their start, their marks, the three outcomes and a message per error code the writes meet (Error codes).
@@ -31,9 +35,7 @@ export const notConfirmed = {
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
     lesson_not_started: lessonNotStarted,
-    /** Settled to a credit account that is closed: the API freezes its charge. */
-    prepaid_account_closed:
-      "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.",
+    prepaid_account_closed: lessonSettled,
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
@@ -141,6 +143,7 @@ export const editLesson = {
   errors: {
     lesson_already_exists: "Der Schüler hat zu dieser Zeit schon einen Termin.",
     lesson_charged: lessonCharged,
+    prepaid_account_closed: lessonSettled,
     lesson_not_billable: "Dieser Termin wird nicht abgerechnet.",
     lesson_not_found: "Diesen Termin gibt es nicht mehr.",
     /** A held lesson moved more than 30 minutes ahead (SF2-8): worded for the move, without the window's minutes. */

@@ -993,7 +993,8 @@ export function startStub({
     await readBody(req);
     const lesson = session.lessons.get(lessonId);
     if (!lesson) return fail(res, 404, "lesson_not_found");
-    if (lessonId === refusedLessonId) return fail(res, 409, "lesson_charged");
+    const frozen = frozenCode(lesson);
+    if (frozen) return fail(res, 409, frozen);
     const { payer } = payerOf(lesson.student_id);
     if (lesson.billable && payer && payer.id !== lesson.payer_id) {
       leaveBlock(session, lesson);
