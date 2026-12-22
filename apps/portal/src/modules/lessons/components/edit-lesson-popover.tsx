@@ -96,7 +96,9 @@ function ResolvePayer({
           {copy.resolvePayer}
         </Button>
       )}
-      {state.status === "idle" || state.status === "resolved" ? null : (
+      {pending ||
+      state.status === "idle" ||
+      state.status === "resolved" ? null : (
         <WriteAlert>{state.message}</WriteAlert>
       )}
     </form>
@@ -152,8 +154,8 @@ function EditLessonForm({
 
   const [resolveUncertain, setResolveUncertain] = useState(false);
   const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
-  const readOnly =
-    lesson.charged || state.status === "uncertain" || resolveUncertain;
+  const uncertain = state.status === "uncertain" || resolveUncertain;
+  const readOnly = lesson.charged || uncertain;
   const changed = pricedInputsChanged(start, {
     date,
     time,
@@ -184,6 +186,12 @@ function EditLessonForm({
   useEffect(() => {
     if (state.status === "saved") onDone();
   }, [state, onDone]);
+  // An open answer takes the pressed button away: the focus it held stays in the popover.
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (uncertain && document.activeElement === document.body)
+      closeRef.current?.focus();
+  }, [uncertain]);
 
   return (
     <>
@@ -324,7 +332,9 @@ function EditLessonForm({
             {copy.charged}
           </Text>
         ) : null}
-        {state.status === "refused" || state.status === "uncertain" ? (
+        {/* Gone while a save runs, so the same refusal again is a new alert, announced again. */}
+        {!pending &&
+        (state.status === "refused" || state.status === "uncertain") ? (
           <WriteAlert>{state.message}</WriteAlert>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
@@ -342,7 +352,13 @@ function EditLessonForm({
               {cancelCopy.open}
             </Button>
           )}
-          <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          <Button
+            ref={closeRef}
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onDone}
+          >
             {readOnly ? copy.close : copy.cancel}
           </Button>
           {readOnly ? null : (
