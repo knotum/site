@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import {
+  startTransition,
   useActionState,
   useCallback,
   useEffect,
@@ -9,6 +10,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type SubmitEvent,
 } from "react";
 
 import { ChoiceChips } from "@knotum/ui/forms/choice-chips";
@@ -28,12 +30,17 @@ import {
   recordCancellation as cancelCopy,
 } from "@/content/lessons";
 import { formatCents } from "@/lib/format";
-import { useHoldOnClose } from "@/lib/list-change";
+import {
+  fallbackFocus,
+  useFreshOutcome,
+  useHoldOnClose,
+} from "@/lib/list-change";
 import { submitKeepingFields, uncertainWhenLost } from "@/lib/submit-form";
 
 import { DURATION_CHIPS } from "../model/add-lesson";
 import {
   endTime,
+  inputsChanged,
   inputsOf,
   pricedInputsChanged,
   type EditableLesson,
@@ -41,6 +48,7 @@ import {
   type ResolvePayerState,
 } from "../model/edit-lesson";
 import { editLesson, resolveLessonPayer } from "../server/actions";
+import { useReportOutcome, type Outcome } from "./confirm-outcome";
 import { QuoteAmount } from "./quote-amount";
 import { useOpenCancellation } from "./record-cancellation-dialog";
 import { useQuote } from "./use-quote";
@@ -66,34 +74,24 @@ const resolveOrUncertain = uncertainWhenLost(
 function ResolvePayer({
   lessonId,
   locked,
-  onResolved,
-  onUncertain,
-  onPendingChange,
+  busy,
+  resolve,
+  onSubmit,
+  message,
 }: {
   lessonId: string;
   locked: boolean;
-  onResolved: () => void;
-  onUncertain: () => void;
-  onPendingChange: (pending: boolean) => void;
+  /** One of the popover's two writes runs. */
+  busy: boolean;
+  resolve: (form: FormData) => void;
+  /** Prevents the submit while it may not go out. */
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  message: string | undefined;
 }) {
-  const [state, resolve, pending] = useActionState<ResolvePayerState, FormData>(
-    resolveOrUncertain,
-    { status: "idle" },
-  );
-  useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
-  useEffect(() => {
-    if (state.status === "resolved") onResolved();
-    if (state.status === "uncertain") onUncertain();
-  }, [state, onResolved, onUncertain]);
-
   return (
     <form
       action={resolve}
-      onSubmit={(event) => {
-        if (pending) event.preventDefault();
-      }}
+      onSubmit={onSubmit}
       className="flex flex-col items-start gap-2"
     >
       <input type="hidden" name="lessonId" value={lessonId} />
@@ -102,17 +100,13 @@ function ResolvePayer({
           type="submit"
           variant="outline"
           size="sm"
-          aria-disabled={pending || undefined}
+          aria-disabled={busy || undefined}
           className="aria-disabled:opacity-60"
         >
           {copy.resolvePayer}
         </Button>
       )}
-      {pending ||
-      state.status === "idle" ||
-      state.status === "resolved" ? null : (
-        <WriteAlert>{state.message}</WriteAlert>
-      )}
+      {message === undefined ? null : <WriteAlert>{message}</WriteAlert>}
     </form>
   );
 }
@@ -121,10 +115,12 @@ function ResolvePayer({
  * The popover's form: every input holds its state from the lesson as the popover opened it, so a refused save
  * keeps what was entered. "Betrag" is the API's: the lesson's amount while day, start, duration and own rate are
  * as they were, the quote's for an unsaved change; such a change is saved only while the quote for exactly these
- * inputs is on screen, so nobody bills an amount they did not see. "Speichern" sends once per click; while it runs,
- * a further submit is ignored and the button says so. A lesson charged on an invoice shows read-only, without "Speichern".
- * After an open answer (uncertain) it offers only "Schließen": the page was read again, so the next opening
- * starts from the lesson as stored, never from what this one opened with. "Absage eintragen" opens B4 (L6) in
+ * inputs is on screen, so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
+ * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
+ * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson charged on an invoice shows read-only, without "Speichern".
+ * After an open answer (uncertain) it offers only "Schließen", which a double click on "Speichern" does not reach:
+ * the page was read again, so the next opening starts from the lesson as stored, never from what this one opened
+ * with. "Absage eintragen" opens B4 (L6) in
  * the popover's place, except on a read-only lesson.
  */
 function EditLessonForm({
@@ -134,6 +130,7 @@ function EditLessonForm({
   onDone,
   onRecordCancellation,
   onPendingChange,
+  onAnswered,
 }: {
   lesson: EditableLesson;
   titleId: string;
@@ -142,13 +139,23 @@ function EditLessonForm({
   onDone: () => void;
   /** Closes the popover and opens B4. */
   onRecordCancellation: () => void;
-  /** Tells the popover while a write runs, so it stays open until the answer. */
+  /** Tells the popover while a write runs and just after an open answer, so it stays open until that is seen. */
   onPendingChange: (pending: boolean) => void;
+  /** Tells the popover each write's answer as it comes, also when the row left meanwhile. */
+  onAnswered: (answer: EditLessonState | ResolvePayerState) => void;
 }) {
   // The lesson as the popover opened it: what a save compares against, and what the action is bound to.
   const [start] = useState(() => inputsOf(lesson));
-  const [save] = useState(() =>
-    saveOrUncertain.bind(null, { lessonId: lesson.id, ...start }),
+  const [save] = useState(
+    () => async (previous: EditLessonState, form: FormData) => {
+      const answer = await saveOrUncertain(
+        { lessonId: lesson.id, ...start },
+        previous,
+        form,
+      );
+      onAnswered(answer);
+      return answer;
+    },
   );
   const [state, submit, pending] = useActionState<EditLessonState, FormData>(
     save,
@@ -165,17 +172,28 @@ function EditLessonForm({
   const [note, setNote] = useState(start.note);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
-  const [resolveUncertain, setResolveUncertain] = useState(false);
-  const onResolveUncertain = useCallback(() => setResolveUncertain(true), []);
-  const uncertain = state.status === "uncertain" || resolveUncertain;
+  const [resolved, resolve, resolving] = useActionState<
+    ResolvePayerState,
+    FormData
+  >(
+    async (previous, form) => {
+      const answer = await resolveOrUncertain(previous, form);
+      onAnswered(answer);
+      return answer;
+    },
+    { status: "idle" },
+  );
+  /** One of the two writes runs: the other waits for its answer. */
+  const busy = pending || resolving;
+  const uncertain =
+    state.status === "uncertain" || resolved.status === "uncertain";
   const readOnly = lesson.charged || uncertain;
-  const changed = pricedInputsChanged(start, {
-    date,
-    time,
-    minutes,
-    rate,
-    note,
-  });
+  const inputs = { date, time, minutes, rate, note };
+  const changed = pricedInputsChanged(start, inputs);
+  const unsaved = inputsChanged(start, inputs);
+  /** The button that was pressed over an unsaved change, which it would lose: it does nothing until that is gone. */
+  const [heldBack, setHeldBack] = useState<"resolve" | "cancellation">();
+  const fresh = useFreshOutcome(uncertain);
   const quote = useQuote(
     { studentId: lesson.studentId, date, time, minutes, rate },
     changed && !readOnly,
@@ -185,18 +203,18 @@ function EditLessonForm({
     quote.pending || quote.failed || quote.refusedRate !== undefined;
 
   const id = useId();
-  /** Set from the submit until the save answered, as `pending` turns true only on React's next render. */
+  /** Set from a submit until its write answered, as `pending` turns true only on React's next render. */
   const inFlight = useRef(false);
   // A layout effect: released with the commit that shows the answer, so a click right after it is not swallowed.
   useLayoutEffect(() => {
-    if (!pending) inFlight.current = false;
-  }, [pending]);
+    if (!busy) inFlight.current = false;
+  }, [busy]);
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(busy || fresh);
+  }, [busy, fresh, onPendingChange]);
   useEffect(() => {
-    if (state.status === "saved") onDone();
-  }, [state, onDone]);
+    if (state.status === "saved" || resolved.status === "resolved") onDone();
+  }, [state, resolved, onDone]);
   // An open answer takes the pressed button away: the focus it held stays in the popover.
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -210,16 +228,30 @@ function EditLessonForm({
         <ResolvePayer
           lessonId={lesson.id}
           locked={readOnly}
-          onResolved={onDone}
-          onUncertain={onResolveUncertain}
-          onPendingChange={onPendingChange}
+          busy={busy}
+          resolve={resolve}
+          onSubmit={(event) => {
+            if (inFlight.current || busy || unsaved) {
+              event.preventDefault();
+              if (unsaved) setHeldBack("resolve");
+              return;
+            }
+            inFlight.current = true;
+          }}
+          message={
+            heldBack === "resolve" && unsaved
+              ? copy.unsaved
+              : resolving || !("message" in resolved)
+                ? undefined
+                : resolved.message
+          }
         />
       ) : null}
       <form
         action={submit}
         aria-labelledby={titleId}
         onSubmit={(event) => {
-          if (readOnly || inFlight.current || pending || unquoted) {
+          if (readOnly || inFlight.current || busy || unquoted) {
             event.preventDefault();
             return;
           }
@@ -229,7 +261,7 @@ function EditLessonForm({
         className="flex flex-col gap-3"
       >
         <input type="hidden" name="minutes" value={minutes} />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-wrap gap-3">
           <Field label={copy.date} htmlFor={`${id}-date`}>
             <Input
               id={`${id}-date`}
@@ -347,6 +379,9 @@ function EditLessonForm({
         (state.status === "refused" || state.status === "uncertain") ? (
           <WriteAlert>{state.message}</WriteAlert>
         ) : null}
+        {heldBack === "cancellation" && unsaved ? (
+          <WriteAlert>{copy.unsaved}</WriteAlert>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           {readOnly ? null : (
             <Button
@@ -355,7 +390,9 @@ function EditLessonForm({
               size="sm"
               aria-haspopup="dialog"
               onClick={() => {
-                if (!inFlight.current && !pending) onRecordCancellation();
+                if (inFlight.current || busy) return;
+                if (unsaved) setHeldBack("cancellation");
+                else onRecordCancellation();
               }}
               className="me-auto"
             >
@@ -367,6 +404,8 @@ function EditLessonForm({
             type="button"
             variant="ghost"
             size="sm"
+            aria-disabled={fresh || undefined}
+            className="aria-disabled:opacity-60"
             onClick={onDone}
           >
             {readOnly ? copy.close : copy.cancel}
@@ -377,7 +416,7 @@ function EditLessonForm({
               variant="secondary"
               size="sm"
               aria-describedby={unquoted ? `${id}-amount` : undefined}
-              aria-disabled={pending || unquoted || undefined}
+              aria-disabled={busy || unquoted || undefined}
               className="aria-disabled:opacity-60"
             >
               {copy.submit}
@@ -395,7 +434,8 @@ function EditLessonForm({
  * it. Escape, "Abbrechen", "Schließen" and a click outside close it, sending nothing; while a write runs, it does
  * not close. `resolvePayer` offers "Neu ermitteln", for a row of a `payer_missing` block only. "Absage eintragen"
  * closes the popover and opens B4 (L6, AD-16: B4 opens only from here), which returns focus to the trigger, or to
- * `listHeadingId` once the row has left its list.
+ * `listHeadingId` once the row has left its list. A write's answer that its row took off the page unseen shows above
+ * the lists (`ConfirmOutcomeProvider`), and the focus that left with it goes to `listHeadingId`.
  */
 export function EditLessonPopover({
   lesson,
@@ -413,17 +453,55 @@ export function EditLessonPopover({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const report = useReportOutcome();
+  /** An open answer the popover shows, until it is closed; and whether the row, with the popover, has left. */
+  const openAnswer = useRef<Outcome>(undefined);
+  const left = useRef(false);
+  /** Set once a write ran: the row may leave with the page read again and take the focus with it. */
+  const wrote = useRef(false);
   useHoldOnClose(open);
   const [opening, setOpening] = useState(0);
   const titleId = useId();
   /** While a write runs, closing is ignored: its answer shows in the popover. */
   const writing = useRef(false);
   const close = useCallback(() => {
-    if (!writing.current) setOpen(false);
+    if (writing.current) return;
+    openAnswer.current = undefined;
+    setOpen(false);
   }, []);
   const trackWrite = useCallback((pending: boolean) => {
     writing.current = pending;
+    if (pending) wrote.current = true;
   }, []);
+  const onAnswered = (answer: EditLessonState | ResolvePayerState) => {
+    if (!("message" in answer)) return;
+    const outcome = {
+      lessonId: lesson.id,
+      lesson: [
+        lesson.studentName,
+        lesson.cancellation.day,
+        lesson.cancellation.time,
+      ].join(", "),
+      message: answer.message,
+      uncertain: true,
+    };
+    if (left.current) startTransition(() => report?.(outcome));
+    else if (answer.status === "uncertain") openAnswer.current = outcome;
+  };
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      if (openAnswer.current) report?.(openAnswer.current);
+      if (!wrote.current) return;
+      // After the effects of the same commit: a list that moves the focus to the next row comes first.
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (active === null || active === document.body)
+          fallbackFocus(listHeadingId)?.focus({ preventScroll: true });
+      });
+    };
+  }, [report, listHeadingId]);
 
   const trigger = useRef<HTMLButtonElement>(null);
   const openB4 = useOpenCancellation();
@@ -482,7 +560,12 @@ export function EditLessonPopover({
                 .replace("{time}", lesson.planned)}
             </Text>
           </div>
-          <IconButton size="sm" aria-label={copy.close} onClick={close}>
+          <IconButton
+            size="sm"
+            aria-label={copy.close}
+            onClick={close}
+            className="shrink-0"
+          >
             <X aria-hidden className="size-4" />
           </IconButton>
         </div>
@@ -495,6 +578,7 @@ export function EditLessonPopover({
           onDone={close}
           onRecordCancellation={openCancellation}
           onPendingChange={trackWrite}
+          onAnswered={onAnswered}
         />
       </PopoverContent>
     </Popover>

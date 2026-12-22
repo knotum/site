@@ -84,6 +84,9 @@ export type BlockSummary = Readonly<{
   deferredCount: number;
 }>;
 
+/** The heading of "Bereit", where the focus goes once the row or block that held it left. */
+export const READY_HEADING_ID = "ready-blocks-heading";
+
 /** Blocks a page holds; the API's default and the spec's page size (L4). */
 export const BLOCKS_PER_PAGE = 50;
 

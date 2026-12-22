@@ -159,9 +159,7 @@ test("an answer the browser lost says the outcome is open and reads the page aga
   answer.current = "lost";
   render(list());
   press("Gehalten");
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Unklar, ob das gespeichert wurde. Die Liste ist neu geladen.",
-  );
+  expect((await screen.findByRole("alert")).textContent).toBe(copy.uncertain);
   expect(rereadPage).toHaveBeenCalledOnce();
 });
 

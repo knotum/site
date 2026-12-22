@@ -31,6 +31,7 @@ import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
 import { formatCents } from "@/lib/format";
 import {
+  useCloseOnceSeen,
   useFallbackFocus,
   useFreshOutcome,
   useHoldOnClose,
@@ -593,6 +594,7 @@ export function InvoiceCheckProvider({
   const close = useCallback(() => {
     if (!busy.current) setState((previous) => ({ ...previous, open: false }));
   }, []);
+  const dismiss = useCloseOnceSeen(state.open, close);
   const trackBusy = useCallback((now: boolean) => {
     busy.current = now;
     setRunning(now);
@@ -604,7 +606,7 @@ export function InvoiceCheckProvider({
       {children}
       <Dialog
         open={state.open}
-        onClose={close}
+        onClose={dismiss}
         labelledBy={titleId}
         returnFocusRef={trigger}
         fallbackFocusRef={fallback}
@@ -625,7 +627,7 @@ export function InvoiceCheckProvider({
             aria-label={copy.close}
             aria-disabled={running || undefined}
             className="aria-disabled:opacity-60"
-            onClick={close}
+            onClick={dismiss}
           >
             <X aria-hidden className="size-4" />
           </IconButton>
@@ -635,7 +637,7 @@ export function InvoiceCheckProvider({
             key={state.opening}
             target={state.target}
             anchorId={titleId}
-            onClose={close}
+            onClose={dismiss}
             onBusyChange={trackBusy}
           />
         )}
