@@ -34,7 +34,10 @@ const { records, previews, preview, answer } = vi.hoisted(() => ({
       input: CancellationPreviewInput,
     ) => CancellationPreviewView,
   },
-  answer: { current: { status: "recorded" } as RecordCancellationState },
+  /** What a save answers; `lost` when its answer never arrives. */
+  answer: {
+    current: { status: "recorded" } as RecordCancellationState | "lost",
+  },
 }));
 
 vi.mock("../server/actions", () => ({
@@ -44,6 +47,7 @@ vi.mock("../server/actions", () => ({
     form: FormData,
   ) => {
     records.push({ lessonId, form: Object.fromEntries(form) });
+    if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
   previewCancellation: async (input: CancellationPreviewInput) => {
@@ -54,6 +58,8 @@ vi.mock("../server/actions", () => ({
   quoteLesson: async () => ({ status: "failed" }),
   resolveLessonPayer: async () => ({ status: "resolved" }),
 }));
+
+vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
 
 import { EditLessonPopover } from "./edit-lesson-popover";
 import { RecordCancellationProvider } from "./record-cancellation-dialog";
@@ -68,7 +74,11 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  // An outcome holds closing back for a moment; the next test starts after it.
+  vi.useFakeTimers();
   cleanup();
+  vi.runAllTimers();
+  vi.useRealTimers();
   records.length = 0;
   previews.length = 0;
   preview.current = () => ({ status: "failed" });
@@ -157,7 +167,9 @@ test.each([
       fireEvent.click(chip(dialog, "Notfall"));
       at(dialog, "2026-12-06T14:00");
       await waitFor(() => expect(previews).toHaveLength(2));
-      await waitFor(() => expect(banner(dialog).textContent).not.toBe(""));
+      await waitFor(() =>
+        expect(banner(dialog).textContent).toContain("vorher"),
+      );
     },
     {
       kind: "family",
@@ -306,6 +318,27 @@ test("a corrected time asks for the suggestion anew over the stored decision; a 
   expect(records[0]!.form).toMatchObject({ status: "cancelled" });
 });
 
+test("“Berechnen” is sent only with the preview's amount on screen; a failed preview says so and loads again", async () => {
+  const dialog = await openB4({
+    ...lesson,
+    cancellation: {
+      ...lesson.cancellation,
+      stored: { ...stored, billing: "bill" },
+    },
+  });
+  save(dialog);
+  const retry = await within(dialog).findByText(copy.previewRetry);
+  save(dialog);
+  preview.current = suggesting("late", true);
+  fireEvent.click(retry);
+  expect(document.activeElement).toBe(banner(dialog));
+  save(dialog);
+  await within(dialog).findByText("21,5 Stunden vorher");
+  expect(records).toHaveLength(0);
+  save(dialog);
+  await waitFor(() => expect(records).toHaveLength(1));
+});
+
 // The one click "Absage < 24 h" stores no time: B4 adds the channel and says so, and makes no time up.
 test("a cancellation stored without a time is supplemented without one", async () => {
   preview.current = suggesting(null, null);
@@ -371,13 +404,16 @@ test.each([
     copy.uncertain,
     false,
   ],
+  ["a lost answer counts as uncertain", "lost", copy.uncertain, false],
 ] as const)("%s", async (_name, state, message, savesAgain) => {
   answer.current = state;
+  preview.current = suggesting("late", true);
   const dialog = await openB4({
     ...lesson,
     cancellation: { ...lesson.cancellation, stored },
   });
   fireEvent.click(radio(dialog, copy.billings.bill));
+  await within(dialog).findByText("21,5 Stunden vorher");
   chip(dialog, copy.submit).focus();
   save(dialog);
   const shown = await within(dialog).findByText(message);
@@ -391,9 +427,14 @@ test.each([
     );
   }
   if (!savesAgain) {
-    fireEvent.click(
-      within(dialog).getAllByRole("button", { name: copy.close }).at(-1)!,
-    );
+    const close = within(dialog)
+      .getAllByRole("button", { name: copy.close })
+      .at(-1)!;
+    // It stands where "Absage speichern" was: the second click of a double click does not take the outcome away.
+    fireEvent.click(close);
+    expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
+    await waitFor(() => expect(close.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(close);
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: copy.title })).toBeNull(),
     );
