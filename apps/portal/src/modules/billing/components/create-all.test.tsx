@@ -138,7 +138,7 @@ async function openRun() {
     </CreateAllProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: copy.button }));
-  const dialog = await screen.findByRole("dialog", { name: copy.title });
+  const dialog = await screen.findByRole("dialog", { name: copy.titles.check });
   const confirm = await within(dialog).findByRole("button", {
     name: copy.confirm,
   });
@@ -192,6 +192,9 @@ test("a double click starts one run; while it creates, the progress is announced
   expect(within(dialog).getByRole("status").textContent).toBe(
     copy.creating(1, 2),
   );
+  const titled = (title: string) =>
+    expect(screen.getByRole("dialog", { name: title })).toBe(dialog);
+  titled(copy.titles.running);
   fireEvent.click(confirm);
   // Closing the tab now would hide which drafts exist, so the browser asks first; after the run it does not.
   const leaveAsks = () =>
@@ -205,6 +208,7 @@ test("a double click starts one run; while it creates, the progress is announced
   expect(screen.queryByRole("dialog")).not.toBeNull();
   release();
   await within(dialog).findByText(copy.ended.settled);
+  titled(copy.titles.created);
   expect(leaveAsks()).toBe(false);
   // "Schließen" stands where the button was: a second click just after the result does not take it away.
   fireEvent.click(within(dialog).getByText(billing.check.close));
@@ -221,6 +225,7 @@ test("an outdated preview reloads that block's check and creates nothing more fo
   answer.preview.a = [ready("check-a2")];
   fireEvent.click(confirm);
   await within(dialog).findByText(copy.ended.settled);
+  expect(screen.getByRole("dialog", { name: copy.titles.none })).toBe(dialog);
   expect(previews.filter(([id]) => id === "a")).toHaveLength(2);
   expect(creates).toEqual(["check-a", "check-d"]);
   expect(block(dialog, "Familie A").textContent).toContain(copy.outdated);
@@ -234,6 +239,9 @@ test("a create whose answer is lost stops the run, and later blocks are not crea
   const { dialog, confirm } = await openRun();
   fireEvent.click(confirm);
   await within(dialog).findByText(copy.ended.stopped);
+  expect(screen.getByRole("dialog", { name: copy.titles.stopped })).toBe(
+    dialog,
+  );
   expect(creates).toEqual(["check-a"]);
   expect(block(dialog, "Familie D").textContent).toContain(copy.notRun);
   expect(rereadPage).toHaveBeenCalledTimes(1);

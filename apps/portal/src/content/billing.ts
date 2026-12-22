@@ -166,7 +166,15 @@ export const billing = {
    */
   createAll: {
     button: "Alle erstellen",
-    title: "Alle Rechnungen prüfen",
+    /** The dialog's title and name: before the run, while it creates, and how it ended. */
+    titles: {
+      check: "Alle Rechnungen prüfen",
+      running: "Entwürfe werden erstellt",
+      created: "Entwürfe erstellt",
+      /** The run went through, yet no block got a draft. */
+      none: "Kein Entwurf erstellt",
+      stopped: "Erstellen angehalten",
+    },
     /** The run's blocks, as a list. */
     blocks: "Bereite Blöcke",
     listing: "Die bereiten Blöcke werden geladen …",

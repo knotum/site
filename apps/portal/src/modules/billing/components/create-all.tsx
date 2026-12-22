@@ -82,6 +82,19 @@ type Phase =
   | Readonly<{ step: "reloading" }>
   | Readonly<{ step: "done"; ended: keyof typeof copy.ended }>;
 
+/** What the dialog's title says. */
+type Stage = keyof typeof copy.titles;
+
+/** `created` only for a run that went through and left a draft; an open outcome or a failed read stopped it. */
+function stageOf(phase: Phase, entries: readonly Entry[]): Stage {
+  if (phase.step === "running" || phase.step === "reloading") return "running";
+  if (phase.step !== "done") return "check";
+  if (phase.ended !== "settled") return "stopped";
+  return entries.some(({ result }) => result?.status === "created")
+    ? "created"
+    : "none";
+}
+
 /** The entries with `change` on the block `key`. */
 const changed =
   (key: string, change: Partial<Entry>) => (entries: readonly Entry[]) =>
@@ -189,9 +202,12 @@ function EntryView({ entry }: { entry: Entry }) {
 function CreateAllCheck({
   onClose,
   onBusyChange,
+  onStageChange,
 }: {
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
+  /** Tells the dialog's title where the run stands. */
+  onStageChange: (stage: Stage) => void;
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ step: "listing" });
@@ -261,6 +277,8 @@ function CreateAllCheck({
     return () => window.removeEventListener("beforeunload", ask);
   }, [running]);
   useLayoutEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+  const stage = stageOf(phase, entries);
+  useLayoutEffect(() => onStageChange(stage), [stage, onStageChange]);
 
   useEffect(() => {
     if (phase.step === "done") resultRef.current?.focus();
@@ -436,6 +454,7 @@ export function CreateAllProvider({
   /** The ref closes nothing while the run creates, at once; the state marks the X as busy. */
   const busy = useRef(false);
   const [running, setRunning] = useState(false);
+  const [stage, setStage] = useState<Stage>("check");
   const titleId = useId();
 
   const openRun = useCallback<OpenRun>((element) => {
@@ -475,7 +494,7 @@ export function CreateAllProvider({
             tabIndex={-1}
             className="outline-none"
           >
-            {copy.title}
+            {copy.titles[stage]}
           </Heading>
           <IconButton
             size="sm"
@@ -492,6 +511,7 @@ export function CreateAllProvider({
             key={state.opening}
             onClose={dismiss}
             onBusyChange={trackBusy}
+            onStageChange={setStage}
           />
         )}
       </Dialog>
