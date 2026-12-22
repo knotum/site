@@ -92,8 +92,6 @@ export const invoices = {
     sevdeskTotal: "In sevDesk",
     paid: "Bezahlt",
     open: "Noch offen",
-    /** Beside a negative rest: sevDesk reports more paid than the invoice asks for. */
-    overpaid: "Noch offen (überzahlt)",
     /** The positions' heading, by the invoice's kind. */
     positions: {
       lessons: "Termine",
@@ -119,7 +117,7 @@ export const invoices = {
       hours: "{left} von {total} Stunden übrig",
       /** The credit booked for the top-up, where it is not the invoice's sum ("Betrag übernehmen"). */
       credit: "Als Guthaben gebucht",
-      /** Beside a negative balance, in euros: hours would be rounded (A3, Detail). */
+      /** Beside a negative balance, in euros: the API sends no hours for it (A3, Detail). */
       deficit: "Guthaben im Minus",
       lessons: "Verrechnete Termine",
     },

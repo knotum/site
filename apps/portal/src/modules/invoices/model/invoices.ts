@@ -41,7 +41,7 @@ export type InvoiceRow = Readonly<{
   due: string | null;
   /** The API's `total_cents`. */
   totalCents: number;
-  /** The API's `open_cents`: null when it sends none, negative when it sends that (an overpaid invoice). */
+  /** The API's `open_cents`: null when it sends none, as for an overpaid invoice, which it sends as `needs_check`. */
   openCents: number | null;
 }>;
 

@@ -17,7 +17,7 @@ const position = (amountCents: number) => ({
 
 /**
  * The API's numbers, each its own: the total is not the positions added up, the rest not the total less what is
- * paid (an overpaid invoice's rest is negative, as the API sends it), and sevDesk's sum differs.
+ * paid, and sevDesk's sum differs.
  */
 const invoice: Invoice = {
   id: "00000000-0000-4000-8000-000000010008",
@@ -31,7 +31,7 @@ const invoice: Invoice = {
   topupMinutes: null,
   due: "07.12.2026",
   totalCents: 9000,
-  openCents: -1500,
+  openCents: 3500,
   sevdeskTotalCents: 9100,
   paidCents: 6000,
   sevdeskId: "90008",
@@ -50,6 +50,7 @@ test("an invoice missing in sevDesk says what to do and shows the money paid, an
           ...invoice,
           state: "needs_check",
           flags: ["sevdeskMissing"],
+          paidCents: 9500,
           openCents: null,
         },
       }}
@@ -66,7 +67,7 @@ test("an invoice missing in sevDesk says what to do and shows the money paid, an
     />,
   );
   expect(screen.getByText("Bezahlt").nextSibling?.textContent).toBe(
-    "60,00\u00a0€",
+    "95,00\u00a0€",
   );
   expect(screen.queryByText(/Noch offen/)).toBeNull();
   expect(
@@ -115,7 +116,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
   ).toEqual([
     "In sevDesk91,00\u00a0€",
     "Bezahlt60,00\u00a0€",
-    "Noch offen (überzahlt)-15,00\u00a0€",
+    "Noch offen35,00\u00a0€",
   ]);
   expect(
     within(screen.getByRole("region", { name: "Termine" }))
