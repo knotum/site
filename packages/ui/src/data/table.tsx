@@ -3,13 +3,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../utils/cn";
 
 /**
- * A column's width, named by size: `xs` to `xl` are fixed (4 rem to 8 rem),
+ * A column's width, named by size: `xs` to `2xl` are fixed (4 rem to 8.5 rem),
  * `fill` takes what the fixed columns leave. A width includes the cell's
  * padding (1 rem, the first and last cell 1.5 rem), so a middle cell's
- * content is 3, 4, 5, 6 and 7 rem wide, the first and last cell's 0.5 rem
+ * content is 3, 4, 5, 6, 7 and 7.5 rem wide, the first and last cell's 0.5 rem
  * less. The widths hold whatever the cells contain.
  */
-type ColumnWidth = "xs" | "sm" | "md" | "lg" | "xl" | "fill";
+type ColumnWidth = "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "fill";
 
 const columnWidths: Record<ColumnWidth, string> = {
   xs: "w-16",
@@ -17,6 +17,7 @@ const columnWidths: Record<ColumnWidth, string> = {
   md: "w-24",
   lg: "w-28",
   xl: "w-32",
+  "2xl": "w-34",
   fill: "",
 };
 

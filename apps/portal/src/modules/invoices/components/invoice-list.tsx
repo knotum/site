@@ -116,7 +116,7 @@ function InvoiceNumber({ number }: { number: string }) {
 
 /** The columns left to right: width and alignment. */
 const COLUMNS = [
-  ["status", "xl", "start"],
+  ["status", "2xl", "start"],
   ["number", "xl", "start"],
   ["date", "md", "start"],
   ["recipient", "fill", "start"],
