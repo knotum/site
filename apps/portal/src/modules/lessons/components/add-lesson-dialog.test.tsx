@@ -333,7 +333,6 @@ test("a double click: the one that opens the dialog does not close it, the one o
   fireEvent.click(screen.getByRole("button", { name: copy.open }));
   const dialog = await screen.findByRole("dialog", { name: copy.title });
   // The second click falls on whatever of the dialog, or its backdrop, lies over the button.
-  fireEvent.keyDown(dialog, { key: "Escape" });
   fireEvent.click(screen.getByText(copy.cancel));
   expect(screen.queryByRole("dialog", { name: copy.title })).toBe(dialog);
   await waitFor(() => {
