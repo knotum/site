@@ -8,10 +8,10 @@ import { formatCents } from "@/lib/format";
 
 import type { Quote } from "./use-quote";
 
-/** "Betrag" of a quote: the API's amount for the current inputs, that it loads, or that it failed, with a retry. */
+/** "Betrag" of a quote: the API's amount for the current inputs, that it loads, why the API refuses it, or that it failed, with a retry. */
 export function QuoteAmount({
   id,
-  quote: { quoted, pending, failed, retry },
+  quote: { quoted, pending, failed, refused, retry },
 }: {
   id: string;
   quote: Quote;
@@ -28,9 +28,9 @@ export function QuoteAmount({
       >
         {quoted ? formatCents(quoted.amountCents) : null}
         {pending ? copy.amountPending : null}
-        {failed ? copy.amountFailed : null}
+        {failed ? (refused ?? copy.amountFailed) : null}
       </output>
-      {failed ? (
+      {failed && refused === undefined ? (
         <Button
           type="button"
           variant="outline"

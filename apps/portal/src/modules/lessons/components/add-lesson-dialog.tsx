@@ -37,7 +37,7 @@ import {
 } from "../model/add-lesson";
 import { addLesson, readStudentPayer } from "../server/actions";
 import { QuoteAmount } from "./quote-amount";
-import { useQuote } from "./use-quote";
+import { useQuote, type Quote } from "./use-quote";
 import { WriteAlert } from "./write-alert";
 
 const addOrUncertain = uncertainWhenLost(
@@ -69,10 +69,35 @@ function usePayer(studentId: string): PayerView | "failed" | undefined {
 }
 
 /**
+ * "Als gehalten abhaken" for the lesson's `start`: ticked when the API's quote says a lesson starting then can be
+ * held (`holdable`), until the maintainer ticks or unticks it. A tick counts for its start only, so another start
+ * takes the API's answer again; a box unticked by hand stays so. `undecided`: that answer is on its way.
+ */
+function useHeld(start: string, quote: Quote) {
+  const [own, setOwn] = useState<{ start: string; held: boolean }>();
+  const [said, setSaid] = useState<{ start: string; holdable: boolean }>();
+  const holdable = quote.quoted?.holdable;
+  if (
+    holdable !== undefined &&
+    (said?.start !== start || said.holdable !== holdable)
+  ) {
+    setSaid({ start, holdable });
+  }
+  const answer = said?.start === start ? said.holdable : undefined;
+  const chosen = own && (!own.held || own.start === start) ? own : undefined;
+  return {
+    held: chosen?.held ?? answer ?? false,
+    undecided: !chosen && answer === undefined && quote.pending,
+    setHeld: (held: boolean) => setOwn({ start, held }),
+  };
+}
+
+/**
  * The form of A4: every field holds its state, so a refused create keeps what was entered. "Eintragen" sends
  * once per click: while the create runs, a further submit is ignored and the button says so (`aria-disabled`,
  * still focusable). It closes only once the API created the lesson. A lesson created as held is billed as it is, so
- * it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent at once.
+ * it is sent only while the API's quote for exactly these inputs is on screen; one left unticked is sent as soon as
+ * the API said whether it starts ticked.
  */
 function AddLessonForm({
   titleId,
@@ -103,15 +128,16 @@ function AddLessonForm({
   const [otherMinutes, setOtherMinutes] = useState("");
   const [rate, setRate] = useState("");
   const [note, setNote] = useState("");
-  const [held, setHeld] = useState(true);
   const minutes = otherMinutes.trim() === "" ? chip : otherMinutes.trim();
 
   const quote = useQuote({ studentId, date, time, minutes, rate });
   const payer = usePayer(studentId);
+  const { held, undecided, setHeld } = useHeld(`${date} ${time}`, quote);
   const { quoted, refusedRate } = quote;
   /** Inputs no quote can be asked for create nothing either: "Eintragen" then answers what is missing. */
   const unquoted =
-    held && (quote.pending || quote.failed || refusedRate !== undefined);
+    undecided ||
+    (held && (quote.pending || quote.failed || refusedRate !== undefined));
 
   const id = useId();
   const studentRef = useRef<HTMLDivElement>(null);

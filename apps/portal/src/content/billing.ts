@@ -116,9 +116,9 @@ export const billing = {
     outdated:
       "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
     created: "Der Entwurf liegt in sevDesk.",
-    /** A created draft whose sum sevDesk reports otherwise, or that could not be read back (`drift`). */
+    /** A created draft whose sum or number of positions sevDesk reports otherwise, or that could not be read back (`drift`). */
     drift:
-      "sevDesk zeigt eine andere Summe oder ließ sich nicht lesen: bitte den Entwurf dort prüfen.",
+      "Der Entwurf in sevDesk weicht ab (Summe oder Anzahl der Positionen) oder ließ sich nicht lesen: bitte dort prüfen.",
     /** The mark of an outcome that is no failure either: a draft may exist (`unknown` and `open`). */
     openMark: "Ungeklärt",
     /** `unknown`: it is not known whether sevDesk got the draft; reconcile in A3 settles it, never a retry here. */
@@ -147,6 +147,9 @@ export const billing = {
     errors: {
       lesson_not_found: "Einen dieser Termine gibt es nicht mehr.",
       lesson_charged: "Ein Termin steht inzwischen auf einer anderen Rechnung.",
+      /** "Neu ermitteln" on a lesson charged to a closed credit account meanwhile. */
+      prepaid_account_closed:
+        "Ein Termin ist inzwischen mit einem abgeschlossenen Vorkasse-Konto verrechnet.",
       invoice_blocked: "Inzwischen hält etwas die Rechnung auf.",
       mixed_payers: "Diese Termine gehören inzwischen zu mehreren Zahlern.",
       validation_error: "Die API hat diese Angaben nicht angenommen.",
