@@ -226,9 +226,17 @@ test.each<[string, ConfirmState, string]>([
     expect(shown.textContent).toContain(text);
     expect(document.activeElement).toBe(shown);
 
-    rerender(
-      region([{ ...lesson, id: "00000000-0000-4000-8000-000000000302" }]),
-    );
+    // Another row's success later takes no open answer away.
+    answer.current = {};
+    const other = {
+      ...lesson,
+      id: "00000000-0000-4000-8000-000000000302",
+      studentName: "Mia Wagner",
+    };
+    rerender(region([other]));
+    await usable("Gehalten");
+    press("Gehalten");
+    await waitFor(() => expect(shown.textContent).toContain("Mia Wagner"));
     expect(shown.textContent).toContain(text);
     fireEvent.click(close);
     expect(shown.textContent).toBe("");
