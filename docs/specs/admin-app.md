@@ -2,9 +2,10 @@
 
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
 > knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
-> maintainer_](#decided-by-the-maintainer)). No slice started. Can start now: S1, S2a, S2b, S3, S4 and U1 to U4; S5
-> follows S2b and S4. Every billing slice waits for a knotum API release carrying its slices (Q1; the latest, 0.6.0, has
-> no `/billing`) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
+> maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
+> under #350); a slice's progress is its task and its ticked criteria. Every billing slice waits for a knotum API
+> release carrying its slices (Q1; the latest, 0.7.0, carries lessons, rates, payers and the calendar, no invoice
+> reads yet) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
 > API's own maintainer questions (M12 to M28); the maintainer's answers here to M12, M14 to M16, M19, M21 and M25 (Q10,
 > Q13, Q12, Q11, Q3) take effect once the maintainer confirms them in the knotum API's session. Still open with the
 > knotum API: A-U3 and A-U5 (before G1). B4's reason chips wait for its SF2-5b and M21 (A-B29, answered). G1 also waits
@@ -74,7 +75,7 @@ sevDesk look like today's. Then the time tracker is switched off.
 | AD-06 | Binding in the mockups: data, flows, columns, states and dialogs; wording, rounding and pixel values are refined in code on `@knotum/ui`. Where sample data breaks a fixed rule of the mockups README, the rule wins: A2's rows show full names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, maintainer (mockups README)                       |
 | AD-07 | A separate Next.js app `apps/portal` (`@knotum/portal`) on `lernen.leonweimann.de`, not a route of `apps/marketing`, with its own image (`ghcr.io/knotum/site-portal`), container and host behind Cloudflare with authenticated origin pulls, so a portal failure or restart never takes the website down; its own cookie scope, CSP and `noindex`, no Umami. The admin is its first area; the student portal comes later into the same app with the same login, by the account's API roles, so what `/` shows depends on the account. Rejected: the website's host (a shared origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). Both apps ship in one release (Q5).                                                                                                                                                                                                                    | 2026-12-09, this spec; 2026-12-12, maintainer (Q4, Q5)        |
 | AD-08 | Backend-for-frontend after the API's BFF contract ([_Session_](#session)): an opaque session id in a host-only cookie, tokens in a server-side store, refresh single-flight, logout revokes with the client that logged in. The store keeps sessions in process memory, one replica (Q2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-09, this spec; store 2026-12-12, maintainer (Q2)      |
-| AD-09 | `packages/api-client` (`@knotum/api-client`, server-only) generated with `openapi-typescript` from an `openapi.json` vendored from an API **release tag**, never a branch. The runtime library is `openapi-fetch` (Q6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; runtime 2026-12-12, maintainer (Q6)    |
+| AD-09 | `packages/api-client` (`@knotum/api-client`, server-only) generated with `openapi-typescript` from an `openapi.json` vendored from an API **release tag**, never a branch. The runtime library is `openapi-fetch` (Q6). **Amended 2026-12-15 by the maintainer:** until the API's next release, a screen slice's draft PR may vendor the contract from a knotum/api PR branch with the explicit `sync --unreleased <branch>`; `source.json` then names no tag, and the contract test stays red until `sync <tag>` vendors the release, so such a contract never merges.                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; runtime 2026-12-12, maintainer (Q6)    |
 | AD-10 | The domain-free server helpers both apps need move from `apps/marketing` into `packages/server` (`@knotum/server`): `createLogger`, `loggable`, `compact`, `clientIdFromHeaders`, `createSweeper`, `createRateLimiter`. The booking keeps its limiter instance, `ANTI_SPAM`, `maskEmail` and its log; `lib/env.ts` and `lib/health.ts` stay one copy per app, as their schemas differ.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec                                         |
 | AD-11 | Admin components go into `@knotum/ui` without a new runtime dependency, extending what exists: status tones on `Tag`, `NavLink` variants for the side navigation and the filter tabs, a native checkbox, the defer menu as a popover with buttons, native date and time inputs (the iPad's own pickers).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec                                         |
 | AD-12 | Routes follow the navigation labels under the prefix `/admin`: `/admin/abrechnen` (A2), `/admin/rechnungen` (A3, state in search params); `/login` serves the whole app; `/` redirects by role, the admin to `/admin/abrechnen` until A1 exists. The prefix is this spec's reversible decision for the portal (AD-07); the student area gets its own when it comes (no roadmap goal yet). The navigation model holds all seven entries with their goal and renders only shipped ones.                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-09, this spec; prefix 2026-12-12, this spec           |
@@ -93,7 +94,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **Tokens stay on the server.** No access token, refresh token or client secret in HTML, the RSC payload, a client
   component's props, a log line or browser storage. Only `modules/auth/server` and `@knotum/api-client`'s
   `service-token.ts` (both server-only) hold them. `requireSession()` returns a frozen `{ userId, partyId, roles }`;
-  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard.
+  the tokens stay in the store, marked with React's taint API (`experimental.taint`) as a second guard, whose
+  presence the server checks at start. **Decided 2026-12-21 by the maintainer:** both stay until a replacement gives
+  the same protection.
 - **Every page, route handler and server action checks the session itself**, under `admin/` with the admin role.
   `proxy.ts` only redirects early, and a layout does not re-render on client navigation (Next's authentication guide,
   "Layouts and auth checks").
@@ -110,7 +113,9 @@ sevDesk look like today's. Then the time tracker is switched off.
 - **No personal data in logs.** One `[auth] <outcome>` line per login attempt and one `[admin] <operation>
 <outcome>` line per write, with ids only: no name, e-mail, note or amount.
 - **The contract comes from a release.** `openapi.json` is synced from an API release tag only; a screen slice
-  starts once its operation is in a released contract.
+  starts once its operation is in a released contract. **Amended 2026-12-15 by the maintainer:** until the API's next release, a
+  screen slice may start as a draft on a contract from an API PR branch (`sync --unreleased`, AD-09); it merges only
+  once a release carries the operation.
 - **Module rules** of `AGENTS.md` hold in `apps/portal` (`moduleBoundaries`); `packages/server` and
   `packages/api-client` use `packageBoundaries`.
 
@@ -145,7 +150,7 @@ apps/portal/                          @knotum/portal, Next.js 16; dev port 3001,
   e2e/                                Playwright against the production build and the stub
 packages/api-client/                  @knotum/api-client, server-only
   contract/openapi.json               vendored from an API release tag
-  contract/source.json                { tag, sha256 }
+  contract/source.json                { tag, commit, sha256 }
   src/schema.ts                       generated, never edited
   src/index.ts                        createKnotumApiClient({ baseUrl, fetch }); timeouts per operation
   src/service-token.ts                client_credentials token, cached per client id; takes id and secret as arguments
@@ -171,9 +176,13 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Store:** a `SessionStore` interface; v1 keeps sessions in process memory on `globalThis` under a `Symbol.for`
   key (Next bundles server code more than once); one replica. A restart ends every session (Q2).
 - **Login:** `POST /api/v1/auth/token` (`grant_type=password`, client by HTTP Basic), then `GET /api/v1/auth/me`. In
-  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant`,
-  `invalid_scope` and a login without the admin role show the same neutral message and count against the throttle; each
-  is logged as its own outcome, and a session of another role is revoked after the response (`after()`). Only
+  goal 1 only role `admin` with `billing:read`, `billing:write` and `crm:read` gets a session. `invalid_grant` (a wrong
+  password or a locked login), `invalid_scope` and a login without the admin role show the same neutral message and
+  count against the throttle; each is logged as its own outcome, and a session of another role is revoked after the
+  response (`after()`). **Decided 2026-12-21 by the maintainer:** the message is the one in `content/login.ts`,
+  and whether an account exists stays private. So status, cookies and redirect are the same, and the message comes at a
+  multiple of 500 ms after the start. That narrows what the extra `/auth/me` of a login without the role shows in the
+  answer's time; it does not remove it, and the API's own times stay the API's. Only
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
@@ -199,8 +208,12 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons; on prefetch requests it skips the redirect,
-  not the CSP.
+  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
+  redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
+  header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
+  here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
+  The action's own `requireSession()` answers with the login. The header opens nothing, as every action that needs a
+  session and every page checks it itself.
 - **CSP:** `default-src 'self'; script-src 'self' 'nonce-{n}' 'strict-dynamic'; style-src 'self' 'nonce-{n}';
 style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
 base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Options: DENY`,
@@ -217,7 +230,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   the workspace's TypeScript 7; if not, it isolates the generator's own TypeScript and gives the reason in the PR.
 - **Runtime:** `createKnotumApiClient` on `openapi-fetch` (Q6) over the generated `paths`: `baseUrl` required,
   injected `fetch`, `redirect: "error"`, `cache: "no-store"`, an `x-request-id` per call, after the booking's
-  `cal-client.ts` (abort timeout, typed causes). The token endpoint is form-encoded and its errors use the API's
+  `cal-client.ts` (abort timeout, typed causes). A call of a session that ended meanwhile is not sent (`RequestNotSent`)
+  and redirects to `/login`; it never counts as a write that may have happened. The token endpoint is form-encoded and its errors use the API's
   envelope, not RFC 6749.
 - **Timeouts** in one table per operation: 10 s for reads, the blocks and their summary, the quote, the cancellation
   preview and record, deferrals, settle and lesson writes, which work on stored data; 120 s for the invoice preview,
@@ -227,7 +241,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   checked" and re-reads; a timeout on "Betrag übernehmen" re-reads the invoice, and a retry is harmless, as the same sum
   changes nothing.
 - **Sync:** `pnpm --filter @knotum/api-client sync <tag>` fetches `openapi.json` at that release tag of the public
-  API repository, writes `source.json` (`tag`, `sha256`) and regenerates. A branch or SHA is refused.
+  API repository, writes `source.json` (`tag`, `commit`, `sha256`) and regenerates; `sync latest` takes the highest
+  release tag. A branch or SHA is refused. **Amended 2026-12-15 by the maintainer** (AD-09): `sync --unreleased <branch>` takes a
+  branch for a draft, warns loudly and writes `source.json` without a tag (`unreleased`, `branch`, `commit`,
+  `sha256`); the contract test fails while `source.json` names no release tag.
 - **Drift fails a check:** a freshness test regenerates in memory and compares with `src/schema.ts`;
   `apps/portal` has `"typecheck": "next typegen && tsc --noEmit"`, so `turbo run typecheck` fails on a removed or
   renamed operation or field; a weekly CI job syncs the API's latest release into its own checkout and runs that
@@ -392,8 +409,8 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ the moved tests; none new.
 - _Acceptance criteria:_
-  - [ ] Generic tests move, booking tests stay; no test logic changes; `just verify` green.
-  - [ ] `packages/server` imports nothing from an app (`packageBoundaries`).
+  - [x] Generic tests move, booking tests stay; no test logic changes; `just verify` green.
+  - [x] `packages/server` imports nothing from an app (`packageBoundaries`).
 
 **S2a - Shared headers.** _(now; `refactor:`)_
 
@@ -429,25 +446,27 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ none (configuration).
 - _Acceptance criteria:_
-  - [ ] A PR touching only `apps/portal` runs the portal steps, not the full suite.
-  - [ ] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
-  - [ ] The website's image and deploy are unchanged; nothing deploys.
+  - [x] A PR touching only `apps/portal` runs the portal steps, not the full suite.
+  - [x] `docker build --build-arg APP=portal .` builds, and `/health` answers in the container.
+  - [x] The website's image and deploy are unchanged; nothing deploys.
 
 **S4 - API client.** _(now)_
 
 - _Technique:_ `packages/api-client` as in [_API client_](#api-client), the contract from the latest API release
-  (0.6.0: auth, enough for S5); `service-token.ts`; `stub/` with the synthetic fixture module and a `stub` script that
+  (0.7.0: auth, enough for S5); `service-token.ts`; `stub/` with the synthetic fixture module and a `stub` script that
   serves it on a local port, run beside the portal's `just dev` with the three `KNOTUM_API_*` pointing at it;
   `packageBoundaries`, its Vitest project and the `AGENTS.md` glob; the weekly drift job
   (`.github/workflows/contract.yml`, also on changes to `packages/api-client/**`) runs `sync <latest tag>` and
   `pnpm turbo run typecheck`.
 - _Check:_ none visible.
-- _Tests:_ contract.
+- _Tests:_ contract; the client's fail-closed answers and the token outcomes ("Fail closed on the API"); the service
+  token the logout's revoke uses (Session).
 - _Acceptance criteria:_
-  - [ ] Changing one description in `contract/openapi.json` fails the freshness test (mutation probe in the PR).
-  - [ ] A wrong path, method or body fails the typecheck (`@ts-expect-error` type tests).
-  - [ ] `sync` refuses a branch name; `source.json` names the tag and the file's SHA-256.
-  - [ ] `createKnotumApiClient` runs on `openapi-fetch`, the runtime dependency approved in Q6.
+  - [x] Changing one description in `contract/openapi.json` fails the freshness test (mutation probe in the PR).
+  - [x] A wrong path, method or body fails the typecheck (`@ts-expect-error` type tests).
+  - [x] `sync` refuses a branch name; `source.json` names the tag and the file's SHA-256; a contract synced with
+        `--unreleased` (no tag) fails the contract test.
+  - [x] `createKnotumApiClient` runs on `openapi-fetch`, the runtime dependency approved in Q6.
 
 **S5 - Login and session.** _(after S2b and S4)_
 
@@ -455,16 +474,16 @@ logged.
   (`requireSession`, `apiFor(session)`), `server/actions.ts` (`login`, `logout`), `server/throttle.ts` (with
   `forgive()` added to `createRateLimiter` in `@knotum/server`), `server/log.ts`; the redirect in `proxy.ts`;
   `app/login/page.tsx`; `AGENTS.md` gains one sentence under "Data protection and secrets": the portal's real API
-  secret never goes into a checkout's env file (Q7). May land as S5a (store, login, logout) and S5b (refresh,
+  secret never goes into a checkout's env file (Q7). Lands as S5a (store, login, logout) and S5b (refresh,
   lifetime, throttle).
 - _Check:_ `/login` against the stub: wrong password, locked account, not configured, an account without the admin
   role, success, logout, the session gone after a restart.
 - _Tests:_ session, tokens, login gate, throttle, logs.
 - _Acceptance criteria:_
-  - [ ] Every answer of the token and `/auth/me` contract maps to one outcome (logic, table).
-  - [ ] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
+  - [x] Every answer of the token and `/auth/me` contract maps to one outcome (logic, table).
+  - [x] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
         or static asset (page layer, stub).
-  - [ ] The stub sees the revoke from the client that logged in.
+  - [x] The stub sees the revoke from the client that logged in.
   - [ ] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
         `forgive()` condition each fails a test.
 
@@ -800,7 +819,8 @@ API release that ships its operation.
 
 1. **An API release before the billing slices (L1, L3, L10, G1).** **Decided 2026-12-12:** as proposed: the knotum API
    is released once SF2-4 and SF2-5 are merged (L1 starts on them), then with each further group of the slices goal 1
-   needs. Reason: the admin vendors its contract only from a release tag.
+   needs. Reason: the admin vendors its contract only from a release tag. **Amended 2026-12-15 by the maintainer:** until that
+   release, a screen slice may start as a draft on a contract from an API PR branch (AD-09); it merges on a release.
 2. **Session store (S5, G1).** **Decided 2026-12-12:** as proposed: process memory, one replica; a deploy or restart
    logs the maintainer out, and the API sessions left behind expire on their own; 24 hours idle end a session, never
    later than the API's refresh lifetime. Reason: no new service and no database in Next, and a login a day costs less
@@ -1030,7 +1050,9 @@ the maintainer's answer to Q11 on 2026-12-12, was answered the same day (#326 at
 evidence`: S1, S2a, S2b, S3, S6, U1 to U4, L4, I1, I2, G1 and G2.
 - Never run the portal against a real knotum API or sevDesk, and never put its real client secret into a checkout's
   env file (AD-20, Q7); the stub or a local API with synthetic data only.
-- Sync the contract only from an API release tag; a slice whose operation is not released waits.
+- Sync the contract only from an API release tag; a slice whose operation is not released waits. **Amended
+  2026-12-15 by the maintainer:** until the API's next release, it may build as a draft PR on `sync --unreleased <branch>` of the API PR
+  that adds the operation, and stays a draft until `sync <tag>` vendors the release.
 - Before a screen slice, re-read its mockup: data, flows, columns, states and dialogs are binding (AD-06).
 - A decision here changes only with the maintainer; an API answer that differs from a proposal above gets an
   **Amended** line before code follows it.

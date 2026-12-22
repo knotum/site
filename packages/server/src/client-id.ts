@@ -1,3 +1,5 @@
+import "server-only";
+
 import { isIPv4, isIPv6 } from "node:net";
 
 /** Longest client key kept: the address comes from a request header. */

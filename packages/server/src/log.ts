@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Core of the structured outcome logs (booking, payment). Each domain logs one
  * line per outcome, greppable by its tag:

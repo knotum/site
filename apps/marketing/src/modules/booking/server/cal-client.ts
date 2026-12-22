@@ -1,6 +1,6 @@
 import { BOOKING_TIMEZONE, CAL_SLOTS_TAG } from "../model/config";
 import { serverEnv } from "@/lib/env";
-import { loggable } from "@/lib/log";
+import { loggable } from "@knotum/server/log";
 
 import { redactCalError, type CalErrorSummary } from "./log";
 
