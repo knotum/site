@@ -233,6 +233,17 @@ const HELD_WINDOW_MS = 30 * 60_000;
 const notStarted = (startsAt: string) =>
   Date.parse(startsAt) > Date.now() + HELD_WINDOW_MS;
 
+/**
+ * Why the API changes nothing about a lesson's charge: it is on an invoice, or on a closed credit account. The
+ * screens' writes all touch the charge, as they change the status, the length or `billable`.
+ */
+const frozenCode = (lesson: Lesson) =>
+  lesson.id === refusedLessonId
+    ? "lesson_charged"
+    : lesson.prepaid_account_id === closedAccountId
+      ? "prepaid_account_closed"
+      : undefined;
+
 /** The stub's application clients and the grants each may use. */
 const CLIENTS = [
   {
@@ -657,13 +668,9 @@ export function startStub({
       fail(res, 404, "lesson_not_found");
       return undefined;
     }
-    if (lessonId === refusedLessonId) {
-      fail(res, 409, "lesson_charged");
-      return undefined;
-    }
-    // The screens' writes all touch the charge: they change the status, the length or `billable`.
-    if (lesson.prepaid_account_id === closedAccountId) {
-      fail(res, 409, "prepaid_account_closed");
+    const frozen = frozenCode(lesson);
+    if (frozen) {
+      fail(res, 409, frozen);
       return undefined;
     }
     return { session, lesson, body: body as Record<string, unknown> };
@@ -876,13 +883,32 @@ export function startStub({
     };
   }
 
-  /** `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added; stores nothing. */
+  /**
+   * `POST /billing/lessons/quote`: rate, amount and payer of a lesson not yet added, or with `lesson_id` of an edit
+   * not yet saved (an own rate left out is the lesson's, `null` clears it), and whether it can be held now. It
+   * stores nothing.
+   */
   async function handleLessonQuote(req: IncomingMessage, res: ServerResponse) {
-    if (!personWith(req, res, "billing:read")) return;
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
     const fields = lessonFields(await readBody(req));
     if (typeof fields === "string") return fail(res, 422, fields);
+    const lessonId = fields.body.lesson_id ?? null;
+    let { ownRate } = fields;
+    if (lessonId !== null) {
+      if (typeof lessonId !== "string" || !UUID.test(lessonId)) {
+        return fail(res, 422, "validation_error");
+      }
+      const lesson = session.lessons.get(lessonId);
+      if (!lesson) return fail(res, 404, "lesson_not_found");
+      const frozen = frozenCode(lesson);
+      if (frozen) return fail(res, 409, frozen);
+      if (!("rate_cents_per_hour" in fields.body)) {
+        ownRate = lesson.own_rate_cents_per_hour;
+      }
+    }
     const { payer } = payerOf(fields.studentId);
-    const price = priced(fields.studentId, fields.minutes, fields.ownRate);
+    const price = priced(fields.studentId, fields.minutes, ownRate);
     const quote: LessonQuote = {
       rate_cents_per_hour: price.rate_cents_per_hour,
       rate_source: price.rate_source,
@@ -898,7 +924,8 @@ export function startStub({
   /**
    * `POST /billing/lessons`: a lesson added by hand, `planned`, or with `status` `held` ticked at once (billable,
    * its payer stored, confirmed). It joins the login's own lessons; a second one of the student at the same start
-   * is `lesson_already_exists`.
+   * is `lesson_already_exists`; `held` on one that starts more than 30 minutes ahead is `lesson_not_started`, checked
+   * first, as in the API.
    */
   async function handleLessonCreate(req: IncomingMessage, res: ServerResponse) {
     const session = personWith(req, res, "billing:write");
@@ -915,6 +942,9 @@ export function startStub({
       (status !== "planned" && status !== "held")
     ) {
       return fail(res, 422, "validation_error");
+    }
+    if (status === "held" && notStarted(fields.startsAt)) {
+      return fail(res, 422, "lesson_not_started");
     }
     if (
       [...session.lessons.values()].some(
