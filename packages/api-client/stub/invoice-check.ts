@@ -123,11 +123,7 @@ function describe(lesson: Lesson, severalChildren: boolean): string {
   return severalChildren ? `${when} Uhr, ${child}` : `${when} Uhr`;
 }
 
-function plan(
-  lessons: Lesson[],
-  payerName: string,
-  totalCents: number,
-): PlannedInvoice {
+function plan(lessons: Lesson[], totalCents: number): PlannedInvoice {
   const severalChildren =
     new Set(lessons.map((lesson) => lesson.student_id)).size > 1;
   const days = lessons.map((lesson) =>
@@ -138,11 +134,13 @@ function plan(
     invoice_date: INVOICE_DATE,
     delivery_from: days[0]!,
     delivery_until: last === days[0] ? null : last,
-    header: "Rechnung Nr. [%RECHNUNGSNUMMER%]",
-    head_text: `<p>Hallo ${payerName},</p><p>vielen Dank für die Nachhilfe. Hier die Rechnung &amp; die Termine:</p>`,
+    // The API's own texts, with the placeholders sevDesk fills when it renders (its `billing/texts.py`).
+    header: "Rechnung Nr. [%DOKUMENTENNUMMER%]",
+    head_text:
+      "[%VOLLEANREDE%],<br>\nvielen Dank für Ihr Vertrauen. Hier ist die Abrechnung der Nachhilfestunden im oben genannten Zeitraum:",
     foot_text:
-      "<p>Bitte überweise den Betrag bis zum [%ZAHLUNGSZIEL%] unter Angabe der Rechnungsnummer.</p>",
-    tax_text: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
+      "Bitte überweisen Sie den Betrag <strong>bis zum [%ZAHLUNGSZIEL%]</strong> mit dem Verwendungszweck [%RECHNUNGSNUMMER%].<br>\nBei Fragen erreichen Sie mich jederzeit per E-Mail oder WhatsApp.<br>\nMit freundlichen Grüßen<br>\n[%KONTAKTPERSON%]",
+    tax_text: "Umsatzsteuer nicht erhoben gemäß §19UStG.",
     time_to_pay_days: 14,
     positions: lessons.map((lesson) => ({
       lesson_id: lesson.id,
@@ -230,10 +228,7 @@ function previewOf(
   const totalCents =
     whole?.total_cents ??
     lessons.reduce((sum, lesson) => sum + lesson.amount_cents, 0);
-  const invoice =
-    blockerItems.length === 0
-      ? plan(lessons, payer?.payer_name ?? "", totalCents)
-      : null;
+  const invoice = blockerItems.length === 0 ? plan(lessons, totalCents) : null;
   // Changes with the selection, its payer, the amounts and a changed payer resolved anew, as the API's does.
   const fingerprint =
     invoice === null
