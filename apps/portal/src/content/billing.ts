@@ -130,8 +130,8 @@ export const billing = {
     /** The API's dry run: the planned draft, nothing stored or sent; never shown as created. */
     dryRun: "Probemodus: nichts angelegt und nichts an sevDesk gesendet.",
     dryRunMark: "Probemodus",
-    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried. */
-    open: "Ob der Entwurf angelegt wurde, ist offen. Die Seite ist neu geladen; bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
+    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried; the page's own regions say whether they could be read again. */
+    open: "Ob der Entwurf angelegt wurde, ist offen. Bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
     /** The same, but the page could not be read again either. */
     openStale:
       "Ob der Entwurf angelegt wurde, ist offen. Bitte lade die Seite neu und sieh unter „Rechnungen“ nach, bevor du es noch einmal versuchst.",
@@ -181,6 +181,12 @@ export const billing = {
     /** The create answered `preview_outdated`: the block's check is reloaded, and this run creates nothing for it. */
     outdated:
       "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    /** Another tab deferred the block, say, after its preview: it left the ready blocks, so nothing was sent. */
+    notReady:
+      "Übersprungen: Der Block ist nicht mehr bereit, zum Beispiel weil er zurückgestellt wurde. Erstellt wurde nichts.",
+    /** The ready blocks could not be read again right before the create, so nothing was sent. */
+    notChecked:
+      "Nicht erstellt: Ob der Block noch bereit ist, ließ sich nicht prüfen.",
     /** Not created: the run stopped at an open outcome before this block. */
     notRun: "Nicht erstellt: Der Lauf wurde vorher angehalten.",
     /**
@@ -192,6 +198,9 @@ export const billing = {
       open: "Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat.",
       stopped:
         "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+      /** The ready blocks could not be read again: nothing is open, but no further block may be created unchecked. */
+      notChecked:
+        "Angehalten: Die bereiten Blöcke ließen sich nicht noch einmal laden. Weitere Entwürfe wurden nicht erstellt.",
     },
   },
   /**
@@ -215,10 +224,10 @@ export const billing = {
     deferring: "Wird zurückgestellt …",
     release: "Jetzt abrechnen",
     releasing: "Wird freigegeben …",
-    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
-    open: "Ob der Block zurückgestellt ist, ist offen. Die Seite ist neu geladen.",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob der Block zurückgestellt ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     releaseOpen:
-      "Ob der Block freigegeben ist, ist offen. Die Seite ist neu geladen.",
+      "Ob der Block freigegeben ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
     errors: {
       deferral_not_after_today:
@@ -249,10 +258,10 @@ export const billing = {
     /** The API confirmed the settle and charged the block's lessons: the page is read again. */
     done: "Mit Vorkasse verrechnet.",
     close: "Schließen",
-    /** The API confirmed the settle but charged no lesson: the page is read again. */
-    nothing: "Verrechnet wurde kein Termin. Die Seite ist neu geladen.",
-    /** A timeout, a server error or an answer off the contract: the page is read again, nothing is retried. */
-    open: "Ob verrechnet wurde, ist offen. Die Seite ist neu geladen.",
+    /** The API confirmed the settle but charged no lesson. */
+    nothing: "Verrechnet wurde kein Termin.",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob verrechnet wurde, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
     /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
     errors: {
       prepaid_account_not_found: "Dieses Vorkasse-Konto gibt es nicht mehr.",

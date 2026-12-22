@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import type { CreateView } from "./check";
-import { createInOrder } from "./create-all";
+import type { CreateView, PlannedInvoice } from "./check";
+import { createInOrder, type RunCreateView } from "./create-all";
 
 const created: CreateView = { status: "created", invoiceId: "i", drift: false };
 
@@ -18,6 +18,24 @@ test.each([
   ],
   ["a failed draft goes on", { a: { status: "failed" } }, ["a", "b"], "fc"],
   [
+    "the API's dry run goes on",
+    { a: { status: "dryRun", invoice: {} as PlannedInvoice } },
+    ["a", "b"],
+    "dc",
+  ],
+  [
+    "a block deferred meanwhile goes on",
+    { a: { status: "notReady" } },
+    ["a", "b"],
+    "nc",
+  ],
+  [
+    "an unreadable list stops",
+    { a: { status: "notChecked" } },
+    ["a", "b"],
+    "!-",
+  ],
+  [
     "an outdated preview goes on",
     { a: { status: "outdated" } },
     ["a", "b"],
@@ -31,7 +49,7 @@ test.each([
   ],
   ["an open answer stops", { b: { status: "open" } }, ["a", "b", "c"], "c?-"],
   ["a block listed twice is sent once", {}, ["a", "a", "b"], "cc"],
-] as [string, Record<string, CreateView>, string[], string][])(
+] as [string, Record<string, RunCreateView>, string[], string][])(
   "a run where %s",
   async (_name, answers, keys, expected) => {
     const sent: string[] = [];
@@ -50,6 +68,9 @@ test.each([
       outdated: "o",
       unknown: "u",
       open: "?",
+      dryRun: "d",
+      notReady: "n",
+      notChecked: "!",
       notRun: "-",
     };
     expect(ended.map((status) => LETTERS[status]).join("")).toBe(expected);

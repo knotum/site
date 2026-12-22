@@ -119,10 +119,16 @@ test("a page past the last one shows the last one", async () => {
   expect(page).toMatchObject({ total: 316, page: 7 });
 });
 
-test("a row shows the API's state, amounts and counts as it sent them", async () => {
+test("a row shows the API's state, amounts and counts as it sent them, and “Fehlt in sevDesk” only while there is something to do", async () => {
   const { overduePartlyPaid, topup, draft } = invoiceCases;
+  const missing = { ...draft, sevdesk_missing: true };
   const page = await readInvoices(
-    apiWith([overduePartlyPaid, topup, draft]),
+    apiWith([
+      overduePartlyPaid,
+      topup,
+      missing,
+      { ...missing, display_state: "discarded" },
+    ]),
     addressOf({}),
   );
   expect(page.rows).toEqual([
@@ -145,10 +151,13 @@ test("a row shows the API's state, amounts and counts as it sent them", async ()
     }),
     expect.objectContaining({
       state: "draft",
+      flags: ["sevdeskMissing"],
       number: null,
       due: null,
       openCents: null,
     }),
+    // Recorded as discarded, the API keeps the flag: its "attention" ignores it too.
+    expect.objectContaining({ state: "discarded", flags: [] }),
   ]);
 });
 
@@ -237,10 +246,10 @@ test.each([
       paidCents: 3000,
       openCents: 6000,
       history: [
-        { event: "created", when: "Di., 24.11., 18:00", paidCents: null },
-        { event: "sent", when: "Di., 24.11., 19:00", paidCents: null },
+        { event: "created", when: "24.11.2026, 18:00", paidCents: null },
+        { event: "sent", when: "24.11.2026, 19:00", paidCents: null },
         { event: "partly_paid", when: null, paidCents: 3000 },
-        { event: "overdue", when: "Mo., 07.12.", paidCents: null },
+        { event: "overdue", when: "07.12.2026", paidCents: null },
       ],
       recordings: ["refresh", "markCancelled"],
     },

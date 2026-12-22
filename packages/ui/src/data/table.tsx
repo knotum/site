@@ -23,8 +23,11 @@ const columnWidths: Record<ColumnWidth, string> = {
 type TableProps = Omit<React.ComponentProps<"table">, "aria-label"> & {
   /** The table's name, for screen readers. */
   label: string;
-  /** One width per column, left to right; the header and every row follow it. */
-  columns: ColumnWidth[];
+  /**
+   * One width per column, left to right; the header and every row follow it. A column that shows only at some
+   * widths of the screen takes the classes that hide it, the same as on its header and its cells.
+   */
+  columns: (ColumnWidth | { width: ColumnWidth; className?: string })[];
 };
 
 /**
@@ -52,9 +55,15 @@ export function Table({
       >
         <caption className="sr-only">{label}</caption>
         <colgroup>
-          {columns.map((width, index) => (
-            <col key={index} className={columnWidths[width]} />
-          ))}
+          {columns.map((column, index) => {
+            const { width, className } =
+              typeof column === "string"
+                ? { width: column, className: undefined }
+                : column;
+            return (
+              <col key={index} className={cn(columnWidths[width], className)} />
+            );
+          })}
         </colgroup>
         {children}
       </table>

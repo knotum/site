@@ -6,6 +6,7 @@ import type { components, KnotumApiClient } from "@knotum/api-client";
 import { loggable } from "@knotum/server/log";
 import { invoices } from "@/content/invoices";
 import {
+  formatBerlinDate,
   formatBerlinDay,
   formatBerlinTime,
   formatCalendarDate,
@@ -129,6 +130,13 @@ function dateOf(value: string): string {
   return date;
 }
 
+/** States in which nothing is left to do for an invoice sevDesk does not know: the API's `attention` ignores them. */
+const FINAL_STATES: ReadonlySet<string> = new Set<DisplayState>([
+  "failed",
+  "cancelled",
+  "discarded",
+]);
+
 function toRow(invoice: Invoice): InvoiceRow {
   const kind = known(KINDS, "kind", invoice.kind) satisfies Mark<InvoiceKind>;
   const state = known(
@@ -138,7 +146,9 @@ function toRow(invoice: Invoice): InvoiceRow {
   ) satisfies Mark<DisplayState>;
   const flags: InvoiceFlag[] = [];
   if (invoice.drift) flags.push("drift");
-  if (invoice.sevdesk_missing) flags.push("sevdeskMissing");
+  if (invoice.sevdesk_missing && !FINAL_STATES.has(invoice.display_state)) {
+    flags.push("sevdeskMissing");
+  }
   if (invoice.sevdesk_amount_differs) flags.push("sevdeskAmountDiffers");
   return {
     id: invoice.id,
@@ -262,10 +272,12 @@ const Detail = z.extend(Invoice, {
 });
 type Detail = z.infer<typeof Detail>;
 
-/** When an entry happened: its instant in Berlin, else its day; off the contract is an error state. */
+/** When an entry happened, with its year: its instant in Berlin, else its day; off the contract is an error state. */
 function whenOf({ at, on }: z.infer<typeof HistoryEntry>): string | null {
-  if (at !== null) return `${formatBerlinDay(at)}, ${formatBerlinTime(at)}`;
-  return on === null ? null : (formatCalendarDay(on) ?? null);
+  if (at !== null) {
+    return `${dateOf(formatBerlinDate(at) ?? at)}, ${formatBerlinTime(at)}`;
+  }
+  return on === null ? null : dateOf(on);
 }
 
 /** Hours the API sent as a decimal string, formatted; one that is none is an error state, never a blank. */

@@ -655,7 +655,8 @@ const LATE = {
 };
 
 // "Absage speichern": one PUT whose kind, status, time, channel, billing decision and reason are the form's, the
-// fields following the kind (B4); only `recorded` closes the dialog. A form that misses a choice sends nothing.
+// fields following the kind (B4); after `recorded` or an open answer B4 offers only "Schließen". A form that misses a
+// choice sends nothing.
 test.each([
   [
     "a family's late cancellation, billed",

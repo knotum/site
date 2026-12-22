@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useSyncExternalStore,
   type FocusEvent,
+  type RefObject,
 } from "react";
 
 /** Longer than the gap between the clicks of a double click, shorter than a deliberate next one. */
@@ -36,6 +39,20 @@ export function useHoldOnClose(open: boolean): void {
   useLayoutEffect(() => (open ? holdWrites : undefined), [open]);
 }
 
+/**
+ * For a dialog that a click opens: its `close`, except for a moment after it opened. The second click of a double
+ * click on the opening button hits the backdrop, or whatever of the dialog lies there, and would close it unseen.
+ */
+export function useCloseOnceSeen(open: boolean, close: () => void): () => void {
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  return useCallback(() => {
+    if (performance.now() - openedAt.current >= SETTLE_MS) close();
+  }, [close]);
+}
+
 /** For a region that loads after the ones below it: they move down when it appears, so writes are held back then. */
 export function HoldWritesOnAppear(): null {
   useLayoutEffect(holdWrites, []);
@@ -49,13 +66,47 @@ export function HoldWritesOnAppear(): null {
 function focusMain() {
   const active = document.activeElement;
   if (active !== null && active !== document.body) return;
+  focusableMain()?.focus({ preventScroll: true });
+}
+
+function focusableMain(): HTMLElement | null {
   const main = document.querySelector<HTMLElement>("main");
-  if (!main) return;
+  if (!main) return null;
   main.tabIndex = -1;
   main.addEventListener("blur", () => main.removeAttribute("tabindex"), {
     once: true,
   });
-  main.focus({ preventScroll: true });
+  return main;
+}
+
+/**
+ * Where the focus goes once what held it left: to the first element `ids` names or, when their regions could not be
+ * read again and are gone too, to `<main>`.
+ */
+export function fallbackFocus(
+  ...ids: readonly (string | undefined)[]
+): HTMLElement | null {
+  for (const id of ids) {
+    const element = id === undefined ? null : document.getElementById(id);
+    if (element !== null) return element;
+  }
+  return focusableMain();
+}
+
+/** `fallbackFocus` for a dialog whose trigger may leave (`fallbackFocusRef`). */
+export function useFallbackFocus(
+  id: string | undefined,
+  other?: string,
+): RefObject<HTMLElement | null> {
+  return useMemo(
+    () => ({
+      get current() {
+        return fallbackFocus(id, other);
+      },
+      set current(_) {},
+    }),
+    [id, other],
+  );
 }
 
 /**

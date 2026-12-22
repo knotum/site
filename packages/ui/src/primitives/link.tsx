@@ -16,6 +16,8 @@ type SmartLinkProps = Omit<
   "href" | "target" | "rel"
 > & {
   href: string;
+  /** `false` keeps the scroll position when a route opens (`next/link`); any other address ignores it. */
+  scroll?: boolean;
 };
 
 /**
@@ -26,14 +28,14 @@ type SmartLinkProps = Omit<
  * it like a page and navigate to it client-side. Callers cannot set `target`
  * or `rel`.
  */
-export function SmartLink({ href, ...props }: SmartLinkProps) {
+export function SmartLink({ href, scroll, ...props }: SmartLinkProps) {
   if (EXTERNAL.test(href))
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" {...props} />
     );
   if (PLAIN.test(href)) return <a href={href} {...props} />;
   if (FILE.test(href)) return <a href={href} download {...props} />;
-  return <NextLink href={href} {...props} />;
+  return <NextLink href={href} scroll={scroll} {...props} />;
 }
 
 const textLinkVariants = cva("", {

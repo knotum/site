@@ -38,6 +38,10 @@ test("A3 shows the API's counts, pages 50 at a time and opens each tab and searc
   await range(page).getByRole("link", { name: "Seite 2" }).click();
   await expect(page).toHaveURL("/admin/rechnungen?seite=2");
   await expect(range(page)).toContainText("51–100 von 316");
+  // The next page is read from its top.
+  await expect(
+    page.getByRole("region", { name: "Rechnungsliste" }),
+  ).toBeFocused();
   await expect(
     range(page).getByRole("link", { name: "Seite 7" }),
   ).toBeVisible();
@@ -141,12 +145,18 @@ test("A3's aside shows each invoice as the API sent it and closes back to the li
     "aria-current",
     "true",
   );
+  // Beside the detail, on a tablet, the list still shows its amounts without scrolling sideways.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(
+    rows(page).getByRole("cell", { name: "90,00 €" }),
+  ).toBeInViewport({ ratio: 1 });
   await expect(aside).toContainText("Fällig am 10.12.202690,00 €");
   await expect(aside).toContainText("Bezahlt60,00 €Noch offen30,00 €");
   await expect(aside).toContainText("Teilzahlung · 60,00 €");
   await aside.getByRole("link", { name: "Schließen" }).click();
   await expect(page).toHaveURL("/admin/rechnungen?status=offen&q=Klein");
   await expect(aside).toHaveCount(0);
+  await expect(rows(page).getByRole("link", { name: "RE-2009" })).toBeFocused();
 
   // Each state the check names, by its id.
   for (const [invoice, shown, sevdesk] of [

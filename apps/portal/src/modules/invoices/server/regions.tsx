@@ -225,6 +225,7 @@ async function AsideRead({
   return (
     <DetailAside
       key={address.invoice}
+      invoiceId={address.invoice}
       label={copy.detail.label}
       closeLabel={copy.detail.close}
       closeHref={invoicesHref({ ...address, invoice: undefined })}
