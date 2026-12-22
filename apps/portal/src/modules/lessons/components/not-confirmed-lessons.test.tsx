@@ -139,11 +139,11 @@ test("an answer the browser lost says the outcome is open and reads the page aga
 });
 
 test("an action that ends in the login's redirect is no lost answer", async () => {
-  const action = uncertainWhenLost<string>(
-    async () => redirect("/login"),
+  const action = uncertainWhenLost(
+    async (): Promise<string> => redirect("/login"),
     () => "uncertain",
   );
-  await expect(action("", new FormData())).rejects.toThrow("NEXT_REDIRECT");
+  await expect(action()).rejects.toThrow("NEXT_REDIRECT");
 });
 
 test("a refused “Gehalten” keeps the chosen minutes for the next click", async () => {
