@@ -356,6 +356,13 @@ test.each([
     "refused",
   ],
   [
+    "sevDesk not reached before anything was stored",
+    refusal(502, "sevdesk_unavailable"),
+    { status: "refused", message: copy.errors.sevdesk_unavailable },
+    false,
+    "refused",
+  ],
+  [
     "a server error",
     refusal(500, "internal_error"),
     { status: "open" },
@@ -451,6 +458,12 @@ test.each([
     [refusal(409, "lesson_charged")],
     { status: "refused", message: copy.errors.lesson_charged },
     ["refused"],
+  ],
+  [
+    "no answer to the first, and stops there",
+    [unreachable],
+    { status: "open" },
+    ["uncertain"],
   ],
   [
     "the session ends after the first",
