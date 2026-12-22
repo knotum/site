@@ -41,6 +41,27 @@ const invoice: Invoice = {
   history: [{ event: "partly_paid", when: null, paidCents: 6000 }],
 };
 
+test("money paid shows on an invoice to check, and a balance in the red in euros without hours", () => {
+  render(
+    <InvoiceDetail
+      read={{ invoice: { ...invoice, state: "needs_check", openCents: null } }}
+      usage={
+        <TopupUsageBox
+          usage={{ hours: null, deficitCents: -3750, lessons: [] }}
+        />
+      }
+    />,
+  );
+  expect(screen.getByText("Bezahlt").nextSibling?.textContent).toBe(
+    "60,00\u00a0€",
+  );
+  expect(screen.queryByText(/Noch offen/)).toBeNull();
+  expect(screen.getByText("Guthaben im Minus").nextSibling?.textContent).toBe(
+    "-37,50\u00a0€",
+  );
+  expect(screen.queryByRole("meter")).toBeNull();
+});
+
 test("every amount in the aside is the API's, never added up or taken off", () => {
   const { container } = render(
     <InvoiceDetail
@@ -49,6 +70,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
         <TopupUsageBox
           usage={{
             hours: { left: "7", total: "10", leftText: "7", totalText: "10" },
+            deficitCents: null,
             lessons: [
               {
                 id: "l1",
@@ -73,7 +95,7 @@ test("every amount in the aside is the API's, never added up or taken off", () =
   ).toEqual([
     "In sevDesk91,00\u00a0€",
     "Bezahlt60,00\u00a0€",
-    "Noch offen-15,00\u00a0€",
+    "Noch offen (überzahlt)-15,00\u00a0€",
   ]);
   expect(
     within(screen.getByRole("region", { name: "Termine" }))

@@ -783,14 +783,15 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
 SF6-7)_
 
 - _Technique:_ the aside: header, amount box, part payment, drift, top-up usage (`Meter`), positions, history, "PDF"
-  (`rechnung.pdf/route.ts`, through `SmartLink`) and "In sevDesk öffnen".
+  (`rechnung.pdf/route.ts`, through `SmartLink`) and "In sevDesk öffnen". **Decided 2026-12-21 by the maintainer:** a
+  negative balance shows as the API's exact euros and without hours; the rest after a part payment, an overpayment and
+  an invoice missing in sevDesk are shown.
 - _Check:_ a draft, an open, an overdue with a dunning level, a part-paid, a prepaid, a cancelled and an `unknown`
   invoice.
 - _Tests:_ money display.
 - _Acceptance criteria:_
   - [ ] A draft shows no number; the PDF route checks the session itself. (The first half holds, also for a number
-        sevDesk gave the draft: `modules/invoices/server/invoices.test.ts`, `e2e/invoices.spec.ts`, which has not
-        run in a browser yet. The PDF route and the dunning level wait for the API's SF6-7 and SF6-6.)
+        sevDesk gave the draft: `modules/invoices/server/invoices.test.ts`, `e2e/invoices.spec.ts`. The PDF route and the dunning level wait for the API's SF6-7 and SF6-6.)
 
 **I3 - Recordings.** _(after I2 and the API's SF6-2; "Betrag übernehmen" after SFP-2b)_
 
