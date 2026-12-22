@@ -21,9 +21,17 @@ const isOpen = (pathname: string) =>
   OPEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
 /**
+ * A server action's call from a page that is open. Redirected here, it would reach the browser as a lost answer and
+ * a write would read as "may have happened"; let through, the action's own `requireSession()` answers with the
+ * login. The header is the client's word, so it opens nothing: every action and every page checks the session.
+ */
+const isServerAction = (request: NextRequest) =>
+  request.method === "POST" && request.headers.has("next-action");
+
+/**
  * Runs before every request, static files included, so every response carries the CSP (docs/specs/admin-app.md,
  * Session, `proxy.ts`). A request without a session cookie of the right shape goes to `/login`, a prefetch like
- * the navigation it prepares; whether the session exists is checked by every page, route handler and action itself (`requireSession`).
+ * the navigation it prepares, a server action's call excepted; whether the session exists is checked by every page, route handler and action itself (`requireSession`).
  */
 export function proxy(request: NextRequest) {
   const nonce = createNonce();
@@ -34,6 +42,7 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
     !isOpen(pathname) &&
+    !isServerAction(request) &&
     !looksLikeSessionId(request.cookies.get(sessionCookieName())?.value)
   ) {
     const response = NextResponse.redirect(new URL(routes.login, request.url));
