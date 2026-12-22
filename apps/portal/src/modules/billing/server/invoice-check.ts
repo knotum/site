@@ -420,13 +420,14 @@ export type ResolveOutcome = "confirmed" | "refused" | "uncertain";
 
 /**
  * "Neu ermitteln" on a `payer_changed` warning: one `POST /billing/lessons/{id}/resolve-payer` per lesson the
- * warning names, in order, stopping at the first that does not confirm. One line each.
+ * warning names, in order, stopping at the first that does not confirm. `log` gets one line right after each write:
+ * should the session end before the next one, what was sent is logged.
  */
 export async function resolvePayers(
   api: KnotumApiClient,
   lessonIds: readonly string[],
-): Promise<{ view: ResolveView; lines: Logged<ResolveOutcome>[] }> {
-  const lines: Logged<ResolveOutcome>[] = [];
+  log: (line: Logged<ResolveOutcome>) => void,
+): Promise<ResolveView> {
   for (const lessonId of lessonIds) {
     const answer = await ask(() =>
       api.POST("/api/v1/billing/lessons/{lesson_id}/resolve-payer", {
@@ -435,23 +436,20 @@ export async function resolvePayers(
     );
     if (!answer.answered) {
       const { cause, requestId } = answer;
-      lines.push({
-        outcome: "uncertain",
-        context: { lessonId, cause, requestId },
-      });
-      return { view: { status: "open" }, lines };
+      log({ outcome: "uncertain", context: { lessonId, cause, requestId } });
+      return { status: "open" };
     }
     const { status, code } = answer;
     if (status >= 200 && status < 300) {
-      lines.push({ outcome: "confirmed", context: { lessonId } });
+      log({ outcome: "confirmed", context: { lessonId } });
       continue;
     }
     if (status >= 500) {
-      lines.push({ outcome: "uncertain", context: { lessonId, status, code } });
-      return { view: { status: "open" }, lines };
+      log({ outcome: "uncertain", context: { lessonId, status, code } });
+      return { status: "open" };
     }
-    lines.push({ outcome: "refused", context: { lessonId, status, code } });
-    return { view: { status: "refused", message: messageFor(code) }, lines };
+    log({ outcome: "refused", context: { lessonId, status, code } });
+    return { status: "refused", message: messageFor(code) };
   }
-  return { view: { status: "resolved" }, lines };
+  return { status: "resolved" };
 }

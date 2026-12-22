@@ -1,7 +1,6 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   createContext,
   use,
@@ -9,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -31,13 +31,16 @@ import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { billing } from "@/content/billing";
 import { formatCents } from "@/lib/format";
+import { useFreshOutcome } from "@/lib/list-change";
 import { routes } from "@/lib/routes";
+import { uncertainWhenLost } from "@/lib/submit-form";
 
 import type {
   CheckTarget,
   CheckView,
   CreateView,
   PlannedInvoice,
+  ResolveView,
 } from "../model/check";
 import {
   createInvoice,
@@ -61,6 +64,15 @@ type Phase =
   | Readonly<{ step: "check"; view: CheckView; note?: string }>
   | Readonly<{ step: "busy"; view: ShownView; action: "create" | "resolve" }>
   | Readonly<{ step: "done"; outcome: Outcome }>;
+
+/** The writes; an answer that never reached the browser counts as open: a draft may exist, a payer be stored. */
+const createOrOpen = uncertainWhenLost(createInvoice, (reread): CreateView =>
+  reread ? { status: "open" } : { status: "open", stale: true },
+);
+const resolveOrOpen = uncertainWhenLost(
+  resolveCheckPayers,
+  (): ResolveView => ({ status: "open" }),
+);
 
 /** The address of an invoice's detail in A3 (docs/specs/admin-app.md, A3: `?rechnung=<id>`). */
 const invoiceHref = (id: string) =>
@@ -209,7 +221,29 @@ function Message({
   );
 }
 
-/** What a create ended with, in its own words; only `created` says a draft exists. */
+/** An outcome nobody knows yet, marked as such: neither a draft nor a failure. */
+function OpenOutcome({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <Tag tone="caution" className="self-start">
+        {copy.openMark}
+      </Tag>
+      <Message tone="alert">{children}</Message>
+      <TextLink href={href}>{copy.toInvoices}</TextLink>
+    </>
+  );
+}
+
+/**
+ * What a create ended with, in its own words; only `created` says a draft exists. An outcome that is still open
+ * carries its own mark, so it never reads like a failure, and leads to A3, where it is settled.
+ */
 function OutcomeView({ outcome }: { outcome: Outcome }) {
   switch (outcome.status) {
     case "created":
@@ -224,12 +258,9 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
       );
     case "unknown":
       return (
-        <>
-          <Message tone="status">{copy.unknown}</Message>
-          <TextLink href={invoiceHref(outcome.invoiceId)}>
-            {copy.toInvoices}
-          </TextLink>
-        </>
+        <OpenOutcome href={invoiceHref(outcome.invoiceId)}>
+          {copy.unknown}
+        </OpenOutcome>
       );
     case "failed":
       return <Message tone="alert">{copy.failed}</Message>;
@@ -246,7 +277,11 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
     case "refused":
       return <Message tone="alert">{outcome.message}</Message>;
     case "open":
-      return <Message tone="alert">{copy.open}</Message>;
+      return (
+        <OpenOutcome href={routes.admin.invoices}>
+          {outcome.stale ? copy.openStale : copy.open}
+        </OpenOutcome>
+      );
   }
 }
 
@@ -256,7 +291,8 @@ function OutcomeView({ outcome }: { outcome: Outcome }) {
  * (`aria-disabled`, still focusable), and the dialog does not close. An outdated preview reloads the check and
  * sends nothing; no outcome is ever retried from here. What the check says while it loads, creates or reloads goes
  * into one live region that stays mounted, so it is announced; when a reload takes the focused button away, focus
- * moves to the element `anchorId` names.
+ * moves to the element `anchorId` names. An outcome or a note takes the place of the button just pressed: for a moment
+ * after it shows, the dialog neither closes nor sends, so a double click does not take it away.
  */
 function InvoiceCheck({
   target,
@@ -269,7 +305,6 @@ function InvoiceCheck({
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ step: "loading" });
   const [loads, setLoads] = useState(0);
   /**
@@ -311,6 +346,13 @@ function InvoiceCheck({
     if (phase.step === "done") outcomeRef.current?.focus();
   }, [phase.step]);
 
+  const note =
+    phase.step === "loading" || phase.step === "check" ? phase.note : undefined;
+  const fresh = useFreshOutcome(phase.step === "done" || note !== undefined);
+  const busy = phase.step === "busy" || fresh;
+  // A layout effect: the dialog knows before the next click.
+  useLayoutEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+
   const reload = (note?: string) => {
     // The focused button leaves with the check: focus stays in the dialog, on its title.
     if (root.current?.contains(document.activeElement)) {
@@ -325,50 +367,38 @@ function InvoiceCheck({
     action: "create" | "resolve",
     work: () => Promise<void>,
   ) {
-    if (inFlight.current) return;
+    if (inFlight.current || fresh) return;
     inFlight.current = true;
-    onBusyChange(true);
     setPhase({ step: "busy", view, action });
     try {
       await work();
     } finally {
       inFlight.current = false;
-      onBusyChange(false);
     }
   }
 
   const create = (view: ShownView) =>
     run(view, "create", async () => {
-      let outcome: CreateView;
-      try {
-        outcome = await createInvoice(view.checkId);
-      } catch {
-        // The action's answer was lost on the way (a proxy's cut, a dropped connection): a draft may exist. The
-        // page is read again, as the server does on an open answer, and nothing is retried.
-        router.refresh();
-        outcome = { status: "open" };
-      }
+      const outcome = await createOrOpen(view.checkId);
       if (outcome.status === "outdated") reload(copy.outdated);
       else setPhase({ step: "done", outcome });
     });
 
   const resolve = (view: ShownView) =>
     run(view, "resolve", async () => {
-      let note: string | undefined;
-      try {
-        const resolved = await resolveCheckPayers(view.checkId);
-        if (resolved.status === "refused") note = resolved.message;
-        if (resolved.status === "open") note = copy.resolveOpen;
-      } catch {
-        // The answer was lost: a payer may be stored anew, so the page is read again with the check.
-        router.refresh();
-        note = copy.resolveOpen;
+      const resolved = await resolveOrOpen(view.checkId);
+      switch (resolved.status) {
+        case "resolved":
+          return reload();
+        case "refused":
+          return reload(resolved.message);
+        case "open":
+          return reload(copy.resolveOpen);
+        case "stale":
+          return reload(copy.resolveStale);
       }
-      reload(note);
     });
 
-  const note =
-    phase.step === "loading" || phase.step === "check" ? phase.note : undefined;
   const progress =
     phase.step === "loading"
       ? copy.loading
@@ -392,6 +422,7 @@ function InvoiceCheck({
       </div>
       <CheckBody
         phase={phase}
+        busy={busy}
         outcomeRef={outcomeRef}
         onClose={onClose}
         onRetry={() => reload()}
@@ -402,9 +433,10 @@ function InvoiceCheck({
   );
 }
 
-/** What the check shows below its live region, by phase. */
+/** What the check shows below its live region, by phase. While `busy`, its buttons neither close nor send. */
 function CheckBody({
   phase,
+  busy: isBusy,
   outcomeRef,
   onClose,
   onRetry,
@@ -412,6 +444,7 @@ function CheckBody({
   onResolve,
 }: {
   phase: Phase;
+  busy: boolean;
   outcomeRef: RefObject<HTMLDivElement | null>;
   onClose: () => void;
   onRetry: () => void;
@@ -419,6 +452,7 @@ function CheckBody({
   onResolve: (view: ShownView) => void;
 }) {
   if (phase.step === "loading") return null;
+  const busy = isBusy || undefined;
 
   if (phase.step === "done") {
     return (
@@ -431,7 +465,14 @@ function CheckBody({
           <OutcomeView outcome={phase.outcome} />
         </div>
         <div className="flex justify-end">
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={busy}
+            className="aria-disabled:opacity-60"
+            onClick={onClose}
+          >
             {copy.close}
           </Button>
         </div>
@@ -458,7 +499,6 @@ function CheckBody({
     );
   }
 
-  const busy = phase.step === "busy" || undefined;
   return (
     <div className="flex flex-col gap-4">
       {view.payerName === null ? null : (
