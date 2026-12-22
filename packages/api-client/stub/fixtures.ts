@@ -266,6 +266,27 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
 ];
 
+/** A credit account the maintainer closed: the API refuses every write that would change a charge on it. */
+export const closedAccountId = "00000000-0000-4000-8000-000000000809";
+
+/** A held lesson charged to the closed account: a write to it is `prepaid_account_closed`. */
+export const settledLesson: Lesson = {
+  ...importedLesson({
+    id: "00000000-0000-4000-8000-000000000309",
+    ...of(students.timHoffmann),
+    subject: "Physik",
+    starts_at: "2026-10-20T13:00:00+00:00",
+    minutes: 60,
+    ends_at: "2026-10-20T14:00:00+00:00",
+    status: "held",
+  }),
+  billable: true,
+  confirmed_at: "2026-10-20T14:05:00+00:00",
+  payer_id: students.timHoffmann.id,
+  payer_name: students.timHoffmann.display_name,
+  prepaid_account_id: closedAccountId,
+};
+
 /**
  * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
  * (the login), on the whole minute, so it falls in the API's held window (knotum/api SF2-8: a lesson is held from 30

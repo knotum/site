@@ -29,6 +29,9 @@ export const notConfirmed = {
     /** "Gehalten" on a lesson that starts more than 30 minutes ahead, e.g. one moved ahead meanwhile (SF2-8). */
     lesson_not_started:
       "Dieser Termin hat noch nicht begonnen. Als gehalten abhaken geht erst kurz vor Beginn.",
+    /** Settled to a credit account that is closed: the API freezes its charge. */
+    prepaid_account_closed:
+      "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet und lässt sich nicht mehr ändern.",
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
