@@ -301,10 +301,11 @@ test.each([
     cancellation: { ...lesson.cancellation, stored },
   });
   fireEvent.click(radio(dialog, copy.billings.bill));
+  chip(dialog, copy.submit).focus();
   save(dialog);
-  expect((await within(dialog).findByRole("alert")).textContent).toBe(
-    state.message,
-  );
+  const alert = await within(dialog).findByRole("alert");
+  expect(alert.textContent).toBe(state.message);
+  expect(dialog.contains(document.activeElement)).toBe(true);
   expect(screen.getByRole("dialog", { name: copy.title })).toBe(dialog);
   for (const name of [copy.submit, copy.cancel]) {
     expect(within(dialog).queryByRole("button", { name }) !== null).toBe(
@@ -317,4 +318,6 @@ test.each([
   await waitFor(() => expect(records).toHaveLength(2));
   expect(records[1]).toEqual(records[0]);
   expect(records[1]!.form).toEqual({ ...stored, billing: "bill" });
+  // The same refusal is a new alert, so it is announced again.
+  expect(await within(dialog).findByRole("alert")).not.toBe(alert);
 });
