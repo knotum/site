@@ -1,35 +1,8 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import type { components } from "@knotum/api-client";
-import {
-  adminAccount,
-  notConfirmedLessons,
-  students,
-} from "@knotum/api-client/stub/fixtures";
+import { adminAccount, students } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, STUB_PORT } from "./helpers";
-
-type Lesson = components["schemas"]["LessonResponse"];
-
-/**
- * The lessons the dialog's creates stored (a stub-only route, not the contract). It lists every login's writes, so
- * what other specs write is left out: confirmed fixtures, and lessons assigned from the calendar.
- */
-async function createdLessons(request: APIRequestContext): Promise<Lesson[]> {
-  const response = await request.get(
-    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
-  );
-  const fixtures = new Set<string>(notConfirmedLessons.map(({ id }) => id));
-  return ((await response.json()) as Lesson[]).filter(
-    ({ id, calendar_state }) => calendar_state === "none" && !fixtures.has(id),
-  );
-}
+import { collectProblems, logIn, storedLessons } from "./helpers";
 
 /** A lesson that has not happened yet, whenever the test runs. */
 const FUTURE = "2099-12-08";
@@ -68,19 +41,17 @@ async function fill(
   }
 }
 
-// Each login gets its own copy of the stub's lessons, so each test starts from the fixtures on every run. Only the
-// lessons a run stores count: a repeated run against the same stub stored others before.
+// Each login gets its own copy of the stub's lessons, so each test starts from the fixtures on every run.
 test("add a past lesson, ticked: it is held at once; a duplicate start and a refused rate keep the dialog open", async ({
   page,
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const trigger = page.getByRole("button", { name: "Termin eintragen" });
   const notConfirmed = page.getByRole("region", {
     name: "Noch nicht bestätigt",
   });
-  const storedBefore = (await createdLessons(request)).length;
 
   // A past lesson, ticked as held: the payer and the amount are the API's quote (Mia's own 30 € per hour).
   let dialog = await open(page);
@@ -134,7 +105,7 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
   await expect(dialog).toHaveCount(0);
 
   // What the API stored: one lesson for the one accepted click, as entered.
-  expect((await createdLessons(request)).slice(storedBefore)).toEqual([
+  expect(await storedLessons(request, login)).toEqual([
     expect.objectContaining({
       student_id: students.miaSchneider.id,
       status: "held",
@@ -154,13 +125,12 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const notConfirmed = page.getByRole("region", {
     name: "Noch nicht bestätigt",
   });
   const count = notConfirmed.getByRole("status");
   await expect(count).toHaveText("7");
-  const storedBefore = (await createdLessons(request)).length;
 
   // A past lesson left unticked: a student two parties pay for, and it waits in "Noch nicht bestätigt".
   let dialog = await open(page);
@@ -198,7 +168,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   await expect(count).toHaveText("8");
 
   // What the API stored: one lesson per accepted click, each as entered.
-  expect((await createdLessons(request)).slice(storedBefore)).toEqual([
+  expect(await storedLessons(request, login)).toEqual([
     expect.objectContaining({
       student_id: students.noraKlein.id,
       status: "planned",

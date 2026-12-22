@@ -1,5 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+
+import type { components } from "@knotum/api-client";
 import type { StubAccount } from "@knotum/api-client/stub/fixtures";
 
 /** The port of the stub API Playwright starts beside the portal (`playwright.config.ts`). */
@@ -49,8 +52,32 @@ export async function submitLogin(
   await page.getByRole("button", { name: "Anmelden" }).click();
 }
 
-/** Log in and wait for the landing page: `/` sends the admin to A2. */
-export async function logIn(page: Page, account: StubAccount) {
-  await submitLogin(page, account);
+/**
+ * Log in and wait for the landing page: `/` sends the admin to A2. Its regions load on their own, and one that comes
+ * late moves the rows below it, with a popover open on one of them, out of the window: a spec starts once the regions
+ * that stand above others are there. Each login gets a name of its own, a tag on the account's
+ * (`admin+<tag>@example.test`), and returns it: the stub answers for this login alone under it, however many tests
+ * run beside it.
+ */
+export async function logIn(page: Page, account: StubAccount): Promise<string> {
+  const username = account.username.replace("@", `+${randomUUID()}@`);
+  await submitLogin(page, { ...account, username });
   await expect(page).toHaveURL("/admin/abrechnen");
+  for (const name of ["Aus dem Kalender", "Noch nicht bestätigt", "Bereit"]) {
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+  return username;
+}
+
+/** The lessons as the writes of the login `username` stored them, in order (a stub-only route, not the contract). */
+export async function storedLessons(
+  request: APIRequestContext,
+  username: string,
+): Promise<components["schemas"]["LessonResponse"][]> {
+  const response = await request.get(
+    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
+    { params: { login: username } },
+  );
+  expect(response.status()).toBe(200);
+  return response.json();
 }
