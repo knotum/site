@@ -262,6 +262,8 @@ test("each recording in A3's aside asks first, then shows the API's answer, and 
   // The API keeps its flag; there is nothing left to do about it.
   await expect(aside).not.toContainText("Fehlt in sevDesk");
   await expect(actions.getByRole("button")).toHaveCount(0);
+  // The page read again took the button that held the focus: it goes to the answer, not to the page's start.
+  await expect(actions.locator("[tabindex='-1']")).toBeFocused();
 
   // A Storno sevDesk does not hold: refused, and the invoice stays as it was.
   await open(invoiceCases.open);

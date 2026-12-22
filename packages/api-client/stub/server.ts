@@ -915,7 +915,7 @@ export function startStub({
 
   /**
    * `POST /billing/invoices/{id}/discard` (I3): only a draft the stub's sevDesk no longer holds. As in the API only
-   * a refresh clears `sevdesk_missing`, so a discarded draft keeps it.
+   * a refresh clears a flag, so a discarded draft keeps `sevdesk_missing` and `drift`.
    */
   async function handleInvoiceDiscard(
     req: IncomingMessage,
@@ -935,7 +935,6 @@ export function startStub({
       ...invoice,
       state: "discarded",
       display_state: "discarded",
-      drift: false,
     };
     return send(res, 200, store(session, discarded));
   }
@@ -997,7 +996,10 @@ export function startStub({
     return send(res, 200, body);
   }
 
-  /** `POST /billing/invoices/{id}/accept-sevdesk-amount` (I3): an issued top-up whose sevDesk amount differs. */
+  /**
+   * `POST /billing/invoices/{id}/accept-sevdesk-amount` (I3): an issued top-up sevDesk still knows. One whose amount
+   * does not differ, as on a second accept, changes nothing and is no refusal, as in the API.
+   */
   async function handleInvoiceAcceptAmount(
     req: IncomingMessage,
     res: ServerResponse,
@@ -1009,7 +1011,7 @@ export function startStub({
     if (
       invoice.state !== "issued" ||
       invoice.kind !== "topup" ||
-      !invoice.sevdesk_amount_differs
+      stubSevdesk.missing.includes(invoice.id)
     ) {
       return fail(res, 409, "invoice_state");
     }

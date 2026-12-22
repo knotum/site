@@ -87,6 +87,13 @@ export function InvoiceRecordings({ invoice }: { invoice: RecordedInvoice }) {
       (triggers.current.get(asked) ?? answerRef.current)?.focus();
     }
   }, [confirming]);
+  // The page read again may take that button away after the answer shows, as a discarded draft offers nothing: the
+  // focus it held goes to the answer.
+  useEffect(() => {
+    if (outcome && document.activeElement === document.body) {
+      answerRef.current?.focus();
+    }
+  }, [outcome, recordings]);
   // The aside scrolls on its own: the answer below the buttons comes into view.
   useEffect(() => {
     if (outcome) answerRef.current?.scrollIntoView?.({ block: "nearest" });

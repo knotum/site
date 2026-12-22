@@ -5,6 +5,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -82,8 +83,11 @@ export function RecordingsProvider({
   const [outcomes, setOutcomes] = useState<readonly Outcome[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [offered, setOffered] = useState<string | null>(null);
-  /** Set from the confirming click until its answer, as `running` shows only with React's next render. */
+  /** Set from the confirming click until its answer is on screen: `running` follows only with React's next render. */
   const inFlight = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (running === null) inFlight.current = null;
+  }, [running]);
   /** The answers the open aside shows: they go with it, one that comes just as it leaves does not. */
   const seen = useRef<readonly Outcome[]>([]);
   useEffect(() => {
@@ -108,7 +112,6 @@ export function RecordingsProvider({
     setOutcomes(others);
     // No transition: it would hold back every link until the API answered, two minutes at most.
     const answer = await recordOrUnclear(sent.invoiceId, sent.recording);
-    inFlight.current = null;
     setRunning(null);
     setAsked(null);
     setOutcomes((previous) => [...others(previous), { ...sent, answer }]);
