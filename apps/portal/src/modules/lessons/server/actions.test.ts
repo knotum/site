@@ -74,9 +74,9 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 /** The row's form: the chip 45 chosen on a lesson the page showed with 90 minutes, and else as the fixture has it. */
-const row = (outcome: string, minutes = "45") =>
+const row = (outcome: string, minutes = "45", lessonId = lesson.id) =>
   form({
-    lessonId: lesson.id,
+    lessonId,
     outcome,
     minutes,
     shownMinutes: "90",
@@ -230,13 +230,7 @@ test.each([
   ],
   [
     "a forged lesson id",
-    form({
-      lessonId: "../invoices",
-      outcome: "not_held",
-      shownStatus: "planned",
-      shownCalendarState: "in_calendar",
-      shownStart: lesson.starts_at,
-    }),
+    row("not_held", "45", "../invoices"),
     confirmed,
     [],
     false,

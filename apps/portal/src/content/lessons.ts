@@ -17,7 +17,7 @@ const lessonOutdated =
 const lessonChanged =
   "Dieser Termin wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.";
 
-/** Its duration is no longer what the page showed, and the write would overwrite or bill it: nothing was sent. */
+/** Its duration is no longer what the page showed, and the write could overwrite or bill it: nothing was sent. */
 const lessonMinutesChanged =
   "Die Dauer dieses Termins wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.";
 
