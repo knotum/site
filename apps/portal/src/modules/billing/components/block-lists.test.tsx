@@ -48,6 +48,12 @@ const row = (id: string, studentName: string, amountCents: number) => ({
       subject: "Mathe",
       day: "Di., 01.12.",
       time: "14:00–15:00",
+      shown: {
+        status: "held" as const,
+        calendarState: "in_calendar" as const,
+        startsAt: "2026-12-01T13:00:00+00:00",
+        minutes: 60,
+      },
       confirmed: true,
       stored: null,
     },

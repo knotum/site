@@ -620,11 +620,17 @@ SF2-8 for the held window)_
   (from exactly 30 minutes before the start, knotum/api#481), never the site's. **Decided 2026-12-22 by the
   maintainer:** a write from a lesson shown as not confirmed, the three outcomes and B4's "Absage speichern", reads the
   lesson first (`GET /billing/lessons/{id}`). Once somebody confirmed it, nothing is sent, the page is read again and a
-  message says so; when that read fails, nothing is sent either. A lesson shown as confirmed is changed on purpose and
-  is not read first. Two clicks within the same moment can still overtake each other, as the contract has no condition
-  for a write. Nor does the row overwrite what its own popover saves: while that write runs, the row sends
-  nothing and its buttons are dimmed, and "Gehalten" on a lesson whose duration is no longer the one the page
-  showed, for instance after an open answer, sends nothing and says so.
+  message says so; when that read fails, nothing is sent either. The same rule covers its status, its calendar mark and
+  its start (as an instant), once one of them is no longer what the page showed: the import marks a lesson "Abgesagt" or
+  moves it while nobody confirmed it, and gives one with a note, an own rate or another time only the mark "Im Kalender
+  geändert". A row that already shows the change keeps its outcomes; a lesson that had the mark before it was cancelled
+  in the calendar changes none of the three, so the row cannot tell, also once it is read again. A lesson shown as
+  confirmed is changed on purpose and is not read first. Two clicks within the same moment can still overtake each
+  other, as the contract has no condition for a write. Nor does the row overwrite what its own popover saves: while that
+  write runs, the row sends nothing and its buttons are dimmed. A lesson whose duration is no longer the one the page
+  showed, for instance after an open answer or as the import resized it, gets no "Gehalten", which would overwrite it,
+  and no "Absage < 24 h" or "Absage speichern", which could bill one nobody saw (B4 compares it whatever is chosen
+  there); a message says so. "Ausgefallen" sends no duration and bills nothing, so it does not compare it.
 - _Check:_ `/admin/abrechnen` against the stub: rows, "Gehalten" with 45 minutes, "Ausgefallen", "Absage < 24 h", an
   imported cancellation, a vanished appointment, a lesson that starts in 20 minutes, an API error.
 - _Tests:_ lesson writes, cancellation.
@@ -633,9 +639,14 @@ SF2-8 for the held window)_
   - [x] "Absage < 24 h" sends `kind` `family`, `status` `cancelled`, `billable` true and no time.
   - [x] An outdated row overwrites no decision: a lesson confirmed meanwhile, or one that cannot be read, gets no write
         (mutation probe; evidence: `modules/lessons/server/actions.test.ts`).
+  - [x] An outdated row writes nothing to a lesson whose status, calendar mark or start changed meanwhile; once the page
+        shows the change, the same click goes out (mutation probe; evidence: `modules/lessons/server/actions.test.ts`,
+        `modules/lessons/components/not-confirmed-lessons.test.tsx`).
   - [x] "Gehalten" never overwrites a duration saved from the row's popover: nothing goes out while the popover saves,
         nor with a duration the page no longer shows (mutation probe; evidence:
         `modules/lessons/components/edit-lesson-popover.test.tsx`, `modules/lessons/server/actions.test.ts`).
+  - [x] On a lesson shown as not confirmed "Absage < 24 h" and "Absage speichern" bill no duration the page did not
+        show (mutation probe; evidence: `modules/lessons/server/actions.test.ts`).
 
 **L2 - Edit a lesson.** _(after L1 and L4; the quote after the API's SF5-5)_
 
@@ -924,7 +935,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | Invoice list   | Each tab reads the API's view and a search its `q`, 50 a page; a tab or a search opens the first page, a page keeps both; a row opens by click; a page past the last shows the last; every amount, sum, count and state is the API's; a code without a label shows the generic mark and is logged  | logic (reads, codes), component (links, labels), page (tabs, search, paging and A2's box against the stub)       |
 | Invoice detail | The aside shows the invoice's number (none for a draft), state, amounts, part payment, positions, history and a top-up's use as the API sent them, sevDesk's sum while the API marks a difference; an unknown id is its not-found state; a failed read leaves the list; no session, no read        | logic (read, codes, use), component (amounts), page (refused session; each state of I2's check against the stub) |
 | Create invoice | The block's previewed lessons with the preview's fingerprint; an outdated preview never creates; one create per click; a send only while the API reports sending on; every outcome visible; no raw sevDesk placeholder                                                                             | logic (action), component (check)                                                                                |
-| Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success; an outdated row overwrites no decision and no duration                                                                                                                                | logic, component                                                                                                 |
+| Lesson writes  | Each action sends one operation with only the changed fields; a refusal is shown and nothing claims success; no row bills or overwrites an unseen decision, duration, mark or start                                                                                                                | logic, component                                                                                                 |
 | Cancellation   | Kind, status, time, channel, the billing decision and the reason reach the API as chosen; the suggestion is the API's                                                                                                                                                                              | logic                                                                                                            |
 | Recordings     | Refresh, discard, cancellation, reconcile, settle, the manual invoice and the accepted sevDesk amount send one call each and show the API's answer; A3's recordings are offered only in the states its table names and sent only after a confirmation, and a refused one leaves the invoice intact | logic (action, offer), component (confirmation, answer), page (I3's check against the stub)                      |
 | Headers        | Every portal response is `noindex`, not frameable and carries the CSP                                                                                                                                                                                                                              | page (smoke)                                                                                                     |

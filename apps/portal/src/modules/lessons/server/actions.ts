@@ -18,7 +18,9 @@ import type {
   QuoteView,
 } from "../model/add-lesson";
 import {
+  CALENDAR_STATES,
   CANCELLATION_KINDS,
+  LESSON_STATUSES,
   type CancellationPreviewInput,
   type CancellationPreviewView,
   type OpeningTime,
@@ -52,20 +54,29 @@ import {
   type WriteOutcome,
 } from "./writes";
 
+/** What the page showed of a lesson, only compared with it and never sent. */
+const Shown = z.object({
+  status: z.enum(LESSON_STATUSES),
+  calendarState: z.enum(CALENDAR_STATES),
+  startsAt: z.iso.datetime({ offset: true }),
+  minutes: z.int(),
+});
+
 /**
- * A row's form: the lesson, the outcome its button names and, for "Gehalten", the chosen minutes and the lesson's as
- * the page showed them.
+ * A row's form: the lesson, what the page showed of it, the outcome its button names and, for "Gehalten", the chosen
+ * minutes.
  */
 const ConfirmInput = z.union([
   z.object({
     lessonId: z.guid(),
+    shown: Shown,
     outcome: z.literal("held"),
     // The contract's minutes: a multiple of 15, above 0, at most a day.
     minutes: z.int().check(z.positive(), z.multipleOf(15), z.lte(1440)),
-    shownMinutes: z.int(),
   }),
   z.object({
     lessonId: z.guid(),
+    shown: Shown,
     outcome: z.enum(["not_held", "late_cancellation"]),
   }),
 ]);
@@ -97,6 +108,17 @@ const messageByCode = (
 ) =>
   code !== undefined && Object.hasOwn(errors, code) ? errors[code]! : otherwise;
 
+/** What an outdated row says, in the row's or B4's words: what differs first. */
+const outdatedMessage = (
+  copy: Readonly<Record<"outdated" | "changed" | "minutesChanged", string>>,
+  { cause }: Extract<NotSent, { result: "outdated" }>,
+) =>
+  cause === "confirmed"
+    ? copy.outdated
+    : cause === "minutes"
+      ? copy.minutesChanged
+      : copy.changed;
+
 /** The row's state for a write that did not confirm. */
 function stateFor(
   outcome: Exclude<WriteOutcome, { result: "confirmed" }> | NotSent,
@@ -107,10 +129,7 @@ function stateFor(
       return { message: notConfirmed.uncertain, uncertain: true };
     case "outdated":
       return {
-        message:
-          outcome.cause === "minutes"
-            ? notConfirmed.changed
-            : notConfirmed.outdated,
+        message: outdatedMessage(notConfirmed, outcome),
         outdated: true,
       };
     case "unchecked":
@@ -127,9 +146,9 @@ function stateFor(
 /**
  * Confirms a not-confirmed lesson with the outcome of the button pressed (docs/specs/admin-app.md, L1): one API
  * write, then the page is read again, so the row leaves only once the API confirmed. The lesson is read before it: once
- * somebody confirmed it or, for "Gehalten", changed its duration, or when that read fails, nothing is sent. A refusal
- * or a failed read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row
- * reads the list again and says so above it.
+ * it is no longer as the page showed it (`outdatedRow`), or when that read fails, nothing is sent. A refusal or a
+ * failed read leaves the list as it is and shows its message on the row; an uncertain answer or an outdated row reads
+ * the list again and says so above it.
  */
 export async function confirmLesson(
   _previous: ConfirmState,
@@ -140,9 +159,14 @@ export async function confirmLesson(
   const shownMinutes = field(form, "shownMinutes");
   const input = ConfirmInput.safeParse({
     lessonId: field(form, "lessonId"),
+    shown: {
+      status: field(form, "shownStatus"),
+      calendarState: field(form, "shownCalendarState"),
+      startsAt: field(form, "shownStart"),
+      minutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
+    },
     outcome: field(form, "outcome"),
     minutes: minutes === undefined ? undefined : Number(minutes),
-    shownMinutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
   });
   if (!input.success) {
     logLessonWrite("invalid_input", {});
@@ -150,8 +174,11 @@ export async function confirmLesson(
   }
 
   const { lessonId, outcome } = input.data;
-  const shown =
-    input.data.outcome === "held" ? input.data.shownMinutes : undefined;
+  const shown = {
+    ...input.data.shown,
+    // "Ausgefallen" sends no duration and bills nothing, so another one is no reason to hold it back.
+    minutes: outcome === "not_held" ? undefined : input.data.shown.minutes,
+  };
   const api = apiFor(session);
   const written =
     (await outdatedRow(api, lessonId, shown)) ?? (await write(api, input.data));
@@ -341,10 +368,11 @@ export async function resolveLessonPayer(
   }
 }
 
-/** The lesson as B4 opened on it, bound to its action: its id and whether the page showed it as confirmed. */
+/** The lesson as B4 opened on it, bound to its action: its id, whether it was shown as confirmed, and what else was. */
 const CancellationStart = z.object({
   lessonId: z.guid(),
   confirmed: z.boolean(),
+  shown: Shown,
 });
 export type CancellationStart = Readonly<z.infer<typeof CancellationStart>>;
 
@@ -382,10 +410,10 @@ export async function recordCancellation(
     };
   }
 
-  const { lessonId, confirmed } = opened.data;
+  const { lessonId, confirmed, shown } = opened.data;
   const api = apiFor(session);
   const written =
-    (confirmed ? undefined : await outdatedRow(api, lessonId)) ??
+    (confirmed ? undefined : await outdatedRow(api, lessonId, shown)) ??
     (await lessonWrites.cancellation(api, lessonId, body));
   const { result, ...context } = written;
   logLessonWrite(`lesson_cancellation ${result}`, { lessonId, ...context });
@@ -399,7 +427,10 @@ export async function recordCancellation(
       return { status: "uncertain", message: cancelCopy.uncertain };
     case "outdated":
       refresh();
-      return { status: "outdated", message: cancelCopy.outdated };
+      return {
+        status: "outdated",
+        message: outdatedMessage(cancelCopy, written),
+      };
     case "unchecked":
     case "refused":
       return {

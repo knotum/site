@@ -8,6 +8,12 @@ import {
   type KnotumApiClient,
 } from "@knotum/api-client";
 
+import {
+  CALENDAR_STATES,
+  LESSON_STATUSES,
+  type ShownLesson,
+} from "../model/cancellation";
+
 /** How one write ended, with what the log and the row's message need. */
 export type WriteOutcome =
   | { result: "confirmed" }
@@ -51,9 +57,12 @@ const lesson = (lessonId: string) => ({ path: { lesson_id: lessonId } });
 
 /** Why a write from a row that may be outdated was not sent. */
 export type NotSent =
-  /** Since the page showed the lesson, somebody confirmed it or changed its duration. */
-  | { result: "outdated"; cause: "confirmed" | "minutes" }
-  /** The lesson could not be read, so whether somebody did is open. */
+  /** Since the page showed the lesson, it was confirmed or changed: the first difference found. */
+  | {
+      result: "outdated";
+      cause: "confirmed" | "status" | "calendar_state" | "start" | "minutes";
+    }
+  /** The lesson could not be read, so whether it is still as shown is open. */
   | {
       result: "unchecked";
       code?: string;
@@ -65,21 +74,27 @@ export type NotSent =
 /** The fields of a lesson the check before a write needs. */
 const Current = z.object({
   confirmed_at: z.nullable(z.string()),
+  status: z.enum(LESSON_STATUSES),
+  calendar_state: z.enum(CALENDAR_STATES),
+  starts_at: z.iso.datetime({ offset: true }),
   minutes: z.int(),
 });
 
 /**
  * Before a write from a lesson the page showed as not confirmed (docs/specs/admin-app.md, L1 and L6): reads the lesson
- * again. A status set by `PATCH` clears a recorded cancellation and a `PUT` replaces it, so a row older than the
- * lesson would overwrite a decision unseen; and "Gehalten" sends minutes, so with `shownMinutes`, the lesson's duration
- * on the page, a duration saved since would be lost too. Undefined while neither happened: the write may go out, still
- * once and never retried. Two clicks within the same moment can overtake each other; the contract has no condition for
- * a write.
+ * again and compares it with what the page showed. A status set by `PATCH` clears a recorded cancellation and a `PUT`
+ * replaces it, so a row older than the lesson would overwrite a decision unseen. What the calendar import changes
+ * confirms nothing: a lesson cancelled in the calendar shows it in its status or, once a person touched the lesson,
+ * only in its mark, and "Gehalten" would bill it; one moved to another day would get a cancellation for a day nobody
+ * saw. "Gehalten" would overwrite a duration changed since, and a cancellation could bill it unseen: B4 compares it
+ * whatever is chosen there, only "Ausgefallen" leaves `minutes` out. Undefined while the lesson is as shown: the write
+ * may go out, still once and never retried. Two clicks within the same moment can overtake each other; the contract has
+ * no condition for a write.
  */
 export async function outdatedRow(
   api: KnotumApiClient,
   lessonId: string,
-  shownMinutes?: number,
+  shown: Omit<ShownLesson, "minutes"> & Partial<Pick<ShownLesson, "minutes">>,
 ): Promise<NotSent | undefined> {
   try {
     const { data, error, response } = await api.GET(
@@ -95,12 +110,20 @@ export async function outdatedRow(
     }
     const read = Current.safeParse(data);
     if (!read.success) return { result: "unchecked", cause: "off_contract" };
-    if (read.data.confirmed_at !== null) {
-      return { result: "outdated", cause: "confirmed" };
-    }
-    return shownMinutes !== undefined && read.data.minutes !== shownMinutes
-      ? { result: "outdated", cause: "minutes" }
-      : undefined;
+    const now = read.data;
+    const cause =
+      now.confirmed_at !== null
+        ? "confirmed"
+        : now.status !== shown.status
+          ? "status"
+          : now.calendar_state !== shown.calendarState
+            ? "calendar_state"
+            : Date.parse(now.starts_at) !== Date.parse(shown.startsAt)
+              ? "start"
+              : shown.minutes !== undefined && now.minutes !== shown.minutes
+                ? "minutes"
+                : undefined;
+    return cause && { result: "outdated", cause };
   } catch (error) {
     if (!(error instanceof KnotumApiError)) throw error;
     return {

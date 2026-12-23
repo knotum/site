@@ -17,9 +17,7 @@ import { EditableLessonFields, toEditableLesson } from "./edit-lesson";
  * The fields a row and its popover read of the API's `LessonResponse`; an answer without them is off the
  * contract.
  */
-const Lesson = z.extend(EditableLessonFields, {
-  calendar_state: z.enum(["none", "in_calendar", "changed", "vanished"]),
-});
+const Lesson = EditableLessonFields;
 type Lesson = z.infer<typeof Lesson>;
 
 /** The rows one page asks for: the API's page limit. */

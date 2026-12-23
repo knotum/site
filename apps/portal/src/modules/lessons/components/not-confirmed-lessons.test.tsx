@@ -12,6 +12,7 @@ import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { notConfirmed as copy } from "@/content/lessons";
 import { uncertainWhenLost } from "@/lib/submit-form";
 
+import type { ShownLesson } from "../model/cancellation";
 import type { ConfirmState, NotConfirmedLesson } from "../model/not-confirmed";
 
 const { sent, pending, answer } = vi.hoisted(() => ({
@@ -70,7 +71,7 @@ const lesson: NotConfirmedLesson = {
   studentName: "Lea Becker",
   subject: "Physik",
   minutes: 90,
-  marks: [],
+  marks: ["cancelled", "changed"],
   edit: {
     id: "00000000-0000-4000-8000-000000000301",
     studentId: "00000000-0000-4000-8000-000000000201",
@@ -87,6 +88,12 @@ const lesson: NotConfirmedLesson = {
       subject: "Physik",
       day: "Mo., 07.12.",
       time: "16:00–17:30",
+      shown: {
+        status: "cancelled",
+        calendarState: "changed",
+        startsAt: "2026-12-07T15:00:00+00:00",
+        minutes: 90,
+      },
       confirmed: false,
       stored: null,
     },
@@ -124,6 +131,9 @@ test.each([
       outcome,
       minutes,
       shownMinutes: "90",
+      shownStatus: "cancelled",
+      shownCalendarState: "changed",
+      shownStart: "2026-12-07T15:00:00+00:00",
     });
   },
 );
@@ -137,6 +147,30 @@ test("after a re-read with other minutes, the chips and “Gehalten” follow th
   press("Gehalten");
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ outcome: "held", minutes: "60" });
+});
+
+test("a lesson changed meanwhile: the page read again shows it, and the same click goes out with what it shows now", async () => {
+  answer.current = { message: copy.changed, outdated: true };
+  const row = (now: Partial<ShownLesson>) => {
+    const { cancellation } = lesson.edit;
+    const shown = { ...cancellation.shown, ...now };
+    const edit = { ...lesson.edit, cancellation: { ...cancellation, shown } };
+    return <NotConfirmedLessons total={1} lessons={[{ ...lesson, edit }]} />;
+  };
+  const { rerender } = render(
+    row({ status: "planned", calendarState: "in_calendar" }),
+  );
+  press("Gehalten");
+  await screen.findByText(copy.changed);
+  rerender(row({}));
+  await usable("Gehalten");
+  press("Gehalten");
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual({
+    ...sent[0],
+    shownStatus: "cancelled",
+    shownCalendarState: "changed",
+  });
 });
 
 test("a second click right after a row left sends nothing for the row now in its place", async () => {
