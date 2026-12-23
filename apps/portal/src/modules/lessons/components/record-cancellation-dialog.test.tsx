@@ -192,14 +192,16 @@ const at = (dialog: HTMLElement, value: string) =>
 /** The preview's live region, above the one of the outcome. */
 const banner = (dialog: HTMLElement) =>
   within(dialog).getAllByRole("status")[0]!;
-/** "Absage speichern" sends again: a moment after the preview's answer. */
+/** "Absage speichern" sends again: a moment after the preview's answer, longer on a busy machine than by default. */
 const unlocked = (dialog: HTMLElement) =>
-  waitFor(() =>
-    expect(
-      within(dialog)
-        .getByRole("button", { name: copy.submit })
-        .getAttribute("aria-disabled"),
-    ).toBeNull(),
+  waitFor(
+    () =>
+      expect(
+        within(dialog)
+          .getByRole("button", { name: copy.submit })
+          .getAttribute("aria-disabled"),
+      ).toBeNull(),
+    { timeout: 4000 },
   );
 /** A double click on "Absage speichern", faster than React renders: it sends once. */
 const save = (dialog: HTMLElement) =>

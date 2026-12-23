@@ -71,9 +71,10 @@ export type CancellationInputs = Readonly<{
 }>;
 
 /**
- * What the calendar import may change of a lesson nobody confirmed, as the page showed it. A write from such a lesson
- * compares it with the lesson first and never sends it (L1). The import cancels or moves only an untouched lesson; one
- * with a note, an own rate or another time keeps its status and start and gets the mark `changed`.
+ * What the calendar import may change of a lesson nobody confirmed, as the page showed it; its duration, which the
+ * import changes too, is compared for "Gehalten" only. A write from such a lesson compares it with the lesson first and
+ * never sends it (L1). The import cancels, moves or resizes only an untouched lesson; one with a note, an own rate or
+ * another time keeps its status, start and duration and gets the mark `changed`.
  */
 export type ShownLesson = Readonly<{
   status: LessonStatus;

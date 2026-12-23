@@ -72,7 +72,19 @@ test("the region asks for the lessons nobody confirmed that the API says can be 
         },
       },
     },
-    expect.objectContaining({ day: "Do., 03.12.", marks: ["vanished"] }),
+    expect.objectContaining({
+      day: "Do., 03.12.",
+      marks: ["vanished"],
+      edit: expect.objectContaining({
+        cancellation: expect.objectContaining({
+          shown: {
+            status: "planned",
+            calendarState: "vanished",
+            startsAt: "2026-12-03T13:00:00+00:00",
+          },
+        }),
+      }),
+    }),
   ]);
 });
 

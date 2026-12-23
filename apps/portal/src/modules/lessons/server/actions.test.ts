@@ -230,7 +230,13 @@ test.each([
   ],
   [
     "a forged lesson id",
-    form({ lessonId: "../invoices", outcome: "not_held" }),
+    form({
+      lessonId: "../invoices",
+      outcome: "not_held",
+      shownStatus: "planned",
+      shownCalendarState: "in_calendar",
+      shownStart: lesson.starts_at,
+    }),
     confirmed,
     [],
     false,
