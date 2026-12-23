@@ -59,11 +59,12 @@ const Shown = z.object({
   status: z.enum(LESSON_STATUSES),
   calendarState: z.enum(CALENDAR_STATES),
   startsAt: z.iso.datetime({ offset: true }),
+  minutes: z.int(),
 });
 
 /**
  * A row's form: the lesson, what the page showed of it, the outcome its button names and, for "Gehalten", the chosen
- * minutes and the lesson's as shown.
+ * minutes.
  */
 const ConfirmInput = z.union([
   z.object({
@@ -72,7 +73,6 @@ const ConfirmInput = z.union([
     outcome: z.literal("held"),
     // The contract's minutes: a multiple of 15, above 0, at most a day.
     minutes: z.int().check(z.positive(), z.multipleOf(15), z.lte(1440)),
-    shownMinutes: z.int(),
   }),
   z.object({
     lessonId: z.guid(),
@@ -108,6 +108,17 @@ const messageByCode = (
 ) =>
   code !== undefined && Object.hasOwn(errors, code) ? errors[code]! : otherwise;
 
+/** What an outdated row says, in the row's or B4's words: what differs first. */
+const outdatedMessage = (
+  copy: Readonly<Record<"outdated" | "changed" | "minutesChanged", string>>,
+  { cause }: Extract<NotSent, { result: "outdated" }>,
+) =>
+  cause === "confirmed"
+    ? copy.outdated
+    : cause === "minutes"
+      ? copy.minutesChanged
+      : copy.changed;
+
 /** The row's state for a write that did not confirm. */
 function stateFor(
   outcome: Exclude<WriteOutcome, { result: "confirmed" }> | NotSent,
@@ -118,12 +129,7 @@ function stateFor(
       return { message: notConfirmed.uncertain, uncertain: true };
     case "outdated":
       return {
-        message:
-          outcome.cause === "confirmed"
-            ? notConfirmed.outdated
-            : outcome.cause === "minutes"
-              ? notConfirmed.minutesChanged
-              : notConfirmed.changed,
+        message: outdatedMessage(notConfirmed, outcome),
         outdated: true,
       };
     case "unchecked":
@@ -157,10 +163,10 @@ export async function confirmLesson(
       status: field(form, "shownStatus"),
       calendarState: field(form, "shownCalendarState"),
       startsAt: field(form, "shownStart"),
+      minutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
     },
     outcome: field(form, "outcome"),
     minutes: minutes === undefined ? undefined : Number(minutes),
-    shownMinutes: shownMinutes === undefined ? undefined : Number(shownMinutes),
   });
   if (!input.success) {
     logLessonWrite("invalid_input", {});
@@ -170,8 +176,8 @@ export async function confirmLesson(
   const { lessonId, outcome } = input.data;
   const shown = {
     ...input.data.shown,
-    minutes:
-      input.data.outcome === "held" ? input.data.shownMinutes : undefined,
+    // "Ausgefallen" sends no duration and bills nothing, so another one is no reason to hold it back.
+    minutes: outcome === "not_held" ? undefined : input.data.shown.minutes,
   };
   const api = apiFor(session);
   const written =
@@ -423,10 +429,7 @@ export async function recordCancellation(
       refresh();
       return {
         status: "outdated",
-        message:
-          written.cause === "confirmed"
-            ? cancelCopy.outdated
-            : cancelCopy.changed,
+        message: outdatedMessage(cancelCopy, written),
       };
     case "unchecked":
     case "refused":

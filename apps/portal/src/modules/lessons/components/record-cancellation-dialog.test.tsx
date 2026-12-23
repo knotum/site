@@ -117,6 +117,7 @@ const lesson: EditableLesson = {
       status: "cancelled",
       calendarState: "changed",
       startsAt: "2026-12-07T09:00:00+00:00",
+      minutes: 45,
     },
     confirmed: false,
     stored: null,

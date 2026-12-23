@@ -59,6 +59,7 @@ export const CancellableLessonFields = {
 type Lesson = {
   starts_at: string;
   ends_at: string;
+  minutes: number;
   subject: string;
   status: LessonStatus;
   calendar_state: CalendarState;
@@ -116,6 +117,7 @@ export function toCancellableLesson(
       status: lesson.status,
       calendarState: lesson.calendar_state,
       startsAt: lesson.starts_at,
+      minutes: lesson.minutes,
     },
     confirmed: lesson.confirmed_at !== null,
     stored: storedOf(lesson),

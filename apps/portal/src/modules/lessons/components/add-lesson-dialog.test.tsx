@@ -455,6 +455,7 @@ test("a double click: the one that opens the dialog does not close it, the one o
           status: "planned" as const,
           calendarState: "in_calendar" as const,
           startsAt: "2026-12-07T15:00:00+00:00",
+          minutes: 90,
         },
         confirmed: false,
         stored: null,
