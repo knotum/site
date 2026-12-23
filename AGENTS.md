@@ -108,8 +108,9 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - **The plan lives in specs** (`docs/specs/`): a larger arc starts with its spec, code follows; one PR per slice,
   ticking its own boxes; a lasting decision goes into the spec or an ADR.
 - Follow the [shared workflow][workflow]. Work only on Tasks the maintainer assigned in the session.
-  The issue status is authoritative, the project only mirrors it. When starting a task without a linked draft PR,
-  set its issue to _In progress_ by hand. Stack unblocked tasks and restack after merges.
+  The issue status is authoritative, the project only mirrors it. When starting a task, make sure its issue is
+  _In progress_: a linked draft PR should set it, otherwise set it by hand. Stack unblocked tasks and restack
+  after merges.
   The maintainer sets priority, marks PRs ready for review, merges and closes Features.
 - Keep open questions under _Decisions_ in the draft PR with `needs-answers`. Flag choices about money,
   legal texts or what families see for the maintainer. Start every agent comment with `<!-- agent -->` under the shared login.
