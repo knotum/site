@@ -114,6 +114,7 @@ const lesson: EditableLesson = {
       status: "held",
       calendarState: "in_calendar",
       startsAt: "2026-12-07T15:00:00+00:00",
+      minutes: 90,
     },
     confirmed: true,
     stored: null,

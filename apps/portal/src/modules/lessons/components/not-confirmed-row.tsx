@@ -159,7 +159,7 @@ export function NotConfirmedRow({
         >
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="minutes" value={minutes} />
-          <input type="hidden" name="shownMinutes" value={lesson.minutes} />
+          <input type="hidden" name="shownMinutes" value={shown.minutes} />
           <input type="hidden" name="shownStatus" value={shown.status} />
           <input
             type="hidden"

@@ -749,6 +749,7 @@ const openedB4 = {
     status: lesson.status,
     calendarState: lesson.calendar_state,
     startsAt: lesson.starts_at,
+    minutes: lesson.minutes,
   },
 };
 
@@ -920,6 +921,8 @@ const imported = json(200, {
   status: "cancelled",
   confirmed_at: null,
 });
+/** The import read a later end: still planned, unmarked and at its start, but billed as 120 minutes, not 90. */
+const longer = json(200, { ...lesson, confirmed_at: null, minutes: 120 });
 const decided = json(200, {
   ...lesson,
   status: "cancelled",
@@ -929,7 +932,8 @@ const decided = json(200, {
 
 // A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
 // confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it, and only while
-// what the import changes (status, calendar mark, start: #457) and for “Gehalten” its duration (#448) are as shown.
+// what the import changes (status, calendar mark, start, and the duration a write sends or bills: #448, #457) is as
+// shown.
 test.each([
   [
     "“Gehalten” on a lesson confirmed meanwhile",
@@ -997,6 +1001,20 @@ test.each([
     json(200, { ...lesson, confirmed_at: null, minutes: 60 }),
     1,
     { message: notConfirmed.minutesChanged, outdated: true },
+  ],
+  [
+    "“Absage < 24 h” on a lesson the import made longer meanwhile",
+    () => confirmLesson({}, row("late_cancellation")),
+    longer,
+    1,
+    { message: notConfirmed.minutesChanged, outdated: true },
+  ],
+  [
+    "B4 on a lesson the import made longer meanwhile",
+    () => fromB4(),
+    longer,
+    1,
+    { status: "outdated", message: cancelCopy.minutesChanged },
   ],
   [
     "“Gehalten” when the read fails",

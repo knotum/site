@@ -92,6 +92,7 @@ const lesson: NotConfirmedLesson = {
         status: "cancelled",
         calendarState: "changed",
         startsAt: "2026-12-07T15:00:00+00:00",
+        minutes: 90,
       },
       confirmed: false,
       stored: null,
