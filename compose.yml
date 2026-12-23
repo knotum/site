@@ -3,7 +3,7 @@
 # (the knotum/api README, "Rolling back").
 services:
   app:
-    image: ghcr.io/knotum/site:v1.2.7 # x-release-please-version
+    image: ghcr.io/knotum/site:v2.0.0 # x-release-please-version
     pull_policy: always
     restart: unless-stopped
     init: true
