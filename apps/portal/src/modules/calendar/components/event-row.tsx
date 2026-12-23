@@ -78,7 +78,8 @@ function Problem({ write: { state, pending } }: { write: Write }) {
 /**
  * The assign form: student, subject and minutes, and the calendar's name as the student's alias when ticked.
  * The row stays until the page is read again after the API created the lesson; nothing is hidden before. While the
- * write runs, the form stays open and its buttons keep focus (`aria-disabled`), so its answer is seen.
+ * write runs, the form stays open, no field changes (`readOnly`) and its buttons keep focus (`aria-disabled`), so its
+ * answer is seen beside what was sent.
  */
 function AssignForm({
   id: formId,
@@ -125,6 +126,7 @@ function AssignForm({
           label={copy.assign.student}
           value={studentId}
           onChange={setStudentId}
+          readOnly={write.pending}
           options={[
             { value: "", label: copy.assign.studentPlaceholder },
             ...options.students.map(({ id: value, name }) => ({
@@ -138,6 +140,7 @@ function AssignForm({
           <Input
             id={`${id}-subject`}
             name="subject"
+            readOnly={write.pending}
             value={subject}
             onChange={(event) => setSubject(event.currentTarget.value)}
             list={`${id}-subjects`}
@@ -164,6 +167,7 @@ function AssignForm({
             min={15}
             max={1440}
             step={15}
+            readOnly={write.pending}
             value={minutes}
             onChange={(event) => setMinutes(event.currentTarget.value)}
           />
@@ -175,6 +179,7 @@ function AssignForm({
           value={row.aliasName}
           checked={alias}
           onCheckedChange={setAlias}
+          readOnly={write.pending}
           label={copy.assign.alias.replace("{name}", () => row.aliasName ?? "")}
         />
       ) : null}

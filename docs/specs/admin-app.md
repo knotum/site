@@ -109,8 +109,9 @@ sevDesk look like today's. Then the time tracker is switched off.
   by `reconcile` (`billing.md`, "Create"). After an answer that did not succeed, every field keeps what was entered:
   such a form submits through `lib/submit-form.ts`, as a form's own `action` resets it. An answer that never reaches
   the browser counts as unclear too (`uncertainWhenLost`, same file): the form stays and says so. From the submit until
-  the answer no field of a lesson's dialogs or of the deferral changes, by hand or by an API read, so an answer never
-  stands beside values that were not sent; the fields are `readOnly`, never `disabled`, which would take the focus.
+  the answer no field of a lesson's dialogs, of the calendar's "Zuordnen" or of the deferral changes, by hand or by an
+  API read, so an answer never stands beside values that were not sent; the fields are `readOnly`, never `disabled`,
+  which would take the focus.
 - **One click, one write.** Once a row left a list, focus moves to the row in its place (to `<main>` after the last
   one), never to a button that writes, and for half a second no row of the page sends anything, its buttons dimmed
   (`lib/list-change.ts`): the second click of a double click lands on a row nobody chose. The same holds when a form, dialog or popover over the rows closes
@@ -804,6 +805,8 @@ upper bound after its M28)_
 - _Acceptance criteria:_
   - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
         ticked in the commit that syncs the released contract, once CI's portal e2e is green).
+  - [x] From "Termin anlegen" until the answer no field changes and the focus stays; a refusal frees the fields with the
+        values sent (evidence: `modules/calendar/components/event-row.test.tsx`).
 
 **L11 - Manual and prepaid blocks.** _(after L4; the API's SFP-1b and the block's `prepaid_account_id` (SF5-6 or
 SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_

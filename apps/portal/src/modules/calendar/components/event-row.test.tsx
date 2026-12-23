@@ -19,7 +19,9 @@ const { sent, dismissed, answer, dismissal } = vi.hoisted(() => ({
   /** The occurrences the dismiss action received. */
   dismissed: [] as string[],
   /** What the assign action answers, held open by a promise as a slow API would. */
-  answer: { current: {} as { message?: string } | Promise<never> },
+  answer: {
+    current: {} as { message?: string } | Promise<{ message?: string }>,
+  },
   /** Holds the dismiss action's answer open. */
   dismissal: { current: undefined as Promise<void> | undefined },
 }));
@@ -75,11 +77,15 @@ const row: Row = {
   aliasName: null,
 };
 
+const students = [
+  { id: "00000000-0000-4000-8000-000000000201", name: "Lea Becker" },
+  { id: "00000000-0000-4000-8000-000000000208", name: "Mia Schneider" },
+];
 const list = (...rows: Row[]) => (
   <CalendarEvents
     total={rows.length}
     rows={rows}
-    options={{ students: [], subjects: [] }}
+    options={{ students, subjects: [] }}
   />
 );
 const button = (name: string) => screen.getByRole("button", { name });
@@ -163,7 +169,8 @@ test("a refusal outlives its stale row, the region's last one too, and another r
 });
 
 test("while an assign runs, “Abbrechen” and “Zuordnen” leave its form open", async () => {
-  answer.current = new Promise<never>(() => {});
+  let finish = () => {};
+  answer.current = new Promise((resolve) => (finish = () => resolve({})));
   render(list(row));
   await submitAssign();
   fireEvent.click(button(copy.actions.cancel));
@@ -171,6 +178,39 @@ test("while an assign runs, “Abbrechen” and “Zuordnen” leave its form op
   expect(
     screen.queryByRole("form", { name: copy.actions.assign }),
   ).not.toBeNull();
+  // Left open, it would hold back the answers of the next test: React shows them together.
+  await act(async () => finish());
+});
+
+test("from “Termin anlegen” until the answer no field changes and the focus stays; a refusal frees them as sent", async () => {
+  let reply!: (refusal: { message: string }) => void;
+  answer.current = new Promise((resolve) => (reply = resolve));
+  render(list({ ...row, aliasName: "Mia S." }));
+  fireEvent.click(button(copy.actions.assign));
+  // Typing on the closed list chooses a student.
+  const student = screen.getByRole("combobox", { name: copy.assign.student });
+  fireEvent.keyDown(student, { key: "M" });
+  const form = screen.getByRole("form", { name: copy.actions.assign });
+  fireEvent.submit(form);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ student_id: students[1]!.id });
+
+  fireEvent.keyDown(student, { key: "ArrowDown" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox"));
+  for (const label of [copy.assign.subject, copy.assign.minutes]) {
+    expect(screen.getByLabelText(new RegExp(`^${label}`))).toHaveProperty(
+      "readOnly",
+      true,
+    );
+  }
+  // A browser takes the focus from a disabled control, which jsdom does not show.
+  expect(student).toHaveProperty("disabled", false);
+  await act(async () => reply({ message: copy.errors.unknown }));
+  await usable(copy.assign.submit);
+  fireEvent.submit(form);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual(sent[0]);
 });
 
 test("an occurrence without a readable time is an error, not a blank row", () => {
