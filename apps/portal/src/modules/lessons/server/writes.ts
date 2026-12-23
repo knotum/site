@@ -86,10 +86,10 @@ const Current = z.object({
  * replaces it, so a row older than the lesson would overwrite a decision unseen. What the calendar import changes
  * confirms nothing: a lesson cancelled in the calendar shows it in its status or, once a person touched the lesson,
  * only in its mark, and "Gehalten" would bill it; one moved to another day would get a cancellation for a day nobody
- * saw. With another duration "Gehalten" would overwrite it, and a late cancellation would bill one nobody saw; leave
- * `minutes` out for a write that bills nothing. Undefined while the lesson is as shown: the write may go out, still
- * once and never retried. Two clicks within the same moment can overtake each other; the contract has no condition for
- * a write.
+ * saw. "Gehalten" would overwrite a duration changed since, and a cancellation could bill it unseen: B4 compares it
+ * whatever is chosen there, only "Ausgefallen" leaves `minutes` out. Undefined while the lesson is as shown: the write
+ * may go out, still once and never retried. Two clicks within the same moment can overtake each other; the contract has
+ * no condition for a write.
  */
 export async function outdatedRow(
   api: KnotumApiClient,
