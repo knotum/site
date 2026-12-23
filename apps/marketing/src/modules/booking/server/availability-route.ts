@@ -5,7 +5,7 @@ import {
   AvailabilityRateLimiter,
   resolveAvailabilityDuration,
 } from "./availability-guard";
-import { clientIdFromHeaders } from "./client-id";
+import { clientIdFromHeaders } from "@knotum/server/client-id";
 import { bookingEvents, type BookingEventKey } from "../model/config";
 
 const availabilityRateLimiter = new AvailabilityRateLimiter();
