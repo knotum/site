@@ -58,10 +58,22 @@ and again with `--flavour ua1`.
 A new app, module or domain adds its row here in its first slice, from its spec: what a user relies on, and what
 costs money, rights or data when wrong (auth and roles, money, personal data, writes). No contract row, no test.
 
-| Area                                                                                         | Contract                                                      |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Marketing site (`apps/marketing`, `packages/ui`, `packages/documents`, `packages/print-kit`) | the [layers](#layers) above and the [page layer](#page-layer) |
-| Portal (`apps/portal`)                                                                       | no contract yet; its first slice adds one                     |
+| Area                                                                                         | Contract                                                          |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Marketing site (`apps/marketing`, `packages/ui`, `packages/documents`, `packages/print-kit`) | the [layers](#layers) above and the [page layer](#page-layer)     |
+| Portal (`apps/portal`)                                                                       | [Proposed WhatsApp inbox contract](#whatsapp-inbox-in-the-portal) |
+
+### WhatsApp inbox in the portal
+
+The [inbox spec](specs/whatsapp-inbox.md) defines these planned guarantees. Use synthetic data with the local
+API stub. The API tests the grouping and status rules. Site checks how the administrator sees and uses the result.
+
+| Id    | User-visible contract                                                                                                                                                                              | Layer                                                        |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| MSG-1 | A billing-only login still works. Recheck access on renewal, direct navigation and actions. Losing assignment rights preserves authorized reads. Session loss removes private detail.              | Logic for grants, Page for direct access                     |
+| MSG-2 | Show one entry per returned group, chronological history and distinct empty, incomplete and unavailable states. A late response cannot replace the selected chat. Opening a chat sends no receipt. | Component for state, Page for navigation and requests        |
+| MSG-3 | Linking uses the selected source and person. Cancellation writes nothing. A conflicting or uncertain result is re-read before retry. Success refreshes the group even if it leaves **Offen**.      | Logic for action outcomes, Page for the assignment flow      |
+| MSG-4 | The generated client and stub support list, timeline, sync state and assignment while preserving existing operations. Keep credentials server-side and prevent response caching.                   | Logic for the client and stub, Page for the browser boundary |
 
 ## Out of scope
 
