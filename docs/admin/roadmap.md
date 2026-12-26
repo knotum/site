@@ -1,8 +1,8 @@
 # Roadmap: knotum admin
 
-> As of 2026-12-09. The maintainer's brief for the admin across knotum API and knotum Site: what exists, what is
-> missing, the order of the work and the decisions taken. Specs derive from it; it is not a spec itself.
-> The screens are in [`mockups/`](mockups/README.md); their ids (A1 ... D2) are used throughout.
+> Baseline 2026-12-09, inbox amendment 2026-12-26. The maintainer's brief for the admin across knotum API
+> and knotum Site covers what exists, what is missing, the order of work and the decisions taken.
+> Specs derive from it. Screen IDs refer to the [mockups](mockups/README.md).
 
 ## Summary
 
@@ -20,7 +20,7 @@ stays as it is; the earlier portal branches are discarded and the admin is built
   the knotum API, and the registration as a process of its own. No spec covers them yet.
 - **Order:**
   1. Billing, invoices and the dialogs, including cancellations
-  2. Calendar week
+  2. Calendar week and [WhatsApp inbox](../specs/whatsapp-inbox.md) in parallel
   3. Series and events
   4. Registrations with the form, and the overview
   5. Students
@@ -89,8 +89,9 @@ spec of their own. A reviewer checks this list during the spec work.
 
 ## Goals
 
-Six goals, each usable on its own. Goal 1 replaces the time tracker; everything after it builds on it. In the
-mockups, data, flows and states are binding; wording and visual details are refined in code.
+Seven goals, each usable on its own. Goal 1 replaces the time tracker. Goals 2 and 7 follow billing in parallel.
+Numbers are stable navigation IDs. Adding goal 7 leaves the IDs and order of goals 3 to 6 intact.
+In the mockups, data, flows and states are binding. Wording and visual details are refined in code.
 
 ### Goal 1 - Billing and invoices
 
@@ -146,6 +147,21 @@ appointments as busy (tested by the maintainer). The knotum API only automates w
 today.
 
 **Done when:** a week is planned from the admin alone, with every busy time shown correctly.
+
+### Goal 7 - WhatsApp inbox
+
+**Screen.** [Nachrichten](../specs/whatsapp-inbox.md) at `/admin/nachrichten` for desktop and landscape iPad.
+The inbox and calendar can ship independently. Coordinate shared client, session and navigation changes.
+Keep each entry hidden until its own route ships and the administrator has access.
+
+**knotum API** groups messages by person across their numbers, computes waiting time and status, and reports
+known gaps. **knotum Site** shows the list and history, allows sender assignment and offers **Erledigt**.
+Replies stay in WhatsApp Business. Viewing a chat sends no receipt.
+
+**Offline acceptance.** With synthetic data an administrator can find a waiting parent, identify an unknown
+sender, close a request locally and see a new question reopen it. A sync failure cannot look like an empty inbox.
+Before connecting the business number, populate the CRM for billing and complete the separate pilot review
+in [API feature #501](https://github.com/knotum/api/issues/501). This roadmap grants no live access.
 
 ### Goal 3 - Series and events
 
@@ -231,4 +247,5 @@ Taken by the maintainer on 2026-12-09.
    - knotum API: Cal.com and the calendar week (goal 2).
    - knotum API: series (goal 3).
    - knotum API and knotum Site: registration (goal 4).
-5. **Then** the work runs goal by goal, each goal as a stack of draft PRs for review.
+5. **Then** work proceeds in the order above. After billing, the calendar and inbox use independent draft PRs.
+   Neither waits for the other. The [inbox spec](../specs/whatsapp-inbox.md) records the shared dependencies.
