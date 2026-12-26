@@ -155,13 +155,18 @@ The inbox and calendar can ship independently. Coordinate shared client, session
 Keep each entry hidden until its own route ships and the administrator has access.
 
 **knotum API** groups messages by person across their numbers, computes waiting time and status, and reports
-known gaps. **knotum Site** shows the list and history, allows sender assignment and offers **Erledigt**.
+known gaps. **knotum Site** shows open requests and uncertain chats separately in the default view.
 Replies stay in WhatsApp Business. Viewing a chat sends no receipt.
 
-**Offline acceptance.** With synthetic data an administrator can find a waiting parent, identify an unknown
-sender, close a request locally and see a new question reopen it. A sync failure cannot look like an empty inbox.
-Before connecting the business number, populate the CRM for billing and complete the separate pilot review
-in [API feature #501](https://github.com/knotum/api/issues/501). This roadmap grants no live access.
+**Offline acceptance.** With synthetic data an administrator can assign a sender, close a request locally,
+undo it from **Alle** and see a new question reopen the chat. Each gap warning stays until explicitly reviewed.
+Keep reviewed gaps in sync history. A sync failure cannot look like an empty inbox.
+
+**Integration.** Finish Q00 without a provider or test number. Then approve a provider and test with a
+separate number and synthetic contacts before building the integration. Complete the end-to-end pilot in
+[API feature #501](https://github.com/knotum/api/issues/501), populate the billing CRM and obtain separate
+approval before connecting the business number. Portal messaging from **Alle** or a new conversation is
+future work.
 
 ### Goal 3 - Series and events
 
