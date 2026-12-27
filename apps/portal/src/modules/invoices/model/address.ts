@@ -15,6 +15,12 @@ export const INVOICE_PARAMS = {
   invoice: "rechnung",
 } as const;
 
+/** The list, where the focus goes when the detail closes and its row is on another page. */
+export const INVOICE_LIST_ID = "invoice-list";
+
+/** The link that opened an invoice's detail, which gets the focus back. */
+export const invoiceLinkId = (invoice: string) => `invoice-link-${invoice}`;
+
 /** Each tab's value of `?status=`; the first tab, "Alle", has none. */
 export const TAB_SLUGS = {
   all: null,

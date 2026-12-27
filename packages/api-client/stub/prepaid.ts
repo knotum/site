@@ -15,6 +15,7 @@ import { leaveBlock, openLessons, type LoginBooks } from "./blocks.ts";
 import { prepaidAccounts, stubRate } from "./fixtures.ts";
 import type { StubAnswer } from "./invoice-check.ts";
 
+type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
 type Settlement = components["schemas"]["PrepaidSettlementResponse"];
 
 /** What the next settle answers instead of its own answer. */
@@ -61,6 +62,25 @@ function forced(state: PrepaidState): StubAnswer | undefined {
 const hoursLeft = (balance: number) =>
   balance < 0 ? null : String(Math.floor(balance / (stubRate / 4)) / 4);
 
+/** A credit account with the balance one login's settles left (`GET /billing/prepaid-accounts/{id}`), if there is one. */
+export function accountOf(
+  prepaid: PrepaidState,
+  accountId: string,
+): PrepaidAccount | undefined {
+  const account = Object.values(prepaidAccounts).find(
+    (candidate) => candidate.id === accountId,
+  );
+  if (!account) return undefined;
+  const balance = prepaid.balances.get(accountId) ?? account.balance_cents;
+  return {
+    ...account,
+    students: [...account.students],
+    balance_cents: balance,
+    low_credit: balance <= stubRate,
+    hours_left: hoursLeft(balance),
+  };
+}
+
 /**
  * `POST /billing/prepaid-accounts/{account_id}/settle`: the open lessons of the account's `prepaid` blocks, as this
  * login lists them, charged to it, by start; a second settle charges none.
@@ -73,9 +93,7 @@ export function settlePrepaid(
   if (!UUID.test(accountId)) return error(422, "validation_error");
   const answer = forced(prepaid);
   if (answer) return answer;
-  const account = Object.values(prepaidAccounts).find(
-    (candidate) => candidate.id === accountId,
-  );
+  const account = accountOf(prepaid, accountId);
   if (!account) return error(404, "prepaid_account_not_found");
   const settled = new Set(
     books.blocks
@@ -86,7 +104,7 @@ export function settlePrepaid(
       .flatMap((block) => block.lesson_ids),
   );
   const charged = openLessons(books).filter(({ id }) => settled.has(id));
-  let balance = prepaid.balances.get(accountId) ?? account.balance_cents;
+  let balance = account.balance_cents;
   for (const lesson of charged) {
     leaveBlock(books, lesson);
     lesson.prepaid_account_id = accountId;
@@ -96,11 +114,7 @@ export function settlePrepaid(
   return {
     status: 200,
     body: {
-      ...account,
-      students: [...account.students],
-      balance_cents: balance,
-      low_credit: balance <= stubRate,
-      hours_left: hoursLeft(balance),
+      ...accountOf(prepaid, accountId)!,
       charged_lesson_ids: charged.map(({ id }) => id),
     } satisfies Settlement,
   };

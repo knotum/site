@@ -22,7 +22,8 @@ export function Meter({ label, value, max, valueText, className }: MeterProps) {
   const labelId = useId();
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <div className="flex items-baseline justify-between gap-3 text-small">
+      {/* The value stays whole: without the room beside the label it takes the next line. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
         <span id={labelId} className="font-bold">
           {label}
         </span>

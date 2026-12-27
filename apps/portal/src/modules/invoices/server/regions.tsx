@@ -6,18 +6,23 @@ import { RegionBoundary } from "@/components/layout/region-boundary";
 import { invoices as copy } from "@/content/invoices";
 import { apiFor, type Session } from "@/modules/auth/server";
 
+import { DetailAside } from "../components/detail-aside";
 import { InvoiceSearch, InvoiceTabs } from "../components/filters";
+import { InvoiceDetail, TopupUsageBox } from "../components/invoice-detail";
 import { InvoiceList } from "../components/invoice-list";
 import {
   InvoiceSummaryLine,
   OpenInvoices,
   RefreshLine,
 } from "../components/summary";
-import { addressOf } from "../model/address";
+import { addressOf, invoicesHref } from "../model/address";
+import type { InvoiceDetail as Invoice } from "../model/invoices";
 import {
+  readInvoiceDetail,
   readInvoices,
   readInvoiceSummary,
   readOverdueInvoices,
+  readTopupUsage,
 } from "./invoices";
 
 /** A3's search parameters, as the page receives them. */
@@ -145,5 +150,92 @@ export function OpenInvoicesRegion({ session }: { session: Session }) {
         <OpenInvoicesRead session={session} />
       </Suspense>
     </RegionBoundary>
+  );
+}
+
+async function TopupUsageRead({
+  session,
+  invoice,
+}: {
+  session: Session;
+  invoice: Invoice;
+}) {
+  const usage = await readTopupUsage(apiFor(session), invoice);
+  return usage === null ? null : <TopupUsageBox usage={usage} />;
+}
+
+/** A top-up's use, from its account: a failed read takes only this box down, the invoice stays. */
+function TopupUsageRegion({
+  session,
+  invoice,
+}: {
+  session: Session;
+  invoice: Invoice;
+}) {
+  return (
+    <RegionBoundary title={copy.detail.usage.title}>
+      <Suspense fallback={null}>
+        <TopupUsageRead session={session} invoice={invoice} />
+      </Suspense>
+    </RegionBoundary>
+  );
+}
+
+async function DetailRead({ session, id }: { session: Session; id: string }) {
+  const read = await readInvoiceDetail(apiFor(session), id);
+  return (
+    <InvoiceDetail
+      read={read}
+      usage={
+        "invoice" in read && read.invoice.prepaidAccountId !== null ? (
+          <TopupUsageRegion session={session} invoice={read.invoice} />
+        ) : null
+      }
+    />
+  );
+}
+
+async function AsideRead({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  const address = addressOf(await searchParams);
+  if (address.invoice === undefined) return null;
+  return (
+    <DetailAside
+      key={address.invoice}
+      invoiceId={address.invoice}
+      label={copy.detail.label}
+      closeLabel={copy.detail.close}
+      closeHref={invoicesHref({ ...address, invoice: undefined })}
+    >
+      <RegionBoundary title={copy.detail.label}>
+        <Suspense fallback={null}>
+          <DetailRead session={session} id={address.invoice} />
+        </Suspense>
+      </RegionBoundary>
+    </DetailAside>
+  );
+}
+
+/**
+ * A3's aside (docs/specs/admin-app.md, A3, Detail; I2): the invoice `?rechnung=` names, beside the list, with its
+ * own error boundary and `Suspense` inside the aside, so a failed read leaves the list and the way back to it.
+ * Nothing without `?rechnung=`.
+ */
+export function InvoiceDetailRegion({
+  session,
+  searchParams,
+}: {
+  session: Session;
+  searchParams: InvoicesSearchParams;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AsideRead session={session} searchParams={searchParams} />
+    </Suspense>
   );
 }
