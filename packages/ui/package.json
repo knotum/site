@@ -27,6 +27,7 @@
     "./typography/step-number": "./src/typography/step-number.tsx",
     "./typography/text": "./src/typography/text.tsx",
     "./forms/calendar": "./src/forms/calendar.tsx",
+    "./forms/checkbox": "./src/forms/checkbox.tsx",
     "./forms/choice-chips": "./src/forms/choice-chips.tsx",
     "./forms/field": "./src/forms/field.tsx",
     "./forms/radio-group": "./src/forms/radio-group.tsx",
