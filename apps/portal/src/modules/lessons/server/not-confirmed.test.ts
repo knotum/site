@@ -22,7 +22,7 @@ const read = (body: unknown) =>
     }),
   );
 
-test("the region asks for ended lessons nobody confirmed, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
+test("the region asks for the lessons nobody confirmed that the API says can be held, counts the API's total, not its rows, and shows each row's Berlin day and time with the API's marks", async () => {
   const [, , cancelled, vanished] = notConfirmedLessons;
   const list = await read({
     items: [cancelled, vanished],
@@ -32,7 +32,7 @@ test("the region asks for ended lessons nobody confirmed, counts the API's total
   });
 
   expect(asked.map(({ pathname, search }) => pathname + search)).toEqual([
-    "/api/v1/billing/lessons?ended=true&confirmed=false&limit=100",
+    "/api/v1/billing/lessons?holdable=true&confirmed=false&limit=100",
   ]);
   expect(list.total).toBe(7);
   expect(list.lessons).toEqual([

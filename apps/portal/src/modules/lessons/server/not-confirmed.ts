@@ -54,15 +54,23 @@ function toRow(lesson: Lesson): NotConfirmedLesson {
 }
 
 /**
- * Ended lessons nobody confirmed (`GET /billing/lessons?ended=true&confirmed=false`, docs/specs/admin-app.md, L1):
- * past `planned` lessons and the `cancelled` ones the import made from "Abgesagt", in the API's order. A refusal or
- * an answer off the contract throws, and the region shows its error state, never a default.
+ * Lessons nobody confirmed that can be ticked (`GET /billing/lessons?holdable=true&confirmed=false`,
+ * docs/specs/admin-app.md, L1): `planned` lessons from 30 minutes before their start and the `cancelled` ones the
+ * import made from "Abgesagt", in the API's order. When a lesson can be held is the API's rule and clock (knotum/api
+ * SF2-8), never the site's. A refusal or an answer off the contract throws, and the region shows its error state,
+ * never a default.
  */
 export async function readNotConfirmed(
   api: KnotumApiClient,
 ): Promise<NotConfirmedList> {
   const { data, error, response } = await api.GET("/api/v1/billing/lessons", {
-    params: { query: { ended: true, confirmed: false, limit: LIMIT } },
+    params: {
+      query: {
+        holdable: true,
+        confirmed: false,
+        limit: LIMIT,
+      },
+    },
   });
   if (error) {
     throw new Error(

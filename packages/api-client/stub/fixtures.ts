@@ -206,10 +206,11 @@ function importedLesson(
 export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 
 /**
- * Ended lessons nobody confirmed yet (`GET /billing/lessons?ended=true&confirmed=false`), in the week before the
- * fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import made
- * `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused one.
- * Each stub login gets its own copy, so a write in one session leaves the next login's list whole.
+ * Ended lessons nobody confirmed yet (`GET /billing/lessons?holdable=true&confirmed=false`), in the
+ * week before the fixtures' "today" (Tuesday, 2026-12-08; Berlin is UTC+1 then): two planned ones, one the import
+ * made `cancelled` from "Abgesagt", one whose appointment vanished, one whose appointment changed, and the refused
+ * one; each login adds `upcomingLesson`. Each stub login gets its own copy, so a write in one session leaves the
+ * next login's list whole.
  */
 export const notConfirmedLessons: readonly Lesson[] = [
   importedLesson({
@@ -284,6 +285,24 @@ export const settledLesson: Lesson = {
   payer_id: students.timHoffmann.id,
   payer_name: students.timHoffmann.display_name,
   prepaid_account_id: closedAccountId,
+};
+
+/**
+ * The one not-confirmed lesson that has not started yet, relative to the clock: it starts 20 minutes after `now`
+ * (the login), on the whole minute, so it falls in the API's held window (knotum/api SF2-8: a lesson is held from 30
+ * minutes before its start). "Noch nicht bestätigt" lists it and takes "Gehalten"; Ben Schulz is no CRM student,
+ * so no other row of L1 shares the name.
+ */
+export const upcomingLesson = (now: number): Lesson => {
+  const startsAt = Math.ceil((now + 20 * 60_000) / 60_000) * 60_000;
+  return importedLesson({
+    id: "00000000-0000-4000-8000-000000000307",
+    ...of(benSchulz),
+    subject: "Mathe",
+    starts_at: new Date(startsAt).toISOString(),
+    minutes: 60,
+    ends_at: new Date(startsAt + 60 * 60_000).toISOString(),
+  });
 };
 
 /**

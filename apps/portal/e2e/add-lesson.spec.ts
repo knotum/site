@@ -97,7 +97,7 @@ test("add a past lesson, ticked: it is held at once; a duplicate start and a ref
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   // Ticked means confirmed: it never waits in "Noch nicht bestätigt".
-  await expect(notConfirmed.getByRole("status")).toHaveText("6");
+  await expect(notConfirmed.getByRole("status")).toHaveText("7");
   await expect(notConfirmed.getByText("Mia Schneider")).toHaveCount(0);
 
   // The same student at the same start: the API refuses, the dialog stays with its message.
@@ -159,7 +159,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
     name: "Noch nicht bestätigt",
   });
   const count = notConfirmed.getByRole("status");
-  await expect(count).toHaveText("6");
+  await expect(count).toHaveText("7");
   const storedBefore = (await createdLessons(request)).length;
 
   // A past lesson left unticked: a student two parties pay for, and it waits in "Noch nicht bestätigt".
@@ -180,7 +180,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   await expect(
     notConfirmed.getByRole("listitem").filter({ hasText: "Nora Klein" }),
   ).toContainText("17:00–17:45");
-  await expect(count).toHaveText("7");
+  await expect(count).toHaveText("8");
 
   // A future lesson: the API says it cannot be held yet, so the first click stores it planned.
   dialog = await open(page);
@@ -195,7 +195,7 @@ test("add lessons left unticked: a past one waits for its confirmation, a future
   await expect(held(dialog)).not.toBeChecked();
   await dialog.getByRole("button", { name: "Eintragen" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(count).toHaveText("7");
+  await expect(count).toHaveText("8");
 
   // What the API stored: one lesson per accepted click, each as entered.
   expect((await createdLessons(request)).slice(storedBefore)).toEqual([
