@@ -41,7 +41,7 @@ export type LessonOutcome = (typeof LESSON_OUTCOMES)[number];
 
 /**
  * How a row's write ended: no message once the API confirmed, a refusal's message, an open answer's (`uncertain`), or
- * that somebody confirmed or changed the lesson first and nothing was sent (`outdated`). After each but a refusal the
+ * that the lesson was confirmed or changed first and nothing was sent (`outdated`). After each but a refusal the
  * row may leave its list, so the region shows it, not the row (L1).
  */
 export type ConfirmState = Readonly<{

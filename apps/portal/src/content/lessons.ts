@@ -13,6 +13,14 @@ const lessonSettled =
 const lessonOutdated =
   "Dieser Termin wurde inzwischen schon bestätigt. Nichts geändert. Die Seite ist neu geladen.";
 
+/** Its status, its calendar mark or its start is no longer what the page showed, as after a calendar import. */
+const lessonChanged =
+  "Dieser Termin wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.";
+
+/** Its duration is no longer what the page showed, and the write could overwrite or bill it: nothing was sent. */
+const lessonMinutesChanged =
+  "Die Dauer dieses Termins wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.";
+
 /** The read before a write of such a lesson failed: nothing was sent either. */
 const lessonUnchecked =
   "Der Termin konnte nicht geprüft werden. Nichts gespeichert. Bitte versuch es noch einmal.";
@@ -54,9 +62,8 @@ export const notConfirmed = {
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   outdated: lessonOutdated,
-  /** "Gehalten" with a duration on the row that is no longer the lesson's: nothing was sent. */
-  changed:
-    "Die Dauer dieses Termins wurde inzwischen geändert. Nichts gespeichert. Die Seite ist neu geladen.",
+  changed: lessonChanged,
+  minutesChanged: lessonMinutesChanged,
   unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
   uncertain:
@@ -261,6 +268,8 @@ export const recordCancellation = {
   },
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   outdated: lessonOutdated,
+  changed: lessonChanged,
+  minutesChanged: lessonMinutesChanged,
   unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
   uncertain:

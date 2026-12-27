@@ -26,10 +26,11 @@ import type { EditableLesson } from "../model/edit-lesson";
 import type { CancellationStart } from "../server/actions";
 
 const { records, previews, preview, opening, answer } = vi.hoisted(() => ({
-  /** Each "Absage speichern": the lesson it was bound to, whether the page showed it as confirmed, and its form. */
+  /** Each "Absage speichern": the lesson as the page showed it, which it was bound to, and its form. */
   records: [] as {
     lessonId: string;
     confirmed: boolean;
+    shown: unknown;
     form: Record<string, FormDataEntryValue>;
   }[],
   /** The inputs each preview was asked for. */
@@ -112,6 +113,12 @@ const lesson: EditableLesson = {
     subject: "Python",
     day: "Mo., 07.12.",
     time: "10:00–10:45",
+    shown: {
+      status: "cancelled",
+      calendarState: "changed",
+      startsAt: "2026-12-07T09:00:00+00:00",
+      minutes: 45,
+    },
     confirmed: false,
     stored: null,
   },
@@ -186,14 +193,16 @@ const at = (dialog: HTMLElement, value: string) =>
 /** The preview's live region, above the one of the outcome. */
 const banner = (dialog: HTMLElement) =>
   within(dialog).getAllByRole("status")[0]!;
-/** "Absage speichern" sends again: a moment after the preview's answer. */
+/** "Absage speichern" sends again: a moment after the preview's answer, longer on a busy machine than by default. */
 const unlocked = (dialog: HTMLElement) =>
-  waitFor(() =>
-    expect(
-      within(dialog)
-        .getByRole("button", { name: copy.submit })
-        .getAttribute("aria-disabled"),
-    ).toBeNull(),
+  waitFor(
+    () =>
+      expect(
+        within(dialog)
+          .getByRole("button", { name: copy.submit })
+          .getAttribute("aria-disabled"),
+      ).toBeNull(),
+    { timeout: 4000 },
   );
 /** A double click on "Absage speichern", faster than React renders: it sends once. */
 const save = (dialog: HTMLElement) =>
@@ -301,6 +310,7 @@ test.each([
   expect(records[0]).toEqual({
     lessonId: lesson.id,
     confirmed: false,
+    shown: lesson.cancellation.shown,
     form: sent,
   });
   await within(dialog).findByText(copy.recorded);

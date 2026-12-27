@@ -110,6 +110,12 @@ const lesson: EditableLesson = {
     subject: "Mathe",
     day: "Mo., 07.12.",
     time: "18:00–19:30",
+    shown: {
+      status: "held",
+      calendarState: "in_calendar",
+      startsAt: "2026-12-07T15:00:00+00:00",
+      minutes: 90,
+    },
     confirmed: true,
     stored: null,
   },

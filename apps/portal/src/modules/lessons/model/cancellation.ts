@@ -17,6 +17,24 @@ export type CancellationChannel = (typeof CANCELLATION_CHANNELS)[number];
 export const CANCELLATION_REASONS = ["emergency", "school", "other"] as const;
 export type CancellationReason = (typeof CANCELLATION_REASONS)[number];
 
+/** A lesson's status: the contract's `LessonStatus`. */
+export const LESSON_STATUSES = [
+  "planned",
+  "held",
+  "cancelled",
+  "not_held",
+] as const;
+export type LessonStatus = (typeof LESSON_STATUSES)[number];
+
+/** Where a lesson stands with its appointment: the contract's `CalendarState`. */
+export const CALENDAR_STATES = [
+  "none",
+  "in_calendar",
+  "changed",
+  "vanished",
+] as const;
+export type CalendarState = (typeof CALENDAR_STATES)[number];
+
 /** The status a cancellation records: `cancelled` (late, or a no-show) or `not_held`. */
 export const CANCELLATION_STATUSES = ["cancelled", "not_held"] as const;
 export type CancellationStatus = (typeof CANCELLATION_STATUSES)[number];
@@ -52,6 +70,20 @@ export type CancellationInputs = Readonly<{
   reason: CancellationReason | "";
 }>;
 
+/**
+ * What the calendar import may change of a lesson nobody confirmed, as the page showed it. A write from such a lesson
+ * compares it with the lesson first and never sends it (L1). The import cancels, moves or resizes only an untouched
+ * lesson; one with a note, an own rate or another time keeps its status, start and duration and gets the mark
+ * `changed`.
+ */
+export type ShownLesson = Readonly<{
+  status: LessonStatus;
+  calendarState: CalendarState;
+  /** The API's instant, compared as one: it may be spelled in another way. */
+  startsAt: string;
+  minutes: number;
+}>;
+
 /** What B4 needs of a lesson A2 lists, beside the popover's fields. */
 export type CancellableLesson = Readonly<{
   subject: string;
@@ -59,9 +91,10 @@ export type CancellableLesson = Readonly<{
   day: string;
   /** "16:00–17:00", its start and end in Berlin */
   time: string;
+  shown: ShownLesson;
   /**
-   * Whether somebody had confirmed it when the page read it. If not, a save reads the lesson again first, so an
-   * outdated page never overwrites a decision.
+   * Whether somebody had confirmed it when the page read it. If not, a write reads the lesson again first, so an
+   * outdated page never overwrites a decision, nor decides on what the import changed since.
    */
   confirmed: boolean;
   /**
@@ -169,9 +202,9 @@ export function noticeSpan(minutesBefore: number): NoticeSpan {
 }
 
 /**
- * What B4 shows after "Absage speichern": `recorded` says so, `uncertain` that it is open and `outdated` that somebody
- * confirmed the lesson first, each until "Schließen", as the row may have left its list meanwhile; a refusal keeps
- * the fields to correct.
+ * What B4 shows after "Absage speichern": `recorded` says so, `uncertain` that it is open and `outdated` that the
+ * lesson was confirmed or changed first, each until "Schließen", as the row may have left its list meanwhile; a
+ * refusal keeps the fields to correct.
  */
 export type RecordCancellationState =
   | Readonly<{ status: "idle" }>
