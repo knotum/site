@@ -17,6 +17,7 @@ import {
   type NotConfirmedLesson,
 } from "../model/not-confirmed";
 import { confirmLesson } from "../server/actions";
+import { EditLessonPopover } from "./edit-lesson-popover";
 
 const OUTCOME_BUTTONS: readonly {
   outcome: LessonOutcome;
@@ -44,7 +45,8 @@ const confirmOrUncertain = uncertainWhenLost(
 );
 
 /**
- * One not-confirmed lesson: day, time, full name, subject, its marks, the duration chips and the three outcomes.
+ * One not-confirmed lesson: day, time, full name and subject (the trigger of the popover "Termin bearbeiten", L2),
+ * its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
  * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
@@ -65,49 +67,57 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
 
   return (
     <li tabIndex={-1} aria-labelledby={describedBy} className="py-3">
-      <form
-        action={confirm}
-        onSubmit={(event) => {
-          if (pending || settling) event.preventDefault();
-          else submitKeepingFields(event, confirm);
-        }}
-        className="flex flex-wrap items-center gap-x-4 gap-y-2"
-      >
-        <input type="hidden" name="lessonId" value={lesson.id} />
-        <input type="hidden" name="minutes" value={minutes} />
-        <Text
-          as="span"
-          id={`${id}-day`}
-          size="small"
-          className="w-24 font-semibold"
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* Day, time and name open the popover (L2, Q9); the row itself is no button. Its form follows, not
+            around it: the popover holds forms of its own. Its width leaves the name 13 rem beside day and time, and
+            grows with a longer name: what does not fit beside it goes to the next line, never over the name. */}
+        <EditLessonPopover
+          lesson={lesson.edit}
+          className="max-w-full flex-auto gap-x-4 whitespace-normal max-sm:min-w-full sm:min-w-108"
         >
-          {lesson.day}
-        </Text>
-        <Text
-          as="span"
-          id={`${id}-time`}
-          size="small"
-          tone="muted"
-          className="w-24"
-        >
-          {lesson.time}
-        </Text>
-        <Text
-          as="span"
-          id={`${id}-name`}
-          size="small"
-          className="min-w-48 flex-1"
-        >
-          <span className="font-semibold">{lesson.studentName}</span>
-          <span className="text-ink-soft"> · {lesson.subject}</span>
-        </Text>
+          <Text
+            as="span"
+            id={`${id}-day`}
+            size="small"
+            className="w-24 font-semibold"
+          >
+            {lesson.day}
+          </Text>
+          <Text
+            as="span"
+            id={`${id}-time`}
+            size="small"
+            tone="muted"
+            className="w-24"
+          >
+            {lesson.time}
+          </Text>
+          <Text
+            as="span"
+            id={`${id}-name`}
+            size="small"
+            className="min-w-0 flex-1"
+          >
+            <span className="font-semibold">{lesson.studentName}</span>
+            <span className="text-ink-soft"> · {lesson.subject}</span>
+          </Text>
+        </EditLessonPopover>
         {lesson.marks.map((mark) => (
           <Tag key={mark} tone="caution">
             {notConfirmed.marks[mark]}
           </Tag>
         ))}
         {/* One group, so a mark never moves the chips alone to the next line: every row breaks at the same place. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <form
+          action={confirm}
+          onSubmit={(event) => {
+            if (pending || settling) event.preventDefault();
+            else submitKeepingFields(event, confirm);
+          }}
+          className="flex flex-wrap items-center gap-x-4 gap-y-2"
+        >
+          <input type="hidden" name="lessonId" value={lesson.id} />
+          <input type="hidden" name="minutes" value={minutes} />
           <ChoiceChips
             variant="segmented"
             label={notConfirmed.duration}
@@ -144,7 +154,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
               </Button>
             ))}
           </div>
-        </div>
+        </form>
         {state.message && !pending ? (
           <Text
             role="alert"
@@ -155,7 +165,7 @@ export function NotConfirmedRow({ lesson }: { lesson: NotConfirmedLesson }) {
             {state.message}
           </Text>
         ) : null}
-      </form>
+      </div>
     </li>
   );
 }

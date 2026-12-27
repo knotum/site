@@ -44,6 +44,17 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await expect(row("Elif Yılmaz")).toContainText("Abgesagt");
   await expect(row("Tim Hoffmann")).toContainText("Nicht mehr im Kalender");
   await expect(row("Mia Wagner")).toContainText("Im Kalender geändert");
+  // The controls never cover the name, at the two widths where a row used to break too late.
+  for (const width of [1180, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const name = (await row("Lea Becker")
+      .getByText("Lea Becker")
+      .boundingBox())!;
+    const controls = (await row("Lea Becker").locator("form").boundingBox())!;
+    expect(
+      name.x + name.width <= controls.x || name.y + name.height <= controls.y,
+    ).toBe(true);
+  }
 
   // "Gehalten" with 45 minutes instead of the planned 90: the row leaves once the API confirmed.
   const lea = row("Lea Becker");

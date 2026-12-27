@@ -29,6 +29,10 @@ vi.mock("../server/actions", () => ({
     if (answer.current === "lost") throw new TypeError("Failed to fetch");
     return answer.current;
   },
+  // The row's popover (L2); these tests never open it.
+  editLesson: async () => ({ status: "idle" }),
+  resolveLessonPayer: async () => ({ status: "idle" }),
+  quoteLesson: async () => ({ status: "failed" }),
 }));
 
 const rereadPage = vi.hoisted(() => vi.fn(async () => {}));
@@ -64,6 +68,19 @@ const lesson: NotConfirmedLesson = {
   subject: "Physik",
   minutes: 90,
   marks: [],
+  edit: {
+    id: "00000000-0000-4000-8000-000000000301",
+    studentId: "00000000-0000-4000-8000-000000000201",
+    studentName: "Lea Becker",
+    planned: "Mo., 07.12. 16:00–17:30",
+    date: "2026-12-07",
+    time: "16:00",
+    minutes: 90,
+    rate: "",
+    note: "",
+    amountCents: 6000,
+    charged: false,
+  },
 };
 const list = (minutes = lesson.minutes) => (
   <NotConfirmedLessons total={1} lessons={[{ ...lesson, minutes }]} />

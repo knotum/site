@@ -2,7 +2,7 @@ import "server-only";
 
 import { createLogger, type LogLevel } from "@knotum/server/log";
 
-import { LESSON_OUTCOMES, type LessonOutcome } from "../model/not-confirmed";
+import { LESSON_OUTCOMES } from "../model/not-confirmed";
 
 /** How a write ended: the API confirmed it, refused it, or gave no sure answer (the list is read again). */
 export type WriteResult = "confirmed" | "refused" | "uncertain";
@@ -13,14 +13,24 @@ const LEVELS: Record<WriteResult, LogLevel> = {
   uncertain: "error",
 };
 
-/** The module's writes: a not-confirmed row's three outcomes (L1) and A4's create (L3). */
-const OPERATIONS = [...LESSON_OUTCOMES, "lesson_create"] as const;
-type Operation = LessonOutcome | "lesson_create";
+/**
+ * The module's writes: a not-confirmed row's three outcomes (L1), A4's create (L3), and the popover's update and
+ * "Neu ermitteln" (L2).
+ */
+const OPERATIONS = [
+  ...LESSON_OUTCOMES,
+  "lesson_create",
+  "lesson_update",
+  "lesson_resolve_payer",
+] as const;
+type Operation = (typeof OPERATIONS)[number];
 
 type LessonWriteLine =
   | `${Operation} ${WriteResult}`
   | "invalid_input"
   | "lesson_create invalid_input"
+  | "lesson_update invalid_input"
+  | "lesson_resolve_payer invalid_input"
   | "lesson_options failed";
 
 /**
@@ -39,5 +49,7 @@ export const logLessonWrite = createLogger<LessonWriteLine>("admin", {
   ) as Record<`${Operation} ${WriteResult}`, LogLevel>),
   invalid_input: "warn",
   "lesson_create invalid_input": "warn",
+  "lesson_update invalid_input": "warn",
+  "lesson_resolve_payer invalid_input": "warn",
   "lesson_options failed": "error",
 });
