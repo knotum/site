@@ -26,6 +26,7 @@ export type WriteOutcome =
     };
 
 type Answer = Promise<{
+  data?: unknown;
   error?: { code: string };
   response: Response;
 }>;
@@ -35,10 +36,23 @@ type Answer = Promise<{
  * answer off the contract) is `uncertain`: the write may have happened, so it is never retried blindly and the
  * list is read again (docs/specs/admin-app.md, Rules of the arc).
  */
-async function send(write: () => Answer): Promise<WriteOutcome> {
+async function send<T extends { result: "confirmed" }>(
+  write: () => Answer,
+  confirm: (data: unknown) => T | undefined,
+  status = 200,
+): Promise<T | Exclude<WriteOutcome, { result: "confirmed" }>> {
   try {
-    const { error, response } = await write();
-    if (response.ok) return { result: "confirmed" };
+    const { data, error, response } = await write();
+    if (response.ok) {
+      const confirmed = response.status === status ? confirm(data) : undefined;
+      return (
+        confirmed ?? {
+          result: "uncertain",
+          cause: "off_contract",
+          status: response.status,
+        }
+      );
+    }
     if (response.status >= 500 || !error) {
       return { result: "uncertain", status: response.status };
     }
@@ -134,8 +148,17 @@ export async function outdatedRow(
   }
 }
 
-/** The one field of a created lesson the site needs: its id, for the log. */
-const Created = z.object({ id: z.string() });
+/** Compare instants, as the API answers a Berlin time in UTC. */
+const instant = (sent: string) =>
+  z.iso
+    .datetime({ offset: true })
+    .check(z.refine((value) => Date.parse(value) === Date.parse(sent)));
+
+/** Keep the answer itself out of the result, which also supplies the log context. */
+const matches = (schema: z.ZodMiniType) => (data: unknown) =>
+  schema.safeParse(data).success ? { result: "confirmed" as const } : undefined;
+
+const confirmedAt = z.iso.datetime({ offset: true });
 
 /** How a create ended: as any write, and when the API took it, the new lesson's id. */
 export type CreateOutcome =
@@ -150,23 +173,28 @@ async function create(
   api: KnotumApiClient,
   body: components["schemas"]["LessonCreateRequest"],
 ): Promise<CreateOutcome> {
-  let created: string | undefined;
-  const outcome = await send(async () => {
-    const answer = await api.POST("/api/v1/billing/lessons", { body });
-    created = Created.safeParse(answer.data).data?.id;
-    return answer;
+  const created = z.object({
+    id: z.guid(),
+    student_id: z.literal(body.student_id),
+    subject: z.literal(body.subject),
+    starts_at: instant(body.starts_at),
+    minutes: z.literal(body.minutes),
+    note: z.literal(body.note ?? null),
+    own_rate_cents_per_hour: z.literal(body.rate_cents_per_hour ?? null),
+    status: z.literal(body.status),
+    billable: z.literal(body.status === "held"),
+    confirmed_at: body.status === "held" ? confirmedAt : z.null(),
   });
-  if (outcome.result !== "confirmed") return outcome;
-  return created === undefined
-    ? { result: "uncertain", cause: "off_contract" }
-    : { result: "confirmed", lessonId: created };
+  return send(
+    () => api.POST("/api/v1/billing/lessons", { body }),
+    (data) => {
+      const parsed = created.safeParse(data);
+      if (parsed.success)
+        return { result: "confirmed", lessonId: parsed.data.id };
+    },
+    201,
+  );
 }
-
-/** The one field of `resolve-payer`'s answer the popover needs: whether a payer is stored now. */
-const LessonPayer = z.object({
-  billable: z.boolean(),
-  payer_id: z.nullable(z.string()),
-});
 
 /** How "Neu ermitteln" ended: as any write, and when the API took it, whether a billable lesson still has no payer. */
 export type ResolveOutcome =
@@ -183,22 +211,88 @@ async function resolvePayer(
   api: KnotumApiClient,
   lessonId: string,
 ): Promise<ResolveOutcome> {
-  let payer: z.infer<typeof LessonPayer> | undefined;
-  const outcome = await send(async () => {
-    const answer = await api.POST(
-      "/api/v1/billing/lessons/{lesson_id}/resolve-payer",
-      { params: lesson(lessonId) },
-    );
-    payer = LessonPayer.safeParse(answer.data).data;
-    return answer;
+  const payer = z.object({
+    lesson_id: z.literal(lessonId),
+    billable: z.boolean(),
+    payer_id: z.nullable(z.guid()),
   });
-  if (outcome.result !== "confirmed") return outcome;
-  return payer === undefined
-    ? { result: "uncertain", cause: "off_contract" }
-    : {
-        result: "confirmed",
-        payerMissing: payer.billable && payer.payer_id === null,
-      };
+  return send(
+    () =>
+      api.POST("/api/v1/billing/lessons/{lesson_id}/resolve-payer", {
+        params: lesson(lessonId),
+      }),
+    (data) => {
+      const parsed = payer.safeParse(data);
+      if (parsed.success)
+        return {
+          result: "confirmed",
+          payerMissing: parsed.data.billable && parsed.data.payer_id === null,
+        };
+    },
+  );
+}
+
+/** Only an outcome confirms a lesson. A plain edit must echo the fields it changed, including a cleared own rate. */
+function patch(
+  api: KnotumApiClient,
+  lessonId: string,
+  body: components["schemas"]["LessonUpdateRequest"],
+) {
+  const { status, minutes, starts_at, rate_cents_per_hour, note } = body;
+  return send(
+    () =>
+      api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
+        params: lesson(lessonId),
+        body,
+      }),
+    matches(
+      z.object({
+        id: z.literal(lessonId),
+        ...(status !== undefined && {
+          status: z.literal(status),
+          confirmed_at: confirmedAt,
+          billable: z.literal(status === "held"),
+        }),
+        ...(minutes !== undefined && { minutes: z.literal(minutes) }),
+        ...(starts_at !== undefined && { starts_at: instant(starts_at) }),
+        ...(rate_cents_per_hour !== undefined && {
+          own_rate_cents_per_hour: z.literal(rate_cents_per_hour),
+        }),
+        ...(note !== undefined && { note: z.literal(note) }),
+      }),
+    ),
+  );
+}
+
+/** The shortcut and B4 both replace a cancellation, including fields left empty. */
+function cancellation(
+  api: KnotumApiClient,
+  lessonId: string,
+  body: components["schemas"]["CancellationRequest"],
+) {
+  return send(
+    () =>
+      api.PUT("/api/v1/billing/lessons/{lesson_id}/cancellation", {
+        params: lesson(lessonId),
+        body,
+      }),
+    matches(
+      z.object({
+        id: z.literal(lessonId),
+        status: z.literal(body.status),
+        confirmed_at: confirmedAt,
+        billable: z.literal(body.billable),
+        cancellation: z.object({
+          kind: z.literal(body.kind),
+          cancelled_at: body.cancelled_at
+            ? instant(body.cancelled_at)
+            : z.null(),
+          channel: z.literal(body.channel ?? null),
+          reason: z.literal(body.reason ?? null),
+        }),
+      }),
+    ),
+  );
 }
 
 /**
@@ -213,56 +307,19 @@ export const lessonWrites = {
    * "Speichern" in the popover (L2): one `PATCH` with the changed fields as built, never a `status`, so it
    * confirms nothing (`billing.md` decision AA).
    */
-  update: (
-    api: KnotumApiClient,
-    lessonId: string,
-    body: components["schemas"]["LessonUpdateRequest"],
-  ) =>
-    send(() =>
-      api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
-        params: lesson(lessonId),
-        body,
-      }),
-    ),
+  update: patch,
   /** "Gehalten": one `PATCH` with the status and the minutes only. */
   held: (api: KnotumApiClient, lessonId: string, minutes: number) =>
-    send(() =>
-      api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
-        params: lesson(lessonId),
-        body: { status: "held", minutes },
-      }),
-    ),
-  /** "Ausgefallen": one `PATCH` with the status only; a `not_held` lesson costs nothing. */
+    patch(api, lessonId, { status: "held", minutes }),
+  /** "Ausgefallen": one `PATCH` with the status only. */
   notHeld: (api: KnotumApiClient, lessonId: string) =>
-    send(() =>
-      api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
-        params: lesson(lessonId),
-        body: { status: "not_held" },
-      }),
-    ),
-  /**
-   * "Absage speichern" in B4 (L6): one `PUT` with kind, time, channel, status, `billable` and reason as built; it
-   * replaces the stored cancellation.
-   */
-  cancellation: (
-    api: KnotumApiClient,
-    lessonId: string,
-    body: components["schemas"]["CancellationRequest"],
-  ) =>
-    send(() =>
-      api.PUT("/api/v1/billing/lessons/{lesson_id}/cancellation", {
-        params: lesson(lessonId),
-        body,
-      }),
-    ),
-  /**
-   * "Absage < 24 h": the family's late cancellation, billed, without a time (AD-16, `billing.md` decision AC).
-   */
+    patch(api, lessonId, { status: "not_held" }),
+  cancellation,
+  /** "Absage < 24 h": the family's late cancellation, billed, without a time (AD-16). */
   lateCancellation: (api: KnotumApiClient, lessonId: string) =>
-    send(() =>
-      api.PUT("/api/v1/billing/lessons/{lesson_id}/cancellation", {
-        params: lesson(lessonId),
-        body: { kind: "family", status: "cancelled", billable: true },
-      }),
-    ),
+    cancellation(api, lessonId, {
+      kind: "family",
+      status: "cancelled",
+      billable: true,
+    }),
 };

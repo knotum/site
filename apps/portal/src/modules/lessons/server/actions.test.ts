@@ -64,7 +64,21 @@ const json = (status: number, body: unknown) => () =>
     status,
     headers: { "Content-Type": "application/json" },
   });
-const confirmed = json(200, { ...lesson, confirmed_at: lesson.ends_at });
+const decision = { ...lesson, confirmed_at: lesson.ends_at };
+const ticked = { ...decision, status: "held", minutes: 45, billable: true };
+const confirmed = json(200, ticked);
+const absent = { ...decision, status: "not_held", billable: false };
+const cancelled = {
+  ...decision,
+  status: "cancelled",
+  billable: true,
+  cancellation: {
+    kind: "family",
+    cancelled_at: null,
+    channel: null,
+    reason: null,
+  },
+};
 const refusal = (status: number, code: string) =>
   json(status, { code, detail: "never shown" });
 
@@ -122,6 +136,34 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
+test.each([
+  ["held", 200, {}],
+  ["late_cancellation", 202, {}],
+  ["late_cancellation", 202, cancelled],
+  ["not_held", 200, { ...absent, id: notConfirmedLessons[1]!.id }],
+  ["held", 200, { ...ticked, status: "not_held" }],
+  ["held", 200, { ...ticked, confirmed_at: null }],
+  ["held", 200, { ...ticked, minutes: 90 }],
+  ["late_cancellation", 200, { ...cancelled, id: notConfirmedLessons[1]!.id }],
+  ["late_cancellation", 200, { ...cancelled, billable: false }],
+  ["late_cancellation", 200, { ...cancelled, cancellation: null }],
+] as const)(
+  "an unproven %s (HTTP %i, case %#) prompts one re-read without a retry",
+  async (outcome, status, data) => {
+    answer.current = json(status, data);
+    expect(await confirmLesson({}, row(outcome))).toEqual({
+      message: notConfirmed.uncertain,
+      uncertain: true,
+    });
+    expect(calls.map((c) => c.method)).toEqual([
+      "GET",
+      outcome === "late_cancellation" ? "PUT" : "PATCH",
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expectOneIdOnlyLine();
+  },
+);
+
 // One row per outcome and answer: the one request the API gets, whether the list is read again (the row leaves
 // only after it reads the API's confirmation) and the row's message.
 test.each([
@@ -136,7 +178,7 @@ test.each([
   [
     '"Ausgefallen"',
     row("not_held"),
-    confirmed,
+    json(200, absent),
     [{ ...PATCH, body: { status: "not_held" } }],
     true,
     undefined,
@@ -144,7 +186,7 @@ test.each([
   [
     '"Absage < 24 h": kind family, status cancelled, billable, no time',
     row("late_cancellation"),
-    confirmed,
+    json(200, cancelled),
     [{ ...PUT, body: { kind: "family", status: "cancelled", billable: true } }],
     true,
     undefined,
@@ -279,10 +321,7 @@ const unticked = () => {
   data.delete("held");
   return data;
 };
-const created = json(201, {
-  ...lesson,
-  id: "00000000-0000-4000-8000-0000000003a1",
-});
+
 const held = {
   student_id: STUDENT,
   subject: "Mathe",
@@ -291,6 +330,14 @@ const held = {
   status: "held",
 };
 
+const newLesson = {
+  ...ticked,
+  ...held,
+  id: "00000000-0000-4000-8000-0000000003a1",
+  own_rate_cents_per_hour: null,
+  note: null,
+};
+const created = json(201, newLesson);
 // One row per form and answer: the one create the API gets, whether the page is read again and what the dialog
 // shows. Only `created` closes it; a refusal changes nothing; an open answer reads the page again, never retries.
 test.each([
@@ -305,7 +352,12 @@ test.each([
   [
     "the box left unticked",
     unticked(),
-    created,
+    json(201, {
+      ...newLesson,
+      status: "planned",
+      billable: false,
+      confirmed_at: null,
+    }),
     [{ ...held, status: "planned" }],
     true,
     { status: "created" },
@@ -318,7 +370,12 @@ test.each([
       date: "2026-07-01",
       time: "09:00",
     }),
-    created,
+    json(201, {
+      ...newLesson,
+      starts_at: "2026-07-01T07:00:00Z",
+      own_rate_cents_per_hour: 4050,
+      note: "Klausur",
+    }),
     [
       {
         ...held,
@@ -361,6 +418,19 @@ test.each([
     [held],
     false,
     { status: "refused", message: addCopy.failed },
+  ],
+  [
+    "a ticked create that answers with a planned lesson",
+    a4(),
+    json(201, {
+      ...newLesson,
+      status: "planned",
+      billable: false,
+      confirmed_at: null,
+    }),
+    [held],
+    true,
+    { status: "uncertain", message: addCopy.uncertain },
   ],
   [
     "a 201 without the lesson",
@@ -542,7 +612,7 @@ test.each([
   [
     "a new duration",
     popover({ minutes: "45" }),
-    confirmed,
+    json(200, { ...lesson, confirmed_at: null, minutes: 45 }),
     [{ minutes: 45 }],
     true,
     { status: "saved" },
@@ -550,7 +620,11 @@ test.each([
   [
     "a new day: the start in Berlin, the time unchanged",
     popover({ date: "2026-12-08" }),
-    confirmed,
+    json(200, {
+      ...lesson,
+      confirmed_at: null,
+      starts_at: "2026-12-08T15:00:00Z",
+    }),
     [{ starts_at: "2026-12-08T16:00:00+01:00" }],
     true,
     { status: "saved" },
@@ -558,7 +632,12 @@ test.each([
   [
     "a new own rate and a note trimmed, its line breaks sent as LF",
     popover({ rate: "44", note: "  Prüfung\r\nmündlich  " }),
-    confirmed,
+    json(200, {
+      ...lesson,
+      confirmed_at: null,
+      own_rate_cents_per_hour: 4400,
+      note: "Prüfung\nmündlich",
+    }),
     [{ rate_cents_per_hour: 4400, note: "Prüfung\nmündlich" }],
     true,
     { status: "saved" },
@@ -566,10 +645,35 @@ test.each([
   [
     "the own rate and the note emptied: the student's rate, no note",
     popover({ rate: " ", note: "" }),
-    confirmed,
+    json(200, {
+      ...lesson,
+      confirmed_at: null,
+      own_rate_cents_per_hour: null,
+      note: null,
+    }),
     [{ rate_cents_per_hour: null, note: null }],
     true,
     { status: "saved" },
+  ],
+  [
+    "the requested minutes did not come back",
+    popover({ minutes: "45" }),
+    json(200, { ...lesson, minutes: 90 }),
+    [{ minutes: 45 }],
+    true,
+    { status: "uncertain", message: editCopy.uncertain },
+  ],
+  [
+    "the response echoes the resolved rate but leaves the own rate unchanged",
+    popover({ rate: "44" }),
+    json(200, {
+      ...lesson,
+      rate_cents_per_hour: 4400,
+      own_rate_cents_per_hour: 4050,
+    }),
+    [{ rate_cents_per_hour: 4400 }],
+    true,
+    { status: "uncertain", message: editCopy.uncertain },
   ],
   [
     "nothing changed: the rate written otherwise, the note's line breaks as a form sends them",
@@ -649,9 +753,13 @@ const RESOLVE = {
   path: `/api/v1/billing/lessons/${resolvable.id}/resolve-payer`,
   body: undefined,
 };
-const payerAnswer = (payerId: string | null, billable = true) =>
+const payerAnswer = (
+  payerId: string | null,
+  billable = true,
+  lessonId = resolvable.id,
+) =>
   json(200, {
-    lesson_id: resolvable.id,
+    lesson_id: lessonId,
     student_id: resolvable.student_id,
     billable,
     payer_id: payerId,
@@ -687,6 +795,13 @@ test.each([
     refusal(409, "lesson_charged"),
     false,
     { status: "refused", message: editCopy.errors.lesson_charged },
+  ],
+  [
+    "the payer belongs to another lesson",
+    resolvable.id,
+    payerAnswer(null, true, lesson.id),
+    true,
+    { status: "uncertain", message: editCopy.uncertain },
   ],
   [
     "a 200 without the payer",
@@ -734,6 +849,19 @@ const LATE = {
   channel: "whatsapp",
   reason: "emergency",
 };
+
+const recorded = (body: {
+  status: string;
+  billable: boolean;
+  kind: string;
+  reason?: string | null;
+}) =>
+  json(200, {
+    ...cancelled,
+    status: body.status,
+    billable: body.billable,
+    cancellation: { ...cancelled.cancellation, ...body },
+  });
 
 /** B4 as it opened on a lesson shown as confirmed: its decision may be changed, so nothing is read before. */
 const openedB4 = {
@@ -840,7 +968,7 @@ test.each([
     { status: "refused", message: cancelCopy.missing.invalid },
   ],
 ])("B4's “Absage speichern”: %s", async (_name, input, bodies, state) => {
-  answer.current = confirmed;
+  answer.current = recorded(bodies[0] ?? LATE);
   expect(await recordCancellation(openedB4, { status: "idle" }, input)).toEqual(
     state,
   );
@@ -868,6 +996,14 @@ test.each([
     1,
     false,
     { status: "refused", message: cancelCopy.errors.prepaid_account_closed },
+  ],
+  [
+    "a cancellation without the chosen reason",
+    lesson.id,
+    recorded({ ...LATE, reason: null }),
+    1,
+    true,
+    { status: "uncertain", message: cancelCopy.uncertain },
   ],
   [
     "a server error",
@@ -1051,7 +1187,7 @@ test.each([
 );
 
 test("B4 on a lesson shown as not confirmed records it once nobody else did", async () => {
-  answer.current = confirmed;
+  answer.current = recorded(LATE);
   expect(await fromB4()).toEqual({ status: "recorded" });
   expect(calls).toEqual([READ, { ...PUT, body: LATE }]);
 });
@@ -1069,6 +1205,7 @@ test("a lesson the page showed as cancelled and changed keeps its outcomes, howe
   form.set("shownStatus", "cancelled");
   form.set("shownCalendarState", "changed");
   expect(await confirmLesson({}, form)).toEqual({});
+  answer.current = recorded(LATE);
   expect(
     await fromB4({
       ...openedB4.shown,
