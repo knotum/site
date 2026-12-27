@@ -1310,9 +1310,6 @@ function positionsOf(invoice: Invoice): InvoicePosition[] {
   }
   const count = invoice.lesson_count;
   const share = Math.floor(invoice.total_cents / count);
-  const voidedAt = VOIDED_STATES.includes(invoice.state)
-    ? `${invoice.invoice_date}T20:00:00+00:00`
-    : null;
   return Array.from({ length: count }, (_, i) => {
     const startsAt = `${invoice.delivery_from}T${15 + i}:00:00+00:00`;
     return {
@@ -1325,7 +1322,7 @@ function positionsOf(invoice: Invoice): InvoicePosition[] {
       part_name: "Nachhilfe",
       description: `Termin ${sentStart.format(new Date(startsAt))} Uhr`,
       amount_cents: share + (i === 0 ? invoice.total_cents - share * count : 0),
-      voided_at: voidedAt,
+      voided_at: null,
     };
   });
 }
@@ -1370,17 +1367,84 @@ function historyOf(invoice: Invoice): InvoiceHistoryEntry[] {
   return history;
 }
 
+/** The position of a lesson a login's create charged (L5), as the preview priced it. */
+export const positionOf = (lesson: Lesson): InvoicePosition => ({
+  lesson_id: lesson.id,
+  student_id: lesson.student_id,
+  student_name: lesson.student_name,
+  starts_at: lesson.starts_at,
+  minutes: lesson.minutes,
+  subject: lesson.subject,
+  part_name: `Nachhilfe ${lesson.subject}`,
+  description: `Termin ${sentStart.format(new Date(lesson.starts_at))} Uhr`,
+  amount_cents: lesson.amount_cents,
+  voided_at: null,
+});
+
+/**
+ * An invoice's detail, also after a recording: its positions, the fixtures' own unless given, voided once its
+ * charges stopped counting, and the history its stored columns give it.
+ */
+export const invoiceDetailOf = (
+  invoice: Invoice,
+  positions: readonly InvoicePosition[] = positionsOf(invoice),
+): InvoiceDetail => ({
+  ...invoice,
+  positions: positions.map((position) => ({
+    ...position,
+    voided_at: VOIDED_STATES.includes(invoice.state)
+      ? `${invoice.invoice_date}T20:00:00+00:00`
+      : null,
+  })),
+  history: historyOf(invoice),
+});
+
 /** `GET /billing/invoices/{id}` (I2): every listed invoice with its positions and its history. */
 export const invoiceDetails: ReadonlyMap<string, InvoiceDetail> = new Map(
-  invoiceList.map((invoice) => [
-    invoice.id,
-    {
-      ...invoice,
-      positions: positionsOf(invoice),
-      history: historyOf(invoice),
-    },
-  ]),
+  invoiceList.map((invoice) => [invoice.id, invoiceDetailOf(invoice)]),
 );
+
+type ReconcileCandidate = components["schemas"]["ReconcileCandidateResponse"];
+
+/**
+ * What the stub's sevDesk holds for the recordings of I3 (docs/specs/admin-app.md, A3, Actions per state), by
+ * invoice id. Every other draft still exists there, every other issued invoice has no cancellation, and every
+ * other `pending` or `unknown` invoice has no draft there.
+ */
+export const stubSevdesk = {
+  /**
+   * Invoices sevDesk does not know: a refresh flags them `sevdesk_missing`, and `discard` records a draft among
+   * them (one deleted in sevDesk); an issued one waits for the maintainer.
+   */
+  missing: [
+    invoiceCases.draft.id,
+    invoiceCases.sevdeskMissing.id,
+  ] as readonly string[],
+  /** Issued invoices sevDesk holds one whole cancellation (`SR`) of: `mark-cancelled` records it. */
+  cancelled: [invoiceCases.needsCheck.id] as readonly string[],
+  /**
+   * Invoices whose draft sevDesk may still be saving: the API refuses to reconcile a `pending` one for three minutes
+   * and an `unknown` one for 15 with `invoice_reconcile_too_early` (the site compares no clocks).
+   */
+  young: [invoiceCases.pending.id] as readonly string[],
+  /** sevDesk's drafts a reconcile cannot decide between, by the invoice they may belong to: it stays as it is. */
+  candidates: {
+    [invoiceCases.unknown.id]: [
+      {
+        sevdesk_invoice_id: "90105",
+        sevdesk_number: null,
+        sevdesk_total_cents: 8000,
+        sevdesk_created_at: "2026-12-08T16:58:00+00:00",
+      },
+      {
+        sevdesk_invoice_id: "90106",
+        sevdesk_number: null,
+        sevdesk_total_cents: 7500,
+        sevdesk_created_at: "2026-12-08T16:59:00+00:00",
+      },
+    ],
+  } as Readonly<Record<string, readonly ReconcileCandidate[]>>,
+};
 
 /** The credit account the top-up case adds credit to: 10 hours bought at 40 € an hour, 3 of them used. */
 const topupAccountId = invoiceCases.topup.prepaid_account_id!;
