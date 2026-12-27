@@ -108,7 +108,51 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
   },
 };
 
+type Party = components["schemas"]["PartyListItem"];
 type Lesson = components["schemas"]["LessonResponse"];
+type BillableSubject = components["schemas"]["BillableSubject"];
+type CalendarEvent = components["schemas"]["CalendarEventResponse"];
+
+const student = (id: string, display_name: string): Party => ({
+  id,
+  type: "person",
+  display_name,
+  roles: ["student"],
+  updated_at: "2026-11-02T09:00:00+00:00",
+});
+
+/** The students of the CRM (`GET /crm/parties?role=student`), which the lessons and the calendar name. */
+export const students = {
+  leaBecker: student("00000000-0000-4000-8000-000000000201", "Lea Becker"),
+  jonasBecker: student("00000000-0000-4000-8000-000000000202", "Jonas Becker"),
+  elifYilmaz: student("00000000-0000-4000-8000-000000000203", "Elif Yılmaz"),
+  timHoffmann: student("00000000-0000-4000-8000-000000000204", "Tim Hoffmann"),
+  miaWagner: student("00000000-0000-4000-8000-000000000205", "Mia Wagner"),
+  noahKlein: student("00000000-0000-4000-8000-000000000206", "Noah Klein"),
+  noraKlein: student("00000000-0000-4000-8000-000000000207", "Nora Klein"),
+  miaSchneider: student(
+    "00000000-0000-4000-8000-000000000208",
+    "Mia Schneider",
+  ),
+} as const;
+
+/** `GET /crm/parties?role=student`: ordered by last name, as the API orders them. */
+export const studentList: readonly Party[] = [
+  students.jonasBecker,
+  students.leaBecker,
+  students.timHoffmann,
+  students.noahKlein,
+  students.noraKlein,
+  students.miaSchneider,
+  students.miaWagner,
+  students.elifYilmaz,
+];
+
+/** The `student_id` and `student_name` of a lesson of `party`. */
+const of = (party: Party) => ({
+  student_id: party.id,
+  student_name: party.display_name,
+});
 
 /** The default rate the stub prices every lesson at, in cents per hour. */
 export const stubRate = 4000;
@@ -170,8 +214,7 @@ export const refusedLessonId = "00000000-0000-4000-8000-000000000306";
 export const notConfirmedLessons: readonly Lesson[] = [
   importedLesson({
     id: "00000000-0000-4000-8000-000000000301",
-    student_id: "00000000-0000-4000-8000-000000000201",
-    student_name: "Lea Becker",
+    ...of(students.leaBecker),
     subject: "Physik",
     starts_at: "2026-12-07T15:00:00+00:00",
     minutes: 90,
@@ -179,8 +222,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
   importedLesson({
     id: "00000000-0000-4000-8000-000000000302",
-    student_id: "00000000-0000-4000-8000-000000000202",
-    student_name: "Jonas Becker",
+    ...of(students.jonasBecker),
     subject: "Mathe",
     starts_at: "2026-12-08T13:00:00+00:00",
     minutes: 60,
@@ -188,8 +230,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
   importedLesson({
     id: "00000000-0000-4000-8000-000000000303",
-    student_id: "00000000-0000-4000-8000-000000000203",
-    student_name: "Elif Yılmaz",
+    ...of(students.elifYilmaz),
     subject: "Python",
     starts_at: "2026-12-04T09:00:00+00:00",
     minutes: 45,
@@ -198,8 +239,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
   importedLesson({
     id: "00000000-0000-4000-8000-000000000304",
-    student_id: "00000000-0000-4000-8000-000000000204",
-    student_name: "Tim Hoffmann",
+    ...of(students.timHoffmann),
     subject: "Physik",
     starts_at: "2026-12-03T13:00:00+00:00",
     minutes: 60,
@@ -208,8 +248,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
   importedLesson({
     id: "00000000-0000-4000-8000-000000000305",
-    student_id: "00000000-0000-4000-8000-000000000205",
-    student_name: "Mia Wagner",
+    ...of(students.miaWagner),
     subject: "Deutsch",
     starts_at: "2026-12-07T16:00:00+00:00",
     minutes: 60,
@@ -218,8 +257,7 @@ export const notConfirmedLessons: readonly Lesson[] = [
   }),
   importedLesson({
     id: refusedLessonId,
-    student_id: "00000000-0000-4000-8000-000000000206",
-    student_name: "Noah Klein",
+    ...of(students.noahKlein),
     subject: "Englisch",
     starts_at: "2026-12-01T14:00:00+00:00",
     minutes: 60,
@@ -234,8 +272,7 @@ export const closedAccountId = "00000000-0000-4000-8000-000000000809";
 export const settledLesson: Lesson = {
   ...importedLesson({
     id: "00000000-0000-4000-8000-000000000309",
-    student_id: "00000000-0000-4000-8000-000000000204",
-    student_name: "Tim Hoffmann",
+    ...of(students.timHoffmann),
     subject: "Physik",
     starts_at: "2026-10-20T13:00:00+00:00",
     minutes: 60,
@@ -244,7 +281,193 @@ export const settledLesson: Lesson = {
   }),
   billable: true,
   confirmed_at: "2026-10-20T14:05:00+00:00",
-  payer_id: "00000000-0000-4000-8000-000000000204",
-  payer_name: "Tim Hoffmann",
+  payer_id: students.timHoffmann.id,
+  payer_name: students.timHoffmann.display_name,
   prepaid_account_id: closedAccountId,
 };
+
+/**
+ * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
+ * meets `subject_without_part` at the invoice preview.
+ */
+export const billableSubjects: readonly BillableSubject[] = [
+  { label: "Deutsch" },
+  { label: "Englisch" },
+  { label: "Mathe" },
+  { label: "Physik" },
+  { label: "Python" },
+];
+
+/** Calendar names the import already maps to a student (`GET /billing/calendar/aliases`). */
+export const calendarAliases: readonly { name: string; studentId: string }[] = [
+  { name: "Nora", studentId: students.noraKlein.id },
+];
+
+/** A lesson of the calendar region the maintainer already ticked as held: not in "Noch nicht bestätigt". */
+function heldLesson(
+  id: string,
+  party: Party,
+  subject: string,
+  starts_at: string,
+  minutes: number,
+  calendar_state: Lesson["calendar_state"],
+): Lesson {
+  return {
+    ...importedLesson({
+      id,
+      ...of(party),
+      subject,
+      starts_at,
+      minutes,
+      ends_at: new Date(Date.parse(starts_at) + minutes * 60_000).toISOString(),
+      status: "held",
+      calendar_state,
+    }),
+    billable: true,
+    confirmed_at: "2026-12-07T20:00:00+00:00",
+    ...(calendar_state === "none"
+      ? { planned_starts_at: null, planned_minutes: null }
+      : {}),
+  };
+}
+
+/** The lessons of the calendar region's occurrences, ids 04xx (L1's are 03xx); times in UTC. */
+export const calendarLessons: readonly Lesson[] = [
+  heldLesson(
+    "00000000-0000-4000-8000-000000000401",
+    students.timHoffmann,
+    "Physik",
+    "2026-12-01T13:00:00Z",
+    60,
+    "changed",
+  ),
+  heldLesson(
+    "00000000-0000-4000-8000-000000000402",
+    students.elifYilmaz,
+    "Python",
+    "2026-12-02T09:00:00Z",
+    45,
+    "vanished",
+  ),
+  heldLesson(
+    "00000000-0000-4000-8000-000000000403",
+    students.noraKlein,
+    "Mathe",
+    "2026-12-03T17:00:00Z",
+    60,
+    "changed",
+  ),
+  // Added by hand at the start of the ambiguous "Physik mit Becker": assigning Lea there is a duplicate.
+  heldLesson(
+    "00000000-0000-4000-8000-000000000404",
+    students.leaBecker,
+    "Physik",
+    "2026-12-04T14:00:00Z",
+    90,
+    "none",
+  ),
+  // Its cancellation was taken back and the lesson ticked as held; Outlook still says "Abgesagt".
+  heldLesson(
+    "00000000-0000-4000-8000-000000000405",
+    students.miaWagner,
+    "Deutsch",
+    "2026-12-02T16:00:00Z",
+    60,
+    "changed",
+  ),
+];
+
+/** The `lesson_id` and `student_name` of an occurrence with `lesson`. */
+const ofLesson = (lesson: Lesson) => ({
+  lesson_id: lesson.id,
+  student_name: lesson.student_name,
+});
+
+const occurrence = (
+  event: Pick<
+    CalendarEvent,
+    "id" | "starts_at" | "ends_at" | "title_subject" | "minutes"
+  > &
+    Partial<CalendarEvent>,
+): CalendarEvent => ({
+  title_name: null,
+  student_name: null,
+  cancelled: false,
+  reason: null,
+  changed: false,
+  vanished: false,
+  lesson_id: null,
+  last_seen_at: "2026-12-08T14:04:00+00:00",
+  ...event,
+});
+
+/**
+ * The calendar's occurrences the import could not turn into a lesson, or whose lesson's appointment changed
+ * (`GET /billing/calendar/events`), by start; ids 05xx.
+ */
+export const calendarEvents = {
+  /** Tentative in the calendar after it had its lesson: flagged `changed`, the lesson stays. */
+  tentative: occurrence({
+    id: "00000000-0000-4000-8000-000000000501",
+    starts_at: "2026-12-01T13:00:00Z",
+    ends_at: "2026-12-01T14:00:00Z",
+    title_subject: "Physik",
+    minutes: 60,
+    reason: "tentative",
+    changed: true,
+    ...ofLesson(calendarLessons[0]!),
+  }),
+  /** Gone from the calendar while its lesson stays. */
+  vanished: occurrence({
+    id: "00000000-0000-4000-8000-000000000502",
+    starts_at: "2026-12-02T09:00:00Z",
+    ends_at: "2026-12-02T09:45:00Z",
+    title_subject: "Python",
+    minutes: 45,
+    changed: true,
+    vanished: true,
+    ...ofLesson(calendarLessons[1]!),
+    last_seen_at: "2026-12-05T14:04:00+00:00",
+  }),
+  /** Moved in the calendar after its lesson was ticked. */
+  changed: occurrence({
+    id: "00000000-0000-4000-8000-000000000503",
+    starts_at: "2026-12-03T17:30:00Z",
+    ends_at: "2026-12-03T18:30:00Z",
+    title_subject: "Mathe",
+    minutes: 60,
+    changed: true,
+    ...ofLesson(calendarLessons[2]!),
+  }),
+  /** Still "Abgesagt" in the calendar after its lesson's cancellation was taken back. */
+  stillCancelled: occurrence({
+    id: "00000000-0000-4000-8000-000000000506",
+    starts_at: "2026-12-02T16:00:00Z",
+    ends_at: "2026-12-02T17:00:00Z",
+    title_subject: "Deutsch",
+    minutes: 60,
+    cancelled: true,
+    changed: true,
+    ...ofLesson(calendarLessons[4]!),
+  }),
+  /** A family name two students share. */
+  ambiguous: occurrence({
+    id: "00000000-0000-4000-8000-000000000504",
+    starts_at: "2026-12-04T14:00:00Z",
+    ends_at: "2026-12-04T15:30:00Z",
+    title_subject: "Physik",
+    minutes: 90,
+    title_name: "Becker",
+    reason: "ambiguous",
+  }),
+  /** A name no student and no alias carries. */
+  unmatched: occurrence({
+    id: "00000000-0000-4000-8000-000000000505",
+    starts_at: "2026-12-07T15:00:00Z",
+    ends_at: "2026-12-07T16:00:00Z",
+    title_subject: "Mathe",
+    minutes: 60,
+    title_name: "Mia S.",
+    reason: "unmatched",
+  }),
+} as const;
