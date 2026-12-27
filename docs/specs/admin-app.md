@@ -3,13 +3,10 @@
 > Status: Draft, 2026-12-09; amended 2026-12-10 with the knotum API's answers, all three rounds (its draft stack,
 > knotum/api #326 to #329); the maintainer answered the open questions on 2026-12-12 ([_Decided by the
 > maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
-> under #350); a slice's progress is its task and its ticked criteria. Every billing slice waits for a knotum API
-> release carrying its slices (Q1; the latest, 0.7.0, carries lessons, rates, payers and the calendar, no invoice
-> reads yet) and for the `billing.md` slices it names (SF2-4 to SF6-9, SFP-1a to SFP-2c); some of them wait for the
-> API's own maintainer questions (M12 to M28); the maintainer's answers here to M12, M14 to M16, M19, M21 and M25 (Q10,
-> Q13, Q12, Q11, Q3) take effect once the maintainer confirms them in the knotum API's session. Still open with the
-> knotum API: A-U3 and A-U5 (before G1). B4's reason chips wait for its SF2-5b and M21 (A-B29, answered). G1 also waits
-> for the maintainer's answer whether `knotum/workflows`' deploy can deploy two applications of one repository (Q5).
+> under #350); a slice's progress is its task and its ticked criteria. The portal uses the contract from
+> [knotum API v1.0.0](https://github.com/knotum/api/releases/tag/v1.0.0) from S6 onwards. It includes the billing
+> operations for goal 1 and both authentication prerequisites for G1 (A-U3 and A-U5). G1 still needs the
+> maintainer's decision on deploying two applications from one repository (Q5).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 1, decisions of 2026-12-09) and the
 > [mockups](../admin/mockups/README.md) A2, A3, A4 and B4; on the knotum API's [`billing.md`][billing], the BFF
 > contract in [`user-authentication.md`][auth] and [ADR 0001][adr-0001]; on
@@ -23,9 +20,8 @@
 ## Problem statement
 
 Billing runs outside knotum today: lessons are counted in a separate time tracker and invoices are written in
-sevDesk by hand. The knotum API holds lessons, rates, payers and the calendar import on `main` (not yet released) and
-specifies the invoice flow (`billing.md` SF5 and SF6, not built yet); its amendment for this admin (draft,
-knotum/api #326) adds the reads and writes the screens need. Goal 1 replaces the time tracker. On this side
+sevDesk by hand. The knotum API provides lessons, rates, payers, calendar import and invoice operations
+from v1.0.0. Goal 1 replaces the time tracker. On this side
 nothing exists for it:
 
 - **No admin.** `main` holds only the website. The earlier portal stack (#269 to #300) ran only locally and had no
@@ -209,7 +205,8 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   (AD-04).
 - **CSRF:** `SameSite=Lax` plus Next's origin check on server actions; no GET changes state.
 - **`proxy.ts`:** sets the CSP on every response; redirects to `/login` without a session cookie, except `/login`,
-  `/health`, `/robots.txt`, `_next/static`, `_next/image` and the icons. **Amended 2026-12-21:** a prefetch is
+  `/health`, `/robots.txt`, `_next/static`, `_next/image`, the icons and the navigation's logo (`/logo-icon.png`, which
+  `_next/image` fetches without a cookie). **Amended 2026-12-21:** a prefetch is
   redirected like the navigation it prepares; the former exemption let any client skip the early redirect with one
   header. **Amended 2026-12-22:** a server action's call (`POST` with `next-action`) passes without a cookie: a redirect
   here would reach the browser as a lost answer, so an expired cookie would make a write read as "may have happened".
@@ -295,7 +292,10 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
 - **Regions:** an empty region is not rendered, except "Bereit", which says that nothing is ready. Each region is a
   `<Suspense>` inside a `catchError` boundary (`next/error`) whose fallback offers `retry()` as "Erneut laden".
 - The navigation footer (S6) shows "Abgeglichen <time>" from `calendar_import.succeeded_at` of
-  `GET /billing/sync-status` (SF4-4).
+  `GET /billing/sync-status` (SF4-4). **Decided 2026-12-21 by the maintainer:** an import that was not today (Berlin
+  day) shows its date as well ("Abgeglichen 14.12., 15:04"), also in a tab left open past midnight. The footer shows no
+  `failure`; it is one of a closed set of codes (`calendar_unavailable`, `sevdesk_unavailable`, `sevdesk_refused`), never
+  a text to match.
 
 ### A4 and B4
 
@@ -453,8 +453,8 @@ logged.
 
 **S4 - API client.** _(now)_
 
-- _Technique:_ `packages/api-client` as in [_API client_](#api-client), the contract from the latest API release
-  (0.7.0: auth, enough for S5); `service-token.ts`; `stub/` with the synthetic fixture module and a `stub` script that
+- _Technique:_ `packages/api-client` as in [_API client_](#api-client), the v0.7.0 contract for S4 and S5, then v1.0.0
+  from S6 onwards; `service-token.ts`; `stub/` with the synthetic fixture module and a `stub` script that
   serves it on a local port, run beside the portal's `just dev` with the three `KNOTUM_API_*` pointing at it;
   `packageBoundaries`, its Vitest project and the `AGENTS.md` glob; the weekly drift job
   (`.github/workflows/contract.yml`, also on changes to `packages/api-client/**`) runs `sync <latest tag>` and
@@ -492,13 +492,14 @@ logged.
 
 - _Technique:_ `components/layout/navigation.ts` (seven entries with icon, label, route and goal; only shipped goals
   render), `AppShell` with `SideNav`, the brand block (`@knotum/ui/shell/logo` and a label), the last calendar import
-  from `GET /billing/sync-status` once the API release carrying SF4-4 ships, logout in the navigation footer; `/`
-  redirects by role (AD-12).
+  from `GET /billing/sync-status` (v1.0.0, `calendar_import.succeeded_at` only, nothing when it is null or the
+  read fails), logout in the navigation footer. `/` redirects by role (AD-12).
 - _Check:_ `/admin/abrechnen` and `/admin/rechnungen` (placeholders): navigation, current page, logout; at 1180 px
   and 1440 px.
-- _Tests:_ none beyond U3's.
+- _Tests:_ the navigation model and the redirect by role (logic); the footer's sync time (logic); page: both pages
+  after the login, the current page marked, logout from the footer, no CSP violation.
 - _Acceptance criteria:_
-  - [ ] Entries of later goals are not in the DOM.
+  - [x] Entries of later goals are not in the DOM.
 
 ### Phase U - Components in `@knotum/ui`
 
@@ -923,8 +924,8 @@ Asked of the knotum API's session on 2026-12-09; its answers arrived on 2026-12-
 amendment (knotum/api #326, table "knotum Site's asks"), `calendar-week.md` (#327) and `calendar-series.md` (#328) for
 goals 2 and 3, and `registration.md` (#329) for the registration form. The follow-up asks A-B19 to A-B25 and a third
 round (A-B26, the rest of A-B9 and the registration form's A-R12) were answered the same day (#326 at 821a3aa).
-`user-authentication.md` is unchanged: A-U4 is answered through `billing.md`'s M25; A-U3 and A-U5 are the API session's
-maintainer points before goal 1's release; A-U2, A-U6 and A-U7 it leaves to this spec, and the maintainer decided A-U6
+`user-authentication.md` is unchanged: A-U4 is answered through `billing.md`'s M25; A-U3 and A-U5 shipped in API v1.0.0.
+A-U2, A-U6 and A-U7 it leaves to this spec, and the maintainer decided A-U6
 and A-U7 on 2026-12-12 (Q17, Q3). The maintainer's Q10, Q13, Q12 and Q3 answer the API's M12, M14 to M16, M19 and M25 as
 proposed, and Q11 amends its M21; the knotum API keeps them pending until the maintainer confirms them in its session
 (listed on knotum/api#329). The body of this spec follows the answers, with an **Amended** line where one differs from
@@ -1030,13 +1031,11 @@ the maintainer's answer to Q11 on 2026-12-12, was answered the same day (#326 at
   sets them up.
 - **A-U2 Session lifetime per client.** Left to this spec: the 30-day refresh token stays, which goal 1 accepts (the
   admin ends idle sessions itself).
-- **A-U3 Own sessions and password (P1-2, api#158).** **Open**, in no slice of the stack; a maintainer point of the
-  API's session before goal 1's release. Proposal: a slice before goal 1's release, so the admin never needs
-  `auth:users:manage`. Reason: G1 waits for it.
+- **A-U3 Own sessions and password (P1-2, api#158).** Released in v1.0.0 (knotum/api#474). Managing one's own
+  sessions requires no `auth:users:manage`.
 - **A-U4 Second factor.** The API's M25 gates turning sending on until this is answered; the maintainer's Q3: TOTP for
   the admin role comes later (MFA is the API's P2), and turning sending on waits for it, as M25 proposes.
-- **A-U5 `Cache-Control: no-store` on token responses (api#163).** **Open**, in no slice of the stack; a maintainer
-  point of the API's session before goal 1's release. Proposal: a slice before goal 1's release.
+- **A-U5 `Cache-Control: no-store` on token responses (api#163).** Released in v1.0.0 (knotum/api#475).
 - **A-U6 The contract once the admin is live** (the API's `AGENTS.md` and `release-flow.md`). Left to this spec and
   decided in Q17: from the admin's first production release, a renamed or removed operation or field needs `!` and a
   site PR in the same release window; no release asset.

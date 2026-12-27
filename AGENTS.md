@@ -72,7 +72,7 @@ plan live in [`docs/specs/`](docs/specs/), starting with [`foundation-refactor.m
 - Vitest runs only these globs: `packages/ui` `src/**/*.test.ts` (node) and `src/**/*.test.tsx` (jsdom, Testing
   Library); `packages/documents`, `packages/server` and `packages/api-client` `src/**/*.test.ts` (node);
   `apps/marketing` `src/**/*.test.{ts,mts}` (node) and `src/**/*.test.tsx` (jsdom, Testing Library); `apps/portal`
-  `src/**/*.test.ts` (node);
+  `src/**/*.test.ts` (node) and `src/**/*.test.tsx` (jsdom, Testing Library);
   `tests/**/*.test.mts`, `scripts/**/*.test.mjs`; `@/` works.
 
 ## Data protection and secrets

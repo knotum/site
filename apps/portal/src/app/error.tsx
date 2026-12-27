@@ -16,5 +16,9 @@ export default function Error({
     console.error(error);
   }, [error]);
 
-  return <ErrorState onRetry={retry} />;
+  return (
+    <main id="main" className="flex-1">
+      <ErrorState onRetry={retry} />
+    </main>
+  );
 }
