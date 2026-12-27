@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { Search } from "lucide-react";
 
 import { Field, Input, Textarea } from "./field";
 
@@ -71,5 +72,21 @@ export const Variants: Story = {
         />
       </Field>
     </form>
+  ),
+};
+
+/** A search field: the icon slot sits before the text and is hidden from assistive technology. */
+export const WithIcon: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <Field label="Rechnungen durchsuchen" htmlFor="field-search">
+        <Input
+          id="field-search"
+          type="search"
+          placeholder="Suchen"
+          icon={<Search />}
+        />
+      </Field>
+    </div>
   ),
 };

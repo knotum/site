@@ -77,6 +77,7 @@ const twMerge = extendTailwindMerge({
         "raised",
         "popover-inverse",
         "logo",
+        "marker",
         "focus",
       ],
       radius: ["callout", "stat", "caret"],

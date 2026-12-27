@@ -143,6 +143,8 @@
   --shadow-raised: 0 12px 28px -12px rgba(0, 0, 0, 0.4);
   --shadow-popover-inverse: 0 24px 50px -18px rgba(0, 0, 0, 0.6);
   --shadow-logo: 0 5px 14px -5px rgba(16, 29, 45, 0.5);
+  /* The bar on the first cell of a table's current row. */
+  --shadow-marker: inset 3px 0 0 var(--ink);
   /* Focus ring of form controls. */
   --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 
