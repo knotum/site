@@ -77,6 +77,88 @@ export const billing = {
   warnings: {
     payer_changed: "Zahler geändert",
   },
+  /**
+   * The check before a draft (docs/specs/admin-app.md, AD-14, A2 "The check" and L5): the API's preview, the create
+   * and each of its outcomes in its own words; a message per error code they meet (Error codes).
+   */
+  check: {
+    /** A ready block's button; the sum is the block's `total_cents`. */
+    button: "Rechnung erstellen · {sum}",
+    title: "Rechnung prüfen",
+    close: "Schließen",
+    cancel: "Abbrechen",
+    loading: "Die Vorschau wird geladen …",
+    payer: "Rechnung an {payer}",
+    invoiceDate: "Rechnungsdatum",
+    delivery: "Leistungszeitraum",
+    timeToPay: "Zahlungsziel",
+    days: (days: number) => (days === 1 ? "1 Tag" : `${days} Tage`),
+    positions: "Positionen",
+    columns: {
+      part: "Leistung",
+      description: "Termin",
+      minutes: "Dauer",
+      rate: "Satz",
+      amount: "Betrag",
+    },
+    rate: "{rate}/h",
+    total: "Summe",
+    blockers: "Das hält die Rechnung auf",
+    warnings: "Hinweise",
+    /** `payer_changed`: confirming keeps the stored payer; this asks the CRM anew and reloads the check. */
+    resolvePayer: "Neu ermitteln",
+    /** Confirming sends the previewed lessons with the preview's fingerprint (AD-14, AD-15). */
+    create: "Entwurf erstellen · {sum}",
+    creating: "Entwurf wird erstellt …",
+    retry: "Erneut laden",
+    /** The preview changed since it was shown: the check reloads and nothing was created. */
+    outdated:
+      "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    created: "Der Entwurf liegt in sevDesk.",
+    /** A created draft whose sum or positions differ in sevDesk, or that could not be read back (`drift`). */
+    drift:
+      "Der Entwurf in sevDesk weicht ab (Summe oder Positionen) oder ließ sich nicht lesen: bitte dort prüfen.",
+    /** The mark of an outcome that is no failure either: a draft may exist (`unknown` and `open`). */
+    openMark: "Ungeklärt",
+    /** `unknown`: it is not known whether sevDesk got the draft; reconcile in A3 settles it, never a retry here. */
+    unknown:
+      "Ob sevDesk den Entwurf angelegt hat, ist offen. Bitte zuerst unter „Rechnungen“ abgleichen. Bis dahin bleiben die Termine auf dieser Rechnung.",
+    /** `failed`: sevDesk refused the draft; its lessons are open again. */
+    failed:
+      "sevDesk hat den Entwurf nicht angelegt. Die Termine sind wieder offen.",
+    /** The API's dry run: the planned draft, nothing stored or sent; never shown as created. */
+    dryRun: "Probemodus: nichts angelegt und nichts an sevDesk gesendet.",
+    dryRunMark: "Probemodus",
+    /** A timeout, a server error or an answer off the contract: a draft may exist, so nothing is retried; the page's own regions say whether they could be read again. */
+    open: "Ob der Entwurf angelegt wurde, ist offen. Bitte unter „Rechnungen“ nachsehen, bevor du es noch einmal versuchst.",
+    /** The same, but the page could not be read again either. */
+    openStale:
+      "Ob der Entwurf angelegt wurde, ist offen. Bitte lade die Seite neu und sieh unter „Rechnungen“ nach, bevor du es noch einmal versuchst.",
+    toInvoices: "Unter „Rechnungen“ ansehen",
+    /** "Neu ermitteln" without a sure answer: the check reloads. */
+    resolveOpen:
+      "Ob der Zahler neu ermittelt wurde, ist offen. Die Prüfung ist neu geladen.",
+    /** "Neu ermitteln" on a check the server no longer holds: nothing was sent, the check reloads. */
+    resolveStale:
+      "Die Prüfung war nicht mehr aktuell und ist neu geladen. Der Zahler wurde nicht neu ermittelt.",
+    previewFailed: "Die Vorschau ließ sich nicht laden.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      lesson_not_found: "Einen dieser Termine gibt es nicht mehr.",
+      lesson_charged: "Ein Termin steht inzwischen auf einer anderen Rechnung.",
+      /** "Neu ermitteln" on a lesson charged to a closed credit account meanwhile. */
+      prepaid_account_closed:
+        "Ein Termin ist inzwischen mit einem abgeschlossenen Vorkasse-Konto verrechnet.",
+      invoice_blocked: "Inzwischen hält etwas die Rechnung auf.",
+      mixed_payers: "Diese Termine gehören inzwischen zu mehreren Zahlern.",
+      validation_error: "Die API hat diese Angaben nicht angenommen.",
+      sevdesk_unavailable:
+        "sevDesk ist gerade nicht erreichbar. Angelegt wurde nichts.",
+      sevdesk_refused:
+        "Die API darf sevDesk gerade nicht nutzen. Angelegt wurde nichts.",
+    } as Readonly<Record<string, string>>,
+    generic: "Das hat nicht geklappt. Angelegt wurde nichts.",
+  },
   /** The pagers' words. */
   pager: {
     previous: "Vorherige Seite",

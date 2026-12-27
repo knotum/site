@@ -42,18 +42,21 @@ function BlockPager({
 
 /**
  * "Bereit" (docs/specs/admin-app.md, A2): the `ready` blocks, then the `blocked` ones, each list in the API's order
- * and paged by itself. Always rendered: with no block in either state it says that nothing is ready.
+ * and paged by itself. Always rendered: with no block in either state it says that nothing is ready. A ready block
+ * gets `readyActions`' buttons ("Rechnung erstellen", L5); a blocked block offers none.
  */
 export function ReadyBlocks({
   ready,
   blocked,
   readyHref,
   blockedHref,
+  readyActions,
 }: {
   ready: BlockPage;
   blocked: BlockPage;
   readyHref: PageHref;
   blockedHref: PageHref;
+  readyActions?: (block: PayerBlock) => React.ReactNode;
 }) {
   return (
     <section aria-labelledby={READY_HEADING_ID} className="flex flex-col gap-3">
@@ -66,7 +69,11 @@ export function ReadyBlocks({
         </Text>
       ) : null}
       {ready.blocks.map((block) => (
-        <PayerBlockCard key={block.lessonIds[0]} block={block} />
+        <PayerBlockCard
+          key={block.lessonIds[0]}
+          block={block}
+          actions={readyActions?.(block)}
+        />
       ))}
       <BlockPager list={ready} href={readyHref} label={copy.ready.readyPager} />
       {blocked.blocks.map((block) => (

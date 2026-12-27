@@ -39,7 +39,7 @@ const COLUMNS = [
 ])[];
 
 /** A label of a code the API sent, or the generic mark for one without a label here. */
-function labelOf<Code extends string>(
+export function labelOf<Code extends string>(
   labels: Readonly<Record<Code, string | null>>,
   code: Mark<Code>,
 ): string | null {

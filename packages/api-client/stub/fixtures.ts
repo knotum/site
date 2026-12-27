@@ -898,12 +898,24 @@ export const payerBlocks = {
   }),
 } as const;
 
-/** `GET /billing/billable-payers/summary`: the numbers of `payerBlocks`; counts count blocks, except the lessons. */
-export const payerBlockSummary: PayerBlockSummary = {
-  ready_count: 2,
-  ready_total_cents: 16500,
-  deferred_count: 1,
-  deferred_total_cents: 8000,
-  blocked_count: 6,
-  unconfirmed_count: notConfirmedLessons.length,
-};
+/**
+ * `GET /billing/billable-payers/summary` of the blocks given, as the API counts and sums them: counts count blocks,
+ * except the not-confirmed lessons, which are the fixtures'.
+ */
+export function summaryOf(blocks: readonly PayerBlock[]): PayerBlockSummary {
+  const inState = (state: PayerBlock["state"]) =>
+    blocks.filter((listed) => listed.state === state);
+  const sum = (list: PayerBlock[]) =>
+    list.reduce((total, listed) => total + listed.total_cents, 0);
+  return {
+    ready_count: inState("ready").length,
+    ready_total_cents: sum(inState("ready")),
+    deferred_count: inState("deferred").length,
+    deferred_total_cents: sum(inState("deferred")),
+    blocked_count: inState("blocked").length,
+    unconfirmed_count: notConfirmedLessons.length,
+  };
+}
+
+/** The summary of the fixtures' blocks: what every login starts from. */
+export const payerBlockSummary = summaryOf(Object.values(payerBlocks));
