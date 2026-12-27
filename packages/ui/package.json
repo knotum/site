@@ -47,8 +47,10 @@
     "./motion/collapsible": "./src/motion/collapsible.tsx",
     "./motion/count-up": "./src/motion/count-up.tsx",
     "./motion/reveal": "./src/motion/reveal.tsx",
+    "./shell/app-shell": "./src/shell/app-shell.tsx",
     "./shell/fonts": "./src/shell/fonts.ts",
     "./shell/logo": "./src/shell/logo.tsx",
+    "./shell/side-nav": "./src/shell/side-nav.tsx",
     "./shell/theme-provider": "./src/shell/theme-provider.tsx",
     "./shell/theme-toggle": "./src/shell/theme-toggle.tsx",
     "./tokens/colors": "./src/tokens/colors.ts"
