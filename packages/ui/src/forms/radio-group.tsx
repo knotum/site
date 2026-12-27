@@ -69,6 +69,11 @@ type RadioGroupRootProps = {
   /** Announced as required; validation stays with the consumer. */
   required?: boolean;
   disabled?: boolean;
+  /**
+   * Holds the choice for now, while a form is being sent; unlike `disabled`, a radio keeps its focus. The items say so
+   * themselves (`aria-disabled`).
+   */
+  readOnly?: boolean;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   className?: string;
@@ -87,6 +92,7 @@ export function RadioGroupRoot({
   onChange,
   required,
   disabled,
+  readOnly,
   className,
   children,
   ...props
@@ -94,7 +100,7 @@ export function RadioGroupRoot({
   return (
     <RadioGroupPrimitive.Root
       value={value}
-      onValueChange={onChange}
+      onValueChange={readOnly ? undefined : onChange}
       disabled={disabled}
       // Announced only; Radix's `required` would add native validation to
       // its hidden inputs inside a form.
@@ -118,6 +124,8 @@ type RadioGroupItemProps = {
   disabled?: boolean;
   className?: string;
   "aria-describedby"?: string;
+  /** The group is `readOnly`. */
+  "aria-disabled"?: true;
   children: React.ReactNode;
 };
 
@@ -180,6 +188,8 @@ type RadioGroupProps = {
   onChange: (value: string) => void;
   required?: boolean;
   disabled?: boolean;
+  /** Holds the choice for now, while a form is being sent; unlike `disabled`, a row keeps its focus. */
+  readOnly?: boolean;
   className?: string;
 };
 
@@ -191,6 +201,7 @@ export function RadioGroup({
   onChange,
   required,
   disabled,
+  readOnly,
   className,
 }: RadioGroupProps) {
   const id = useId();
@@ -205,6 +216,7 @@ export function RadioGroup({
         onChange={onChange}
         required={required}
         disabled={disabled}
+        readOnly={readOnly}
         aria-labelledby={labelId}
         className="grid gap-2 sm:grid-cols-2"
       >
@@ -216,12 +228,13 @@ export function RadioGroup({
               key={option.value}
               value={option.value}
               disabled={option.disabled}
+              aria-disabled={readOnly || undefined}
               aria-describedby={hintId}
               className={cn(
-                "flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                "flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
                 active
                   ? "border-coral bg-accent-tint-8 text-ink"
-                  : "border-line bg-bg text-ink enabled:hover:border-coral",
+                  : "border-line bg-bg text-ink enabled:not-aria-disabled:hover:border-coral",
               )}
             >
               <span

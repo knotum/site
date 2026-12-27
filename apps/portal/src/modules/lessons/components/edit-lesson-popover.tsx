@@ -118,7 +118,8 @@ function ResolvePayer({
  * as they were, the quote's for an unsaved change (asked for with the lesson's id, so it is what the save stores); such
  * a change is saved only while the quote for exactly these inputs is on screen, and not right after it came
  * (`settling`), so nobody bills an amount they did not see. "Speichern" and "Neu ermitteln" send once per
- * click and never beside each other: while one runs, a further submit of either is ignored and both buttons say so.
+ * click and never beside each other: while one runs, a further submit of either is ignored, both buttons say so and no
+ * field changes, so the answer stands beside what was sent.
  * Neither goes out again once one was stored, while the popover closes.
  * "Neu ermitteln" and "Absage eintragen" close the popover, so they ask to save or undo a change first. A lesson
  * charged on an invoice shows read-only, without "Speichern"; one on a closed credit account stays open, as the API
@@ -294,7 +295,7 @@ function EditLessonForm({
               id={`${id}-date`}
               name="date"
               type="date"
-              readOnly={readOnly}
+              readOnly={readOnly || busy}
               value={date}
               onChange={(event) => setDate(event.currentTarget.value)}
             />
@@ -304,7 +305,7 @@ function EditLessonForm({
               id={`${id}-time`}
               name="time"
               type="time"
-              readOnly={readOnly}
+              readOnly={readOnly || busy}
               value={time}
               onChange={(event) => setTime(event.currentTarget.value)}
             />
@@ -322,7 +323,8 @@ function EditLessonForm({
           <ChoiceChips
             variant="segmented"
             label={copy.duration}
-            disabled={readOnly}
+            disabled={lesson.charged}
+            readOnly={busy || uncertain}
             value={otherMinutes.trim() === "" ? chip : ""}
             onChange={(value) => {
               setChip(value);
@@ -348,7 +350,7 @@ function EditLessonForm({
               min={15}
               max={1440}
               step={15}
-              readOnly={readOnly}
+              readOnly={readOnly || busy}
               value={otherMinutes}
               onChange={(event) => setOtherMinutes(event.currentTarget.value)}
               className="w-24"
@@ -367,7 +369,7 @@ function EditLessonForm({
               name="rate"
               inputMode="decimal"
               autoComplete="off"
-              readOnly={readOnly}
+              readOnly={readOnly || busy}
               value={rate}
               onChange={(event) => setRate(event.currentTarget.value)}
             />
@@ -391,7 +393,7 @@ function EditLessonForm({
             name="note"
             rows={2}
             maxLength={2000}
-            readOnly={readOnly}
+            readOnly={readOnly || busy}
             value={note}
             onChange={(event) => setNote(event.currentTarget.value)}
           />
