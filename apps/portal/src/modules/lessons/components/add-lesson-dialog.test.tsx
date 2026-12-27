@@ -58,6 +58,8 @@ vi.mock("../server/actions", () => ({
   // The row's popover imports them; no test here opens it.
   editLesson: async () => ({}),
   resolveLessonPayer: async () => ({}),
+  recordCancellation: async () => ({}),
+  previewCancellation: async () => ({}),
 }));
 
 vi.mock("@/lib/reread-page", () => ({ rereadPage: async () => {} }));
@@ -397,6 +399,13 @@ test("a double click: the one that opens the dialog does not close it, the one o
       note: "",
       amountCents: 6000,
       charged: false,
+      cancellation: {
+        subject: "Physik",
+        day: "Mo., 07.12.",
+        time: "16:00–17:30",
+        started: true,
+        stored: null,
+      },
     },
   };
   render(
