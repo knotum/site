@@ -103,6 +103,19 @@ export const billing = {
     },
     rate: "{rate}/h",
     total: "Summe",
+    /**
+     * What stands in the planned invoice's texts where sevDesk fills in a value when it renders, by its placeholder's
+     * name (`[%ZAHLUNGSZIEL%]`); any other one shows `placeholder`.
+     */
+    placeholders: {
+      DOKUMENTENNUMMER: "[Rechnungsnummer]",
+      RECHNUNGSNUMMER: "[Rechnungsnummer]",
+      ZAHLUNGSZIEL: "[Fälligkeitsdatum]",
+      VOLLEANREDE: "[Anrede]",
+      KONTAKTPERSON: "[Kontaktperson]",
+      BETRAG: "[Rechnungsbetrag]",
+    } as Readonly<Record<string, string>>,
+    placeholder: "[wird von sevDesk ergänzt]",
     blockers: "Das hält die Rechnung auf",
     warnings: "Hinweise",
     /** `payer_changed`: confirming keeps the stored payer; this asks the CRM anew and reloads the check. */
