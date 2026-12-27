@@ -23,7 +23,7 @@ async function defer(page: Page, pick: (popover: Locator) => Promise<string>) {
   const day = await pick(popover);
   await expect(elif(ready(page))).toHaveCount(0);
   await expect(elif(deferred(page))).toContainText(day);
-  await expect(page.getByRole("main")).toContainText("1 bereit · 105,00 €");
+  await expect(page.getByRole("main")).toContainText("2 bereit · 145,00 €");
   await expect(
     ready(page).getByRole("heading", { name: "Bereit", exact: true }),
   ).toBeFocused();
@@ -43,7 +43,7 @@ async function release(page: Page) {
     await expect(elif(deferred(page))).toHaveCount(0, { timeout: 2000 });
   }).toPass();
   await expect(elif(ready(page))).toBeVisible();
-  await expect(page.getByRole("main")).toContainText("2 bereit · 165,00 €");
+  await expect(page.getByRole("main")).toContainText("3 bereit · 205,00 €");
 }
 
 // L7 on the page (docs/specs/admin-app.md, L7), against the stub: defer each way, then "Jetzt abrechnen", and a
