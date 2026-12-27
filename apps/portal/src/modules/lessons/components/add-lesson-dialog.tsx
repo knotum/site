@@ -70,21 +70,21 @@ function usePayer(studentId: string): PayerView | "failed" | undefined {
 }
 
 /**
- * "Als gehalten abhaken" for the lesson's `start`: ticked when the API's quote says a lesson starting then can be
- * held (`holdable`), until the maintainer ticks or unticks it. A tick counts for its start only, so another start
- * takes the API's answer again; a box unticked by hand stays so. `undecided`: that answer is on its way.
+ * Preselect only a started, holdable lesson. A manual tick still works in the half hour before the start.
+ * A tick counts for its start only. A box unticked by hand stays so while a new quote loads.
  */
 function useHeld(start: string, quote: Quote) {
   const [own, setOwn] = useState<{ start: string; held: boolean }>();
-  const [said, setSaid] = useState<{ start: string; holdable: boolean }>();
-  const holdable = quote.quoted?.holdable;
+  const [said, setSaid] = useState<{ start: string; preselect: boolean }>();
+  const preselect =
+    quote.quoted && quote.quoted.holdable && quote.quoted.started;
   if (
-    holdable !== undefined &&
-    (said?.start !== start || said.holdable !== holdable)
+    preselect !== undefined &&
+    (said?.start !== start || said.preselect !== preselect)
   ) {
-    setSaid({ start, holdable });
+    setSaid({ start, preselect });
   }
-  const answer = said?.start === start ? said.holdable : undefined;
+  const answer = said?.start === start ? said.preselect : undefined;
   const chosen = own && (!own.held || own.start === start) ? own : undefined;
   return {
     held: chosen?.held ?? answer ?? false,

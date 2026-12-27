@@ -38,6 +38,7 @@ const QUOTE = {
   amountCents: 3125,
   payerName: "Sandra Schneider",
   holdable: true,
+  started: true,
 } as const satisfies QuoteView;
 
 vi.mock("../server/actions", () => ({
@@ -148,19 +149,21 @@ const quoted = async (dialog: HTMLElement) => {
   await unlocked(dialog);
 };
 
-// The quote and the create read the same fields: a typed own rate and another duration reach both, and `held`
-// only while the box is ticked. It starts as the API's `holdable` says, so a lesson that cannot be held yet goes out
-// at the first click; one whose quote failed (no `holdable`) can still be stored unticked.
+// A quote can permit a manual tick before the start. Only a started, holdable lesson gets one by default.
 test.each([
-  { holdable: true, tick: undefined, held: "on" },
-  { holdable: true, tick: false, held: undefined },
-  { holdable: false, tick: undefined, held: undefined },
-  { holdable: undefined, tick: undefined, held: undefined },
+  { holdable: true, started: true, tick: undefined, held: "on" },
+  { holdable: true, started: true, tick: false, held: undefined },
+  { holdable: true, started: false, tick: undefined, held: undefined },
+  { holdable: true, started: false, tick: true, held: "on" },
+  { holdable: false, started: true, tick: undefined, held: undefined },
+  { holdable: undefined, started: false, tick: undefined, held: undefined },
 ])(
-  "the quote and “Eintragen” send the fields on screen: holdable $holdable, held $held",
-  async ({ holdable, tick, held }) => {
+  "“Eintragen” with holdable $holdable, started $started and manual tick $tick sends held $held",
+  async ({ holdable, started, tick, held }) => {
     quote.current =
-      holdable === undefined ? { status: "failed" } : { ...QUOTE, holdable };
+      holdable === undefined
+        ? { status: "failed" }
+        : { ...QUOTE, holdable, started };
     const dialog = await openAndFill();
     fireEvent.change(
       within(dialog).getByLabelText(copy.rate, { exact: false }),
@@ -187,8 +190,8 @@ test.each([
       holdable === undefined ? copy.amountFailed : "31,25\u00a0€",
     );
     await unlocked(dialog);
-    expect(box).toHaveProperty("checked", holdable ?? false);
-    if (tick === false) fireEvent.click(box);
+    expect(box).toHaveProperty("checked", Boolean(holdable && started));
+    if (tick !== undefined) fireEvent.click(box);
     submit(dialog);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({

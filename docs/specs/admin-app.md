@@ -324,10 +324,11 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   "Als gehalten abhaken". "Eintragen" sends one `POST /billing/lessons`, with `status` `held` when the box is on
   (SF2-4); `lesson_already_exists` says so, and any other refusal is shown until an input changes. **Decided 2026-12-21
   by the maintainer:** the dialog starts with 60 minutes, no subject and an empty own rate (the student's regular
-  rate); its copy is the one in `content/lessons.ts`. "Als gehalten abhaken" starts ticked only when the API says the
-  lesson can be held (the quote's `holdable`: from exactly 30 minutes before its start, knotum/api#481), so a future
-  lesson saves at the first click. "Eintragen" waits for that answer; without one the box stays unticked. A tick set by
-  hand counts for its start only, and a box unticked by hand stays so. For half a second after an answer of the quote
+  rate); its copy is the one in `content/lessons.ts`. **Amended 2026-12-26 by the maintainer (#466)**.
+  Preselect "Als gehalten abhaken" only if the API's quote says `holdable` and the start has arrived by the portal
+  server's clock when it receives the quote. During the 30 minutes before the start (knotum/api#481) the maintainer
+  can still tick it by hand. "Eintragen" waits for the quote. Without an answer there is no automatic tick.
+  A manual tick counts only for that start. A box unticked by hand stays so. For half a second after a quote
   "Eintragen" sends nothing, so the second click of a double click never stores a tick or an amount nobody saw. A lesson
   ticked as held is billed as it is, so it is sent only while the quote for exactly these inputs is on screen; until
   then the dialog says that the amount loads or could not be loaded, and loads it again on request.
@@ -671,12 +672,14 @@ SF2-8 for the held window)_
 
 **L3 - Add a lesson (A4).** _(after S6, U2 and the API release carrying SF2-4 and SF5-5; SF2-8 for the held window)_
 
-- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on (preselected by
-  the quote's `holdable`; `held` too early is `lesson_not_started`); students from the CRM, the payer from
+- _Technique:_ one `POST /billing/lessons`, with `status` `held` when "Als gehalten abhaken" is on. Preselect only
+  for a `holdable` lesson whose start has arrived (A4). An early manual tick remains subject to the API's
+  `lesson_not_started` check. Students from the CRM, the payer from
   `GET /billing/students/{id}/payer`, subjects from `GET /billing/subjects`, "Betrag" from the quote.
 - _Check:_ "Termin eintragen" in A2: a past lesson ticked, a future one, a duplicate start, a refusal.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
+  - [x] A holdable lesson starts unticked before its start and ticked from its start. The manual choice wins.
   - [x] One create per click; a refusal is shown and nothing claims success (`e2e/add-lesson.spec.ts`).
 
 **L4 - Payer blocks.** _(after S6, U1 and the API's SF5-5 and SF5-6)_
