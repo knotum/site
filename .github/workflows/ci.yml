@@ -31,6 +31,7 @@ jobs:
       repeat: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--') }}
       website: ${{ steps.filter.outputs.website == 'true' }}
       ui: ${{ steps.filter.outputs.ui == 'true' }}
+      portal: ${{ steps.filter.outputs.portal == 'true' }}
       docker: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docker == 'true' || steps.filter.outputs.documents == 'true' }}
     steps:
       # Runs only on an ordinary pull request; skipped or failed, it leaves `full` set (fail safe).
@@ -52,11 +53,15 @@ jobs:
             ui:
               - 'packages/ui/**'
               - '!**/*.md'
+            portal:
+              - 'apps/portal/**'
+              - '!**/*.md'
             shared:
               - '**'
               - '!**/*.md'
               - '!docs/**'
               - '!apps/marketing/**'
+              - '!apps/portal/**'
               - '!packages/ui/**'
             # The runtime image holds only the build output: tests, stories and Storybook never reach it.
             docker:
@@ -70,6 +75,7 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/workflows/build.yml'
               - 'apps/marketing/**'
+              - 'apps/portal/**'
               - 'packages/**'
               - '!**/*.md'
               - '!**/*.test.*'
@@ -91,6 +97,7 @@ jobs:
       REPEAT: ${{ needs.changes.outputs.repeat }}
       WEBSITE: ${{ needs.changes.outputs.website }}
       UI: ${{ needs.changes.outputs.ui }}
+      PORTAL: ${{ needs.changes.outputs.portal }}
 
     steps:
       - name: Checkout
@@ -115,28 +122,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Both suites share one Playwright version (the lockfile resolves one) and run headless, so the headless
-      # shell is all they need. The runner image ships Chrome's system libraries: apt (`install-deps`, minutes on a
+      # Every browser suite shares one Playwright version (the lockfile resolves one) and runs headless, so the
+      # headless shell is all it needs; the UI package stands in for any of them. The runner image ships Chrome's system libraries: apt (`install-deps`, minutes on a
       # slow mirror) runs only when a launch check shows they are missing.
       - name: Resolve the Playwright version
         id: playwright
-        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true'
-        run: echo "version=$(pnpm --filter @knotum/marketing exec playwright --version | awk '{print $2}')" >> "${GITHUB_OUTPUT}"
+        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true' || env.PORTAL == 'true'
+        run: echo "version=$(pnpm --filter @knotum/ui exec playwright --version | awk '{print $2}')" >> "${GITHUB_OUTPUT}"
 
       - name: Cache the Playwright browser
-        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true'
+        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true' || env.PORTAL == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
 
       - name: Install the Playwright browser
-        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true'
+        if: env.FULL == 'true' || env.WEBSITE == 'true' || env.UI == 'true' || env.PORTAL == 'true'
         run: |
-          pnpm --filter @knotum/marketing exec playwright install --only-shell chromium
-          if ! pnpm --filter @knotum/marketing exec node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"; then
+          pnpm --filter @knotum/ui exec playwright install --only-shell chromium
+          if ! pnpm --filter @knotum/ui exec node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"; then
             echo "::warning::Chromium does not launch; installing its system libraries."
-            pnpm --filter @knotum/marketing exec playwright install-deps chromium
+            pnpm --filter @knotum/ui exec playwright install-deps chromium
           fi
 
       # Full run.
@@ -161,27 +168,43 @@ jobs:
         if: env.FULL != 'true' && env.UI == 'true'
         run: pnpm turbo run lint typecheck test --filter=@knotum/ui
 
+      - name: Lint and unit-test the portal
+        if: env.FULL != 'true' && env.PORTAL == 'true'
+        run: pnpm turbo run lint test --filter=@knotum/portal
+
       # The root tests compare the website's files with copies elsewhere (the print kit's colours and logo): a change
       # on the website's side runs them too.
       - name: Run the root tests
         if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.UI == 'true')
         run: pnpm vitest run
 
-      # The website consumes the UI package, so a change to either builds and smoke-tests it.
-      - name: Ratchet, build and smoke-test the website
+      - name: Check the design ratchet
+        if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.UI == 'true' || env.PORTAL == 'true')
+        run: just ratchet
+
+      # Both apps consume the UI package, so a change to it builds and smoke-tests each of them.
+      - name: Build and smoke-test the website
         if: env.FULL != 'true' && (env.WEBSITE == 'true' || env.UI == 'true')
-        run: just ratchet build smoke
+        run: pnpm turbo run build e2e --filter=@knotum/marketing
+
+      - name: Build and smoke-test the portal
+        if: env.FULL != 'true' && (env.PORTAL == 'true' || env.UI == 'true')
+        run: pnpm turbo run build e2e --filter=@knotum/portal
 
       - name: Run the widget checks
         if: env.FULL != 'true' && env.UI == 'true'
         run: just widgets
 
   docker-build:
-    name: Docker build
+    name: Docker build (${{ matrix.app }})
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [marketing, portal]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -190,16 +213,35 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # The release image is built by build.yml; building (without pushing) here catches
-      # Dockerfile/workspace drift on every PR instead of at release time.
+      # Dockerfile/workspace drift on every PR instead of at release time. The image is loaded to run it below.
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
+          build-args: APP=${{ matrix.app }}
           platforms: linux/amd64
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          load: true
+          tags: knotum-${{ matrix.app }}:ci
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+      # No env file: the image has to start, and /health has to answer, with nothing but its defaults.
+      - name: Start the image and wait for /health
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          docker run --detach --name "${APP}" --publish 3000:3000 "knotum-${APP}:ci"
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs "${APP}"
+          exit 1
 
   # The required status check: it runs whatever changed and fails when a needed job failed or was
   # cancelled; a skipped job counts as passed.

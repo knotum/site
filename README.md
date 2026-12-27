@@ -20,10 +20,10 @@ empty, the portal runs "not configured".
 | --------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `just dev`                              | run the site (port 3000) and the portal (port 3001)                                       |
 | `just check`                            | the full suite, green before every push; CI scopes pull requests to the areas they change |
-| `just docker-build` / `just docker-run` | build and run the production image locally                                                |
+| `just docker-build` / `just docker-run` | build and run the production image of an app locally (`marketing`, or `portal`)           |
 
-Everything else is in the [`justfile`](justfile). The image builds the marketing app by default;
-another app comes from `--build-arg APP=<name>`.
+Everything else is in the [`justfile`](justfile). One Dockerfile builds either app: the recipes take the app
+(`just docker-build portal`), and `docker build --build-arg APP=<name> .` does the same; the default is the website.
 
 ## Operating the booking
 
