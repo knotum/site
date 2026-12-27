@@ -61,6 +61,10 @@ export async function logIn(page: Page, account: StubAccount): Promise<string> {
   const username = account.username.replace("@", `+${randomUUID()}@`);
   await submitLogin(page, { ...account, username });
   await expect(page).toHaveURL("/admin/abrechnen");
+  // The calendar loads above the lesson rows. If it arrives late it moves an open popover out of view.
+  await expect(
+    page.getByRole("region", { name: "Aus dem Kalender", exact: true }),
+  ).toBeVisible();
   return username;
 }
 
