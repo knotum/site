@@ -20,7 +20,7 @@ export type KnotumApiClient = Pick<Client<paths>, Method>;
 export interface KnotumApiClientOptions {
   /** The API's origin, e.g. `https://api.example.test`; paths start with `/api/v1`. */
   baseUrl: string;
-  /** Defaults to the global `fetch`; tests and the stub inject their own. */
+  /** Defaults to the global `fetch`; tests and the stub inject their own. `RequestNotSent`: it sent nothing. */
   fetch?: (request: Request) => Promise<Response>;
 }
 
@@ -53,6 +53,18 @@ export class KnotumApiError extends Error {
     this.operation = operation;
     this.reason = reason;
     this.requestId = requestId;
+  }
+}
+
+/**
+ * What an injected `fetch` rejects with when it did not send the request. The call then throws `cause` as it is,
+ * never a `KnotumApiError`: that one says a request was sent, so a write "may have happened".
+ */
+export class RequestNotSent extends Error {
+  override name = "RequestNotSent";
+
+  constructor(cause: unknown) {
+    super("The request was not sent.", { cause });
   }
 }
 
@@ -132,6 +144,7 @@ export function createKnotumApiClient({
           cache: "no-store",
         });
       } catch (error) {
+        if (error instanceof RequestNotSent) throw error.cause;
         if (timeout.aborted) throw fail("timeout", error);
         if (caller?.aborted) throw fail("aborted", error);
         if (at.phase === "response" && error instanceof SyntaxError) {

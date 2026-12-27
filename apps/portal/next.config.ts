@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
     agentUpgrade: false,
+    // React's taint API: the session's tokens are tainted as a second guard against reaching the client
+    // (docs/specs/admin-app.md, Rules of the arc). It switches the app directory to React's experimental channel.
+    taint: true,
   },
   // Emit a self-contained server bundle (.next/standalone) so the Docker
   // runtime image ships only the server plus the node_modules it actually uses.
@@ -36,7 +39,7 @@ const nextConfig: NextConfig = {
   // Inlined into the bundle at build time; `/health` reports it as `version`.
   env: { APP_VERSION: version },
   // Internal packages ship TypeScript sources; Next compiles them in place.
-  transpilePackages: ["@knotum/ui"],
+  transpilePackages: ["@knotum/ui", "@knotum/api-client", "@knotum/server"],
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS
     ? process.env.ALLOWED_DEV_ORIGINS.split(",")
     : [],

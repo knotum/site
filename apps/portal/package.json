@@ -6,10 +6,13 @@
     "build": "next build",
     "start": "next start --port 3001",
     "lint": "eslint",
+    "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@knotum/api-client": "workspace:*",
+    "@knotum/server": "workspace:*",
     "@knotum/ui": "workspace:*",
     "lucide-react": "^1.70.0",
     "next": "16.5.1",
@@ -27,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.13.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
   }
 }
