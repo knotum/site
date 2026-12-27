@@ -2,6 +2,8 @@
 export const billingPage = {
   metadata: { title: "Abrechnen" },
   title: "Abrechnen",
+  /** The name of the column beside the regions. */
+  aside: "Überblick",
 };
 
 export const invoicesPage = {

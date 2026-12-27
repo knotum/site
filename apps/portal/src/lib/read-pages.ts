@@ -7,8 +7,8 @@ export class ReadFailed extends Error {
   override name = "ReadFailed";
 }
 
-/** One answer of the API client: the body, and the response it came with. */
-type Answer = Promise<{ data?: unknown; response: Response }>;
+/** One answer of the API client: the body or the error body, and the response it came with. */
+type Answer = Promise<{ data?: unknown; error?: unknown; response: Response }>;
 
 /** The API's `Page[...]`: its items and how many match across all pages. */
 export const pageOf = <T extends z.core.SomeType>(item: T) =>
@@ -20,9 +20,13 @@ export async function readOne<T>(
   call: Answer,
   schema: z.ZodMiniType<T>,
 ): Promise<T> {
-  const { data, response } = await call;
+  const { data, error, response } = await call;
   if (!response.ok) {
-    throw new ReadFailed(`${operation} answered ${response.status}`);
+    // The API's error `code` names the refusal in the log; its `detail` never does (Rules of the arc).
+    const code = z.safeParse(z.object({ code: z.string() }), error);
+    throw new ReadFailed(
+      `${operation} answered ${response.status}${code.success ? ` ${code.data.code}` : ""}`,
+    );
   }
   return schema.parse(data);
 }
