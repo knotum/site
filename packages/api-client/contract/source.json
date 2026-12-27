@@ -1,6 +1,5 @@
 {
-  "unreleased": true,
-  "branch": "feat/sf2-8-held-window",
-  "commit": "9ca4848d11e2bea984c748a453882260f6b8bf7d",
-  "sha256": "c07fcf0b91cfe8f81cb65fe103b2da94f1fb838d72a17b5d709f24cf6355f497"
+  "tag": "v1.0.0",
+  "commit": "2af531c83c425ba724c86059eb274f3086aaabf8",
+  "sha256": "17079984b962e523f0ee0e67168352ca16b8ae6ed674cb17ea6e026def4f3756"
 }

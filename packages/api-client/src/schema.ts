@@ -224,6 +224,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change My Password
+         * @description Change the caller's password; it needs the current one and a token from a password login.
+         *
+         *     A wrong current password counts toward the lock of the password login, and while it is locked the current
+         *     password is refused even when right - the same `invalid_current_password` for both. A change ends every other
+         *     session of the account and its unused invitation and reset tokens; the caller's session stays. An access token
+         *     whose session has ended is a `401`, even before it expires.
+         */
+        post: operations["auth_change_my_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Sessions
+         * @description List the caller's live sessions - every login of their account that has not ended - oldest first.
+         *
+         *     An access token whose session has ended is a `401`, even before it expires.
+         */
+        get: operations["auth_list_my_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke My Session
+         * @description End one of the caller's live sessions, the current one included, so its refresh token stops working.
+         *
+         *     Its access tokens are refused here at once - a `401` on every route of the caller's password and sessions - and
+         *     live out their short lifetime elsewhere. A session of another person answers like an unknown one.
+         */
+        delete: operations["auth_revoke_my_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password/redeem": {
         parameters: {
             query?: never;
@@ -706,11 +776,11 @@ export interface paths {
          *     `lesson_charged`, and a selection that would make another invoice now - a changed rate, duration, payer, part
          *     name or day - `preview_outdated`; none of them stores or sends anything. Then the invoice and one charge per lesson
          *     are stored as `pending` before `saveInvoice` is sent, exactly once. The answer is `201` with the invoice in the
-         *     state the call proved: `created` - read back, `drift` set when sevDesk's sum or number of positions differs
-         *     from what was sent or could not be read -, `failed` when sevDesk rejected the draft or it was never sent (the
-         *     lessons are open again), or `unknown` when the outcome is not proven (the lessons stay charged until a reconcile
-         *     decides). In `dry_run` it answers `200` with the planned draft and the request it would have sent, and stores
-         *     nothing. The `Location` header of a `201` points to the invoice.
+         *     state the call proved: `created` - read back, `drift` set when a sum, gross or net, or the number of positions
+         *     differs from what was sent, or they could not be read back to prove them equal -, `failed` when sevDesk rejected
+         *     the draft or it was never sent (the lessons are open again), or `unknown` when the outcome is not proven (the
+         *     lessons stay charged until a reconcile decides). In `dry_run` it answers `200` with the planned draft and the
+         *     request it would have sent, and stores nothing. The `Location` header of a `201` points to the invoice.
          *
          *     A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a configuration that is refused -
          *     no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database that is not
@@ -812,10 +882,11 @@ export interface paths {
          *     nothing. Afterwards the top-up carries neither `drift` nor `sevdesk_amount_differs` and leaves `attention`. Two
          *     calls at once leave one active credit. Only reads sevDesk: up to three requests.
          *
-         *     An invoice that is no issued top-up, or one sevDesk does not know or no longer reports issued, is `invoice_state`,
-         *     and so is a sum of 0 or below; a closed account, which stays at balance 0, is `prepaid_account_closed`; a read
-         *     that fails or does not parse is `sevdesk_unavailable`, a refused configuration `sevdesk_refused`. Each changes
-         *     nothing.
+         *     An invoice that is no issued top-up, or one sevDesk does not know, reports cancelled (settle it with
+         *     `mark-cancelled`) or no longer reports issued, is `invoice_state`, and so is a sum of 0 or below, and a read that
+         *     another one stored meanwhile contradicts: refresh and try again. A closed account, which stays at balance 0, is
+         *     `prepaid_account_closed`; a read that fails or does not parse is `sevdesk_unavailable`, a refused configuration
+         *     `sevdesk_refused`. Each changes nothing.
          */
         post: operations["billing_accept_sevdesk_amount"];
         delete?: never;
@@ -862,11 +933,11 @@ export interface paths {
          * @description Record that an issued invoice was cancelled in sevDesk (Storno): `cancelled`, and its lessons are open again.
          *
          *     Only when the invoices of the sevDesk contact frozen on the invoice, read whole, hold exactly one cancellation
-         *     (`SR`) that names the invoice as its origin and whose sum is the invoice's sum negated, to the cent. A partial
-         *     cancellation, none, and an invoice that is not issued are `invoice_state`; a sevDesk read that fails or lists less
-         *     than it counts is `sevdesk_unavailable`. Neither changes a charge. This is the one way an issued invoice's charges
-         *     change. A cancelled top-up's credit is voided; on a closed account, which stays at balance 0, that is
-         *     `prepaid_account_closed` and changes nothing.
+         *     (`SR`) that names the invoice as its origin and whose gross sum (`sumGross`) is the invoice's gross sum negated, to
+         *     the cent; the net sums are not compared. A partial cancellation, none, and an invoice that is not issued are
+         *     `invoice_state`; a sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`. Neither changes a
+         *     charge. This is the one way an issued invoice's charges change. A cancelled top-up's credit is voided; on a closed
+         *     account, which stays at balance 0, that is `prepaid_account_closed` and changes nothing.
          */
         post: operations["billing_mark_invoice_cancelled"];
         delete?: never;
@@ -890,9 +961,10 @@ export interface paths {
          *
          *     Reads every invoice of the sevDesk contact frozen on the invoice - not the payer's contact now - and looks for
          *     invoices of type `RE` sevDesk created at most five minutes before the invoice was stored that no other invoice
-         *     names. Exactly one whose sum and positions (quantity, price, description) equal the invoice's makes it `created`;
-         *     none at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it as it is,
-         *     and the answer lists them as `candidates` to compare in sevDesk.
+         *     names. Exactly one whose gross and net sums and positions (quantity, price, description) equal the invoice's makes
+         *     it `created`; none at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it
+         *     as it is, and the answer lists them as `candidates` to compare in sevDesk. An invoice written by hand for the
+         *     contact in the meantime is a candidate too and may keep this one undecided: reconcile first, then write by hand.
          *     A `pending` invoice stored less than three minutes ago (its create may still be running) and an `unknown` one stored
          *     less than 15 minutes ago (sevDesk may still be saving its draft) are `invoice_reconcile_too_early`: try later. Any
          *     other state is `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`
@@ -920,19 +992,20 @@ export interface paths {
          *
          *     A draft sevDesk reports issued (status 200 or more) becomes `issued`. What sevDesk reports paid, its gross sum,
          *     the day it was paid, the due day and when it was sent are stored, and the display state follows from them.
-         *     `drift` is set when the sum or the positions differ from what was sent, and `differences` names which; it is
-         *     cleared when they agree again. An invoice sevDesk does not know - a draft deleted there, which `discard` then
+         *     `drift` is set when a sum, gross or net, or the positions differ from what was sent, and `differences` names which;
+         *     it is cleared when they agree again. An invoice sevDesk does not know - a draft deleted there, which `discard` then
          *     records - is flagged `sevdesk_missing` and keeps everything else as last read, with empty `differences`; the next
          *     successful read clears the flag. A refresh never changes a lesson's charge, and the scheduled refresh does exactly
          *     the same once a day.
          *
-         *     A top-up sevDesk reports issued gets its credit: one entry on its account with sevDesk's gross sum and invoice
-         *     date, posted once - a second refresh posts nothing. Its `drift` stays `false`, whatever its positions:
-         *     `sevdesk_amount_differs` shows when sevDesk's sum and the credit differ later, or when its account closed before
-         *     the issue and it got none. An invoice without a sevDesk draft is `invoice_state`; a sevDesk read that fails is
-         *     `sevdesk_unavailable` and stores nothing, and so is an issued invoice's read that lacks the invoice date, the gross
-         *     sum or the paid amount, or reports a paid amount below 0 or a payment term that is no whole number of days; a
-         *     draft's such read stores no payment state and answers as usual.
+         *     The refresh that first reads a top-up issued posts its credit: one entry on its account with sevDesk's gross sum and
+         *     invoice date. A later refresh posts nothing. No credit is posted for a sum of 0 or below, for a top-up sevDesk
+         *     reports cancelled (status 1000 with nothing paid) or on a closed account. An issued top-up's `drift` stays `false`,
+         *     whatever its positions: `sevdesk_amount_differs` shows when sevDesk's sum and the credit differ or a credit is
+         *     missing. An invoice without a sevDesk draft is `invoice_state`; a sevDesk read that fails is `sevdesk_unavailable`
+         *     and stores nothing, and so is an issued invoice's read that lacks the invoice date, the gross sum or the paid
+         *     amount, or reports a paid amount below 0 or a payment term that is no whole number of days; a draft's such read
+         *     stores no payment state and answers as usual.
          */
         post: operations["billing_refresh_invoice"];
         delete?: never;
@@ -989,8 +1062,9 @@ export interface paths {
          *     lesson charged to a credit account keeps the charge's rate for new minutes and takes the rate valid now for a new
          *     student, day or own rate. A change the `PATCH` would refuse is refused alike: `lesson_charged` for a lesson charged
          *     on an invoice, `prepaid_account_closed` for one charged on a closed credit account; without a change such a lesson
-         *     answers the price frozen on its charge. Only `lesson_already_exists` is the `PATCH`'s alone: a start at which the
-         *     student already has a lesson is quoted.
+         *     answers the price frozen on its charge. Two refusals are the `PATCH`'s alone, and the quote answers a price: a start
+         *     at which the student already has a lesson (`lesson_already_exists`), and a `held` lesson that starts more than 30
+         *     minutes ahead (`lesson_not_started`), which `holdable` `false` shows.
          */
         post: operations["billing_quote_lesson"];
         delete?: never;
@@ -1290,7 +1364,9 @@ export interface paths {
          * @description Close a credit account at balance 0. While a lesson after today in `Europe/Berlin` is charged to it, the close
          *     is `prepaid_account_charged_ahead`: untick the lesson, or wait for its day. While a top-up of it is `pending`,
          *     `created` or `unknown`, it is `prepaid_account_topup_outstanding`: issue it in sevDesk and refresh it, discard it,
-         *     or reconcile it; an issued, cancelled, failed or discarded one never blocks. Any balance other than 0 is
+         *     or reconcile it. So it is while the credit of an issued one waits for `accept-sevdesk-amount`: accept
+         *     it, or refresh the invoice if the accept is refused. Any other issued, cancelled, failed or discarded one never
+         *     blocks. Any balance other than 0 is
          *     `prepaid_account_not_settled`: settle it with an adjustment or, a minus, with a top-up. `closed_on` becomes today -
          *     tomorrow if a lesson of today is charged - or the day the account opens, if that is later. From then on the
          *     payer's lessons go to the invoice, those found later inside the closed window included, and a new account may open
@@ -1413,12 +1489,12 @@ export interface paths {
          *     differ now - a rate, a part name, the payer's contact or the day changed, or a top-up of the account was stored
          *     since, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores or sends
          *     anything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly once.
-         *     The answer is `201` with the invoice in the state the call proved: `created` (`drift` when sevDesk's sum or number
-         *     of positions differs or could not be read back), `failed` (rejected or never sent) or `unknown` (not proven: a
-         *     reconcile decides). In `dry_run` it answers `200` with the planned draft and stores nothing. The `Location` header
-         *     of a `201` points to the invoice. A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a
-         *     refused configuration - no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a
-         *     database that is not local - `sevdesk_refused`.
+         *     The answer is `201` with the invoice in the state the call proved: `created` (`drift` when a sum, gross or net, or
+         *     the number of positions differs from what was sent, or they could not be read back to prove them equal), `failed`
+         *     (rejected or never sent) or `unknown` (not proven: a reconcile decides). In `dry_run` it answers `200` with the
+         *     planned draft and stores nothing. The `Location` header of a `201` points to the invoice. A sevDesk read that fails
+         *     before anything is stored is `sevdesk_unavailable`; a refused configuration - no token, the account not confirmed,
+         *     no hour unit or contact person, the fake sevDesk on a database that is not local - `sevdesk_refused`.
          */
         post: operations["billing_create_topup"];
         delete?: never;
@@ -2099,6 +2175,7 @@ export interface components {
         AccessTokenResponse: {
             /**
              * Access Token
+             * Format: password
              * @description The access token: a signed JWT to send as `Authorization: Bearer <token>`.
              */
             access_token: string;
@@ -2143,6 +2220,7 @@ export interface components {
             expires_at: string;
             /**
              * Token
+             * Format: password
              * @description The token. The knotum API stores only its hash, so this is the one time it can be read.
              */
             token: string;
@@ -2887,7 +2965,10 @@ export interface components {
         };
         /** CreatedClientSecretResponse */
         CreatedClientSecretResponse: {
-            /** Client Secret */
+            /**
+             * Client Secret
+             * Format: password
+             */
             client_secret: string;
             secret: components["schemas"]["ApplicationClientSecretResponse"];
         };
@@ -3133,8 +3214,9 @@ export interface components {
             display_state: components["schemas"]["DisplayState"];
             /**
              * Drift
-             * @description sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the
-             *     maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.
+             * @description sevDesk's positions or a sum, gross or net, differ from what was sent, or could not be read back to prove them
+             *     equal: the maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its
+             *     place.
              */
             drift: boolean;
             /**
@@ -3213,9 +3295,10 @@ export interface components {
             prepaid_account_id: string | null;
             /**
              * Sevdesk Amount Differs
-             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its
-             *     account having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk
-             *     shows. `false` for any other invoice.
+             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported, or that has no credit:
+             *     `accept-sevdesk-amount` books the sum sevDesk shows, except on a closed account. A top-up has none when sevDesk
+             *     reported it with a sum of 0 or cancelled at first - a cancelled one is settled with `mark-cancelled` -, or when its
+             *     account closed before the issue. `false` for any other invoice.
              */
             sevdesk_amount_differs: boolean;
             /**
@@ -3236,7 +3319,7 @@ export interface components {
             sevdesk_number: string | null;
             /**
              * Sevdesk Total Cents
-             * @description The sum sevDesk last reported (`sumNet`), in cents; `null` until read.
+             * @description The gross sum sevDesk last reported (`sumGross`), in cents; `null` until read.
              */
             sevdesk_total_cents: number | null;
             /**
@@ -3464,9 +3547,10 @@ export interface components {
         InvoiceRefreshResponse: {
             /**
              * Differences
-             * @description What differs: `sum` - sevDesk's `sumNet` is not `total_cents`, or its positions' sums do not add up to it -
-             *     and `positions` - the positions differ from the lessons charged in number, quantity, price or description. Empty
-             *     when the draft is as it was sent.
+             * @description What differs: `sum` - sevDesk's `sumGross` or `sumNet` is not `total_cents`, or its positions' gross sums do not
+             *     add up to it; `sumNet` alone differs when the tax was changed and the gross sum kept - and `positions` - the
+             *     positions differ from the lessons charged in number, quantity, price or description. Empty when the draft is as it
+             *     was sent.
              */
             differences: components["schemas"]["InvoiceDifference"][];
             /**
@@ -3541,8 +3625,9 @@ export interface components {
             display_state: components["schemas"]["DisplayState"];
             /**
              * Drift
-             * @description sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the
-             *     maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.
+             * @description sevDesk's positions or a sum, gross or net, differ from what was sent, or could not be read back to prove them
+             *     equal: the maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its
+             *     place.
              */
             drift: boolean;
             /**
@@ -3609,9 +3694,10 @@ export interface components {
             prepaid_account_id: string | null;
             /**
              * Sevdesk Amount Differs
-             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its
-             *     account having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk
-             *     shows. `false` for any other invoice.
+             * @description An issued top-up whose credit differs from the gross sum sevDesk last reported, or that has no credit:
+             *     `accept-sevdesk-amount` books the sum sevDesk shows, except on a closed account. A top-up has none when sevDesk
+             *     reported it with a sum of 0 or cancelled at first - a cancelled one is settled with `mark-cancelled` -, or when its
+             *     account closed before the issue. `false` for any other invoice.
              */
             sevdesk_amount_differs: boolean;
             /**
@@ -3632,7 +3718,7 @@ export interface components {
             sevdesk_number: string | null;
             /**
              * Sevdesk Total Cents
-             * @description The sum sevDesk last reported (`sumNet`), in cents; `null` until read.
+             * @description The gross sum sevDesk last reported (`sumGross`), in cents; `null` until read.
              */
             sevdesk_total_cents: number | null;
             /**
@@ -4683,6 +4769,29 @@ export interface components {
              */
             total: number;
         };
+        /** Page[UserSessionListItem] */
+        Page_UserSessionListItem_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["UserSessionListItem"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
         PartyDetail: components["schemas"]["PersonDetail"] | components["schemas"]["CompanyDetail"];
         /**
          * PartyListItem
@@ -4732,6 +4841,25 @@ export interface components {
          */
         PartyType: "person" | "company";
         /**
+         * PasswordChangeRequest
+         * @description Body of `POST /me/password`: the person's current password and the one to replace it.
+         */
+        PasswordChangeRequest: {
+            /**
+             * Current Password
+             * @description The password the person logs in with now, at most 128 characters. A wrong one counts toward the lock of the
+             *     password login; a longer value is no password and only refused.
+             * @example correct horse battery staple
+             */
+            current_password: string;
+            /**
+             * New Password
+             * @description The password to set: 8 to 128 characters, no further rules.
+             * @example another horse battery staple
+             */
+            new_password: string;
+        };
+        /**
          * PasswordRedeemRequest
          * @description Body of `POST /password/redeem`: a one-time token and the password to set with it.
          */
@@ -4780,7 +4908,8 @@ export interface components {
             /**
              * Lesson Ids
              * @description IDs of the open lessons, by start: what `GET /billable-lessons?lesson_id=...` reads and
-             *     `POST /invoices/preview` previews.
+             *     `POST /invoices/preview` previews. A block may hold more than the 100 lessons these take at once: read it in
+             *     parts, and bill one of the route `invoice` in parts too, each an invoice of its own.
              */
             lesson_ids: string[];
             /**
@@ -5440,7 +5569,8 @@ export interface components {
             /**
              * Topup Pending
              * @description A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is
-             *     posted once sevDesk issued it.
+             *     posted by the refresh that first reads it issued with a sum; one that waits for `accept-sevdesk-amount` instead is
+             *     not counted here.
              */
             topup_pending: boolean;
         };
@@ -5660,7 +5790,8 @@ export interface components {
             /**
              * Topup Pending
              * @description A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is
-             *     posted once sevDesk issued it.
+             *     posted by the refresh that first reads it issued with a sum; one that waits for `accept-sevdesk-amount` instead is
+             *     not counted here.
              */
             topup_pending: boolean;
         };
@@ -5991,7 +6122,7 @@ export interface components {
             sevdesk_number: string | null;
             /**
              * Sevdesk Total Cents
-             * @description Its sum (`sumNet`), in cents; `null` when sevDesk reports none.
+             * @description Its gross sum (`sumGross`), in cents; `null` when sevDesk reports none.
              */
             sevdesk_total_cents: number | null;
         };
@@ -6535,6 +6666,50 @@ export interface components {
             /** @description New status. `disabled` revokes every session of the account; `active` is always allowed. */
             status?: components["schemas"]["UserAccountStatus"];
         };
+        /**
+         * UserSessionListItem
+         * @description A live session of the caller's own account: one login through a client - never its refresh token.
+         */
+        UserSessionListItem: {
+            /**
+             * Client Id
+             * @description Client ID of the application client the person logged in through.
+             */
+            client_id: string;
+            /**
+             * Client Name
+             * @description Display name of that client.
+             */
+            client_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When the person logged in.
+             */
+            created_at: string;
+            /**
+             * Current
+             * @description Whether this is the session the calling token belongs to.
+             */
+            current: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description When the session ends for good; refreshing does not extend it.
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description ID of the session; end it with `DELETE /me/sessions/{session_id}`.
+             */
+            id: string;
+            /**
+             * Last Used At
+             * @description When the session was last refreshed; `null` until its first refresh.
+             */
+            last_used_at: string | null;
+        };
         /** WorkerHealthCheckResponse */
         WorkerHealthCheckResponse: {
             status: components["schemas"]["HealthStatus"];
@@ -7059,6 +7234,8 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7068,6 +7245,8 @@ export interface operations {
             /** @description Missing or invalid bearer token */
             401: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7077,6 +7256,8 @@ export interface operations {
             /** @description Missing required scope: auth:clients:manage */
             403: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7086,6 +7267,8 @@ export interface operations {
             /** @description Application client not found */
             404: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7095,6 +7278,8 @@ export interface operations {
             /** @description Request validation failed */
             422: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7566,6 +7751,196 @@ export interface operations {
             };
         };
     };
+    auth_change_my_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: account:self */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The current password is wrong / Password must be text of 8 to 128 characters */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_list_my_sessions: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_UserSessionListItem_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: account:self */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_revoke_my_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of one of the caller's sessions. */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: account:self */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Session not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     auth_redeem_password: {
         parameters: {
             query?: never;
@@ -7696,6 +8071,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7705,6 +8082,8 @@ export interface operations {
             /** @description Unsupported grant_type / Invalid requested scope / Invalid credentials or refresh token / Client may not use this grant */
             400: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7714,6 +8093,8 @@ export interface operations {
             /** @description Invalid client credentials */
             401: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7723,6 +8104,8 @@ export interface operations {
             /** @description A required parameter is missing */
             422: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8043,6 +8426,8 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8052,6 +8437,8 @@ export interface operations {
             /** @description Missing or invalid bearer token */
             401: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8061,6 +8448,8 @@ export interface operations {
             /** @description Missing required scope: auth:users:manage */
             403: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8070,6 +8459,8 @@ export interface operations {
             /** @description User account not found */
             404: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8079,6 +8470,8 @@ export interface operations {
             /** @description The state of the user account does not allow this */
             409: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8088,6 +8481,8 @@ export interface operations {
             /** @description Request validation failed */
             422: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8127,6 +8522,8 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8136,6 +8533,8 @@ export interface operations {
             /** @description Missing or invalid bearer token */
             401: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8145,6 +8544,8 @@ export interface operations {
             /** @description Missing required scope: auth:users:manage */
             403: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8154,6 +8555,8 @@ export interface operations {
             /** @description User account not found */
             404: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8163,6 +8566,8 @@ export interface operations {
             /** @description The state of the user account does not allow this */
             409: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8172,6 +8577,8 @@ export interface operations {
             /** @description Request validation failed */
             422: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8211,6 +8618,8 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8220,6 +8629,8 @@ export interface operations {
             /** @description Missing or invalid bearer token */
             401: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8229,6 +8640,8 @@ export interface operations {
             /** @description Missing required scope: auth:users:manage */
             403: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8238,6 +8651,8 @@ export interface operations {
             /** @description User account not found */
             404: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8247,6 +8662,8 @@ export interface operations {
             /** @description The state of the user account does not allow this */
             409: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -8256,6 +8673,8 @@ export interface operations {
             /** @description Request validation failed */
             422: {
                 headers: {
+                    /** @description Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -9318,7 +9737,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lessons belong to more than one payer / The lessons cannot be invoiced: their preview reports a blocker */
+            /** @description The lessons or positions do not all belong to the payer billed / The lessons cannot be invoiced: their preview reports a blocker */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9387,7 +9806,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lessons belong to more than one payer */
+            /** @description The lessons or positions do not all belong to the payer billed */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11920,7 +12339,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly / The lessons cannot be invoiced: their preview reports a blocker */
+            /** @description The lessons or positions do not all belong to the payer billed / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly / The lessons cannot be invoiced: their preview reports a blocker */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12001,7 +12420,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly */
+            /** @description The lessons or positions do not all belong to the payer billed / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly */
             422: {
                 headers: {
                     [name: string]: unknown;

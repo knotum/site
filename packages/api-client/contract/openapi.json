@@ -6,6 +6,7 @@
         "properties": {
           "access_token": {
             "description": "The access token: a signed JWT to send as `Authorization: Bearer <token>`.",
+            "format": "password",
             "title": "Access Token",
             "type": "string"
           },
@@ -29,6 +30,7 @@
           "refresh_token": {
             "anyOf": [
               {
+                "format": "password",
                 "type": "string"
               },
               {
@@ -69,6 +71,7 @@
           },
           "token": {
             "description": "The token. The knotum API stores only its hash, so this is the one time it can be read.",
+            "format": "password",
             "title": "Token",
             "type": "string"
           }
@@ -1378,6 +1381,7 @@
       "CreatedClientSecretResponse": {
         "properties": {
           "client_secret": {
+            "format": "password",
             "title": "Client Secret",
             "type": "string"
           },
@@ -1762,7 +1766,7 @@
             "description": "What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as\nits state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something\npaid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),\n`partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross\nsum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of\nits own."
           },
           "drift": {
-            "description": "sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the\nmaintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.",
+            "description": "sevDesk's positions or a sum, gross or net, differ from what was sent, or could not be read back to prove them\nequal: the maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its\nplace.",
             "title": "Drift",
             "type": "boolean"
           },
@@ -1877,7 +1881,7 @@
             "title": "Prepaid Account Id"
           },
           "sevdesk_amount_differs": {
-            "description": "An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its\naccount having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk\nshows. `false` for any other invoice.",
+            "description": "An issued top-up whose credit differs from the gross sum sevDesk last reported, or that has no credit:\n`accept-sevdesk-amount` books the sum sevDesk shows, except on a closed account. A top-up has none when sevDesk\nreported it with a sum of 0 or cancelled at first - a cancelled one is settled with `mark-cancelled` -, or when its\naccount closed before the issue. `false` for any other invoice.",
             "title": "Sevdesk Amount Differs",
             "type": "boolean"
           },
@@ -1919,7 +1923,7 @@
                 "type": "null"
               }
             ],
-            "description": "The sum sevDesk last reported (`sumNet`), in cents; `null` until read.",
+            "description": "The gross sum sevDesk last reported (`sumGross`), in cents; `null` until read.",
             "title": "Sevdesk Total Cents"
           },
           "state": {
@@ -2326,7 +2330,7 @@
         "description": "An invoice as a refresh read it from sevDesk, and what differs from what the knotum API sent.",
         "properties": {
           "differences": {
-            "description": "What differs: `sum` - sevDesk's `sumNet` is not `total_cents`, or its positions' sums do not add up to it -\nand `positions` - the positions differ from the lessons charged in number, quantity, price or description. Empty\nwhen the draft is as it was sent.",
+            "description": "What differs: `sum` - sevDesk's `sumGross` or `sumNet` is not `total_cents`, or its positions' gross sums do not\nadd up to it; `sumNet` alone differs when the tax was changed and the gross sum kept - and `positions` - the\npositions differ from the lessons charged in number, quantity, price or description. Empty when the draft is as it\nwas sent.",
             "items": {
               "$ref": "#/components/schemas/InvoiceDifference"
             },
@@ -2446,7 +2450,7 @@
             "description": "What the invoice shows, derived on every read: `pending`, `unknown`, `failed`, `cancelled` and `discarded` as\nits state; `draft` for `created`; once `issued`, from what sevDesk last reported - `paid` (status 1000, something\npaid), `overdue` (status 200 or 750, `due_on` before today in Berlin, something open; it wins over partly paid),\n`partly_paid` (status 750), `open` (status 200), and `needs_check` for anything else: more paid than the gross\nsum on status 200 or 750, or status 1000 with nothing paid (a cancellation not yet marked). `drift` stays a flag of\nits own."
           },
           "drift": {
-            "description": "sevDesk's positions or sum differ from what was sent, or could not be read back to prove them equal: the\nmaintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its place.",
+            "description": "sevDesk's positions or a sum, gross or net, differ from what was sent, or could not be read back to prove them\nequal: the maintainer checks the draft in sevDesk. Never on an issued top-up: `sevdesk_amount_differs` takes its\nplace.",
             "title": "Drift",
             "type": "boolean"
           },
@@ -2545,7 +2549,7 @@
             "title": "Prepaid Account Id"
           },
           "sevdesk_amount_differs": {
-            "description": "An issued top-up whose credit differs from the gross sum sevDesk last reported - or that has no credit, its\naccount having closed before sevDesk issued it: `accept-sevdesk-amount` rebooks the credit with the sum sevDesk\nshows. `false` for any other invoice.",
+            "description": "An issued top-up whose credit differs from the gross sum sevDesk last reported, or that has no credit:\n`accept-sevdesk-amount` books the sum sevDesk shows, except on a closed account. A top-up has none when sevDesk\nreported it with a sum of 0 or cancelled at first - a cancelled one is settled with `mark-cancelled` -, or when its\naccount closed before the issue. `false` for any other invoice.",
             "title": "Sevdesk Amount Differs",
             "type": "boolean"
           },
@@ -2587,7 +2591,7 @@
                 "type": "null"
               }
             ],
-            "description": "The sum sevDesk last reported (`sumNet`), in cents; `null` until read.",
+            "description": "The gross sum sevDesk last reported (`sumGross`), in cents; `null` until read.",
             "title": "Sevdesk Total Cents"
           },
           "state": {
@@ -4298,6 +4302,41 @@
         "title": "Page[UserAccountListItem]",
         "type": "object"
       },
+      "Page_UserSessionListItem_": {
+        "properties": {
+          "items": {
+            "description": "The items of this page, in the order of the list.",
+            "items": {
+              "$ref": "#/components/schemas/UserSessionListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "description": "The page size that was applied.",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Number of items skipped before this page.",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Number of items matching the request across all pages.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[UserSessionListItem]",
+        "type": "object"
+      },
       "PartyDetail": {
         "discriminator": {
           "mapping": {
@@ -4384,6 +4423,34 @@
         "title": "PartyType",
         "type": "string"
       },
+      "PasswordChangeRequest": {
+        "description": "Body of `POST /me/password`: the person's current password and the one to replace it.",
+        "properties": {
+          "current_password": {
+            "description": "The password the person logs in with now, at most 128 characters. A wrong one counts toward the lock of the\npassword login; a longer value is no password and only refused.",
+            "examples": [
+              "correct horse battery staple"
+            ],
+            "maxLength": 128,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "description": "The password to set: 8 to 128 characters, no further rules.",
+            "examples": [
+              "another horse battery staple"
+            ],
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeRequest",
+        "type": "object"
+      },
       "PasswordRedeemRequest": {
         "description": "Body of `POST /password/redeem`: a one-time token and the password to set with it.",
         "properties": {
@@ -4449,7 +4516,7 @@
             "type": "integer"
           },
           "lesson_ids": {
-            "description": "IDs of the open lessons, by start: what `GET /billable-lessons?lesson_id=...` reads and\n`POST /invoices/preview` previews.",
+            "description": "IDs of the open lessons, by start: what `GET /billable-lessons?lesson_id=...` reads and\n`POST /invoices/preview` previews. A block may hold more than the 100 lessons these take at once: read it in\nparts, and bill one of the route `invoice` in parts too, each an invoice of its own.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -5411,7 +5478,7 @@
             "type": "array"
           },
           "topup_pending": {
-            "description": "A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is\nposted once sevDesk issued it.",
+            "description": "A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is\nposted by the refresh that first reads it issued with a sum; one that waits for `accept-sevdesk-amount` instead is\nnot counted here.",
             "title": "Topup Pending",
             "type": "boolean"
           }
@@ -5751,7 +5818,7 @@
             "type": "array"
           },
           "topup_pending": {
-            "description": "A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is\nposted once sevDesk issued it.",
+            "description": "A top-up of the account carries no credit yet: one in state `pending`, `created` or `unknown`. Its credit is\nposted by the refresh that first reads it issued with a sum; one that waits for `accept-sevdesk-amount` instead is\nnot counted here.",
             "title": "Topup Pending",
             "type": "boolean"
           }
@@ -6335,7 +6402,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its sum (`sumNet`), in cents; `null` when sevDesk reports none.",
+            "description": "Its gross sum (`sumGross`), in cents; `null` when sevDesk reports none.",
             "title": "Sevdesk Total Cents"
           }
         },
@@ -7216,6 +7283,68 @@
         "title": "UserAccountUpdateRequest",
         "type": "object"
       },
+      "UserSessionListItem": {
+        "description": "A live session of the caller's own account: one login through a client - never its refresh token.",
+        "properties": {
+          "client_id": {
+            "description": "Client ID of the application client the person logged in through.",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_name": {
+            "description": "Display name of that client.",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the person logged in.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "description": "Whether this is the session the calling token belongs to.",
+            "title": "Current",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "description": "When the session ends for good; refreshing does not extend it.",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "description": "ID of the session; end it with `DELETE /me/sessions/{session_id}`.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the session was last refreshed; `null` until its first refresh.",
+            "title": "Last Used At"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "client_name",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "current"
+        ],
+        "title": "UserSessionListItem",
+        "type": "object"
+      },
       "WorkerHealthCheckResponse": {
         "properties": {
           "status": {
@@ -7309,7 +7438,7 @@
   "info": {
     "description": "The platform's hub for central data, identity, permissions and domain rules",
     "title": "knotum-api",
-    "version": "0.7.0"
+    "version": "1.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8164,7 +8293,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8188,7 +8328,18 @@
                 }
               }
             },
-            "description": "Missing or invalid bearer token"
+            "description": "Missing or invalid bearer token",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -8206,7 +8357,18 @@
                 }
               }
             },
-            "description": "Missing required scope: auth:clients:manage"
+            "description": "Missing required scope: auth:clients:manage",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "content": {
@@ -8224,7 +8386,18 @@
                 }
               }
             },
-            "description": "Application client not found"
+            "description": "Application client not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -8248,7 +8421,18 @@
                 }
               }
             },
-            "description": "Request validation failed"
+            "description": "Request validation failed",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9157,6 +9341,368 @@
         ]
       }
     },
+    "/api/v1/auth/me/password": {
+      "post": {
+        "description": "Change the caller's password; it needs the current one and a token from a password login.\n\nA wrong current password counts toward the lock of the password login, and while it is locked the current\npassword is refused even when right - the same `invalid_current_password` for both. A change ends every other\nsession of the account and its unused invitation and reset tokens; the caller's session stays. An access token\nwhose session has ended is a `401`, even before it expires.",
+        "operationId": "auth_change_my_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Invalid authentication credentials"
+                    }
+                  },
+                  "missing_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Not authenticated"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "forbidden": {
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "Not enough permissions"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing required scope: account:self"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_current_password": {
+                    "value": {
+                      "code": "invalid_current_password",
+                      "detail": "The current password is wrong"
+                    }
+                  },
+                  "validation_error": {
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed",
+                      "errors": [
+                        {
+                          "loc": [
+                            "query",
+                            "limit"
+                          ],
+                          "message": "Input should be less than or equal to 100",
+                          "type": "less_than_equal"
+                        }
+                      ]
+                    }
+                  },
+                  "weak_password": {
+                    "value": {
+                      "code": "weak_password",
+                      "detail": "Password must be text of 8 to 128 characters"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The current password is wrong / Password must be text of 8 to 128 characters"
+          }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "account:self"
+            ]
+          }
+        ],
+        "summary": "Change My Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/sessions": {
+      "get": {
+        "description": "List the caller's live sessions - every login of their account that has not ended - oldest first.\n\nAn access token whose session has ended is a `401`, even before it expires.",
+        "operationId": "auth_list_my_sessions",
+        "parameters": [
+          {
+            "description": "Maximum number of items to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Maximum number of items to return.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of items to skip before the first returned item.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Number of items to skip before the first returned item.",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UserSessionListItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Invalid authentication credentials"
+                    }
+                  },
+                  "missing_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Not authenticated"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "forbidden": {
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "Not enough permissions"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing required scope: account:self"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "validation_error",
+                  "detail": "Request validation failed",
+                  "errors": [
+                    {
+                      "loc": [
+                        "query",
+                        "limit"
+                      ],
+                      "message": "Input should be less than or equal to 100",
+                      "type": "less_than_equal"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "account:self"
+            ]
+          }
+        ],
+        "summary": "List My Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/sessions/{session_id}": {
+      "delete": {
+        "description": "End one of the caller's live sessions, the current one included, so its refresh token stops working.\n\nIts access tokens are refused here at once - a `401` on every route of the caller's password and sessions - and\nlive out their short lifetime elsewhere. A session of another person answers like an unknown one.",
+        "operationId": "auth_revoke_my_session",
+        "parameters": [
+          {
+            "description": "ID of one of the caller's sessions.",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "ID of one of the caller's sessions.",
+              "examples": [
+                "5c1d7e2a-3b4f-4a6e-9d8c-7b6a5f4e3d2c"
+              ],
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Invalid authentication credentials"
+                    }
+                  },
+                  "missing_token": {
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Not authenticated"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "forbidden": {
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "Not enough permissions"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing required scope: account:self"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "user_session_not_found": {
+                    "value": {
+                      "code": "user_session_not_found",
+                      "detail": "Session not found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Session not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "validation_error",
+                  "detail": "Request validation failed",
+                  "errors": [
+                    {
+                      "loc": [
+                        "query",
+                        "limit"
+                      ],
+                      "message": "Input should be less than or equal to 100",
+                      "type": "less_than_equal"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "account:self"
+            ]
+          }
+        ],
+        "summary": "Revoke My Session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/password/redeem": {
       "post": {
         "description": "Set a password with an invitation or a password-reset token.\n\nAn unknown, used, invalidated or expired token answers one and the same body. Redeeming a reset revokes\nevery session of the account; the account's status does not change.",
@@ -9392,7 +9938,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -9428,7 +9985,18 @@
                 }
               }
             },
-            "description": "Unsupported grant_type / Invalid requested scope / Invalid credentials or refresh token / Client may not use this grant"
+            "description": "Unsupported grant_type / Invalid requested scope / Invalid credentials or refresh token / Client may not use this grant",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -9446,7 +10014,18 @@
                 }
               }
             },
-            "description": "Invalid client credentials"
+            "description": "Invalid client credentials",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -9480,7 +10059,18 @@
                 }
               }
             },
-            "description": "A required parameter is missing"
+            "description": "A required parameter is missing",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "summary": "Create Token",
@@ -10136,7 +10726,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -10160,7 +10761,18 @@
                 }
               }
             },
-            "description": "Missing or invalid bearer token"
+            "description": "Missing or invalid bearer token",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -10178,7 +10790,18 @@
                 }
               }
             },
-            "description": "Missing required scope: auth:users:manage"
+            "description": "Missing required scope: auth:users:manage",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "content": {
@@ -10196,7 +10819,18 @@
                 }
               }
             },
-            "description": "User account not found"
+            "description": "User account not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "409": {
             "content": {
@@ -10214,7 +10848,18 @@
                 }
               }
             },
-            "description": "The state of the user account does not allow this"
+            "description": "The state of the user account does not allow this",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -10238,7 +10883,18 @@
                 }
               }
             },
-            "description": "Request validation failed"
+            "description": "Request validation failed",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10284,7 +10940,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -10308,7 +10975,18 @@
                 }
               }
             },
-            "description": "Missing or invalid bearer token"
+            "description": "Missing or invalid bearer token",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -10326,7 +11004,18 @@
                 }
               }
             },
-            "description": "Missing required scope: auth:users:manage"
+            "description": "Missing required scope: auth:users:manage",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "content": {
@@ -10344,7 +11033,18 @@
                 }
               }
             },
-            "description": "User account not found"
+            "description": "User account not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "409": {
             "content": {
@@ -10362,7 +11062,18 @@
                 }
               }
             },
-            "description": "The state of the user account does not allow this"
+            "description": "The state of the user account does not allow this",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -10386,7 +11097,18 @@
                 }
               }
             },
-            "description": "Request validation failed"
+            "description": "Request validation failed",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10432,7 +11154,18 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -10456,7 +11189,18 @@
                 }
               }
             },
-            "description": "Missing or invalid bearer token"
+            "description": "Missing or invalid bearer token",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -10474,7 +11218,18 @@
                 }
               }
             },
-            "description": "Missing required scope: auth:users:manage"
+            "description": "Missing required scope: auth:users:manage",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "content": {
@@ -10492,7 +11247,18 @@
                 }
               }
             },
-            "description": "User account not found"
+            "description": "User account not found",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "409": {
             "content": {
@@ -10510,7 +11276,18 @@
                 }
               }
             },
-            "description": "The state of the user account does not allow this"
+            "description": "The state of the user account does not allow this",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -10534,7 +11311,18 @@
                 }
               }
             },
-            "description": "Request validation failed"
+            "description": "Request validation failed",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the operation answers with a plaintext secret, and no cache may keep any of its responses.",
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -12467,7 +13255,7 @@
         ]
       },
       "post": {
-        "description": "Create the sevDesk draft for the lessons of a preview, with that preview's fingerprint.\n\nThe preview is repeated: a blocker is `invoice_blocked`, a lesson charged meanwhile - by another create, say -\n`lesson_charged`, and a selection that would make another invoice now - a changed rate, duration, payer, part\nname or day - `preview_outdated`; none of them stores or sends anything. Then the invoice and one charge per lesson\nare stored as `pending` before `saveInvoice` is sent, exactly once. The answer is `201` with the invoice in the\nstate the call proved: `created` - read back, `drift` set when sevDesk's sum or number of positions differs\nfrom what was sent or could not be read -, `failed` when sevDesk rejected the draft or it was never sent (the\nlessons are open again), or `unknown` when the outcome is not proven (the lessons stay charged until a reconcile\ndecides). In `dry_run` it answers `200` with the planned draft and the request it would have sent, and stores\nnothing. The `Location` header of a `201` points to the invoice.\n\nA sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a configuration that is refused -\nno token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database that is not\nlocal - `sevdesk_refused`.",
+        "description": "Create the sevDesk draft for the lessons of a preview, with that preview's fingerprint.\n\nThe preview is repeated: a blocker is `invoice_blocked`, a lesson charged meanwhile - by another create, say -\n`lesson_charged`, and a selection that would make another invoice now - a changed rate, duration, payer, part\nname or day - `preview_outdated`; none of them stores or sends anything. Then the invoice and one charge per lesson\nare stored as `pending` before `saveInvoice` is sent, exactly once. The answer is `201` with the invoice in the\nstate the call proved: `created` - read back, `drift` set when a sum, gross or net, or the number of positions\ndiffers from what was sent, or they could not be read back to prove them equal -, `failed` when sevDesk rejected\nthe draft or it was never sent (the lessons are open again), or `unknown` when the outcome is not proven (the\nlessons stay charged until a reconcile decides). In `dry_run` it answers `200` with the planned draft and the\nrequest it would have sent, and stores nothing. The `Location` header of a `201` points to the invoice.\n\nA sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a configuration that is refused -\nno token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a database that is not\nlocal - `sevdesk_refused`.",
         "operationId": "billing_create_invoice",
         "requestBody": {
           "content": {
@@ -12597,7 +13385,7 @@
                   "mixed_payers": {
                     "value": {
                       "code": "mixed_payers",
-                      "detail": "The lessons belong to more than one payer"
+                      "detail": "The lessons or positions do not all belong to the payer billed"
                     }
                   },
                   "validation_error": {
@@ -12622,7 +13410,7 @@
                 }
               }
             },
-            "description": "The lessons belong to more than one payer / The lessons cannot be invoiced: their preview reports a blocker"
+            "description": "The lessons or positions do not all belong to the payer billed / The lessons cannot be invoiced: their preview reports a blocker"
           },
           "502": {
             "content": {
@@ -12754,7 +13542,7 @@
                   "mixed_payers": {
                     "value": {
                       "code": "mixed_payers",
-                      "detail": "The lessons belong to more than one payer"
+                      "detail": "The lessons or positions do not all belong to the payer billed"
                     }
                   },
                   "validation_error": {
@@ -12779,7 +13567,7 @@
                 }
               }
             },
-            "description": "The lessons belong to more than one payer"
+            "description": "The lessons or positions do not all belong to the payer billed"
           },
           "502": {
             "content": {
@@ -13022,7 +13810,7 @@
     },
     "/api/v1/billing/invoices/{invoice_id}/accept-sevdesk-amount": {
       "post": {
-        "description": "Accept the sum sevDesk shows for an issued top-up as its credit: the answer to `sevdesk_amount_differs`.\n\nReads the top-up from sevDesk first - the invoice and its positions, as a refresh does, without holding any lock\nwhile sevDesk answers - and stores what it read. Then, if the gross sum read differs from the active credit, the\ncredit is voided (the row stays) and one with the sum read is posted, in one transaction; the same sum changes\nnothing. Afterwards the top-up carries neither `drift` nor `sevdesk_amount_differs` and leaves `attention`. Two\ncalls at once leave one active credit. Only reads sevDesk: up to three requests.\n\nAn invoice that is no issued top-up, or one sevDesk does not know or no longer reports issued, is `invoice_state`,\nand so is a sum of 0 or below; a closed account, which stays at balance 0, is `prepaid_account_closed`; a read\nthat fails or does not parse is `sevdesk_unavailable`, a refused configuration `sevdesk_refused`. Each changes\nnothing.",
+        "description": "Accept the sum sevDesk shows for an issued top-up as its credit: the answer to `sevdesk_amount_differs`.\n\nReads the top-up from sevDesk first - the invoice and its positions, as a refresh does, without holding any lock\nwhile sevDesk answers - and stores what it read. Then, if the gross sum read differs from the active credit, the\ncredit is voided (the row stays) and one with the sum read is posted, in one transaction; the same sum changes\nnothing. Afterwards the top-up carries neither `drift` nor `sevdesk_amount_differs` and leaves `attention`. Two\ncalls at once leave one active credit. Only reads sevDesk: up to three requests.\n\nAn invoice that is no issued top-up, or one sevDesk does not know, reports cancelled (settle it with\n`mark-cancelled`) or no longer reports issued, is `invoice_state`, and so is a sum of 0 or below, and a read that\nanother one stored meanwhile contradicts: refresh and try again. A closed account, which stays at balance 0, is\n`prepaid_account_closed`; a read that fails or does not parse is `sevdesk_unavailable`, a refused configuration\n`sevdesk_refused`. Each changes nothing.",
         "operationId": "billing_accept_sevdesk_amount",
         "parameters": [
           {
@@ -13372,7 +14160,7 @@
     },
     "/api/v1/billing/invoices/{invoice_id}/mark-cancelled": {
       "post": {
-        "description": "Record that an issued invoice was cancelled in sevDesk (Storno): `cancelled`, and its lessons are open again.\n\nOnly when the invoices of the sevDesk contact frozen on the invoice, read whole, hold exactly one cancellation\n(`SR`) that names the invoice as its origin and whose sum is the invoice's sum negated, to the cent. A partial\ncancellation, none, and an invoice that is not issued are `invoice_state`; a sevDesk read that fails or lists less\nthan it counts is `sevdesk_unavailable`. Neither changes a charge. This is the one way an issued invoice's charges\nchange. A cancelled top-up's credit is voided; on a closed account, which stays at balance 0, that is\n`prepaid_account_closed` and changes nothing.",
+        "description": "Record that an issued invoice was cancelled in sevDesk (Storno): `cancelled`, and its lessons are open again.\n\nOnly when the invoices of the sevDesk contact frozen on the invoice, read whole, hold exactly one cancellation\n(`SR`) that names the invoice as its origin and whose gross sum (`sumGross`) is the invoice's gross sum negated, to\nthe cent; the net sums are not compared. A partial cancellation, none, and an invoice that is not issued are\n`invoice_state`; a sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`. Neither changes a\ncharge. This is the one way an issued invoice's charges change. A cancelled top-up's credit is voided; on a closed\naccount, which stays at balance 0, that is `prepaid_account_closed` and changes nothing.",
         "operationId": "billing_mark_invoice_cancelled",
         "parameters": [
           {
@@ -13550,7 +14338,7 @@
     },
     "/api/v1/billing/invoices/{invoice_id}/reconcile": {
       "post": {
-        "description": "Resolve a `pending` or `unknown` invoice: is its draft in sevDesk?\n\nReads every invoice of the sevDesk contact frozen on the invoice - not the payer's contact now - and looks for\ninvoices of type `RE` sevDesk created at most five minutes before the invoice was stored that no other invoice\nnames. Exactly one whose sum and positions (quantity, price, description) equal the invoice's makes it `created`;\nnone at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it as it is,\nand the answer lists them as `candidates` to compare in sevDesk.\nA `pending` invoice stored less than three minutes ago (its create may still be running) and an `unknown` one stored\nless than 15 minutes ago (sevDesk may still be saving its draft) are `invoice_reconcile_too_early`: try later. Any\nother state is `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`\nand changes nothing.",
+        "description": "Resolve a `pending` or `unknown` invoice: is its draft in sevDesk?\n\nReads every invoice of the sevDesk contact frozen on the invoice - not the payer's contact now - and looks for\ninvoices of type `RE` sevDesk created at most five minutes before the invoice was stored that no other invoice\nnames. Exactly one whose gross and net sums and positions (quantity, price, description) equal the invoice's makes\nit `created`; none at all makes it `failed` and opens its lessons again; several, or invoices that differ, leave it\nas it is, and the answer lists them as `candidates` to compare in sevDesk. An invoice written by hand for the\ncontact in the meantime is a candidate too and may keep this one undecided: reconcile first, then write by hand.\nA `pending` invoice stored less than three minutes ago (its create may still be running) and an `unknown` one stored\nless than 15 minutes ago (sevDesk may still be saving its draft) are `invoice_reconcile_too_early`: try later. Any\nother state is `invoice_state`. A sevDesk read that fails or lists less than it counts is `sevdesk_unavailable`\nand changes nothing.",
         "operationId": "billing_reconcile_invoice",
         "parameters": [
           {
@@ -13728,7 +14516,7 @@
     },
     "/api/v1/billing/invoices/{invoice_id}/refresh": {
       "post": {
-        "description": "Read a draft or an issued invoice from sevDesk: its status, number, positions, sums and payment state.\n\nA draft sevDesk reports issued (status 200 or more) becomes `issued`. What sevDesk reports paid, its gross sum,\nthe day it was paid, the due day and when it was sent are stored, and the display state follows from them.\n`drift` is set when the sum or the positions differ from what was sent, and `differences` names which; it is\ncleared when they agree again. An invoice sevDesk does not know - a draft deleted there, which `discard` then\nrecords - is flagged `sevdesk_missing` and keeps everything else as last read, with empty `differences`; the next\nsuccessful read clears the flag. A refresh never changes a lesson's charge, and the scheduled refresh does exactly\nthe same once a day.\n\nA top-up sevDesk reports issued gets its credit: one entry on its account with sevDesk's gross sum and invoice\ndate, posted once - a second refresh posts nothing. Its `drift` stays `false`, whatever its positions:\n`sevdesk_amount_differs` shows when sevDesk's sum and the credit differ later, or when its account closed before\nthe issue and it got none. An invoice without a sevDesk draft is `invoice_state`; a sevDesk read that fails is\n`sevdesk_unavailable` and stores nothing, and so is an issued invoice's read that lacks the invoice date, the gross\nsum or the paid amount, or reports a paid amount below 0 or a payment term that is no whole number of days; a\ndraft's such read stores no payment state and answers as usual.",
+        "description": "Read a draft or an issued invoice from sevDesk: its status, number, positions, sums and payment state.\n\nA draft sevDesk reports issued (status 200 or more) becomes `issued`. What sevDesk reports paid, its gross sum,\nthe day it was paid, the due day and when it was sent are stored, and the display state follows from them.\n`drift` is set when a sum, gross or net, or the positions differ from what was sent, and `differences` names which;\nit is cleared when they agree again. An invoice sevDesk does not know - a draft deleted there, which `discard` then\nrecords - is flagged `sevdesk_missing` and keeps everything else as last read, with empty `differences`; the next\nsuccessful read clears the flag. A refresh never changes a lesson's charge, and the scheduled refresh does exactly\nthe same once a day.\n\nThe refresh that first reads a top-up issued posts its credit: one entry on its account with sevDesk's gross sum and\ninvoice date. A later refresh posts nothing. No credit is posted for a sum of 0 or below, for a top-up sevDesk\nreports cancelled (status 1000 with nothing paid) or on a closed account. An issued top-up's `drift` stays `false`,\nwhatever its positions: `sevdesk_amount_differs` shows when sevDesk's sum and the credit differ or a credit is\nmissing. An invoice without a sevDesk draft is `invoice_state`; a sevDesk read that fails is `sevdesk_unavailable`\nand stores nothing, and so is an issued invoice's read that lacks the invoice date, the gross sum or the paid\namount, or reports a paid amount below 0 or a payment term that is no whole number of days; a draft's such read\nstores no payment state and answers as usual.",
         "operationId": "billing_refresh_invoice",
         "parameters": [
           {
@@ -14334,7 +15122,7 @@
     },
     "/api/v1/billing/lessons/quote": {
       "post": {
-        "description": "What a lesson would have, were it added now: its rate with its source, its amount, the payer as the CRM\nresolves it now, its route - through the rules of the lesson reads and the invoice preview - and whether it could\nbe `held` now. Stores nothing and calls no sevDesk. The amount is shown, never sent back: an own rate is the only\noverride.\n\nWith `lesson_id` it answers what `PATCH /lessons/{lesson_id}` with the same values would leave that lesson at: a\nlesson charged to a credit account keeps the charge's rate for new minutes and takes the rate valid now for a new\nstudent, day or own rate. A change the `PATCH` would refuse is refused alike: `lesson_charged` for a lesson charged\non an invoice, `prepaid_account_closed` for one charged on a closed credit account; without a change such a lesson\nanswers the price frozen on its charge. Only `lesson_already_exists` is the `PATCH`'s alone: a start at which the\nstudent already has a lesson is quoted.",
+        "description": "What a lesson would have, were it added now: its rate with its source, its amount, the payer as the CRM\nresolves it now, its route - through the rules of the lesson reads and the invoice preview - and whether it could\nbe `held` now. Stores nothing and calls no sevDesk. The amount is shown, never sent back: an own rate is the only\noverride.\n\nWith `lesson_id` it answers what `PATCH /lessons/{lesson_id}` with the same values would leave that lesson at: a\nlesson charged to a credit account keeps the charge's rate for new minutes and takes the rate valid now for a new\nstudent, day or own rate. A change the `PATCH` would refuse is refused alike: `lesson_charged` for a lesson charged\non an invoice, `prepaid_account_closed` for one charged on a closed credit account; without a change such a lesson\nanswers the price frozen on its charge. Two refusals are the `PATCH`'s alone, and the quote answers a price: a start\nat which the student already has a lesson (`lesson_already_exists`), and a `held` lesson that starts more than 30\nminutes ahead (`lesson_not_started`), which `holdable` `false` shows.",
         "operationId": "billing_quote_lesson",
         "requestBody": {
           "content": {
@@ -16845,7 +17633,7 @@
     },
     "/api/v1/billing/prepaid-accounts/{account_id}/close": {
       "post": {
-        "description": "Close a credit account at balance 0. While a lesson after today in `Europe/Berlin` is charged to it, the close\nis `prepaid_account_charged_ahead`: untick the lesson, or wait for its day. While a top-up of it is `pending`,\n`created` or `unknown`, it is `prepaid_account_topup_outstanding`: issue it in sevDesk and refresh it, discard it,\nor reconcile it; an issued, cancelled, failed or discarded one never blocks. Any balance other than 0 is\n`prepaid_account_not_settled`: settle it with an adjustment or, a minus, with a top-up. `closed_on` becomes today -\ntomorrow if a lesson of today is charged - or the day the account opens, if that is later. From then on the\npayer's lessons go to the invoice, those found later inside the closed window included, and a new account may open\non or after `closed_on`. A closed account is answered as it is.",
+        "description": "Close a credit account at balance 0. While a lesson after today in `Europe/Berlin` is charged to it, the close\nis `prepaid_account_charged_ahead`: untick the lesson, or wait for its day. While a top-up of it is `pending`,\n`created` or `unknown`, it is `prepaid_account_topup_outstanding`: issue it in sevDesk and refresh it, discard it,\nor reconcile it. So it is while the credit of an issued one waits for `accept-sevdesk-amount`: accept\nit, or refresh the invoice if the accept is refused. Any other issued, cancelled, failed or discarded one never\nblocks. Any balance other than 0 is\n`prepaid_account_not_settled`: settle it with an adjustment or, a minus, with a top-up. `closed_on` becomes today -\ntomorrow if a lesson of today is charged - or the day the account opens, if that is later. From then on the\npayer's lessons go to the invoice, those found later inside the closed window included, and a new account may open\non or after `closed_on`. A closed account is answered as it is.",
         "operationId": "billing_close_prepaid_account",
         "parameters": [
           {
@@ -17630,7 +18418,7 @@
     },
     "/api/v1/billing/prepaid-accounts/{account_id}/topups": {
       "post": {
-        "description": "Create the sevDesk draft of a top-up with a preview's positions and fingerprint. The draft carries no credit:\nno balance changes until sevDesk issues it.\n\nThe preview is repeated: its errors answer as there, a blocker is `invoice_blocked`, and a top-up that would\ndiffer now - a rate, a part name, the payer's contact or the day changed, or a top-up of the account was stored\nsince, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores or sends\nanything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly once.\nThe answer is `201` with the invoice in the state the call proved: `created` (`drift` when sevDesk's sum or number\nof positions differs or could not be read back), `failed` (rejected or never sent) or `unknown` (not proven: a\nreconcile decides). In `dry_run` it answers `200` with the planned draft and stores nothing. The `Location` header\nof a `201` points to the invoice. A sevDesk read that fails before anything is stored is `sevdesk_unavailable`; a\nrefused configuration - no token, the account not confirmed, no hour unit or contact person, the fake sevDesk on a\ndatabase that is not local - `sevdesk_refused`.",
+        "description": "Create the sevDesk draft of a top-up with a preview's positions and fingerprint. The draft carries no credit:\nno balance changes until sevDesk issues it.\n\nThe preview is repeated: its errors answer as there, a blocker is `invoice_blocked`, and a top-up that would\ndiffer now - a rate, a part name, the payer's contact or the day changed, or a top-up of the account was stored\nsince, so a second create with one preview's fingerprint - is `preview_outdated`; none of them stores or sends\nanything. Then the invoice and its positions are stored as `pending` before `saveInvoice` is sent, exactly once.\nThe answer is `201` with the invoice in the state the call proved: `created` (`drift` when a sum, gross or net, or\nthe number of positions differs from what was sent, or they could not be read back to prove them equal), `failed`\n(rejected or never sent) or `unknown` (not proven: a reconcile decides). In `dry_run` it answers `200` with the\nplanned draft and stores nothing. The `Location` header of a `201` points to the invoice. A sevDesk read that fails\nbefore anything is stored is `sevdesk_unavailable`; a refused configuration - no token, the account not confirmed,\nno hour unit or contact person, the fake sevDesk on a database that is not local - `sevdesk_refused`.",
         "operationId": "billing_create_topup",
         "parameters": [
           {
@@ -17777,7 +18565,7 @@
                   "mixed_payers": {
                     "value": {
                       "code": "mixed_payers",
-                      "detail": "The lessons belong to more than one payer"
+                      "detail": "The lessons or positions do not all belong to the payer billed"
                     }
                   },
                   "topup_amount_out_of_range": {
@@ -17808,7 +18596,7 @@
                 }
               }
             },
-            "description": "The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly / The lessons cannot be invoiced: their preview reports a blocker"
+            "description": "The lessons or positions do not all belong to the payer billed / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly / The lessons cannot be invoiced: their preview reports a blocker"
           },
           "502": {
             "content": {
@@ -17975,7 +18763,7 @@
                   "mixed_payers": {
                     "value": {
                       "code": "mixed_payers",
-                      "detail": "The lessons belong to more than one payer"
+                      "detail": "The lessons or positions do not all belong to the payer billed"
                     }
                   },
                   "topup_amount_out_of_range": {
@@ -18006,7 +18794,7 @@
                 }
               }
             },
-            "description": "The lessons belong to more than one payer / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly"
+            "description": "The lessons or positions do not all belong to the payer billed / The top-up's amount is out of range: at least 1 cent, whole hours unless it pays the minus exactly"
           },
           "502": {
             "content": {
