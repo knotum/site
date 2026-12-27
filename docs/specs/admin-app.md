@@ -201,7 +201,8 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
 - **Throttle:** per client key (`clientIdFromHeaders`; trustworthy only behind Cloudflare's authenticated origin
   pulls, G1), 5 attempts a minute and 20 an hour, counted at the start. `forgive()` removes the attempt only when the
   password was never checked: the API unreachable, an answer off the contract, `invalid_client`,
-  `unauthorized_client`.
+  `unauthorized_client`; none of these depends on the account. **Decided 2026-12-21 by the maintainer:** the message
+  over the limit is the one in `content/login.ts`; it asks to wait a few minutes and does not compute the exact wait.
 - **Lockout and second factor:** the API locks a password login per account after 5 failures for up to 15 minutes.
   The admin account logs in with the provider's published address, so anyone who knows it can lock the account that
   long, which the maintainer accepts (Q3, A-U7). TOTP for the admin role comes later; turning sending on waits for it
@@ -484,7 +485,7 @@ logged.
   - [x] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
         or static asset (page layer, stub).
   - [x] The stub sees the revoke from the client that logged in.
-  - [ ] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
+  - [x] Mutation probes: dropping the role check, the lifetime check, the session check in a server action or the
         `forgive()` condition each fails a test.
 
 **S6 - App shell.** _(after S5 and U3)_

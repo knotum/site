@@ -23,27 +23,36 @@ export type LoginFailure =
   | "not_admin"
   | "invalid_client"
   | "unauthorized_client"
-  /** No usable token answer: unreachable, timed out or off the contract. */
+  /** No token answer the password could have been checked by: unreachable, or an answer off the contract. */
   | "unavailable"
+  /** No answer in time: the API had the request and may have checked the password. */
+  | "timeout"
   /** The token endpoint answered an error the login does not expect, or a token without a session. */
   | "api_error"
   /** `/auth/me` gave no usable answer after the token. */
   | "me_failed";
 
 /**
- * What a visitor sees for each failure. A login without the admin role looks like a wrong password; only a
- * client the API refuses, checked before the password, says "not available".
+ * What a visitor sees for each failure, and whether the throttle forgives the attempt. A login without the admin
+ * role looks like a wrong password; only a client the API refuses, checked before the password, says "not
+ * available". An attempt is forgiven only when the password was never checked: the API unreachable or off the
+ * contract, `invalid_client`, `unauthorized_client` (docs/specs/admin-app.md, Session, Throttle); a timeout
+ * counts.
  */
-export const LOGIN_FAILURES: Record<LoginFailure, LoginMessage> = {
-  invalid_grant: "invalidCredentials",
-  invalid_scope: "invalidCredentials",
-  invalid_request: "invalidCredentials",
-  not_admin: "invalidCredentials",
-  invalid_client: "unavailable",
-  unauthorized_client: "unavailable",
-  unavailable: "failed",
-  api_error: "failed",
-  me_failed: "failed",
+export const LOGIN_FAILURES: Record<
+  LoginFailure,
+  { message: LoginMessage; forgive: boolean }
+> = {
+  invalid_grant: { message: "invalidCredentials", forgive: false },
+  invalid_scope: { message: "invalidCredentials", forgive: false },
+  invalid_request: { message: "invalidCredentials", forgive: false },
+  not_admin: { message: "invalidCredentials", forgive: false },
+  invalid_client: { message: "unavailable", forgive: true },
+  unauthorized_client: { message: "unavailable", forgive: true },
+  unavailable: { message: "failed", forgive: true },
+  timeout: { message: "failed", forgive: false },
+  api_error: { message: "failed", forgive: false },
+  me_failed: { message: "failed", forgive: false },
 };
 
 /** The tokens and the person of a login that passed the gate; the tokens never leave `modules/auth/server`. */
@@ -90,7 +99,13 @@ function tokenFailure(failure: TokenFailure): {
   context: Record<string, unknown>;
 } {
   if (failure.cause !== "http") {
-    return { outcome: "unavailable", context: { cause: failure.cause } };
+    // A timeout (or the caller's abort) came after sending: unlike no answer at all, it may follow the
+    // password check, so it counts against the throttle.
+    const sent = failure.cause === "timeout" || failure.cause === "aborted";
+    return {
+      outcome: sent ? "timeout" : "unavailable",
+      context: { cause: failure.cause },
+    };
   }
   const context = { status: failure.status, code: failure.code };
   switch (failure.code) {

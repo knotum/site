@@ -95,3 +95,16 @@ test("an oversized address header is tracked under a bounded key", () => {
   assert.equal(limiter.check(`${forged}b`, 1).ok, false);
   assert.equal(limiter.trackedClients(), 1);
 });
+
+test("a forgiven attempt no longer counts, and only that one is taken back", () => {
+  const limiter = createRateLimiter({
+    windows: [{ max: 2, windowMs: 1_000 }],
+    maxClients: 10,
+  });
+  limiter.check("a", 0);
+  limiter.check("a", 100);
+  limiter.forgive("a", 100);
+  limiter.forgive("a", 999); // never recorded: nothing to take back
+  assert.deepEqual(limiter.check("a", 200), { ok: true });
+  assert.equal(limiter.check("a", 300).ok, false);
+});
