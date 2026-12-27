@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { berlinTimestamp, formatCalendarDay, formatCents } from "./format";
+import {
+  berlinTimestamp,
+  formatCalendarDate,
+  formatCalendarDay,
+  formatCents,
+} from "./format";
 
 // A start the dialog sends is the Berlin wall time with the offset in force that day; one Berlin skips is none.
 test.each([
@@ -33,4 +38,8 @@ test.each([
   ["a day decades ahead", "2072-01-12", "2026-12-08", "Di., 12.01.2072"],
 ])("the calendar day of %s", (_name, day, today, expected) => {
   expect(formatCalendarDay(day, today)).toBe(expected);
+});
+
+test("a day the API sent as a date shows with its year, whatever the time zone", () => {
+  expect(formatCalendarDate("2026-12-31")).toBe("31.12.2026");
 });
