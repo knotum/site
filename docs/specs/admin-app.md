@@ -698,8 +698,8 @@ upper bound after its M28)_
   lesson's cancellation was taken back.
 - _Tests:_ lesson writes.
 - _Acceptance criteria:_
-  - [ ] An assigned event shows up as a not-confirmed lesson after the API's answer (`e2e/calendar-events.spec.ts`;
-        ticked in the commit that syncs the released contract, once CI's portal e2e is green).
+  - [x] An assigned event appears under "Noch nicht bestätigt" after the API answers
+        (`e2e/calendar-events.spec.ts`, [portal CI](https://github.com/knotum/site/actions/runs/52170283397)).
 
 **L11 - Manual and prepaid blocks.** _(after L4; the API's SFP-1b and the block's `prepaid_account_id` (SF5-6 or
 SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
