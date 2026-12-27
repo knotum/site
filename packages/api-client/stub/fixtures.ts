@@ -110,6 +110,13 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
 
 type Lesson = components["schemas"]["LessonResponse"];
 
+/** The default rate the stub prices every lesson at, in cents per hour. */
+export const stubRate = 4000;
+
+/** A lesson's amount at the stub's rate, as the API computes it: `minutes // 15 * (rate_cents_per_hour // 4)`. */
+export const stubAmount = (minutes: number) =>
+  Math.floor(minutes / 15) * Math.floor(stubRate / 4);
+
 /** A lesson as the import made it from its appointment: planned, nobody confirmed it, no payer stored yet. */
 function importedLesson(
   lesson: Pick<
@@ -130,10 +137,17 @@ function importedLesson(
     billable: false,
     cancellation: null,
     payer_id: null,
+    payer_name: null,
     confirmed_at: null,
     planned_starts_at: lesson.starts_at,
     planned_minutes: lesson.minutes,
-    rate_cents_per_hour: null,
+    rate_cents_per_hour: stubRate,
+    rate_source: "default",
+    own_rate_cents_per_hour: null,
+    amount_cents: stubAmount(lesson.minutes),
+    route: "invoice",
+    invoice_id: null,
+    prepaid_account_id: null,
     note: null,
     created_at: "2026-11-30T05:00:00+00:00",
     updated_at: "2026-11-30T05:00:00+00:00",
