@@ -53,10 +53,11 @@ const OUTCOME_LABELS: Readonly<Record<LessonOutcome, string>> = {
  * its marks, the duration chips and the three outcomes.
  * The row never hides itself: it leaves when the list, read again after the API confirmed, no longer holds it.
  * The list keys a row by its lesson and minutes, so a re-read with other minutes starts the chips afresh: the
- * minutes sent are always the ones a chip shows. While a write runs, and for a moment after a list on the page
- * changed, a submit is ignored (one click, one write) and the buttons are dimmed; they stay focusable, so focus stays
- * in the row. A refusal shows on the row; a confirmed or an open write, or a lesson somebody else confirmed first, after
- * which the row may leave, shows above the list (`ConfirmOutcomeProvider`).
+ * minutes sent are always the ones a chip shows. While a write of the row or of its popover runs, and for a moment
+ * after a list on the page changed, a submit is ignored (one click, one write; the minutes on the chips would
+ * overwrite the ones the popover saves) and the buttons are dimmed; they stay focusable, so focus stays in the row.
+ * A refusal shows on the row; a confirmed or an open write, or a lesson somebody else confirmed or changed first,
+ * after which the row may leave, shows above the list (`ConfirmOutcomeProvider`).
  */
 export function NotConfirmedRow({
   lesson,
@@ -67,6 +68,8 @@ export function NotConfirmedRow({
   listHeadingId: string;
 }) {
   const [minutes, setMinutes] = useState(lesson.minutes);
+  /** The popover's write runs: it may change the minutes this row would send. */
+  const [saving, setSaving] = useState(false);
   const report = useReportOutcome();
   const [state, confirm, pending] = useActionState<ConfirmState, FormData>(
     async (previous, form) => {
@@ -92,6 +95,7 @@ export function NotConfirmedRow({
     },
     {},
   );
+  const busy = pending || saving;
   const settling = useSettling();
   const id = useId();
   const describedBy = ["day", "time", "name"]
@@ -107,6 +111,7 @@ export function NotConfirmedRow({
         <EditLessonPopover
           lesson={lesson.edit}
           listHeadingId={listHeadingId}
+          onWritingChange={setSaving}
           className="max-w-full flex-auto gap-x-4 whitespace-normal max-sm:min-w-full sm:min-w-108"
         >
           <Text
@@ -145,18 +150,19 @@ export function NotConfirmedRow({
         <form
           action={confirm}
           onSubmit={(event) => {
-            if (pending || settling) event.preventDefault();
+            if (busy || settling) event.preventDefault();
             else submitKeepingFields(event, confirm);
           }}
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           <input type="hidden" name="lessonId" value={lesson.id} />
           <input type="hidden" name="minutes" value={minutes} />
+          <input type="hidden" name="shownMinutes" value={lesson.minutes} />
           <ChoiceChips
             variant="segmented"
             label={notConfirmed.duration}
             hideLabel
-            disabled={pending}
+            disabled={busy}
             value={String(minutes)}
             onChange={(value) => setMinutes(Number(value))}
             options={durationChoices(lesson.minutes).map((choice) => ({
@@ -181,7 +187,7 @@ export function NotConfirmedRow({
                 variant={variant}
                 size="sm"
                 aria-describedby={describedBy}
-                aria-disabled={pending || settling || undefined}
+                aria-disabled={busy || settling || undefined}
                 className="aria-disabled:opacity-60"
               >
                 {OUTCOME_LABELS[outcome]}

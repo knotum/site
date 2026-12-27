@@ -72,8 +72,9 @@ const form = (fields: Record<string, string>) => {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
+/** The row's form: the chip 45 chosen on a lesson the page showed with 90 minutes. */
 const row = (outcome: string, minutes = "45") =>
-  form({ lessonId: lesson.id, outcome, minutes });
+  form({ lessonId: lesson.id, outcome, minutes, shownMinutes: "90" });
 
 const PATCH = { method: "PATCH", path: `/api/v1/billing/lessons/${lesson.id}` };
 const PUT = {
@@ -205,7 +206,7 @@ test.each([
   ],
   [
     '"Gehalten" without minutes',
-    form({ lessonId: lesson.id, outcome: "held" }),
+    form({ lessonId: lesson.id, outcome: "held", shownMinutes: "90" }),
     confirmed,
     [],
     false,
@@ -886,7 +887,8 @@ const decided = json(200, {
 });
 
 // A list may be older than the lesson (#447): a write from a lesson shown as not confirmed goes out only while nobody
-// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it.
+// confirmed it, as a `PATCH` with a status clears a recorded cancellation and the `PUT` replaces it; “Gehalten” only
+// while its duration is still the one shown (#448).
 test.each([
   [
     "“Gehalten” on a lesson confirmed meanwhile",
@@ -915,6 +917,13 @@ test.each([
     decided,
     1,
     { status: "outdated", message: cancelCopy.outdated },
+  ],
+  [
+    "“Gehalten” on a lesson whose duration was changed meanwhile",
+    () => confirmLesson({}, row("held", "90")),
+    json(200, { ...lesson, confirmed_at: null, minutes: 60 }),
+    1,
+    { message: notConfirmed.changed, outdated: true },
   ],
   [
     "“Gehalten” when the read fails",
