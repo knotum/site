@@ -4,9 +4,11 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useSyncExternalStore,
   type FocusEvent,
+  type RefObject,
 } from "react";
 
 /** Longer than the gap between the clicks of a double click, shorter than a deliberate next one. */
@@ -40,14 +42,27 @@ export function useHoldOnClose(open: boolean): void {
 /**
  * For a dialog that a click opens: its `close`, except for a moment after it opened. The second click of a double
  * click on the opening button hits the backdrop, or whatever of the dialog lies there, and would close it unseen.
+ * Escape closes it at once: that is no click.
  */
 export function useCloseOnceSeen(open: boolean, close: () => void): () => void {
   const openedAt = useRef(0);
+  const escaped = useRef(false);
   useLayoutEffect(() => {
-    if (open) openedAt.current = performance.now();
+    if (!open) return;
+    openedAt.current = performance.now();
+    escaped.current = false;
+    // On `window`, so it is seen before the dialog answers the same key.
+    const track = (event: KeyboardEvent) => {
+      escaped.current = event.key === "Escape";
+    };
+    window.addEventListener("keydown", track, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", track, { capture: true });
   }, [open]);
   return useCallback(() => {
-    if (performance.now() - openedAt.current >= SETTLE_MS) close();
+    if (escaped.current || performance.now() - openedAt.current >= SETTLE_MS) {
+      close();
+    }
   }, [close]);
 }
 
@@ -64,13 +79,47 @@ export function HoldWritesOnAppear(): null {
 function focusMain() {
   const active = document.activeElement;
   if (active !== null && active !== document.body) return;
+  focusableMain()?.focus({ preventScroll: true });
+}
+
+function focusableMain(): HTMLElement | null {
   const main = document.querySelector<HTMLElement>("main");
-  if (!main) return;
+  if (!main) return null;
   main.tabIndex = -1;
   main.addEventListener("blur", () => main.removeAttribute("tabindex"), {
     once: true,
   });
-  main.focus({ preventScroll: true });
+  return main;
+}
+
+/**
+ * Where the focus goes once what held it left: to the first element `ids` names or, when their regions could not be
+ * read again and are gone too, to `<main>`.
+ */
+export function fallbackFocus(
+  ...ids: readonly (string | undefined)[]
+): HTMLElement | null {
+  for (const id of ids) {
+    const element = id === undefined ? null : document.getElementById(id);
+    if (element !== null) return element;
+  }
+  return focusableMain();
+}
+
+/** `fallbackFocus` for a dialog whose trigger may leave (`fallbackFocusRef`). */
+export function useFallbackFocus(
+  id: string | undefined,
+  other?: string,
+): RefObject<HTMLElement | null> {
+  return useMemo(
+    () => ({
+      get current() {
+        return fallbackFocus(id, other);
+      },
+      set current(_) {},
+    }),
+    [id, other],
+  );
 }
 
 /**
@@ -136,4 +185,15 @@ export function useSettling(): boolean {
     () => settling,
     () => false,
   );
+}
+
+/**
+ * True for a moment after `shown` turned true: an outcome took the place of the button just pressed, and the second
+ * click of a double click would dismiss it unread, on "Schließen" or beside the shrunken dialog. Ignore closing then.
+ */
+export function useFreshOutcome(shown: boolean): boolean {
+  useLayoutEffect(() => {
+    if (shown) holdWrites();
+  }, [shown]);
+  return useSettling() && shown;
 }

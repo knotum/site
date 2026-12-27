@@ -1,25 +1,8 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import type { components } from "@knotum/api-client";
 import { adminAccount } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, STUB_PORT } from "./helpers";
-
-type Lesson = components["schemas"]["LessonResponse"];
-
-/** The lessons as the stub's writes stored them (a stub-only route, not the contract). */
-async function storedLessons(request: APIRequestContext): Promise<Lesson[]> {
-  const response = await request.get(
-    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
-  );
-  return response.json();
-}
+import { collectProblems, logIn, storedLessons } from "./helpers";
 
 /** Opens the popover "Termin bearbeiten" from the trigger whose name matches `row`. */
 async function openPopover(page: Page, row: RegExp): Promise<Locator> {
@@ -39,13 +22,12 @@ test("a ready row: “Abbrechen” sends nothing; start, duration and rate save 
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const block = page
     .getByRole("region", { name: "Bereit", exact: true })
     .getByRole("region", { name: "Elif Yılmaz" });
   await expect(amounts(block)).toHaveText(["30,00 €", "30,00 €"]);
   const row = /^Termin bearbeiten: Elif Yılmaz ?, Mo\., 07\.12\./;
-  const storedBefore = (await storedLessons(request)).length;
 
   // An unsaved change shows the quote's amount; "Abbrechen" drops it.
   let popover = await openPopover(page, row);
@@ -58,7 +40,7 @@ test("a ready row: “Abbrechen” sends nothing; start, duration and rate save 
   await popover.getByRole("button", { name: "Abbrechen" }).click();
   await expect(popover).toBeHidden();
   await expect(amounts(block)).toHaveText(["30,00 €", "30,00 €"]);
-  expect(await storedLessons(request)).toHaveLength(storedBefore);
+  expect(await storedLessons(request, login)).toEqual([]);
 
   // Each opening starts from the lesson; "Speichern" sends the change and the row shows the API's amount.
   popover = await openPopover(page, row);
@@ -72,7 +54,7 @@ test("a ready row: “Abbrechen” sends nothing; start, duration and rate save 
   await expect(block).toContainText("11:00–12:00");
   await expect(block).toContainText("Summe 78,00 €");
 
-  const stored = (await storedLessons(request)).at(-1);
+  const stored = (await storedLessons(request, login)).at(-1);
   expect(stored).toMatchObject({
     student_name: "Elif Yılmaz",
     starts_at: "2026-12-07T10:00:00.000Z",
@@ -89,7 +71,7 @@ test("a not-confirmed row: a new duration saves and the row stays unconfirmed, w
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const region = page.getByRole("region", { name: "Noch nicht bestätigt" });
   const count = region.getByRole("status");
   await expect(count).toHaveText("7");
@@ -112,7 +94,7 @@ test("a not-confirmed row: a new duration saves and the row stays unconfirmed, w
     "90 Min.",
   );
   await expect(count).toHaveText("7");
-  expect((await storedLessons(request)).at(-1)).toMatchObject({
+  expect((await storedLessons(request, login)).at(-1)).toMatchObject({
     student_name: "Jonas Becker",
     minutes: 90,
     status: "planned",

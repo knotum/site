@@ -13,15 +13,16 @@ import {
 
 import type { EditableLesson, LessonInputs } from "../model/edit-lesson";
 import { changedRate, rateCents, type InputProblem } from "./add-lesson";
+import { CancellableLessonFields, toCancellableLesson } from "./cancellation";
 
 type UpdateBody = components["schemas"]["LessonUpdateRequest"];
 
 const timestamp = z.iso.datetime({ offset: true });
 
 /**
- * The fields of the API's `LessonResponse` the popover starts from. A read that lists lessons A2 opens the popover
- * on (the not-confirmed rows, a block's rows) extends its own schema with these, so an answer without them is off
- * the contract there too.
+ * The fields of the API's `LessonResponse` the popover and B4 (L6) start from. A read that lists lessons A2 opens
+ * the popover on (the not-confirmed rows, a block's rows) extends its own schema with these, so an answer without
+ * them is off the contract there too.
  */
 export const EditableLessonFields = z.object({
   id: z.string(),
@@ -36,6 +37,7 @@ export const EditableLessonFields = z.object({
   note: z.nullable(z.string()),
   amount_cents: z.int(),
   invoice_id: z.nullable(z.string()),
+  ...CancellableLessonFields,
 });
 type EditableLessonFields = z.infer<typeof EditableLessonFields>;
 
@@ -88,6 +90,7 @@ export function toEditableLesson(lesson: EditableLessonFields): EditableLesson {
     note: lesson.note ?? "",
     amountCents: lesson.amount_cents,
     charged: lesson.invoice_id !== null,
+    cancellation: toCancellableLesson(lesson),
   };
 }
 

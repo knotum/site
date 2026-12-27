@@ -44,6 +44,13 @@ const row = (id: string, studentName: string, amountCents: number) => ({
     note: "",
     amountCents,
     charged: false,
+    cancellation: {
+      subject: "Mathe",
+      day: "Di., 01.12.",
+      time: "14:00–15:00",
+      started: true,
+      stored: null,
+    },
   },
 });
 

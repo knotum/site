@@ -118,7 +118,8 @@ async function resolvePayer(
 
 /**
  * The module's writes, one API operation each: A4's create (L3), the popover's update and "Neu ermitteln" (L2),
- * and the three outcomes of a not-confirmed row (L1), each of which confirms the lesson (`billing.md` decision AA).
+ * B4's cancellation (L6) and the three outcomes of a not-confirmed row (L1); the cancellation and the outcomes each
+ * confirm the lesson (`billing.md` decision AA).
  */
 export const lessonWrites = {
   create,
@@ -152,6 +153,21 @@ export const lessonWrites = {
       api.PATCH("/api/v1/billing/lessons/{lesson_id}", {
         params: lesson(lessonId),
         body: { status: "not_held" },
+      }),
+    ),
+  /**
+   * "Absage speichern" in B4 (L6): one `PUT` with kind, time, channel, status, `billable` and reason as built; it
+   * replaces the stored cancellation.
+   */
+  cancellation: (
+    api: KnotumApiClient,
+    lessonId: string,
+    body: components["schemas"]["CancellationRequest"],
+  ) =>
+    send(() =>
+      api.PUT("/api/v1/billing/lessons/{lesson_id}/cancellation", {
+        params: lesson(lessonId),
+        body,
       }),
     ),
   /**

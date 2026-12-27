@@ -5,8 +5,9 @@
  * navigation footer's sync status, the not-confirmed lessons with the writes
  * that confirm them (L1), the calendar events with their assign and dismiss
  * (L10), the payer blocks with their summary and rows (L4), a lesson's update
- * and its payer resolved afresh (L2), the CRM's students and billing's subject
- * labels; a screen slice adds its routes here, typed against `paths`. Each
+ * and its payer resolved afresh (L2), a cancellation with its preview (L6),
+ * the CRM's students and billing's subject labels; a screen slice adds its
+ * routes here, typed against `paths`. Each
  * login works on its own copy of the lessons, payer blocks, events and
  * aliases, so parallel e2e specs never see each other's writes.
  *
@@ -65,6 +66,8 @@ type LessonPage =
   paths["/api/v1/billing/lessons"]["get"]["responses"][200]["content"]["application/json"];
 type LessonUpdate = components["schemas"]["LessonUpdateRequest"];
 type CancellationBody = components["schemas"]["CancellationRequest"];
+type CancellationPreview = components["schemas"]["CancellationPreview"];
+type CancellationKind = components["schemas"]["CancellationKind"];
 type LessonStatus = components["schemas"]["LessonStatus"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
@@ -81,12 +84,16 @@ type StudentPayer = components["schemas"]["StudentPayerResponse"];
 interface Session {
   clientId: string;
   account: StubAccount;
+  /** The name it logged in with, its tag included (`untagged`): what `?login=` finds it by. */
+  username: string;
   /** The refresh token that renews it; revoke also takes the one it replaced. */
   current: string;
   replaced?: string;
   endsAt: number;
   /** The session's own copy of the lessons, the open ones included: a write changes them for this login only. */
   lessons: Map<string, Lesson>;
+  /** Each lesson as a write of this login stored it, in the order of the writes. */
+  storedLessons: Lesson[];
   /** Its own copy of the payer blocks, as the lessons' updates and resolved payers left them. */
   blocks: PayerBlock[];
   /** Its own copy of the calendar's occurrences, as the assigns and dismisses left them. */
@@ -116,6 +123,12 @@ export interface RunningStub {
   failNextWrite(eventId: string): void;
   close(): Promise<void>;
 }
+
+/**
+ * The account's name of a login under `<name>+<tag>@<domain>`: every tag logs in to the same account, so a caller
+ * that picks its own names its login alone in `?login=` (`stubLogin`).
+ */
+const untagged = (username: string) => username.replace(/\+[^@]*@/, "@");
 
 const token = (prefix: string) =>
   `${prefix}_${randomBytes(24).toString("base64url")}`;
@@ -215,6 +228,41 @@ const wholeMinute = (value: unknown) =>
   /(Z|[+-]\d{2}:\d{2})$/.test(value) &&
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).getUTCSeconds() === 0;
+
+/**
+ * The 24-hour suggestion of a cancellation as the API words it (M12): `minutes_before` from the time to the start,
+ * `notice` from 1440 minutes, `suggest_billable` by kind; all `null` without a time.
+ */
+function suggestion(
+  startsAt: string,
+  kind: CancellationKind,
+  cancelledAt: string | null,
+): Pick<CancellationPreview, "minutes_before" | "notice" | "suggest_billable"> {
+  const minutesBefore =
+    cancelledAt === null
+      ? null
+      : Math.floor((Date.parse(startsAt) - Date.parse(cancelledAt)) / 60_000);
+  const notice =
+    minutesBefore === null ? null : minutesBefore < 1440 ? "late" : "in_time";
+  return {
+    minutes_before: minutesBefore,
+    notice,
+    suggest_billable:
+      kind === "no_show"
+        ? true
+        : kind === "maintainer"
+          ? false
+          : notice === null
+            ? null
+            : notice === "late",
+  };
+}
+
+const CANCELLATION_KINDS: readonly string[] = [
+  "family",
+  "maintainer",
+  "no_show",
+] satisfies readonly CancellationKind[];
 
 /** The assign's body as the contract describes it, or undefined. */
 function assignBody(raw: string): AssignBody | undefined {
@@ -347,16 +395,14 @@ export function startStub({
   const secondsLeft = (session: Session) =>
     Math.floor((session.endsAt - Date.now()) / 1000);
   const revocations: StubRevocation[] = [];
-  /** Each lesson as a write stored it, in the order of the writes, across all logins. */
-  const storedLessons: Lesson[] = [];
   const assignments: StubAssignment[] = [];
   const dismissals: string[] = [];
   /** Occurrences whose next write answers 503 (`failNextWrite`). */
   const failing = new Set<string>();
 
-  /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
-  function stored(res: ServerResponse, lesson: Lesson) {
-    storedLessons.push(structuredClone(lesson));
+  /** Answers a write with the lesson it stored, and keeps a copy for the login's `GET /__stub/stored-lessons`. */
+  function stored(res: ServerResponse, session: Session, lesson: Lesson) {
+    session.storedLessons.push(structuredClone(lesson));
     send(res, 200, lesson);
   }
 
@@ -379,10 +425,15 @@ export function startStub({
     };
   }
 
-  function openSession(clientId: string, account: StubAccount): TokenBody {
+  function openSession(
+    clientId: string,
+    account: StubAccount,
+    username: string,
+  ): TokenBody {
     const session: Session = {
       clientId,
       account,
+      username,
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
@@ -394,6 +445,7 @@ export function startStub({
           settledLesson,
         ].map((lesson) => [lesson.id, structuredClone(lesson)]),
       ),
+      storedLessons: [],
       blocks: structuredClone(Object.values(payerBlocks)) as PayerBlock[],
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
@@ -441,7 +493,7 @@ export function startStub({
         if (!username || !password) return fail(res, 422, "invalid_request");
         const account = stubAccounts.find(
           (candidate) =>
-            candidate.username === username &&
+            candidate.username === untagged(username) &&
             candidate.password === password &&
             !candidate.locked,
         );
@@ -451,7 +503,7 @@ export function startStub({
         if (requested.some((scope) => !account.me.scopes.includes(scope))) {
           return fail(res, 400, "invalid_scope");
         }
-        return send(res, 200, openSession(client.clientId, account));
+        return send(res, 200, openSession(client.clientId, account, username));
       }
       case "refresh_token": {
         const presented = form.get("refresh_token") ?? "";
@@ -743,7 +795,7 @@ export function startStub({
     event.lesson_id = lesson.id;
     event.student_name = party.display_name;
     event.title_name = null;
-    storedLessons.push(structuredClone(lesson));
+    session.storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
   }
@@ -948,7 +1000,7 @@ export function startStub({
       lesson.confirmed_at = now;
     }
     lesson.updated_at = now;
-    return stored(res, lesson);
+    return stored(res, session, lesson);
   }
 
   /** Takes `lesson` out of the login's block that holds it; a block left empty goes. */
@@ -1043,7 +1095,7 @@ export function startStub({
       lesson.payer_name = payer.display_name;
       lesson.updated_at = new Date().toISOString();
       joinBlock(session, lesson);
-      storedLessons.push(structuredClone(lesson));
+      session.storedLessons.push(structuredClone(lesson));
     }
     const body: LessonPayer = {
       lesson_id: lesson.id,
@@ -1054,7 +1106,12 @@ export function startStub({
     return send(res, 200, body);
   }
 
-  /** `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel and `billable`. */
+  /**
+   * `PUT /billing/lessons/{id}/cancellation`: the API's table of kind, status, time, channel, `billable` and
+   * reason, its time on a whole minute. It confirms the lesson; one that is no longer billable leaves its block
+   * (L6). The stub never puts a lesson into a block here: a later billable record leaves it out, and a billed
+   * not-confirmed lesson (its fixtures have no payer) joins none.
+   */
   async function handleCancellation(
     req: IncomingMessage,
     res: ServerResponse,
@@ -1073,27 +1130,21 @@ export function startStub({
     if (
       !statuses[body.kind]?.includes(body.status) ||
       (body.billable !== undefined && typeof body.billable !== "boolean") ||
-      (body.billable === true && body.status !== "cancelled") ||
       (body.reason != null && body.status !== "cancelled") ||
       (body.kind === "maintainer" && cancelledAt === null) ||
       (body.kind === "no_show" &&
         (cancelledAt !== null || body.channel != null)) ||
-      (cancelledAt !== null && Number.isNaN(Date.parse(cancelledAt)))
+      (cancelledAt !== null && !wholeMinute(cancelledAt))
     ) {
       return fail(res, 422, "validation_error");
     }
     if (onInvoice(lesson)) return fail(res, 409, "lesson_charged");
+    if (body.billable && body.status !== "cancelled") {
+      return fail(res, 422, "lesson_not_billable");
+    }
     if (closedAccountRefuses(lesson, { billable: body.billable ?? false })) {
       return fail(res, 409, "prepaid_account_closed");
     }
-    const minutesBefore =
-      cancelledAt === null
-        ? null
-        : Math.floor(
-            (Date.parse(lesson.starts_at) - Date.parse(cancelledAt)) / 60_000,
-          );
-    const notice =
-      minutesBefore === null ? null : minutesBefore < 1440 ? "late" : "in_time";
     const now = new Date().toISOString();
     lesson.status = body.status;
     lesson.billable = body.billable ?? false;
@@ -1103,20 +1154,58 @@ export function startStub({
         cancelledAt === null ? null : new Date(cancelledAt).toISOString(),
       channel: body.channel ?? null,
       reason: body.reason ?? null,
-      minutes_before: minutesBefore,
-      notice,
-      suggest_billable:
-        body.kind === "no_show"
-          ? true
-          : body.kind === "maintainer"
-            ? false
-            : notice === null
-              ? null
-              : notice === "late",
+      ...suggestion(lesson.starts_at, body.kind, cancelledAt),
     };
+    // A lesson that is no longer billable leaves its block, as the API lists only billable open lessons.
+    if (!lesson.billable) leaveBlock(target.session, lesson);
     lesson.confirmed_at = now;
     lesson.updated_at = now;
-    return stored(res, lesson);
+    return stored(res, target.session, lesson);
+  }
+
+  /**
+   * `POST /billing/lessons/{id}/cancellation/preview` (L6): the lesson's amount and the 24-hour suggestion for a
+   * kind and a time not yet saved; stores nothing. A time is required for `maintainer` and never sent for
+   * `no_show`, else a `422`, as in the API.
+   */
+  async function handleCancellationPreview(
+    req: IncomingMessage,
+    res: ServerResponse,
+    lessonId: string,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      body = undefined;
+    }
+    const { kind, cancelled_at: at } = (body ?? {}) as {
+      kind?: unknown;
+      cancelled_at?: unknown;
+    };
+    const cancelledAt = at ?? null;
+    if (
+      typeof kind !== "string" ||
+      !CANCELLATION_KINDS.includes(kind) ||
+      (cancelledAt !== null && !wholeMinute(cancelledAt)) ||
+      (kind === "maintainer" && cancelledAt === null) ||
+      (kind === "no_show" && cancelledAt !== null)
+    ) {
+      return fail(res, 422, "validation_error");
+    }
+    const lesson = session.lessons.get(lessonId);
+    if (!lesson) return fail(res, 404, "lesson_not_found");
+    const preview: CancellationPreview = {
+      amount_cents: lesson.amount_cents,
+      ...suggestion(
+        lesson.starts_at,
+        kind as CancellationKind,
+        cancelledAt as string | null,
+      ),
+    };
+    return send(res, 200, preview);
   }
 
   /** Who pays for a student now: one party, several (no payer), or the student itself. */
@@ -1352,7 +1441,7 @@ export function startStub({
       updated_at: now,
     };
     session.lessons.set(lesson.id, lesson);
-    storedLessons.push(structuredClone(lesson));
+    session.storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
   }
@@ -1376,6 +1465,41 @@ export function startStub({
       manual_billing: false,
     };
     return send(res, 200, body);
+  }
+
+  /**
+   * The login a stub-only route acts on: the bearer's, or with `?login=<username>` the newest live login under
+   * that name, for the e2e and the maintainer's check by hand (the portal's token never leaves its server). Undefined
+   * after answering 401, 403 or 404. The stub holds synthetic logins and no secret, so a username is key enough.
+   */
+  function stubLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Session | undefined {
+    const username = url.searchParams.get("login");
+    if (username === null) return personWith(req, res, "billing:read");
+    const now = Date.now();
+    let newest: Session | undefined;
+    for (const session of new Set(sessions.values())) {
+      if (session.username !== username || session.endsAt <= now) {
+        continue;
+      }
+      if (!newest || session.endsAt > newest.endsAt) newest = session;
+    }
+    if (!newest) fail(res, 404, "login_not_found");
+    return newest;
+  }
+
+  /** Not in the contract: every lesson one login's writes stored, in order (`stubLogin`). */
+  function handleStoredLessons(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    return send(res, 200, session.storedLessons);
   }
 
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
@@ -1422,6 +1546,10 @@ export function startStub({
       /^PUT \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation$/,
       handleCancellation,
     ],
+    [
+      /^POST \/api\/v1\/billing\/lessons\/([^/]+)\/cancellation\/preview$/,
+      handleCancellationPreview,
+    ],
     [/^GET \/api\/v1\/billing\/students\/([^/]+)\/payer$/, handleStudentPayer],
   ];
 
@@ -1457,7 +1585,7 @@ export function startStub({
         return handleLessonQuote(req, res);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
-        return send(res, 200, storedLessons);
+        return handleStoredLessons(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];

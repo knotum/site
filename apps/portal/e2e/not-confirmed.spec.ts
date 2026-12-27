@@ -1,22 +1,12 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import type { components } from "@knotum/api-client";
 import {
   adminAccount,
   notConfirmedLessons,
 } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, STUB_PORT } from "./helpers";
+import { collectProblems, logIn, storedLessons } from "./helpers";
 
-/** The lessons as the stub's writes stored them (a stub-only route, not the contract). */
-async function storedLessons(
-  request: APIRequestContext,
-): Promise<components["schemas"]["LessonResponse"][]> {
-  const response = await request.get(
-    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
-  );
-  return response.json();
-}
 const idOf = (name: string) =>
   notConfirmedLessons.find((lesson) => lesson.student_name === name)!.id;
 
@@ -28,7 +18,7 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
 
   const region = page.getByRole("region", { name: "Noch nicht bestätigt" });
   const count = region.getByRole("status");
@@ -65,6 +55,10 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await lea.getByRole("button", { name: "Gehalten" }).click();
   await expect(lea).toHaveCount(0);
   await expect(count).toHaveText("6");
+  // How it ended stays above the list, whose row is gone.
+  await expect(page.getByRole("main")).toContainText(
+    "Gespeichert: Lea Becker, Mo., 07.12., 16:00–17:30 – Gehalten",
+  );
   // Focus moves to the row now in its place, not to a button that writes.
   await expect(row("Mia Wagner")).toBeFocused();
 
@@ -93,7 +87,7 @@ test("not-confirmed lessons: each outcome confirms its row, the marks show, a re
   await expect(count).toHaveText("4");
 
   // What the API stored: the minutes chosen, the outcomes pressed, a late family cancellation without a time.
-  const stored = await storedLessons(request);
+  const stored = await storedLessons(request, login);
   const last = (name: string) =>
     stored.findLast((lesson) => lesson.id === idOf(name));
   expect(last("Lea Becker")).toMatchObject({ status: "held", minutes: 45 });
