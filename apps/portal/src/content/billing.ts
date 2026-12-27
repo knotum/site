@@ -160,6 +160,62 @@ export const billing = {
     generic: "Das hat nicht geklappt. Angelegt wurde nichts.",
   },
   /**
+   * "Alle erstellen" in the aside (docs/specs/admin-app.md, L8): one check of every ready block, each with its own
+   * preview, then one create per block in order, each block's outcome in the check's words (`check`). It creates
+   * drafts only; labels after the API's `sending_enabled` (AD-04) come with the send (I4).
+   */
+  createAll: {
+    button: "Alle erstellen",
+    /** The dialog's title and name: before the run, while it creates, and how it ended. */
+    titles: {
+      check: "Alle Rechnungen prüfen",
+      running: "Entwürfe werden erstellt",
+      created: "Entwürfe erstellt",
+      /** The run went through, yet no block got a draft. */
+      none: "Kein Entwurf erstellt",
+      /** The run left no block out, yet whether sevDesk holds the last draft is open. */
+      open: "Ein Entwurf ist offen",
+      stopped: "Erstellen angehalten",
+    },
+    /** The run's blocks, as a list. */
+    blocks: "Bereite Blöcke",
+    listing: "Die bereiten Blöcke werden geladen …",
+    listFailed: "Die bereiten Blöcke ließen sich nicht laden.",
+    empty: "Gerade ist nichts bereit.",
+    previewing: (count: number, total: number) =>
+      `Vorschau ${count} von ${total} wird geladen …`,
+    waiting: "Wartet auf die Vorschau",
+    confirm: "Entwürfe erstellen",
+    creating: (count: number, total: number) =>
+      `Entwurf ${count} von ${total} wird erstellt …`,
+    /** A block whose preview shows a blocker or failed: it is named and left out of the run. */
+    skipped: "Übersprungen",
+    /** The create answered `preview_outdated`: the block's check is reloaded, and this run creates nothing for it. */
+    outdated:
+      "Seit der Vorschau hat sich etwas geändert. Die Prüfung ist neu geladen; erstellt wurde nichts.",
+    /** Another tab deferred the block, say, after its preview: it left the ready blocks, so nothing was sent. */
+    notReady:
+      "Übersprungen: Der Block ist nicht mehr bereit, zum Beispiel weil er zurückgestellt wurde. Erstellt wurde nichts.",
+    /** The ready blocks could not be read again right before the create, so nothing was sent. */
+    notChecked:
+      "Nicht erstellt: Ob der Block noch bereit ist, ließ sich nicht prüfen.",
+    /** Not created: the run stopped at an open outcome before this block. */
+    notRun: "Nicht erstellt: Der Lauf wurde vorher angehalten.",
+    /**
+     * How the run ended: every outcome settled; an `unknown` or open outcome on its last block; or one before others,
+     * which stops the run, as sevDesk may be slow or down.
+     */
+    ended: {
+      settled: "Fertig.",
+      open: "Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat.",
+      stopped:
+        "Angehalten: Bei einem Entwurf ist offen, ob sevDesk ihn angelegt hat. Die übrigen wurden nicht erstellt.",
+      /** The ready blocks could not be read again: nothing is open, but no further block may be created unchecked. */
+      notChecked:
+        "Angehalten: Die bereiten Blöcke ließen sich nicht noch einmal laden. Weitere Entwürfe wurden nicht erstellt.",
+    },
+  },
+  /**
    * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2
    * and L7); a message per error code they meet (Error codes).
    */

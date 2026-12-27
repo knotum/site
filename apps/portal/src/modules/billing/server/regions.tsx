@@ -14,6 +14,7 @@ import {
   ReadyBlocks,
   type PageHref,
 } from "../components/block-lists";
+import { CreateAllButton, CreateAllProvider } from "../components/create-all";
 import { DeferButton, ReleaseButton } from "../components/deferral";
 import {
   CreateInvoiceButton,
@@ -83,17 +84,29 @@ export function BlockSummaryLine({ session }: { session: Session }) {
 }
 
 async function ReadyAsideRead({ session }: { session: Session }) {
-  return <ReadyAside summary={await summaryOf(session)} />;
+  const summary = await summaryOf(session);
+  return (
+    <ReadyAside
+      summary={summary}
+      actions={summary.readyCount > 0 ? <CreateAllButton /> : null}
+    />
+  );
 }
 
-/** The aside's ready sum and count (A2), self-contained like every region. */
+/**
+ * The aside's ready sum and count (A2), self-contained like every region, with "Alle erstellen" while a block is
+ * ready (L8), which creates drafts only until the send (I4). The run's dialog sits above the region's
+ * boundary: its outcomes stay while the created blocks leave, and also when reading the aside again fails.
+ */
 export function ReadyAsideRegion({ session }: { session: Session }) {
   return (
-    <RegionBoundary title={copy.aside.label}>
-      <Suspense fallback={null}>
-        <ReadyAsideRead session={session} />
-      </Suspense>
-    </RegionBoundary>
+    <CreateAllProvider fallbackFocusId={READY_HEADING_ID}>
+      <RegionBoundary title={copy.aside.label}>
+        <Suspense fallback={null}>
+          <ReadyAsideRead session={session} />
+        </Suspense>
+      </RegionBoundary>
+    </CreateAllProvider>
   );
 }
 
