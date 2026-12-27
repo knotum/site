@@ -57,17 +57,31 @@ const OPERATIONS: Record<
 /** The invoice a recording answers, as far as the aside reads it: the screen re-reads the rest. */
 const Invoice = z.object({
   id: z.string(),
-  state: z.string(),
   kind: z.string(),
 });
 
+/** Only a state the operation can actually return proves the recording (API v1.0.0, invoice_actions.py). */
+const Recorded = {
+  discard: z.extend(Invoice, { state: z.literal("discarded") }),
+  markCancelled: z.extend(Invoice, { state: z.literal("cancelled") }),
+  acceptSevdeskAmount: z.extend(Invoice, {
+    state: z.literal("issued"),
+    kind: z.literal("topup"),
+  }),
+};
+
 const Refreshed = z.object({
-  invoice: z.extend(Invoice, { sevdesk_missing: z.boolean() }),
+  invoice: z.extend(Invoice, {
+    state: z.enum(["created", "issued"]),
+    sevdesk_missing: z.boolean(),
+  }),
   differences: z.array(z.enum(["sum", "positions"])),
 });
 
 const Reconciled = z.object({
-  invoice: Invoice,
+  invoice: z.extend(Invoice, {
+    state: z.enum(["created", "failed", "pending", "unknown"]),
+  }),
   candidates: z.array(
     z.object({
       sevdesk_invoice_id: z.string(),
@@ -91,12 +105,13 @@ const messageFor = (code: string): string =>
 
 /** What the aside shows of an answer the API confirmed, or null when the answer is off the contract. */
 function answered(
+  invoiceId: string,
   recording: Recording,
   data: unknown,
 ): { state: RecordingState; invoiceState: string } | null {
   if (recording === "reconcile") {
     const parsed = Reconciled.safeParse(data);
-    if (!parsed.success) return null;
+    if (!parsed.success || parsed.data.invoice.id !== invoiceId) return null;
     const { invoice: after, candidates } = parsed.data;
     return {
       invoiceState: after.state,
@@ -121,7 +136,7 @@ function answered(
   }
   if (recording === "refresh") {
     const parsed = Refreshed.safeParse(data);
-    if (!parsed.success) return null;
+    if (!parsed.success || parsed.data.invoice.id !== invoiceId) return null;
     return {
       invoiceState: parsed.data.invoice.state,
       state: parsed.data.invoice.sevdesk_missing
@@ -133,8 +148,8 @@ function answered(
           },
     };
   }
-  const parsed = Invoice.safeParse(data);
-  if (!parsed.success) return null;
+  const parsed = Recorded[recording].safeParse(data);
+  if (!parsed.success || parsed.data.id !== invoiceId) return null;
   return {
     invoiceState: parsed.data.state,
     state: {
@@ -200,7 +215,8 @@ export async function recordInvoice(
 
   const { status } = answer.response;
   if (answer.response.ok) {
-    const shown = answered(recording, answer.data);
+    const shown =
+      status === 200 ? answered(invoiceId, recording, answer.data) : null;
     refresh();
     if (shown === null) {
       logRecording(`${operation} uncertain`, {
