@@ -84,7 +84,7 @@ export type Candidate = Readonly<{
   sevdeskId: string;
   /** sevDesk's number; null when it has none. */
   number: string | null;
-  /** Its sum as sevDesk reports it (`sumNet`), in cents; null when it reports none. */
+  /** The gross sum sevDesk reports (`sumGross`), in cents; null when it reports none. */
   totalCents: number | null;
   /** When sevDesk created it, "Di., 08.12., 17:58" in Berlin; null when it reports no time. */
   createdAt: string | null;

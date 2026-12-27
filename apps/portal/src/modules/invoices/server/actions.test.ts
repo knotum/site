@@ -24,6 +24,7 @@ const { api, refresh, requireSession } = vi.hoisted(() => ({
     unreachable: false,
     /** What the API answers a recording instead of the stub's answer. */
     body: undefined as unknown,
+    status: 200,
     sessionEnded: false,
     attempts: 0,
   },
@@ -59,7 +60,9 @@ vi.mock("@/modules/auth/server", () => ({
         const { body } = api;
         return body === undefined
           ? fetch(request)
-          : fetch(request).then(() => Response.json(body));
+          : fetch(request).then(() =>
+              Response.json(body, { status: api.status }),
+            );
       },
     }),
 }));
@@ -98,6 +101,7 @@ afterAll(() => stub.close());
 beforeEach(async () => {
   api.unreachable = false;
   api.body = undefined;
+  api.status = 200;
   api.sessionEnded = false;
   refresh.mockClear();
   requireSession.mockClear();
@@ -228,14 +232,13 @@ test.each([
 );
 
 // What the invoice's end means for what it billed (#451), by the state and kind the API answers: a draft of a top-up
-// never carried credit, a Storno voids it. A kind the site does not know and an invoice that stands say nothing.
+// never carried credit. A kind the site does not know has no consequence to show.
 test.each([
   ["reconcile", "failed", "lessons", "lessonsOpen"],
   ["reconcile", "failed", "topup", "noCredit"],
   ["discard", "discarded", "topup", "noCredit"],
   ["markCancelled", "cancelled", "topup", "creditVoided"],
   ["markCancelled", "cancelled", "manual", undefined],
-  ["markCancelled", "issued", "lessons", undefined],
 ] as const)(
   "%s answered %s on an invoice of kind %s means %s",
   async (recording, state, kind, consequence) => {
@@ -319,6 +322,57 @@ test.each<{
           `^\\[admin\\] invoice_\\w+ refused \\{"invoiceId":"${invoice.id}","status":${status},"code":"${code}"\\}$`,
         ),
       ),
+    ]);
+  },
+);
+
+const cancelled = {
+  id: invoiceCases.needsCheck.id,
+  state: "cancelled",
+  kind: "lessons",
+};
+const other = { ...cancelled, id: invoiceCases.draft.id };
+test.each([
+  ["markCancelled", 200, other],
+  ["markCancelled", 200, { ...cancelled, state: "created" }],
+  ["markCancelled", 200, { ...cancelled, state: "issued" }],
+  ["markCancelled", 202, cancelled],
+  ["discard", 200, cancelled],
+  ["acceptSevdeskAmount", 200, { ...cancelled, state: "issued" }],
+  ["acceptSevdeskAmount", 200, { ...cancelled, kind: "topup" }],
+  [
+    "refresh",
+    200,
+    {
+      invoice: { ...other, state: "issued", sevdesk_missing: true },
+      differences: [],
+    },
+  ],
+  [
+    "refresh",
+    200,
+    { invoice: { ...cancelled, sevdesk_missing: false }, differences: [] },
+  ],
+  [
+    "reconcile",
+    200,
+    { invoice: { ...other, state: "created" }, candidates: [] },
+  ],
+  ["reconcile", 200, { invoice: cancelled, candidates: [] }],
+] as const)(
+  "%s with an unrelated answer (case %#) reads again without retrying",
+  async (recording, status, body) => {
+    api.status = status;
+    api.body = body;
+    api.attempts = 0;
+    expect(await record(invoiceCases.needsCheck, recording)).toEqual({
+      status: "uncertain",
+      message: copy.uncertain,
+    });
+    expect(api.attempts).toBe(1);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(adminLines()).toEqual([
+      expect.stringContaining('"cause":"off_contract"'),
     ]);
   },
 );
