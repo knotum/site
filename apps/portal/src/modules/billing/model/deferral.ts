@@ -3,6 +3,7 @@
  * fills the offer at render, from the API's block and the Berlin day on the server; the browser only sends back the
  * day of the choice it was given and never reads its own clock.
  */
+import type { WriteView } from "./write";
 
 /** The popover's fixed choices; "Datum wählen" is the date field below them. */
 export type DeferralChoice = "nextLesson" | "endOfWeek" | "endOfMonth";
@@ -26,11 +27,5 @@ export type DeferralOffer = Readonly<{
   earliest: string;
 }>;
 
-/**
- * How a deferral or "Jetzt abrechnen" ended: `done` once the API confirmed it (the page is read again); `refused`
- * with the message of the API's code, nothing changed; `open` when the answer leaves it open (the page is read
- * again, never retried).
- */
-export type DeferralView =
-  | Readonly<{ status: "done" }>
-  | Readonly<{ status: "refused" | "open"; message: string }>;
+/** How a deferral or "Jetzt abrechnen" ended (`WriteView`). */
+export type DeferralView = WriteView;

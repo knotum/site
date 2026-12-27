@@ -250,6 +250,37 @@ export const billing = {
     failed: "Das hat nicht geklappt. Zurückgestellt wurde nichts.",
     releaseFailed: "Das hat nicht geklappt. Der Block bleibt zurückgestellt.",
   },
+  /**
+   * "Mit Vorkasse verrechnen" on a prepaid block (docs/specs/admin-app.md, Q12 and L11): a confirmation naming the
+   * payer and what the API does, then one settle of the block's credit account; a message per error code it meets
+   * (Error codes).
+   */
+  settle: {
+    button: "Mit Vorkasse verrechnen",
+    title: "Mit Vorkasse verrechnen",
+    /** What the API's settle does: every open lesson in the account's window. */
+    confirm: (payer: string) =>
+      `Alle offenen Termine im Zeitraum des Vorkasse-Kontos von ${payer} werden mit dem Guthaben verrechnet.`,
+    /** The API settles beyond the credit too, and offers no preview of the balance: so this shows before each one. */
+    warning:
+      "Achtung: Reicht das Guthaben nicht, wird trotzdem verrechnet und das Guthaben geht ins Minus.",
+    submit: "Verrechnen",
+    cancel: "Abbrechen",
+    settling: "Wird verrechnet …",
+    /** The API confirmed the settle and charged the block's lessons: the page is read again. */
+    done: "Mit Vorkasse verrechnet.",
+    close: "Schließen",
+    /** The API confirmed the settle but charged no lesson. */
+    nothing: "Verrechnet wurde kein Termin.",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob verrechnet wurde, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      prepaid_account_not_found: "Dieses Vorkasse-Konto gibt es nicht mehr.",
+      validation_error: "Die API hat dieses Vorkasse-Konto nicht angenommen.",
+    } as Readonly<Record<string, string>>,
+    failed: "Das hat nicht geklappt. Verrechnet wurde nichts.",
+  },
   /** The pagers' words. */
   pager: {
     previous: "Vorherige Seite",
