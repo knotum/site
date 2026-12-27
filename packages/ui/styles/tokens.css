@@ -21,6 +21,17 @@
   --coral-2: #ff9248;
   --blue: #4f7cc4;
 
+  /* Status hues: a wash (the chip's fill) and a text colour that holds 4.5:1 on it. */
+  --green-wash: #e5f3ea;
+  --green-text: #2e7350;
+  --amber-wash: #fff0e6;
+  --amber-text: #8a4210;
+  --red-wash: #fdebe5;
+  --red-text: #a3361a;
+  --blue-wash: #e3ebf7;
+  --blue-text: #24467a;
+  --grey-wash: #eef0f2;
+
   /* Shades for navy surfaces (theme-independent). */
   --on-navy: #eaf1fa;
   --on-navy-soft: #b9c8db;
@@ -45,6 +56,17 @@
   --navy: #0a1420;
   --blue: #7aa0db;
 
+  /* Status hues on the dark surfaces: deep washes, light text (4.5:1 and more). */
+  --green-wash: #1b3d30;
+  --green-text: #8fd4a8;
+  --amber-wash: #43301d;
+  --amber-text: #f0b27a;
+  --red-wash: #4a2420;
+  --red-text: #f4a08c;
+  --blue-wash: #1f3556;
+  --blue-text: #a9c4f0;
+  --grey-wash: #22374c;
+
   --shadow:
     0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 44px -20px rgba(0, 0, 0, 0.65);
 
@@ -63,6 +85,18 @@
   --on-inverse: var(--on-navy);
   --on-inverse-soft: var(--on-navy-soft);
   --on-inverse-muted: var(--on-navy-muted);
+
+  /* Status tones: fill and text of a state chip, named by role (see Tag). */
+  --status-positive: var(--green-wash);
+  --on-status-positive: var(--green-text);
+  --status-caution: var(--amber-wash);
+  --on-status-caution: var(--amber-text);
+  --status-critical: var(--red-wash);
+  --on-status-critical: var(--red-text);
+  --status-info: var(--blue-wash);
+  --on-status-info: var(--blue-text);
+  --status-neutral: var(--grey-wash);
+  --on-status-neutral: var(--ink-soft);
 
   /* Keyboard focus ring (base :focus-visible outline). */
   --focus-ring-width: 3px;
@@ -174,6 +208,17 @@
   --color-on-inverse: var(--on-inverse);
   --color-on-inverse-soft: var(--on-inverse-soft);
   --color-on-inverse-muted: var(--on-inverse-muted);
+
+  --color-status-positive: var(--status-positive);
+  --color-on-status-positive: var(--on-status-positive);
+  --color-status-caution: var(--status-caution);
+  --color-on-status-caution: var(--on-status-caution);
+  --color-status-critical: var(--status-critical);
+  --color-on-status-critical: var(--on-status-critical);
+  --color-status-info: var(--status-info);
+  --color-on-status-info: var(--on-status-info);
+  --color-status-neutral: var(--status-neutral);
+  --color-on-status-neutral: var(--on-status-neutral);
 
   /* Accent tints: the accent over transparent, by percent. */
   --color-accent-tint-8: color-mix(in srgb, var(--accent) 8%, transparent);
