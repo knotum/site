@@ -173,7 +173,10 @@ function InvoiceTableRow({
   const detail = address.invoice !== undefined;
   const hidden = detail ? HIDDEN_BESIDE_DETAIL : {};
   return (
-    <TableRow current={row.id === address.invoice}>
+    <TableRow
+      current={row.id === address.invoice}
+      className="cursor-pointer transition-colors hover:bg-surface-2"
+    >
       <TableCell>
         <StatusCell row={row} />
       </TableCell>
@@ -216,7 +219,8 @@ function InvoiceTableRow({
 /**
  * A3's list (docs/specs/admin-app.md, A3 and I1): one page of the tab's view with its rows as the API sent them,
  * newest first, and the pager at the bottom, which reads the API's `total`. The number links to the invoice's
- * detail (`?rechnung=`, I2); its row is `aria-current`.
+ * detail (`?rechnung=`, I2) and is its row's one link; a click anywhere on the row follows it (`PagedList`). The
+ * selected row is `aria-current`.
  */
 export function InvoiceList({
   list,
