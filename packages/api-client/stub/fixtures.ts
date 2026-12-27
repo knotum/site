@@ -1310,9 +1310,6 @@ function positionsOf(invoice: Invoice): InvoicePosition[] {
   }
   const count = invoice.lesson_count;
   const share = Math.floor(invoice.total_cents / count);
-  const voidedAt = VOIDED_STATES.includes(invoice.state)
-    ? `${invoice.invoice_date}T20:00:00+00:00`
-    : null;
   return Array.from({ length: count }, (_, i) => {
     const startsAt = `${invoice.delivery_from}T${15 + i}:00:00+00:00`;
     return {
@@ -1325,7 +1322,7 @@ function positionsOf(invoice: Invoice): InvoicePosition[] {
       part_name: "Nachhilfe",
       description: `Termin ${sentStart.format(new Date(startsAt))} Uhr`,
       amount_cents: share + (i === 0 ? invoice.total_cents - share * count : 0),
-      voided_at: voidedAt,
+      voided_at: null,
     };
   });
 }
@@ -1370,10 +1367,35 @@ function historyOf(invoice: Invoice): InvoiceHistoryEntry[] {
   return history;
 }
 
-/** An invoice with the positions and the history its stored columns give it: the detail, also after a recording. */
-export const invoiceDetailOf = (invoice: Invoice): InvoiceDetail => ({
+/** The position of a lesson a login's create charged (L5), as the preview priced it. */
+export const positionOf = (lesson: Lesson): InvoicePosition => ({
+  lesson_id: lesson.id,
+  student_id: lesson.student_id,
+  student_name: lesson.student_name,
+  starts_at: lesson.starts_at,
+  minutes: lesson.minutes,
+  subject: lesson.subject,
+  part_name: `Nachhilfe ${lesson.subject}`,
+  description: `Termin ${sentStart.format(new Date(lesson.starts_at))} Uhr`,
+  amount_cents: lesson.amount_cents,
+  voided_at: null,
+});
+
+/**
+ * An invoice's detail, also after a recording: its positions, the fixtures' own unless given, voided once its
+ * charges stopped counting, and the history its stored columns give it.
+ */
+export const invoiceDetailOf = (
+  invoice: Invoice,
+  positions: readonly InvoicePosition[] = positionsOf(invoice),
+): InvoiceDetail => ({
   ...invoice,
-  positions: positionsOf(invoice),
+  positions: positions.map((position) => ({
+    ...position,
+    voided_at: VOIDED_STATES.includes(invoice.state)
+      ? `${invoice.invoice_date}T20:00:00+00:00`
+      : null,
+  })),
   history: historyOf(invoice),
 });
 
