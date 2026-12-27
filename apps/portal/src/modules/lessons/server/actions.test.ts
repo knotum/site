@@ -486,6 +486,23 @@ const quoted = json(200, {
   holdable: true,
 });
 
+test.each([
+  ["2026-12-08T14:29:59.999Z", false],
+  ["2026-12-08T14:30:00Z", true],
+] as const)(
+  "a holdable 15:30 Berlin lesson at %s has started: %s",
+  async (now, started) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(now) });
+    onTestFinished(() => void vi.useRealTimers());
+    answer.current = quoted;
+    expect(await quoteLesson(quoteInput())).toMatchObject({
+      status: "quoted",
+      holdable: true,
+      started,
+    });
+  },
+);
+
 // The quote is a read: one request for the inputs on screen, never a refresh or a log line (AD-13).
 test.each([
   [
@@ -504,6 +521,7 @@ test.each([
       amountCents: 3125,
       payerName: "Sandra Schneider",
       holdable: true,
+      started: true,
     },
   ],
   [
@@ -550,6 +568,7 @@ test.each([
       amountCents: 3125,
       payerName: "Sandra Schneider",
       holdable: true,
+      started: true,
     },
   ],
   [
@@ -575,6 +594,11 @@ test.each([
     { status: "failed", rateMessage: addCopy.invalidRate },
   ],
 ])("the quote: %s", async (_name, input, response, bodies, view) => {
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: Date.parse("2026-12-08T15:00:00Z"),
+  });
+  onTestFinished(() => void vi.useRealTimers());
   answer.current = response;
   expect(await quoteLesson(input)).toStrictEqual(view);
   expect(calls).toEqual(bodies.map((body) => ({ ...QUOTE, body })));

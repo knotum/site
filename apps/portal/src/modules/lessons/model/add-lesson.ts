@@ -34,7 +34,7 @@ export type QuoteInput = Readonly<{
 
 /**
  * The quote's answer as the dialog shows it (`POST /billing/lessons/quote`): the amount, the payer's name and whether
- * a lesson with this start can be held now, all the API's. Without an answer there is no amount; a refused rate says
+ * it can be held come from the API. The portal server checks the start when the quote arrives. A refused rate says
  * why, and `message` why the API refuses the edit itself. `invalid` inputs were never asked for.
  */
 export type QuoteView =
@@ -43,6 +43,7 @@ export type QuoteView =
       amountCents: number;
       payerName: string | null;
       holdable: boolean;
+      started: boolean;
     }>
   | Readonly<{ status: "failed"; rateMessage?: string; message?: string }>
   | Readonly<{ status: "invalid" }>;

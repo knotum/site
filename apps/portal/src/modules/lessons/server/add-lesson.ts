@@ -169,6 +169,7 @@ export async function readQuote(
           amountCents: quote.data.amount_cents,
           payerName: quote.data.payer_name,
           holdable: quote.data.holdable,
+          started: Date.now() >= Date.parse(body.starts_at),
         }
       : { status: "failed" };
   } catch (error) {
