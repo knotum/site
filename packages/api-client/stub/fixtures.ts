@@ -832,7 +832,8 @@ type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
 
 /**
  * The open credit accounts the `prepaid` blocks are settled to (`POST /billing/prepaid-accounts/{id}/settle`, L11),
- * with the balance before any settle; ids 08xx. The Schulz family's credit covers its open lesson, the Fischer
+ * with the balance before any settle; ids 08xx. The Schulz family's credit (its top-up invoice is
+ * `invoiceCases.topup`, its statement `topupStatement`) covers its open lesson, the Fischer
  * family's does not, so settling it leaves a negative balance, which the API never refuses.
  */
 export const prepaidAccounts = {
@@ -842,13 +843,13 @@ export const prepaidAccounts = {
     payer_name: payers.petraSchulz.display_name,
     opened_on: "2026-11-01",
     closed_on: null,
-    default_topup_cents: 20000,
+    default_topup_cents: 40000,
     note: null,
-    balance_cents: 16000,
+    balance_cents: 28000,
     students: [studentOf(benSchulz)],
     topup_pending: false,
     low_credit: false,
-    hours_left: "4",
+    hours_left: "7",
   },
   fischer: {
     id: "00000000-0000-4000-8000-000000000802",
@@ -1255,7 +1256,6 @@ export const invoiceRefreshSucceededAt = "2026-12-08T08:00:00+00:00";
 type InvoiceDetail = components["schemas"]["InvoiceDetailResponse"];
 type InvoicePosition = components["schemas"]["InvoicePositionResponse"];
 type InvoiceHistoryEntry = components["schemas"]["InvoiceHistoryEntryResponse"];
-type PrepaidAccount = components["schemas"]["PrepaidAccountResponse"];
 type PrepaidStatement = components["schemas"]["PrepaidStatementResponse"];
 type StatementRow = components["schemas"]["PrepaidStatementRow"];
 
@@ -1456,16 +1456,6 @@ export const topupStatement: PrepaidStatement = {
 
 /** `GET /billing/prepaid-accounts/{id}` of that account: its balance, 7 hours at 40 € an hour. */
 export const topupAccount: PrepaidAccount = {
-  id: topupAccountId,
-  payer_id: payers.petraSchulz.id,
-  payer_name: payers.petraSchulz.display_name,
-  opened_on: "2026-11-01",
-  closed_on: null,
-  default_topup_cents: 40000,
-  note: null,
-  balance_cents: 28000,
-  students: [{ id: benSchulz.id, name: benSchulz.display_name }],
-  topup_pending: false,
-  low_credit: false,
-  hours_left: "7",
+  ...prepaidAccounts.schulz,
+  students: [...prepaidAccounts.schulz.students],
 };
