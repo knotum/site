@@ -84,12 +84,16 @@ type StudentPayer = components["schemas"]["StudentPayerResponse"];
 interface Session {
   clientId: string;
   account: StubAccount;
+  /** The name it logged in with, its tag included (`untagged`): what `?login=` finds it by. */
+  username: string;
   /** The refresh token that renews it; revoke also takes the one it replaced. */
   current: string;
   replaced?: string;
   endsAt: number;
   /** The session's own copy of the lessons, the open ones included: a write changes them for this login only. */
   lessons: Map<string, Lesson>;
+  /** Each lesson as a write of this login stored it, in the order of the writes. */
+  storedLessons: Lesson[];
   /** Its own copy of the payer blocks, as the lessons' updates and resolved payers left them. */
   blocks: PayerBlock[];
   /** Its own copy of the calendar's occurrences, as the assigns and dismisses left them. */
@@ -119,6 +123,12 @@ export interface RunningStub {
   failNextWrite(eventId: string): void;
   close(): Promise<void>;
 }
+
+/**
+ * The account's name of a login under `<name>+<tag>@<domain>`: every tag logs in to the same account, so a caller
+ * that picks its own names its login alone in `?login=` (`stubLogin`).
+ */
+const untagged = (username: string) => username.replace(/\+[^@]*@/, "@");
 
 const token = (prefix: string) =>
   `${prefix}_${randomBytes(24).toString("base64url")}`;
@@ -385,16 +395,14 @@ export function startStub({
   const secondsLeft = (session: Session) =>
     Math.floor((session.endsAt - Date.now()) / 1000);
   const revocations: StubRevocation[] = [];
-  /** Each lesson as a write stored it, in the order of the writes, across all logins. */
-  const storedLessons: Lesson[] = [];
   const assignments: StubAssignment[] = [];
   const dismissals: string[] = [];
   /** Occurrences whose next write answers 503 (`failNextWrite`). */
   const failing = new Set<string>();
 
-  /** Answers a write with the lesson it stored, and keeps a copy for `GET /__stub/stored-lessons`. */
-  function stored(res: ServerResponse, lesson: Lesson) {
-    storedLessons.push(structuredClone(lesson));
+  /** Answers a write with the lesson it stored, and keeps a copy for the login's `GET /__stub/stored-lessons`. */
+  function stored(res: ServerResponse, session: Session, lesson: Lesson) {
+    session.storedLessons.push(structuredClone(lesson));
     send(res, 200, lesson);
   }
 
@@ -417,10 +425,15 @@ export function startStub({
     };
   }
 
-  function openSession(clientId: string, account: StubAccount): TokenBody {
+  function openSession(
+    clientId: string,
+    account: StubAccount,
+    username: string,
+  ): TokenBody {
     const session: Session = {
       clientId,
       account,
+      username,
       current: token("stub_rt"),
       endsAt: Date.now() + stubLifetimes.session * 1000,
       lessons: new Map(
@@ -432,6 +445,7 @@ export function startStub({
           settledLesson,
         ].map((lesson) => [lesson.id, structuredClone(lesson)]),
       ),
+      storedLessons: [],
       blocks: structuredClone(Object.values(payerBlocks)) as PayerBlock[],
       events: structuredClone(Object.values(calendarEvents)) as CalendarEvent[],
       dismissed: new Set(),
@@ -479,7 +493,7 @@ export function startStub({
         if (!username || !password) return fail(res, 422, "invalid_request");
         const account = stubAccounts.find(
           (candidate) =>
-            candidate.username === username &&
+            candidate.username === untagged(username) &&
             candidate.password === password &&
             !candidate.locked,
         );
@@ -489,7 +503,7 @@ export function startStub({
         if (requested.some((scope) => !account.me.scopes.includes(scope))) {
           return fail(res, 400, "invalid_scope");
         }
-        return send(res, 200, openSession(client.clientId, account));
+        return send(res, 200, openSession(client.clientId, account, username));
       }
       case "refresh_token": {
         const presented = form.get("refresh_token") ?? "";
@@ -781,7 +795,7 @@ export function startStub({
     event.lesson_id = lesson.id;
     event.student_name = party.display_name;
     event.title_name = null;
-    storedLessons.push(structuredClone(lesson));
+    session.storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
   }
@@ -986,7 +1000,7 @@ export function startStub({
       lesson.confirmed_at = now;
     }
     lesson.updated_at = now;
-    return stored(res, lesson);
+    return stored(res, session, lesson);
   }
 
   /** Takes `lesson` out of the login's block that holds it; a block left empty goes. */
@@ -1081,7 +1095,7 @@ export function startStub({
       lesson.payer_name = payer.display_name;
       lesson.updated_at = new Date().toISOString();
       joinBlock(session, lesson);
-      storedLessons.push(structuredClone(lesson));
+      session.storedLessons.push(structuredClone(lesson));
     }
     const body: LessonPayer = {
       lesson_id: lesson.id,
@@ -1146,7 +1160,7 @@ export function startStub({
     if (!lesson.billable) leaveBlock(target.session, lesson);
     lesson.confirmed_at = now;
     lesson.updated_at = now;
-    return stored(res, lesson);
+    return stored(res, target.session, lesson);
   }
 
   /**
@@ -1427,7 +1441,7 @@ export function startStub({
       updated_at: now,
     };
     session.lessons.set(lesson.id, lesson);
-    storedLessons.push(structuredClone(lesson));
+    session.storedLessons.push(structuredClone(lesson));
     res.setHeader("Location", `/api/v1/billing/lessons/${lesson.id}`);
     return send(res, 201, lesson);
   }
@@ -1451,6 +1465,41 @@ export function startStub({
       manual_billing: false,
     };
     return send(res, 200, body);
+  }
+
+  /**
+   * The login a stub-only route acts on: the bearer's, or with `?login=<username>` the newest live login under
+   * that name, for the e2e and the maintainer's check by hand (the portal's token never leaves its server). Undefined
+   * after answering 401, 403 or 404. The stub holds synthetic logins and no secret, so a username is key enough.
+   */
+  function stubLogin(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Session | undefined {
+    const username = url.searchParams.get("login");
+    if (username === null) return personWith(req, res, "billing:read");
+    const now = Date.now();
+    let newest: Session | undefined;
+    for (const session of new Set(sessions.values())) {
+      if (session.username !== username || session.endsAt <= now) {
+        continue;
+      }
+      if (!newest || session.endsAt > newest.endsAt) newest = session;
+    }
+    if (!newest) fail(res, 404, "login_not_found");
+    return newest;
+  }
+
+  /** Not in the contract: every lesson one login's writes stored, in order (`stubLogin`). */
+  function handleStoredLessons(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = stubLogin(req, res, url);
+    if (!session) return;
+    return send(res, 200, session.storedLessons);
   }
 
   async function handleRevoke(req: IncomingMessage, res: ServerResponse) {
@@ -1536,7 +1585,7 @@ export function startStub({
         return handleLessonQuote(req, res);
       // Not in the contract: what the writes stored, for the e2e to check (synthetic data only).
       case "GET /__stub/stored-lessons":
-        return send(res, 200, storedLessons);
+        return handleStoredLessons(req, res, url);
     }
     for (const [pattern, handle] of parameterised) {
       const id = pattern.exec(key)?.[1];

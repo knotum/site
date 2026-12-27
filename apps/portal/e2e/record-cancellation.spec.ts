@@ -6,20 +6,13 @@ import {
   type Page,
 } from "@playwright/test";
 
-import type { components } from "@knotum/api-client";
 import { adminAccount } from "@knotum/api-client/stub/fixtures";
 
-import { collectProblems, logIn, STUB_PORT } from "./helpers";
+import { collectProblems, logIn, storedLessons } from "./helpers";
 
-type Lesson = components["schemas"]["LessonResponse"];
-
-/** The lesson as the stub's last write stored it (a stub-only route, not the contract). */
-async function lastStored(request: APIRequestContext): Promise<Lesson> {
-  const response = await request.get(
-    `http://127.0.0.1:${STUB_PORT}/__stub/stored-lessons`,
-  );
-  return ((await response.json()) as Lesson[]).at(-1)!;
-}
+/** The lesson as the login's last write stored it. */
+const lastStored = async (request: APIRequestContext, login: string) =>
+  (await storedLessons(request, login)).at(-1);
 
 /** Opens the popover of the row whose trigger matches `row`, then B4 from it. */
 async function openB4(page: Page, row: RegExp): Promise<Locator> {
@@ -55,7 +48,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const block = page
     .getByRole("region", { name: "Bereit", exact: true })
     .getByRole("region", { name: "Elif Yılmaz" });
@@ -86,7 +79,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   await expect(
     page.getByRole("heading", { name: "Bereit", exact: true }),
   ).toBeFocused();
-  expect(await lastStored(request)).toMatchObject({
+  expect(await lastStored(request, login)).toMatchObject({
     student_name: "Elif Yılmaz",
     status: "cancelled",
     billable: false,
@@ -122,7 +115,7 @@ test("a block row: a family cancelling 21 hours before is “verspätet” and �
   );
   await dialog.getByRole("button", { name: "Telefon" }).click();
   await save(dialog);
-  expect(await lastStored(request)).toMatchObject({
+  expect(await lastStored(request, login)).toMatchObject({
     student_name: "Elif Yılmaz",
     status: "cancelled",
     billable: true,
@@ -136,7 +129,7 @@ test("not-confirmed rows: in time, “Ich sage ab” and “Nicht erschienen” 
   request,
 }) => {
   const problems = await collectProblems(page);
-  await logIn(page, adminAccount);
+  const login = await logIn(page, adminAccount);
   const region = page.getByRole("region", { name: "Noch nicht bestätigt" });
   const count = region.getByRole("status");
   await expect(count).toHaveText("7");
@@ -159,7 +152,7 @@ test("not-confirmed rows: in time, “Ich sage ab” and “Nicht erschienen” 
   await expect(
     region.getByRole("heading", { name: "Noch nicht bestätigt" }),
   ).toBeFocused();
-  expect(await lastStored(request)).toMatchObject({
+  expect(await lastStored(request, login)).toMatchObject({
     student_name: "Lea Becker",
     status: "not_held",
     billable: false,
@@ -175,7 +168,7 @@ test("not-confirmed rows: in time, “Ich sage ab” and “Nicht erschienen” 
   await expect(dialog.getByText("Grund")).toHaveCount(0);
   await save(dialog);
   await expect(count).toHaveText("5");
-  expect(await lastStored(request)).toMatchObject({
+  expect(await lastStored(request, login)).toMatchObject({
     student_name: "Mia Wagner",
     status: "not_held",
     billable: false,
@@ -194,7 +187,7 @@ test("not-confirmed rows: in time, “Ich sage ab” and “Nicht erschienen” 
   await dialog.getByRole("button", { name: "Notfall" }).click();
   await save(dialog);
   await expect(count).toHaveText("4");
-  expect(await lastStored(request)).toMatchObject({
+  expect(await lastStored(request, login)).toMatchObject({
     student_name: "Jonas Becker",
     status: "cancelled",
     billable: true,
