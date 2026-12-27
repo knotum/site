@@ -62,7 +62,6 @@ test("the region asks for the lessons nobody confirmed that the API says can be 
           subject: "Python",
           day: "Fr., 04.12.",
           time: "10:00–10:45",
-          started: true,
           confirmed: false,
           stored: null,
         },

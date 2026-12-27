@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { createKnotumApiClient } from "@knotum/api-client";
 import {
@@ -51,6 +51,7 @@ import {
   editLesson,
   previewCancellation,
   quoteLesson,
+  readCancelledAt,
   readStudentPayer,
   recordCancellation,
   resolveLessonPayer,
@@ -1033,6 +1034,25 @@ test.each([
   },
 );
 
+// However long the page has been open: the start is the API's now, and the clock this server's (Berlin is UTC+1).
+test.each([
+  [
+    "before the start: now, cut to the minute",
+    "14:59:59",
+    200,
+    "2026-12-07T15:59",
+  ],
+  ["from the start on: none", "15:00:00", 200, ""],
+  ["when the lesson cannot be read: none", "14:59:59", 503, ""],
+])("“Abgesagt am” as B4 opens %s", async (_name, now, status, cancelledAt) => {
+  vi.useFakeTimers({ now: new Date(`2026-12-07T${now}Z`), toFake: ["Date"] });
+  onTestFinished(() => void vi.useRealTimers());
+  read.current = json(status, { ...lesson, starts_at: "2026-12-07T15:00:00Z" });
+  expect(await readCancelledAt(lesson.id)).toEqual({ cancelledAt });
+  expect(calls).toEqual([READ]);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
 // Each of A4's and the popover's actions checks the session with the admin role before anything else: a refused
 // session reaches no API operation, the reads included.
 test.each([
@@ -1052,6 +1072,7 @@ test.each([
     "B4's “Absage speichern”",
     () => recordCancellation(shown, { status: "idle" }, b4()),
   ],
+  ["B4's “Abgesagt am”", () => readCancelledAt(lesson.id)],
   [
     "B4's preview",
     () =>

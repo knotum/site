@@ -23,7 +23,7 @@ import { Tag } from "@knotum/ui/primitives/tag";
 import { Heading } from "@knotum/ui/typography/heading";
 import { Text } from "@knotum/ui/typography/text";
 import { recordCancellation as copy } from "@/content/lessons";
-import { formatBerlinDate, formatBerlinTime, formatCents } from "@/lib/format";
+import { formatCents } from "@/lib/format";
 import {
   useCloseOnceSeen,
   useFallbackFocus,
@@ -47,16 +47,22 @@ import {
   type CancellationPreviewInput,
   type CancellationPreviewView,
   type CancellationStatus,
+  type OpeningTime,
   type RecordCancellationState,
 } from "../model/cancellation";
 import type { EditableLesson } from "../model/edit-lesson";
-import { previewCancellation, recordCancellation } from "../server/actions";
+import {
+  previewCancellation,
+  readCancelledAt,
+  recordCancellation,
+} from "../server/actions";
 import { useReportOutcome } from "./confirm-outcome";
 import { useAnswer } from "./use-quote";
 import { useShownAnswer } from "./use-shown-answer";
 import { WriteAlert } from "./write-alert";
 
 const PREVIEW_FAILED: CancellationPreviewView = { status: "failed" };
+const NO_TIME: OpeningTime = { cancelledAt: "" };
 
 const recordOrUncertain = uncertainWhenLost(
   recordCancellation,
@@ -66,26 +72,15 @@ const recordOrUncertain = uncertainWhenLost(
   }),
 );
 
-/** Now in Berlin, cut to the whole minute, as a `datetime-local` input holds it: "Abgesagt am"'s default. */
-function berlinNow(): string {
-  const now = new Date().toISOString();
-  return `${formatBerlinDate(now)}T${formatBerlinTime(now)}`;
-}
-
-/** The inputs B4 starts with: the stored cancellation, else a family's, timed now only before the start. */
-function startOf(lesson: EditableLesson): CancellationInputs {
-  const { stored, started } = lesson.cancellation;
-  return (
-    stored ?? {
-      kind: "family",
-      cancelledAt: started ? "" : berlinNow(),
-      channel: "",
-      status: "",
-      billing: "",
-      reason: "",
-    }
-  );
-}
+/** The inputs B4 starts with where no cancellation is stored: a family's, its time still open (`readCancelledAt`). */
+const NEW_CANCELLATION: CancellationInputs = {
+  kind: "family",
+  cancelledAt: "",
+  channel: "",
+  status: "",
+  billing: "",
+  reason: "",
+};
 
 /**
  * Chips that toggle, at most one pressed: an optional choice ("Über", "Grund") that a second press clears. A
@@ -220,17 +215,18 @@ function Banner({
 /**
  * B4's form. The fields follow the kind (the spec's B4): a family's and the maintainer's cancellation take
  * "Abgesagt am" and "Über", a no-show neither; only a family chooses "verspätet" or "rechtzeitig"; the
- * "Abrechnung" and "Grund" show while the status is `cancelled`. The preview runs on every change of kind or
- * time, and what it suggests is checked until the maintainer picks (Q10). A stored decision is no pick: it is checked
- * only while kind and time are the stored ones, so a corrected time asks for the suggestion anew. A pick made here
- * holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or "Kulanz" holds with the
- * "verspätet" it needs; a new kind drops it. What is checked on screen
- * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
- * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
- * checked another choice. Nor while a preview is on its way does a choice still open, which it may check, or a pick:
- * whether that fits a new time is not on screen yet. While the write runs no field changes, so its answer stands beside
- * what was sent. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers
- * only "Schließen", which a double click on "Absage speichern" does not reach.
+ * "Abrechnung" and "Grund" show while the status is `cancelled`. A new cancellation starts at now only while the lesson
+ * has not started: the server says so as B4 opens, not the page, however old, nor the browser's clock. The preview runs
+ * on every change of kind or time, and what it suggests is checked until the maintainer picks (Q10). A stored decision
+ * is no pick: it is checked only while kind and time are the stored ones, so a corrected time asks for the suggestion
+ * anew. A pick made here holds over a new time, flagged when the new notice does not fit it, and "Berechnen" or
+ * "Kulanz" holds with the "verspätet" it needs; a new kind drops it. What is checked on screen is what the hidden
+ * inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for exactly this kind and
+ * time is on screen, and nothing goes out right after an answer (`settling`), which may have checked another choice.
+ * Nor while a preview is on its way does a choice still open, which it may check, or a pick: whether that fits a new
+ * time is not on screen yet. While the write runs no field changes, so its answer stands beside what was sent. Once
+ * recorded, after an open answer, or when somebody confirmed the lesson first, it says so and offers only "Schließen",
+ * which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,
@@ -245,7 +241,9 @@ function CancellationForm({
   /** Tells the dialog while the write runs and just after, so it stays open until the answer is seen. */
   onPendingChange: (pending: boolean) => void;
 }) {
-  const [start] = useState(() => startOf(lesson));
+  const [start] = useState(
+    () => lesson.cancellation.stored ?? NEW_CANCELLATION,
+  );
   const [save] = useState(() =>
     recordOrUncertain.bind(null, {
       lessonId: lesson.id,
@@ -257,7 +255,23 @@ function CancellationForm({
     FormData
   >(save, { status: "idle" });
   const [kind, setKind] = useState<CancellationKind>(start.kind);
-  const [cancelledAt, setCancelledAt] = useState(start.cancelledAt);
+  /**
+   * "Abgesagt am" once it is the maintainer's, from the first focus of its field on. Until then a new cancellation
+   * shows the server's answer to this opening: now, or nothing once the lesson started.
+   */
+  const [ownTime, setOwnTime] = useState<string>();
+  const opening = useAnswer(
+    lesson.id,
+    readCancelledAt,
+    lesson.cancellation.stored === null,
+    NO_TIME,
+  );
+  const timing = opening.answer === "pending";
+  const cancelledAt =
+    ownTime ??
+    (typeof opening.answer === "object"
+      ? opening.answer.cancelledAt
+      : start.cancelledAt);
   const [channel, setChannel] = useState(start.channel);
   const [reason, setReason] = useState(start.reason);
   /** The maintainer's picks in this dialog; unpicked, the stored decision or the API's suggestion is checked. */
@@ -316,6 +330,8 @@ function CancellationForm({
       (picked.status !== undefined ||
         status === "" ||
         (cancelled && billing === "")));
+  /** Nothing goes out while an answer that fills or checks a field is on its way, nor right after it. */
+  const held = timing || opening.settling || unquoted || settling;
   const fresh = useFreshOutcome(readOnly);
   const answered = useShownAnswer(state, pending, [
     kind,
@@ -358,7 +374,7 @@ function CancellationForm({
       action={submit}
       aria-labelledby={titleId}
       onSubmit={(event) => {
-        if (readOnly || inFlight.current || pending || unquoted || settling) {
+        if (readOnly || inFlight.current || pending || held) {
           event.preventDefault();
           return;
         }
@@ -406,7 +422,8 @@ function CancellationForm({
               readOnly={readOnly || pending}
               aria-describedby={timeUnknown ? `${id}-unknown` : undefined}
               value={cancelledAt}
-              onChange={(event) => setCancelledAt(event.currentTarget.value)}
+              onFocus={() => setOwnTime(cancelledAt)}
+              onChange={(event) => setOwnTime(event.currentTarget.value)}
               className="w-fit"
             />
           </Field>
@@ -508,7 +525,7 @@ function CancellationForm({
             type="submit"
             variant="secondary"
             size="sm"
-            aria-disabled={pending || unquoted || settling || undefined}
+            aria-disabled={pending || held || undefined}
             className="aria-disabled:opacity-60"
           >
             {copy.submit}

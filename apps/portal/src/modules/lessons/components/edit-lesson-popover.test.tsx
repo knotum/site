@@ -110,7 +110,6 @@ const lesson: EditableLesson = {
     subject: "Mathe",
     day: "Mo., 07.12.",
     time: "18:00–19:30",
-    started: true,
     confirmed: true,
     stored: null,
   },
