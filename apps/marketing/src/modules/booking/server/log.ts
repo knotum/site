@@ -10,7 +10,7 @@
  * notes or IP addresses.
  */
 
-import { compact, createLogger, loggable } from "@/lib/log";
+import { compact, createLogger, loggable } from "@knotum/server/log";
 
 export type BookingOutcome =
   /** Cal.com confirmed the booking. */

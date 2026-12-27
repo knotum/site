@@ -36,7 +36,7 @@ const nextConfig: NextConfig = {
   // Inlined into the bundle at build time; `/health` reports it as `version`.
   env: { APP_VERSION: version },
   // Internal packages ship TypeScript sources; Next compiles them in place.
-  transpilePackages: ["@knotum/ui", "@knotum/documents"],
+  transpilePackages: ["@knotum/ui", "@knotum/documents", "@knotum/server"],
   // A PDF import is its bytes (`src/pdf.d.ts`): the legal PDFs' route handlers prerender them into the build
   // (`app/<slug>.pdf/route.ts`). A global rule, as a per-import attribute fails in 16.4.5 (E-11 of
   // docs/specs/documents.md).

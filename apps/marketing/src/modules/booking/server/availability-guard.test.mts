@@ -6,7 +6,7 @@ import {
   AvailabilityRateLimiter,
   resolveAvailabilityDuration,
 } from "./availability-guard.ts";
-import { SWEEP_INTERVAL_MS } from "./sweeper.ts";
+import { SWEEP_INTERVAL_MS } from "@knotum/server/sweeper";
 
 test("duration accepts only the selected event's configured values", () => {
   const allowed = [45, 60, 90] as const;

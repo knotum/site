@@ -1,0 +1,8 @@
+{
+  "extends": "@knotum/config/typescript/base.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": ["node"]
+  },
+  "include": ["src", "vitest.config.mts"]
+}

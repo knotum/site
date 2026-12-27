@@ -393,8 +393,8 @@ logged.
 - _Check:_ none visible.
 - _Tests:_ the moved tests; none new.
 - _Acceptance criteria:_
-  - [ ] Generic tests move, booking tests stay; no test logic changes; `just verify` green.
-  - [ ] `packages/server` imports nothing from an app (`packageBoundaries`).
+  - [x] Generic tests move, booking tests stay; no test logic changes; `just verify` green.
+  - [x] `packages/server` imports nothing from an app (`packageBoundaries`).
 
 **S2a - Shared headers.** _(now; `refactor:`)_
 
