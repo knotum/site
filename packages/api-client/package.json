@@ -1,0 +1,32 @@
+{
+  "name": "@knotum/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./service-token": "./src/service-token.ts",
+    "./stub": "./stub/server.ts",
+    "./stub/fixtures": "./stub/fixtures.ts"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "lint": "eslint",
+    "stub": "node stub/server.ts",
+    "sync": "node scripts/sync.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0",
+    "server-only": "0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@knotum/config": "workspace:*",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.13.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

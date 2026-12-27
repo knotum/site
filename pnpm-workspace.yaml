@@ -33,6 +33,8 @@ overrides:
   "eslint-plugin-import>eslint:peer": ^10
   "eslint-plugin-jsx-a11y>eslint:peer": ^10
   "eslint-plugin-react>eslint:peer": ^10
+  # See packageExtensions: openapi-typescript gets its own TypeScript instead of the workspace's through its peer.
+  "openapi-typescript>typescript:peer": "-"
 
 publicHoistPattern:
   - "*eslint*"
@@ -42,3 +44,11 @@ publicHoistPattern:
 
 patchedDependencies:
   "@radix-ui/react-dismissable-layer@1.2.4": patches/@radix-ui__react-dismissable-layer@1.2.4.patch
+
+packageExtensions:
+  # openapi-typescript (@knotum/api-client's generator) needs the compiler API of TypeScript 6 or older, which TypeScript 7
+  # no longer ships: the generator gets 6.0.3 (in the lockfile already, for eslint-config-next), the workspace keeps
+  # typechecking with 7. Its output is the same as under 5.9.3. Remove this and the peer override once it supports 7.
+  openapi-typescript:
+    dependencies:
+      typescript: 6.0.3

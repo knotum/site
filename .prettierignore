@@ -17,6 +17,10 @@ docs/admin/mockups/ds/
 packages/documents/dist/
 # The documents parser owns the format of its sources (docs/specs/documents.md, E-16).
 packages/documents/content/**/*.md
+# The vendored API contract must keep its release's bytes (contract/source.json pins its SHA-256), and the schema is
+# generated from it (the contract test compares them byte for byte).
+packages/api-client/contract/
+packages/api-client/src/schema.ts
 # Placeholders an agent sandbox mounts unreadable into the checkout; exact paths only, tracked files stay formatted.
 /.bash_profile
 /.bashrc

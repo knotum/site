@@ -1,0 +1,66 @@
+name: Contract
+
+# Contract drift (docs/specs/admin-app.md, "API client"): vendors the knotum API's latest release into this run's
+# checkout and type-checks the workspace against it, so a breaking API release turns red before anyone clicks.
+# Nothing is committed; a red run means: sync the release in a PR and fix what the typecheck names.
+# A pull request touching the client runs it too: first it re-syncs the release contract/source.json names and
+# fails on any difference, then it checks the latest release as above.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+    paths:
+      - "packages/api-client/**"
+      - ".github/workflows/contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: Latest API release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The vendored files must be the named release's bytes and what they generate: a hand edit, a pasted tag or
+      # an unreleased contract (no tag: the sync refuses) turns this red.
+      - name: Check the vendored contract against its release
+        if: github.event_name == 'pull_request'
+        run: |
+          pnpm --filter @knotum/api-client sync "$(node -p 'require("./packages/api-client/contract/source.json").tag')"
+          git diff --exit-code -- packages/api-client
+
+      # Reads the public API repository over git's HTTPS transport; no token.
+      - name: Sync the latest API release
+        run: pnpm --filter @knotum/api-client sync latest
+
+      - name: Show what changed
+        run: git diff --stat -- packages/api-client
+
+      # The client and every package that depends on it.
+      - name: Typecheck against it
+        run: pnpm turbo run typecheck --filter=...@knotum/api-client
