@@ -53,6 +53,14 @@ export function formatBerlinDate(timestamp: string): string | undefined {
   return date && berlinDay(date);
 }
 
+/**
+ * The calendar day in Berlin at an instant of the server's clock, "2026-12-08": the "today" the API checks a
+ * deferral's `until` against (`DeferralPutRequest`), never the browser's.
+ */
+export function berlinToday(now = Date.now()): string {
+  return berlinDay(new Date(now));
+}
+
 /** Start and end of an API's lesson in Berlin, "16:00–17:30"; undefined when either is not a timestamp. */
 export function formatBerlinTimeRange(
   start: string,
@@ -180,21 +188,4 @@ export function formatCalendarDay(
   return today !== undefined && today.slice(0, 4) !== day.slice(0, 4)
     ? calendarDayWithYear.format(date)
     : calendarDay.format(date);
-}
-
-const berlinDate = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Berlin",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/**
- * The calendar day in Berlin at an instant of the server's clock, "2026-12-08": the "today" the API checks a
- * deferral's `until` against (`DeferralPutRequest`), never the browser's.
- */
-export function berlinToday(now = Date.now()): string {
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    berlinDate.formatToParts(now).find((item) => item.type === type)!.value;
-  return `${part("year")}-${part("month")}-${part("day")}`;
 }
