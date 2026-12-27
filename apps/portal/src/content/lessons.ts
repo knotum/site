@@ -9,6 +9,14 @@ const lessonNotStarted =
 const lessonSettled =
   "Dieser Termin ist mit einem abgeschlossenen Vorkasse-Konto verrechnet. Diese Änderung ist nicht mehr möglich.";
 
+/** Somebody confirmed the lesson since the page showed it as not confirmed: nothing was sent. */
+const lessonOutdated =
+  "Dieser Termin wurde inzwischen schon bestätigt. Nichts geändert. Die Seite ist neu geladen.";
+
+/** The read before a write of such a lesson failed: nothing was sent either. */
+const lessonUnchecked =
+  "Der Termin konnte nicht geprüft werden. Nichts gespeichert. Bitte versuch es noch einmal.";
+
 /**
  * The region "Noch nicht bestätigt" of A2 (docs/specs/admin-app.md, A2 and L1): lessons nobody confirmed, from 30
  * minutes before their start, their marks, the three outcomes and a message per error code the writes meet (Error codes).
@@ -32,7 +40,10 @@ export const notConfirmed = {
     vanished: "Nicht mehr im Kalender",
     changed: "Im Kalender geändert",
   },
-  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  /**
+   * By the API's error `code`, never its `detail`; a code without a message shows `failed`, or `unchecked` when the
+   * read before the write failed.
+   */
   errors: {
     lesson_charged:
       "Dieser Termin steht schon auf einer Rechnung und lässt sich nicht mehr ändern.",
@@ -42,6 +53,8 @@ export const notConfirmed = {
     validation_error: "Die API hat diese Angaben nicht angenommen.",
   } as Readonly<Record<string, string>>,
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  outdated: lessonOutdated,
+  unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the write may have happened, and the list may not have loaded. */
   uncertain:
     "Unklar, ob das gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
@@ -226,7 +239,10 @@ export const recordCancellation = {
   submit: "Absage speichern",
   /** The API stored it: the page is read again behind the dialog. */
   recorded: "Absage gespeichert.",
-  /** By the API's error `code`, never its `detail`; a code without a message shows `failed`. */
+  /**
+   * By the API's error `code`, never its `detail`; a code without a message shows `failed`, or `unchecked` when the
+   * read before the write failed.
+   */
   errors: {
     lesson_charged: lessonCharged,
     prepaid_account_closed: lessonSettled,
@@ -241,6 +257,8 @@ export const recordCancellation = {
     invalid: "Diese Angaben lassen sich nicht senden. Bitte prüfen.",
   },
   failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+  outdated: lessonOutdated,
+  unchecked: lessonUnchecked,
   /** A timeout, a broken answer or a server error: the cancellation may be stored, so the page was read again. */
   uncertain:
     "Unklar, ob die Absage gespeichert wurde. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",

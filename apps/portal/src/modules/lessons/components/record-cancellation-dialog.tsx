@@ -220,8 +220,8 @@ function Banner({
  * is what the hidden inputs send. "Berechnen" bills the preview's amount, so it is sent only while the preview for
  * exactly this kind and time is on screen, and nothing goes out right after an answer (`settling`), which may have
  * checked another choice. Nor does a pick while the preview for a new time is on its way: whether it fits that time is
- * not on screen yet. Once recorded, or after an open answer, it says so and offers only
- * "Schließen", which a double click on "Absage speichern" does not reach.
+ * not on screen yet. Once recorded, after an open answer, or when somebody confirmed the lesson first, it says so and
+ * offers only "Schließen", which a double click on "Absage speichern" does not reach.
  */
 function CancellationForm({
   lesson,
@@ -237,7 +237,12 @@ function CancellationForm({
   onPendingChange: (pending: boolean) => void;
 }) {
   const [start] = useState(() => startOf(lesson));
-  const [save] = useState(() => recordOrUncertain.bind(null, lesson.id));
+  const [save] = useState(() =>
+    recordOrUncertain.bind(null, {
+      lessonId: lesson.id,
+      confirmed: lesson.cancellation.confirmed,
+    }),
+  );
   const [state, submit, pending] = useActionState<
     RecordCancellationState,
     FormData
@@ -261,7 +266,10 @@ function CancellationForm({
         }
       : {};
 
-  const readOnly = state.status === "recorded" || state.status === "uncertain";
+  const readOnly =
+    state.status === "recorded" ||
+    state.status === "uncertain" ||
+    state.status === "outdated";
   /** Stored as a family's without a time (the one click "Absage < 24 h"): it may stay so, none is made up. */
   const timeUnknown =
     kind === "family" &&

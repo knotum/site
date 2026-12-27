@@ -404,6 +404,7 @@ test("a double click: the one that opens the dialog does not close it, the one o
         day: "Mo., 07.12.",
         time: "16:00–17:30",
         started: true,
+        confirmed: false,
         stored: null,
       },
     },
