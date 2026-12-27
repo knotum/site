@@ -64,7 +64,7 @@ test("A2 shows each payer's block with the API's sum and marks, the blocked ones
   ).toContainText("Summe 60,00 €");
   const but = ready.getByRole("region", { name: "Landratsamt Musterkreis" });
   await expect(but.getByRole("list", { name: "Hinweise" })).toHaveText(
-    /BuT\s*Zurückgestellt bis Do\., 31\.12\.\s*Wird von Hand abgerechnet/,
+    /BuT\s*Zurückgestellt bis Do\., 31\.12\.(?:2026)?\s*Wird von Hand abgerechnet/,
   );
   await expect(
     ready

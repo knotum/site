@@ -40,3 +40,22 @@ export const logCheck = createLogger<CheckLine>("admin", {
   "resolve_payer uncertain": "error",
   "resolve_payer no_check": "warn",
 });
+
+/** A line of L7: a deferral put or released, or an input refused before any call. */
+type DeferralLine =
+  `${"deferral_put" | "deferral_delete"} ${"confirmed" | "refused" | "uncertain" | "invalid_input"}`;
+
+/**
+ * L7's lines (Rules of the arc): one `[admin]` line per "Zurückstellen" and per "Jetzt abrechnen", with the party's
+ * id, the API's status and code, or the failure's cause and request id; no name, day or amount.
+ */
+export const logDeferral = createLogger<DeferralLine>("admin", {
+  "deferral_put confirmed": "info",
+  "deferral_put refused": "warn",
+  "deferral_put uncertain": "error",
+  "deferral_put invalid_input": "warn",
+  "deferral_delete confirmed": "info",
+  "deferral_delete refused": "warn",
+  "deferral_delete uncertain": "error",
+  "deferral_delete invalid_input": "warn",
+});

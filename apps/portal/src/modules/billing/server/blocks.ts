@@ -11,6 +11,7 @@ import {
 } from "@/modules/lessons/server";
 import { pageOf, readOne } from "@/lib/read-pages";
 import {
+  berlinToday,
   formatBerlinDay,
   formatBerlinTimeRange,
   formatCalendarDay,
@@ -98,6 +99,7 @@ const Block = z.object({
   lesson_count: z.int(),
   total_cents: z.int(),
   deferred_until: z.nullable(day),
+  until_next_lesson: z.nullable(day),
   state: z.enum(STATES),
   blockers: z.array(z.object({ code: z.string() })),
   warnings: z.array(z.object({ code: z.string() })),
@@ -198,11 +200,16 @@ async function readRows(
   );
 }
 
-function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
+function toBlock(
+  block: Block,
+  rows: Map<string, BlockRow>,
+  today: string,
+): PayerBlock {
+  // A deferral into another year shows its year (L7).
   const deferredUntil =
     block.deferred_until === null
       ? null
-      : formatCalendarDay(block.deferred_until);
+      : formatCalendarDay(block.deferred_until, today);
   if (deferredUntil === undefined) {
     throw new Error(`A block's deferral ${block.deferred_until} is no day.`);
   }
@@ -216,6 +223,7 @@ function toBlock(block: Block, rows: Map<string, BlockRow>): PayerBlock {
     lessonCount: block.lesson_count,
     totalCents: block.total_cents,
     deferredUntil,
+    untilNextLesson: block.until_next_lesson,
     blockers: marksOf(
       BLOCKERS,
       "blocker",
@@ -264,6 +272,7 @@ export async function readBlocks(
   requested: number,
   { withRows }: { withRows: boolean },
 ): Promise<BlockPage> {
+  const today = berlinToday();
   let page = requested;
   let list = await readBlockList(api, state, page);
   if (list.items.length === 0 && list.total > 0 && page > 1) {
@@ -279,6 +288,6 @@ export async function readBlocks(
   return {
     total: list.total,
     page,
-    blocks: list.items.map((block) => toBlock(block, rows)),
+    blocks: list.items.map((block) => toBlock(block, rows, today)),
   };
 }

@@ -159,6 +159,41 @@ export const billing = {
     } as Readonly<Record<string, string>>,
     generic: "Das hat nicht geklappt. Angelegt wurde nichts.",
   },
+  /**
+   * "Zurückstellen" on a block with a payer and "Jetzt abrechnen" on a deferred one (docs/specs/admin-app.md, A2
+   * and L7); a message per error code they meet (Error codes).
+   */
+  /** A write whose answer was lost, and the page could not be read again either. */
+  unclearStale:
+    "Ob das geklappt hat, ist offen. Bitte lade die Seite neu, bevor du es noch einmal versuchst.",
+  deferral: {
+    button: "Zurückstellen",
+    /** The popover's name. */
+    label: "Zurückstellen bis",
+    choices: {
+      nextLesson: "Bis zum nächsten Termin",
+      endOfWeek: "Bis Ende der Woche",
+      endOfMonth: "Bis Monatsende",
+    },
+    date: "Datum wählen",
+    dateSubmit: "Bis zu diesem Tag",
+    deferring: "Wird zurückgestellt …",
+    release: "Jetzt abrechnen",
+    releasing: "Wird freigegeben …",
+    /** A timeout, a server error or an answer off the contract: nothing is retried, and the page may not have loaded. */
+    open: "Ob der Block zurückgestellt ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
+    releaseOpen:
+      "Ob der Block freigegeben ist, ist offen. Bitte auf der Seite nachsehen, bevor du es noch einmal versuchst.",
+    /** By the API's error `code`, never its `detail`; a code without a message shows `failed` (Error codes). */
+    errors: {
+      deferral_not_after_today:
+        "Dieser Tag ist schon erreicht. Bitte einen späteren wählen.",
+      party_not_found: "Diesen Zahler gibt es nicht mehr.",
+      validation_error: "Die API hat dieses Datum nicht angenommen.",
+    } as Readonly<Record<string, string>>,
+    failed: "Das hat nicht geklappt. Zurückgestellt wurde nichts.",
+    releaseFailed: "Das hat nicht geklappt. Der Block bleibt zurückgestellt.",
+  },
   /** The pagers' words. */
   pager: {
     previous: "Vorherige Seite",

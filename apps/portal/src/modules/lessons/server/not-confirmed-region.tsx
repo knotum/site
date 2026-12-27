@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { notConfirmed } from "@/content/lessons";
 import { RegionBoundary } from "@/components/layout/region-boundary";
+import { HoldWritesOnAppear } from "@/lib/list-change";
 import { apiFor, type Session } from "@/modules/auth/server";
 
 import { NotConfirmedLessons } from "../components/not-confirmed-lessons";
@@ -12,7 +13,14 @@ import { readNotConfirmed } from "./not-confirmed";
 async function NotConfirmedRead({ session }: { session: Session }) {
   const list = await readNotConfirmed(apiFor(session));
   // An empty region is not rendered (docs/specs/admin-app.md, A2, Regions).
-  return list.total === 0 ? null : <NotConfirmedLessons {...list} />;
+  if (list.total === 0) return null;
+  return (
+    <>
+      {/* The blocks below, some with a button that writes, move down now. */}
+      <HoldWritesOnAppear />
+      <NotConfirmedLessons {...list} />
+    </>
+  );
 }
 
 /**
