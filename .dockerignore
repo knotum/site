@@ -28,5 +28,6 @@ packages/print-kit/.cache
 Dockerfile
 .dockerignore
 compose.yml
+compose.portal.yml
 README.md
 docs

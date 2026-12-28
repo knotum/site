@@ -14,12 +14,12 @@ on:
         default: ""
         type: string
       version:
-        description: "Version tag to apply without leading v"
+        description: "Published X.Y.Z matching the selected release commit (leave blank for a SHA-only build)"
         required: false
         default: ""
         type: string
       tag_latest:
-        description: "Also tag the image as latest"
+        description: "Also tag the current published version as latest"
         required: true
         default: false
         type: boolean
@@ -68,7 +68,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: ${{ github.workflow }}-image-${{ inputs.app }}-${{ github.ref }}
+  group: build-image-${{ inputs.app }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -81,6 +81,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_ref || github.sha }}
+          fetch-depth: ${{ inputs.version && '0' || '1' }}
+          persist-credentials: false
 
       - name: Resolve image tags
         id: image
@@ -99,6 +101,25 @@ jobs:
           fi
           source_sha="$(git rev-parse HEAD)"
           short_sha="${source_sha:0:12}"
+
+          # Recovery trusts a version tag. Even a manual build must use the matching release commit.
+          # Recheck here because a failed build can be rerun without its planner, even with a host down.
+          if [[ -n "$IMAGE_VERSION" || "$IMAGE_TAG_LATEST" == true ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$IMAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+              echo "Publishing a release tag or latest requires main and a release version" >&2
+              exit 1
+            }
+            released=$(git rev-parse --verify "refs/tags/v${IMAGE_VERSION}^{commit}")
+            git merge-base --is-ancestor "$released" origin/main
+            [[ "$released" == "$source_sha" && "$(jq -er .version package.json)" == "$IMAGE_VERSION" ]] || {
+              echo "The source must match the published release" >&2
+              exit 1
+            }
+            if [[ "$IMAGE_TAG_LATEST" == true ]]; then
+              current=$(git show origin/main:.release-please-manifest.json | jq -er '."."')
+              [[ "$current" == "$IMAGE_VERSION" ]] || { echo "Refusing to move latest to an older release" >&2; exit 1; }
+            fi
+          fi
 
           {
             printf 'image=%s\n' "${image}"

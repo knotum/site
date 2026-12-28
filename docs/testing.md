@@ -96,6 +96,15 @@ session rows get mutation probes. Against the stub API, never a live one.
 | Headers        | Every portal response is `noindex`, not frameable and carries the CSP                                                                                                                                                                                                                             | page (smoke)                                                                                                            |
 | Logs           | One line per login attempt and write, ids only                                                                                                                                                                                                                                                    | logic                                                                                                                   |
 
+## Release selection
+
+The two apps share a release. A wrong skip can leave a changed app running old code and the deployment path
+only runs on a release or manual dispatch. The root Vitest suite compares synthetic git trees for app ownership,
+shared inputs, moves and version-only bumps. It exercises the planner with synthetic health responses and
+history, including an older live version, an absent host, a downgrade, manual recovery and a read-only preflight.
+The shared workflow repository tests the write boundary against a fake Dokploy API. The maintainer verifies
+the real targets, registry access and hosts using the [release checklist](../README.md#before-the-first-portal-release).
+
 ## Out of scope
 
 - Frame or pixel comparisons: opacity mid-animation, reversed sweeps, sub-pixel offsets.

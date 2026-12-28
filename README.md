@@ -74,15 +74,77 @@ docker logs <container> 2>&1 | grep -F "[payment] rejected"
 
 ## Releasing
 
-Merging the release PR (`chore(main): release X.Y.Z`) is the release: tag, image and deploy follow.
-Never bump the version or tag by hand - the conventional commits on `main` (`feat`, `fix`, `!`) drive
-both, and [`compose.yml`](compose.yml) records the version prod runs. The host and HTTPS are the
-Dokploy domain entry; Dokploy strips every label aimed at the routers it generates, so router
-settings do not belong in `compose.yml`. That only Cloudflare reaches the server is the server's
-Traefik configuration (Authenticated Origin Pulls as the default TLS option, for every host; see
-#303), not this repo.
+The maintainer ships one release PR for the repository. Release-please owns the root version, changelog,
+`vX.Y.Z` tag and both annotated image lines. The Compose files on `main` are templates for that release.
+**Read each host's `/health` for the running version.** A skipped app keeps its image, settings and sessions.
+Its template can name a tag that was never published for that app.
 
-See the [shared release contract](https://github.com/knotum/workflows/blob/main/docs/specs/release-flow.md)
-and [deployment inputs](https://github.com/knotum/workflows#calling-deployyml).
-The [API rollback example](https://github.com/knotum/api#rolling-back) includes API-specific migration steps.
-Check the target service's compose file and storage compatibility before restoring a release.
+| App         | Raw Dokploy Compose                      | Service  | GHCR image                   | GitHub environment  | `HEALTH_URL`                              |
+| ----------- | ---------------------------------------- | -------- | ---------------------------- | ------------------- | ----------------------------------------- |
+| `marketing` | [compose.yml](compose.yml)               | `app`    | `ghcr.io/knotum/site`        | `production`        | `https://nachhilfe.leonweimann.de/health` |
+| `portal`    | [compose.portal.yml](compose.portal.yml) | `portal` | `ghcr.io/knotum/site-portal` | `production-portal` | `https://lernen.leonweimann.de/health`    |
+
+### What ships
+
+On a release, [Release](.github/workflows/release.yml) starts [Deploy](.github/workflows/deploy.yml)
+independently for each app. The [planner](scripts/plan-release.mjs) compares the app's live tag with the release
+commit, covering skipped releases, a failed deployment or a manual rollback. A missing, unhealthy or unrecognised
+baseline selects a build. A newer live version stops an automatic downgrade. A bad release or failed diff stops
+that app. The job summary records the decision.
+
+- The [input rules](scripts/release-inputs.mjs) select marketing for the website, documents and print kit,
+  the portal for its app and API client, and each for changes to its own Compose settings.
+- Shared code, lockfile, workspace, image build and unclassified changes select both. Tests, docs, changelog,
+  the root version alone and the two annotated tag bumps do not trigger deployment.
+- A selected app publishes its image, then waits for its own environment approval and deployment queue.
+  Each app queues its next comparison until the previous rollout finishes, so an immediate revert sees the
+  latest live version. A pending portal approval leaves the website and release-please free.
+  The [shared deploy](https://github.com/knotum/workflows#multiple-deployment-targets) checks the selected
+  file on `main`, the target and the stored image before writing. It verifies the deployment and the host's
+  reported version. A failed app leaves the other job running.
+
+### Before the first portal release
+
+1. Confirm the API is running the [vendored contract](packages/api-client/contract/source.json) or a compatible
+   release. Complete the client, account and API compatibility steps in [G1](docs/specs/admin-app.md#phase-g---go-live).
+2. Keep the existing website Compose. Create a separate **raw** Compose in Dokploy and save
+   [compose.portal.yml](compose.portal.yml) without deploying. Disable automatic deployments for both targets.
+   Use [Dokploy's Environment tab](https://docs.dokploy.com/docs/core/docker-compose) for the portal's API
+   origin (`KNOTUM_API_URL`, HTTPS without `/api/v1`), `KNOTUM_API_CLIENT_ID=knotum-portal` and
+   `KNOTUM_API_CLIENT_SECRET`. Compose requires all three. Keep them out of the website, GitHub and checkouts.
+3. Route each domain to the service above on port 3000 with HTTPS. Proxy the portal through Cloudflare.
+   Verify the origin certificate covers the host and Traefik enforces Authenticated Origin Pulls (#303).
+   Keep router configuration in Dokploy. Exclude both health paths from caching.
+4. Before any run, protect each GitHub environment for `main` and configure reviewers. Give each its own
+   `DOKPLOY_API_KEY` secret and `DOKPLOY_COMPOSE_ID` and `HEALTH_URL` variables. Verify the IDs are distinct
+   and check the [shared inputs](https://github.com/knotum/workflows#calling-deployyml).
+5. Once the workflow is on `main`, run **Build** for each app with `push=true`, no version and
+   `tag_latest=false`. Confirm the Dokploy host can pull both resulting SHA tags and the last working website
+   image. The website's `v1.2.7` used the previous registry name (#315). For recovery, verify that package is
+   public or readable by this repository's Actions token as well as by the host. Stop if recovery is unproven.
+6. Run **Deploy** on `main` for each app with `dry_run=true` and the current root version. It checks the
+   template, API access and stored target without a write. At `1.2.7` the website dry run also checks that
+   Actions can read the previous owner's image manifest. It cannot prove a host pull, routing or login.
+   Manual runs share queues with release jobs. Let that app's queued builds and deployments finish first
+   so a manual check cannot replace a pending release job.
+   Check the refreshed release PR bumps **both** image lines before merging it.
+7. After release, check both health responses and the website. Verify portal login and logout through
+   the public host, the security headers, and that direct origin access is refused. Hosting approval
+   is separate from billing and sending decisions.
+
+### Retry or restore one app
+
+Check its running version, failed step, registry tag and compatibility with the current API and environment.
+Rerun the failed jobs if the release is still current. If a build failed before publishing and the release has
+since advanced, **Build** can restore the missing image from its exact release tag. Select that tag as
+`source_ref`, its version as `version`, `push=true` and `tag_latest=false`. Only the current release can set
+`latest`. For a missed deployment or a rollback, run **Deploy**
+from `main`, choose one app and enter a known published `X.Y.Z` without `v`. Set `dry_run=false` only for
+the intentional change. The job verifies the tag is in the history of `main`, checks its package version and
+image in GHCR, then restores that release's complete Compose file for this app. If its template changed
+since dispatch, start a fresh run after checking the new release. Verify both hosts afterwards.
+
+There is no automatic rollback. A portal restart ends its in-memory sessions. Before its second successful
+release, the fallback is to stop the portal and withdraw its route while correcting the failure.
+A release before the portal existed cannot restore it. The exact pre-move website image is allowed during
+the transition only. Remove that exception when the rollback window closes.

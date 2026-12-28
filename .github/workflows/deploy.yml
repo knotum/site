@@ -1,43 +1,126 @@
 name: Deploy
-run-name: Deploy v${{ inputs.version }} to production
+run-name: Deploy ${{ inputs.app }} v${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
-# The repo's entry point for a deploy: release.yml calls it after a release, and it can be dispatched by hand
-# for the current release. The deploy itself is the platform's shared workflow (knotum/workflows); what
-# it needs from this repo is configuration: the `production` environment and the org variable DOKPLOY_BASE_URL.
-
+# release.yml calls this once per app. A manual dispatch selects just one known target on main.
 on:
   workflow_call:
     inputs:
+      app:
+        required: true
+        type: string
       version:
         required: true
         type: string
       sha:
-        required: false
-        default: ""
+        required: true
         type: string
   workflow_dispatch:
     inputs:
+      app:
+        description: "Application to check or deploy"
+        type: choice
+        required: true
+        options:
+          - marketing
+          - portal
       version:
-        description: "Released version that must be running afterwards, without leading v"
+        description: "X.Y.Z without v. Use main's version for a dry run or a published version for recovery."
         required: true
         type: string
       dry_run:
-        description: "Only verify Dokploy API access, deploy nothing"
+        description: "Only check the target and Dokploy access using the template on main"
         required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
   contents: read
 
-# No concurrency group here: the shared job holds `deploy-production`, and a caller declaring it too would wait
-# for itself.
+# A second release must read this app's health after the first finishes, even for an exact revert.
+# This queue spans the whole plan/build/deploy and is distinct from the nested jobs' own groups.
+concurrency:
+  group: site-rollout-${{ inputs.app }}
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      sha: ${{ steps.plan.outputs.sha }}
+      target: ${{ steps.plan.outputs.target }}
+      image: ${{ steps.plan.outputs.image }}
+      legacy: ${{ steps.plan.outputs.legacy }}
+      health: ${{ steps.plan.outputs.health }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Select this app's release
+        id: plan
+        env:
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: node scripts/plan-release.mjs
+
+      # Verify a manual release or the first website rollback image. A template alone proves neither exists.
+      - name: Log in to GHCR for recovery
+        if: steps.plan.outputs.inspect != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify the selected image exists before updating Dokploy
+        if: steps.plan.outputs.inspect != ''
+        env:
+          REFERENCE: ${{ steps.plan.outputs.inspect }}
+        run: docker manifest inspect "$REFERENCE" > /dev/null
+
+  image:
+    needs: plan
+    if: needs.plan.outputs.action == 'build'
+    uses: ./.github/workflows/build.yml
+    with:
+      app: ${{ inputs.app }}
+      push: true
+      source_ref: ${{ needs.plan.outputs.sha }}
+      version: ${{ inputs.version }}
+      tag_latest: true
+      platforms: linux/amd64
+    permissions:
+      contents: read
+      packages: write
+
+  # The shared job owns the production environment and its separate deploy-production[-target] group.
   deploy:
-    name: Deploy
-    uses: knotum/workflows/.github/workflows/deploy.yml@72d18ffc7d1a97bc6e079dd8f9f46a019daa9ba2 # v1
+    needs: [plan, image]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      ((needs.plan.outputs.action == 'build' && needs.image.result == 'success') ||
+       ((needs.plan.outputs.action == 'manual' || needs.plan.outputs.action == 'dry-run') && needs.image.result == 'skipped'))
+    uses: knotum/workflows/.github/workflows/deploy.yml@bc557c174c4c4fd39d66d3fe3b5adbd601822939 # workflows#41 (v1 interface)
     with:
       version: ${{ inputs.version }}
-      sha: ${{ inputs.sha || github.sha }}
+      sha: ${{ needs.plan.outputs.sha }}
+      target: ${{ needs.plan.outputs.target }}
+      expected_image: ${{ needs.plan.outputs.image }}
+      legacy_image: ${{ needs.plan.outputs.legacy }}
+      expected_health_url: ${{ needs.plan.outputs.health }}
       dry_run: ${{ inputs.dry_run || false }}
+    permissions:
+      contents: read
     secrets: inherit

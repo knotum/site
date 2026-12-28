@@ -5,8 +5,8 @@
 > maintainer_](#decided-by-the-maintainer)). Implementation started on 2026-12-15: one task per slice (#370 to #397,
 > under #350); a slice's progress is its task and its ticked criteria. The portal uses the contract from
 > [knotum API v1.0.0](https://github.com/knotum/api/releases/tag/v1.0.0) from S6 onwards. It includes the billing
-> operations for goal 1 and both authentication prerequisites for G1 (A-U3 and A-U5). G1 still needs the
-> maintainer's decision on deploying two applications from one repository (Q5).
+> operations for goal 1 and both authentication prerequisites for G1 (A-U3 and A-U5). On 2026-12-28 the maintainer
+> chose one release with independent deployments (Q5). G1 still needs the hosting checks below.
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 1, decisions of 2026-12-09) and the
 > [mockups](../admin/mockups/README.md) A2, A3, A4 and B4; on the knotum API's [`billing.md`][billing], the BFF
 > contract in [`user-authentication.md`][auth] and [ADR 0001][adr-0001]; on
@@ -69,7 +69,7 @@ sevDesk look like today's. Then the time tracker is switched off.
 | AD-04 | During the trial phase "create invoice" creates drafts; afterwards the API finalises and sends. The switch is the API's (`BILLING__SEND_INVOICES`): a create always makes a draft, and with `sending_enabled` (`GET /billing/invoices/summary`) a second call sends it; the admin labels its buttons after that flag. **Amended 2026-12-10** (`billing.md` decision B as amended, A-B10). Turning sending on waits for TOTP on the admin login (Q3, the API's M25).                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 2026-12-09, maintainer (roadmap); 2026-12-12, maintainer (Q3) |
 | AD-05 | Combining is free: per payer the maintainer bills the lessons picked and defers the rest; no setting. The ticks pick the lessons, and deferral works per block (AD-15).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, maintainer (roadmap); 2026-12-12, maintainer (Q8) |
 | AD-06 | Binding in the mockups: data, flows, columns, states and dialogs; wording, rounding and pixel values are refined in code on `@knotum/ui`. Where sample data breaks a fixed rule of the mockups README, the rule wins: A2's rows show full names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-12-09, maintainer (mockups README)                       |
-| AD-07 | A separate Next.js app `apps/portal` (`@knotum/portal`) on `lernen.leonweimann.de`, not a route of `apps/marketing`, with its own image (`ghcr.io/knotum/site-portal`), container and host behind Cloudflare with authenticated origin pulls, so a portal failure or restart never takes the website down; its own cookie scope, CSP and `noindex`, no Umami. The admin is its first area; the student portal comes later into the same app with the same login, by the account's API roles, so what `/` shows depends on the account. Rejected: the website's host (a shared origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). Both apps ship in one release (Q5).                                                                                                                                                                                                                    | 2026-12-09, this spec; 2026-12-12, maintainer (Q4, Q5)        |
+| AD-07 | A separate Next.js app `apps/portal` (`@knotum/portal`) on `lernen.leonweimann.de`, not a route of `apps/marketing`, with its own image (`ghcr.io/knotum/site-portal`), container and host behind Cloudflare with authenticated origin pulls, so a portal failure or restart never takes the website down; its own cookie scope, CSP and `noindex`, no Umami. The admin is its first area; the student portal comes later into the same app with the same login, by the account's API roles, so what `/` shows depends on the account. Rejected: the website's host (a shared origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). Both apps share one release and deploy independently (Q5).                                                                                                                                                                                             | 2026-12-09, this spec; 2026-12-12, maintainer (Q4, Q5)        |
 | AD-08 | Backend-for-frontend after the API's BFF contract ([_Session_](#session)): an opaque session id in a host-only cookie, tokens in a server-side store, refresh single-flight, logout revokes with the client that logged in. The store keeps sessions in process memory, one replica (Q2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-12-09, this spec; store 2026-12-12, maintainer (Q2)      |
 | AD-09 | `packages/api-client` (`@knotum/api-client`, server-only) generated with `openapi-typescript` from an `openapi.json` vendored from an API **release tag**, never a branch. The runtime library is `openapi-fetch` (Q6). **Amended 2026-12-15 by the maintainer:** until the API's next release, a screen slice's draft PR may vendor the contract from a knotum/api PR branch with the explicit `sync --unreleased <branch>`; `source.json` then names no tag, and the contract test stays red until `sync <tag>` vendors the release, so such a contract never merges.                                                                                                                                                                                                                                                                                                                                                             | 2026-12-09, this spec; runtime 2026-12-12, maintainer (Q6)    |
 | AD-10 | The domain-free server helpers both apps need move from `apps/marketing` into `packages/server` (`@knotum/server`): `createLogger`, `loggable`, `compact`, `clientIdFromHeaders`, `createSweeper`, `createRateLimiter`. The booking keeps its limiter instance, `ANTI_SPAM`, `maskEmail` and its log; `lib/env.ts` and `lib/health.ts` stay one copy per app, as their schemas differ.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec                                         |
@@ -82,7 +82,7 @@ sevDesk look like today's. Then the time tracker is switched off.
 | AD-17 | The popover and A4 edit the lesson's own rate per hour, not an amount; "Betrag" is the API's amount, read-only (`billing.md` PD3: no flat price per lesson), and for an unsaved change the answer of `POST /billing/lessons/quote` (SF5-5), which names the lesson an edit changes. Duration in quarter hours: the chips 30, 45, 60, 90 plus a field for any other quarter hour; "Ende" follows from start and duration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-12-09, this spec                                         |
 | AD-18 | A3 shows drafts (chip and tab "Entwürfe" while any exist) and offers per state only the actions the API supports ([A3](#a3-rechnungen)). Resend and reminders stay in sevDesk, and a Storno made there is recorded with `mark-cancelled` (Q13).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-09, this spec; 2026-12-12, maintainer (Q13)           |
 | AD-19 | Light theme only: no `ThemeProvider` (its inline script would need the CSP nonce, and the light tokens sit on `:root`). Designed for 1024 px and wider (iPad landscape, desktop); narrower widths stack the navigation above the page and stay usable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec                                         |
-| AD-20 | Agents never run the portal against a real API or sevDesk: its real client secret lives only in its Dokploy application, never in a checkout's env file, so dev, e2e and smoke run against the stub (Q7). Tests use a standalone HTTP stub typed against `@knotum/api-client`'s `paths`, fed by one synthetic fixture module that component tests read too. Not MSW, as `foundation-refactor.md` chose in July: the production server under Playwright is a separate process MSW cannot intercept. The maintainer checks against the stub or a local API (`just seed-demo`; from SF5-4 also `SEVDESK__MODE=fake`).                                                                                                                                                                                                                                                                                                                  | 2026-12-09, this spec; secret 2026-12-12, maintainer (Q7)     |
+| AD-20 | Agents never run the portal against a real API or sevDesk: its real client secret lives only in its Dokploy Compose project, never in a checkout's env file, so dev, e2e and smoke run against the stub (Q7). Tests use a standalone HTTP stub typed against `@knotum/api-client`'s `paths`, fed by one synthetic fixture module that component tests read too. Not MSW, as `foundation-refactor.md` chose in July: the production server under Playwright is a separate process MSW cannot intercept. The maintainer checks against the stub or a local API (`just seed-demo`; from SF5-4 also `SEVDESK__MODE=fake`).                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec; secret 2026-12-12, maintainer (Q7)     |
 | AD-21 | The admin uses the existing type scale: body `text-small`, metadata `text-caption`, page title `text-h4`, region headings `text-title`; no new size tokens in goal 1. Reason: the mockups are denser than the website, and a size outside the scale is a ratcheted bypass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 2026-12-09, this spec                                         |
 
 ## Rules of the arc
@@ -227,8 +227,8 @@ base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; plus `X-Frame-Opti
   `X-Robots-Tag: noindex, nofollow` and the shared headers.
 - **Env** (`lib/env.ts`): `KNOTUM_API_CLIENT_SECRET` is the switch. Absent or empty means "not configured" on
   `/login`, whatever `KNOTUM_API_URL` and `KNOTUM_API_CLIENT_ID` hold. With a secret, the URL (https outside
-  localhost) and the client id must be valid, or the server stops at start. The real secret lives only in the Dokploy
-  application, never in a checkout's env file (Q7); `.env.example` names the three. `turbo.json` passes them through,
+  localhost) and the client id must be valid, or the server stops at start. The real secret lives only in the portal's Dokploy
+  Compose project, never in a checkout's env file (Q7); `.env.example` names the three. `turbo.json` passes them through,
   so a shell can point `just dev` at the stub; `playwright.config.ts` sets them for e2e and the smoke.
 
 ### API client
@@ -890,22 +890,30 @@ SF6-7)_
 
 ### Phase G - Go-live
 
-**G1 - Hosting.** _(after S3, S5 and S6; the API's A-U3 and A-U5 released; the maintainer's answer whether
-`knotum/workflows`' deploy can deploy two applications of one repository, Q5)_
+**G1 - Hosting.** _(after S3, S5 and S6, API A-U3 and A-U5 in v1.0.0, and the shared workflow for Q5)_
 
-- _Technique:_ `release.yml` gains an `image-portal` job calling `build.yml` with `app: portal` (the image
-  `ghcr.io/knotum/site-portal`, Q5), and the deploy waits for both; the portal's service in `compose.yml` carries
-  `# x-release-please-version` (the file is in `extra-files` already). Settings for the maintainer, listed in the PR:
-  `just bootstrap-client knotum-portal --application "auth:users:login" --delegated "account:self crm:read billing:read
-billing:write"` at the API, then a secret with `expires_at` (`POST /auth/clients/knotum-portal/secrets`), set only in
-  the Dokploy application (Q7); the admin account's login address, the provider's published one (Q3); the host
-  `lernen.leonweimann.de` and its Dokploy application (Q4); Cloudflare with authenticated origin pulls; the env
-  variables; the contract rule of Q17 in the API's `AGENTS.md` and `release-flow.md`. No agent deploys.
-- _Check:_ the maintainer, on the host: login, logout, `/health`, headers; a request that bypasses Cloudflare is
-  refused.
-- _Tests:_ none.
+- _Technique:_ one release updates both annotated image lines. Each app compares its deployed version with
+  the new release and independently builds and deploys when affected. The website retains `compose.yml` and
+  `production`. The portal uses `compose.portal.yml` and `production-portal`. The
+  [release checklist](../../README.md#before-the-first-portal-release) covers the two raw Dokploy projects,
+  their secrets, protected environments, registry access, hosts and dry runs.
+- _Maintainer settings:_ use the existing API operator with `auth:clients:manage` to check
+  `GET /api/v1/auth/clients/knotum-portal`. If missing, create the client via `POST /api/v1/auth/clients`.
+  Grant `auth:users:login` in application mode and `account:self crm:read billing:read billing:write` in delegated
+  mode via `POST /api/v1/auth/clients/knotum-portal/scopes`. Keep client management with the operator.
+  Issue the portal secret with `expires_at` via `POST /api/v1/auth/clients/knotum-portal/secrets` and store it
+  only in the portal Compose project (Q7). Skip `bootstrap-client` here because it would also create a secret
+  without an expiry for a new client. Verify existing grants and expiry before rotating a working secret.
+  The account uses the provider's published login address (Q3) and needs the admin role, `billing:read`,
+  `billing:write` and `crm:read`. Confirm the contract rule in the API's `AGENTS.md` and `release-flow.md` (Q17).
+  Only the maintainer deploys.
+- _Check:_ the maintainer verifies the website and portal health versions, login and logout through Cloudflare,
+  headers, and refusal of direct origin access. A portal-only change must leave the website running undisturbed.
+- _Tests:_ release selection, recovery and invalid targets in the [test contract](../testing.md#release-selection).
 - _Acceptance criteria:_
-  - [ ] The PR lists every setting; nothing in it needs a secret in the repository.
+  - [x] The PR lists every setting and no secret is committed.
+  - [x] Each app has a separate Compose file, environment, approval queue and health check.
+  - [ ] The maintainer verifies the live hosts after the first portal release.
 
 **G2 - Parallel month.** _(after G1, L1, L2, L3, L5, L6, L7, L8, L9, L11's prepaid part, I3, L10, and the API's
 SF2-4, SF4-4, SF4-5 and `calendar-week.md`'s CW-1)_
@@ -988,21 +996,22 @@ API release that ships its operation.
    an address published nowhere.
 4. **Host (G1).** **Decided 2026-12-12:** the admin is the first area of one app, `apps/portal` (`@knotum/portal`,
    image `ghcr.io/knotum/site-portal`), on `lernen.leonweimann.de`, behind Cloudflare with authenticated origin pulls;
-   the maintainer sets up the Dokploy application. The student portal comes later into the same app, with the same
+   the maintainer sets up the portal's Dokploy Compose project. The student portal comes later into the same app, with the same
    login, by the account's API roles: what `/` shows depends on the account. Rejected: the website's host (a shared
    origin with the website's Umami and Cal.com embed, path routing in the proxy, a per-path CSP). This spec's own
    reversible decision: the admin screens get the prefix `/admin`, `/` redirects by role, and the student area gets its
    own prefix when it comes (AD-07, AD-12). Reason: its own image, container, host, cookie scope and CSP keep the
    website untouched, and one login serves both areas. Proposed had been: an admin-only app on a subdomain of its own.
-5. **Image and release (S3, G1).** **Decided 2026-12-12:** as proposed: one release for both apps (one version, one
-   tag, one changelog), a second image `ghcr.io/knotum/site-portal`, and the deploy deploys both, so every portal
-   release redeploys the website too. Reason: one component stays simpler while one person ships both, and it settles
-   `foundation-refactor.md`'s open 2.0.0 item. Still open for the maintainer at G1: whether `knotum/workflows`' deploy
-   can deploy two applications of one repository.
+5. **Image and release (S3, G1).** **Decided 2026-12-12** and **amended 2026-12-28 by the maintainer.**
+   Keep one version, tag, changelog and release PR. Build and deploy each affected app independently, with
+   separate images, Dokploy projects, variables, approvals, health checks and manual recovery. Compare each
+   app with its own live tag, so a failed deployment or rollback does not lose a change. Shared runtime inputs
+   select both apps. The first release starts the portal. This supersedes redeploying both on every release
+   and avoids a website-only change ending the portal's in-memory sessions (Q2).
 6. **Runtime dependency `openapi-fetch` (S4).** **Decided 2026-12-12:** as proposed: yes, `createKnotumApiClient` runs
    on `openapi-fetch`. Reason: it comes from the generator's authors, is small and types paths and bodies.
 7. **Agents and the API secret (S5).** **Decided 2026-12-12:** no guard rule. The portal's real client secret lives
-   only in its Dokploy application, never in an env file of a checkout; dev, e2e and smoke run against the stub, and
+   only in its Dokploy Compose project, never in an env file of a checkout; dev, e2e and smoke run against the stub, and
    `.env.example` names the variables. S5 adds one sentence to `AGENTS.md`: the portal's real API secret never goes
    into a checkout's env file. Reason: a secret no checkout holds cannot reach an agent's command, so no guard needs to
    stop one (AD-20). Proposed had been: the guard requires `KNOTUM_API_CLIENT_SECRET=` as it does `CAL_API_KEY=`.

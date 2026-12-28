@@ -7,13 +7,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
-
 jobs:
   release-please:
     name: Maintain release PR or create release
+    # Waiting for an app's approval must not block the next release or the other app.
+    concurrency:
+      group: ${{ github.workflow }}-release-please
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -41,28 +41,21 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
-  image:
-    name: Build and publish container image
+  # One release, two independent decisions. A failed build never cancels the other app.
+  ship:
+    name: Ship ${{ matrix.app }}
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    uses: ./.github/workflows/build.yml
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [marketing, portal]
+    uses: ./.github/workflows/deploy.yml
     with:
-      push: true
-      source_ref: ${{ needs.release-please.outputs.sha }}
+      app: ${{ matrix.app }}
       version: ${{ needs.release-please.outputs.version }}
-      tag_latest: true
-      platforms: "linux/amd64"
+      sha: ${{ needs.release-please.outputs.sha }}
     permissions:
       contents: read
       packages: write
-
-  deploy:
-    name: Deploy
-    needs:
-      - release-please
-      - image
-    uses: ./.github/workflows/deploy.yml
-    with:
-      version: ${{ needs.release-please.outputs.version }}
-      sha: ${{ needs.release-please.outputs.sha }}
     secrets: inherit
