@@ -19,7 +19,10 @@
     ".": {
       "release-type": "node",
       "package-name": "knotum-site",
-      "extra-files": [{ "type": "generic", "path": "compose.yml" }]
+      "extra-files": [
+        { "type": "generic", "path": "compose.yml" },
+        { "type": "generic", "path": "compose.portal.yml" }
+      ]
     }
   }
 }

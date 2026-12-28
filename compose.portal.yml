@@ -1,0 +1,27 @@
+# Release template. Only a selected app publishes this tag. Check the host's /health for the running version.
+# Manual Deploy restores this whole file from a release that published the image (README, Releasing).
+services:
+  portal:
+    image: ghcr.io/knotum/site-portal:v1.2.7 # x-release-please-version
+    pull_policy: always
+    restart: unless-stopped
+    init: true
+    # Dokploy writes the environment of this Compose project beside the file. Require all three values.
+    environment:
+      KNOTUM_API_URL: ${KNOTUM_API_URL:?Missing API origin}
+      KNOTUM_API_CLIENT_ID: ${KNOTUM_API_CLIENT_ID:?Missing portal client ID}
+      KNOTUM_API_CLIENT_SECRET: ${KNOTUM_API_CLIENT_SECRET:?Missing portal client secret}
+    expose:
+      - "3000"
+    security_opt:
+      - no-new-privileges:true
+    # Healthcheck ships in the image (see Dockerfile); not duplicated here.
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
