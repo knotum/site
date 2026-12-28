@@ -105,10 +105,10 @@ Decided by the maintainer; nothing here is reopened by an implementing agent.
 | **E-11** | `Switch` stays (gets a story); `Dialog` stays (P1 list).                                                                                                                                                                                                                                    | 2026-09-25                                 |
 | **E-12** | The maintainer checks look and content by hand; every PR states exactly what to check.                                                                                                                                                                                                      | 2026-09-25                                 |
 | **E-13** | A ratchet script in `just check` keeps pattern counts from rising.                                                                                                                                                                                                                          | 2026-09-25                                 |
-| **E-14** | Specs live versioned in `docs/specs/` (this file), task plans in `docs/plans/`, conventions in the root `AGENTS.md` (`CLAUDE.md` = `@AGENTS.md`); `docs/ref/` stays private.                                                                                                                | 2026-09-25, amended 2026-11-03             |
+| **E-14** | Specs live in `docs/specs/` and optional phase plans in `docs/plans/`. The root `AGENTS.md` holds the conventions for all agents. The private notes in `docs/ref/` stay private.                                                                                                            | 2026-09-25, amended 2026-12-28             |
 | **E-15** | Next's generated agent files are switched off (`agentRules: false`); the root `AGENTS.md` is the only anchor.                                                                                                                                                                               | 2026-09-25, amended 2026-11-03             |
 | **E-16** | Agents push feature branches and open PRs (dependent ones as a GitHub stack); **the maintainer merges**. Commits carry **no** `Co-Authored-By` trailer.                                                                                                                                     | 2026-09-25                                 |
-| **E-17** | Execution: an orchestrator session hands independent slices to parallel, worktree-isolated agents; one PR per slice; slices that touch the same `@knotum/ui` files run in sequence.                                                                                                         | 2026-09-25                                 |
+| **E-17** | The original rollout used one PR per slice. For new work, group or split assigned slices by what the maintainer can review together. Parallel agents use separate worktrees. Edits to the same `@knotum/ui` files run in sequence.                                                          | 2026-09-25, amended 2026-12-28             |
 | **E-21** | Accessible widgets: a time-boxed spike (Radix Primitives vs React Aria Components) first; the maintainer picks (gate C7).                                                                                                                                                                   | 2026-09-25                                 |
 | **E-02** | Portal decisions other than E-21 are taken in the portal spec (phase F), against the knotum API as it is then.                                                                                                                                                                              | 2026-09-25                                 |
 | **S**    | Security follow-ups of the booking action: backlog, no date.                                                                                                                                                                                                                                | 2026-09-25                                 |
@@ -209,7 +209,7 @@ registered in the `cn` configuration with a unit test.
 
 ## Requirements
 
-Each slice is one PR. _Check_ is what the maintainer looks at before merging.
+The original plan used one PR per slice. _Check_ is what the maintainer looks at before merging.
 
 ### Phase A - Foundation
 
@@ -561,7 +561,7 @@ an unmerged one.
   "nothing changed" evidence belongs in its PR.
 - Every new theme utility is registered in the `cn` configuration with a test; never add a pattern the ratchet
   counts - lower the count instead.
-- One PR per slice; `just check` green before every push; the PR body carries _How to check_. Push the branch
+- Size PRs according to E-17. Run `just check` before every push. Include _How to check_ in the PR. Push the branch
   and open the PR; **never merge**, never change repo settings, rulesets, the App or Dokploy - list needed
   settings in the PR. No `Co-Authored-By` trailer.
 - Tick this spec's acceptance boxes in the PR that fulfils them; flip the status line when a phase is done.
