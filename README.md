@@ -79,10 +79,10 @@ The maintainer ships one release PR for the repository. Release-please owns the 
 **Read each host's `/health` for the running version.** A skipped app keeps its image, settings and sessions.
 Its template can name a tag that was never published for that app.
 
-| App         | Raw Dokploy Compose                      | Service  | GHCR image                   | GitHub environment  | `HEALTH_URL`                              |
-| ----------- | ---------------------------------------- | -------- | ---------------------------- | ------------------- | ----------------------------------------- |
-| `marketing` | [compose.yml](compose.yml)               | `app`    | `ghcr.io/knotum/site`        | `production`        | `https://nachhilfe.leonweimann.de/health` |
-| `portal`    | [compose.portal.yml](compose.portal.yml) | `portal` | `ghcr.io/knotum/site-portal` | `production-portal` | `https://lernen.leonweimann.de/health`    |
+| App and GitHub environment | Raw Dokploy Compose                      | Service  | GHCR image                   | `HEALTH_URL`                              |
+| -------------------------- | ---------------------------------------- | -------- | ---------------------------- | ----------------------------------------- |
+| `marketing`                | [compose.yml](compose.yml)               | `app`    | `ghcr.io/knotum/site`        | `https://nachhilfe.leonweimann.de/health` |
+| `portal`                   | [compose.portal.yml](compose.portal.yml) | `portal` | `ghcr.io/knotum/site-portal` | `https://lernen.leonweimann.de/health`    |
 
 ### What ships
 
@@ -96,9 +96,9 @@ that app. The job summary records the decision.
   the portal for its app and API client, and each for changes to its own Compose settings.
 - Shared code, lockfile, workspace, image build and unclassified changes select both. Tests, docs, changelog,
   the root version alone and the two annotated tag bumps do not trigger deployment.
-- A selected app publishes its image, then waits for its own environment approval and deployment queue.
+- A selected app publishes its image and deploys automatically through its own GitHub environment.
   Each app queues its next comparison until the previous rollout finishes, so an immediate revert sees the
-  latest live version. A pending portal approval leaves the website and release-please free.
+  latest live version. A portal deployment leaves the website and release-please free to run.
   The [shared deploy](https://github.com/knotum/workflows#multiple-deployment-targets) checks the selected
   file on `main`, the target and the stored image before writing. It verifies the deployment and the host's
   reported version. A failed app leaves the other job running.
@@ -115,7 +115,8 @@ that app. The job summary records the decision.
 3. Route each domain to the service above on port 3000 with HTTPS. Proxy the portal through Cloudflare.
    Verify the origin certificate covers the host and Traefik enforces Authenticated Origin Pulls (#303).
    Keep router configuration in Dokploy. Exclude both health paths from caching.
-4. Before any run, protect each GitHub environment for `main` and configure reviewers. Give each its own
+4. Restrict the `marketing` and `portal` GitHub environments to the `main` branch before any run.
+   Leave required reviewers disabled for both environments. Give each its own
    `DOKPLOY_API_KEY` secret and `DOKPLOY_COMPOSE_ID` and `HEALTH_URL` variables. Verify the IDs are distinct
    and check the [shared inputs](https://github.com/knotum/workflows#calling-deployyml).
 5. Once the workflow is on `main`, run **Build** for each app with `push=true`, no version and

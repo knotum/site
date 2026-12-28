@@ -893,8 +893,9 @@ SF6-7)_
 **G1 - Hosting.** _(after S3, S5 and S6, API A-U3 and A-U5 in v1.0.0, and the shared workflow for Q5)_
 
 - _Technique:_ one release updates both annotated image lines. Each app compares its deployed version with
-  the new release and independently builds and deploys when affected. The website retains `compose.yml` and
-  `production`. The portal uses `compose.portal.yml` and `production-portal`. The
+  the new release and independently builds and deploys when affected. The website uses `compose.yml` in the
+  `marketing` GitHub environment and the portal uses `compose.portal.yml` in `portal`. Both environments
+  allow deployments only from `main` and have no required reviewers. The
   [release checklist](../../README.md#before-the-first-portal-release) covers the two raw Dokploy projects,
   their secrets, protected environments, registry access, hosts and dry runs.
 - _Maintainer settings:_ use the existing API operator with `auth:clients:manage` to check
@@ -906,13 +907,13 @@ SF6-7)_
   without an expiry for a new client. Verify existing grants and expiry before rotating a working secret.
   The account uses the provider's published login address (Q3) and needs the admin role, `billing:read`,
   `billing:write` and `crm:read`. Confirm the contract rule in the API's `AGENTS.md` and `release-flow.md` (Q17).
-  Only the maintainer deploys.
+  The maintainer merges the release PR to start deployment and handles manual recovery.
 - _Check:_ the maintainer verifies the website and portal health versions, login and logout through Cloudflare,
   headers, and refusal of direct origin access. A portal-only change must leave the website running undisturbed.
 - _Tests:_ release selection, recovery and invalid targets in the [test contract](../testing.md#release-selection).
 - _Acceptance criteria:_
   - [x] The PR lists every setting and no secret is committed.
-  - [x] Each app has a separate Compose file, environment, approval queue and health check.
+  - [x] Each app has a separate Compose file, environment, deployment queue and health check.
   - [ ] The maintainer verifies the live hosts after the first portal release.
 
 **G2 - Parallel month.** _(after G1, L1, L2, L3, L5, L6, L7, L8, L9, L11's prepaid part, I3, L10, and the API's
@@ -1004,7 +1005,7 @@ API release that ships its operation.
    website untouched, and one login serves both areas. Proposed had been: an admin-only app on a subdomain of its own.
 5. **Image and release (S3, G1).** **Decided 2026-12-12** and **amended 2026-12-28 by the maintainer.**
    Keep one version, tag, changelog and release PR. Build and deploy each affected app independently, with
-   separate images, Dokploy projects, variables, approvals, health checks and manual recovery. Compare each
+   separate images, Dokploy projects, environments, variables, health checks and manual recovery. Compare each
    app with its own live tag, so a failed deployment or rollback does not lose a change. Shared runtime inputs
    select both apps. The first release starts the portal. This supersedes redeploying both on every release
    and avoids a website-only change ending the portal's in-memory sessions (Q2).

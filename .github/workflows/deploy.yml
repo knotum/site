@@ -105,18 +105,19 @@ jobs:
       contents: read
       packages: write
 
-  # The shared job owns the production environment and its separate deploy-production[-target] group.
+  # The app selects the GitHub environment. The planner's target selects the Compose file.
   deploy:
     needs: [plan, image]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       ((needs.plan.outputs.action == 'build' && needs.image.result == 'success') ||
        ((needs.plan.outputs.action == 'manual' || needs.plan.outputs.action == 'dry-run') && needs.image.result == 'skipped'))
-    uses: knotum/workflows/.github/workflows/deploy.yml@bc557c174c4c4fd39d66d3fe3b5adbd601822939 # workflows#41 (v1 interface)
+    uses: knotum/workflows/.github/workflows/deploy.yml@8f422eb7e6a5e2aa237eec2c5c35fda7fd6e53f3 # v1 interface with environment_name
     with:
       version: ${{ inputs.version }}
       sha: ${{ needs.plan.outputs.sha }}
       target: ${{ needs.plan.outputs.target }}
+      environment_name: ${{ inputs.app }}
       expected_image: ${{ needs.plan.outputs.image }}
       legacy_image: ${{ needs.plan.outputs.legacy }}
       expected_health_url: ${{ needs.plan.outputs.health }}
