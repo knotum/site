@@ -10,7 +10,7 @@ permissions:
 jobs:
   release-please:
     name: Maintain release PR or create release
-    # Waiting for an app's approval must not block the next release or the other app.
+    # Serialize release-please independently of the two app rollouts.
     concurrency:
       group: ${{ github.workflow }}-release-please
       cancel-in-progress: false
