@@ -8,6 +8,7 @@ import { APPS, hasReleaseChanges } from "./release-inputs.mjs";
 // The last website release before the organization move used a different package (site#315).
 // Remove this exception when that release is no longer a rollback option.
 const PRE_MOVE = "c9b81a07d7f690b87c172dd0527aa483634a7906";
+const MOVED_WEBSITE = "999942c97c0d5fb9f3be1a47aefe2099e984b58c";
 
 function git(...args) {
   return execFileSync("git", args, {
@@ -136,11 +137,31 @@ export async function planRelease(
       ? "dry-run"
       : "manual"
     : automaticAction(repo, app, version, sha, live);
-  // Before the first release the website's rollback package belongs to the old organization.
-  // Check that this repository can read it even though the new template's tag may not exist yet.
-  const preflight = dryRun && legacy.endsWith(`:v${version}`);
-  const inspect = action === "manual" ? reference : preflight ? legacy : "";
-  return { action, sha, target, image, health, legacy, inspect, live };
+  let composeSha = sha;
+  let inspect = action === "manual" ? reference : "";
+  if (manual && app === "marketing" && version === "1.2.7") {
+    // #315 moved only the package path. Verify that exact change against the tagged release.
+    const tagged = dryRun ? repo.releaseCommit(version, head) : sha;
+    if (tagged !== PRE_MOVE)
+      throw new Error("Expected the original website release tag for 1.2.7");
+    inspect = `${image}:v${version}`;
+    const original = repo.file(PRE_MOVE, compose);
+    const migrated = repo.file(MOVED_WEBSITE, compose);
+    if (migrated !== original.replace(`image: ${legacy}`, `image: ${inspect}`))
+      throw new Error("Unexpected changes in the migrated Compose file");
+    // A dry run still checks today's template. Only recovery sends the migrated file to Dokploy.
+    if (!dryRun) composeSha = MOVED_WEBSITE;
+  }
+  return {
+    action,
+    sha: composeSha,
+    target,
+    image,
+    health,
+    legacy,
+    inspect,
+    live,
+  };
 }
 
 if (import.meta.main) {

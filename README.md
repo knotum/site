@@ -121,11 +121,11 @@ that app. The job summary records the decision.
    and check the [shared inputs](https://github.com/knotum/workflows#calling-deployyml).
 5. Once the workflow is on `main`, run **Build** for each app with `push=true`, no version and
    `tag_latest=false`. Confirm the Dokploy host can pull both resulting SHA tags and the last working website
-   image. The website's `v1.2.7` used the previous registry name (#315). For recovery, verify that package is
-   public or readable by this repository's Actions token as well as by the host. Stop if recovery is unproven.
+   image. For website recovery, verify that both the host and this repository's Actions token can read
+   the migrated image `ghcr.io/knotum/site:v1.2.7` (#315). Stop if recovery is unproven.
 6. Run **Deploy** on `main` for each app with `dry_run=true` and the current root version. It checks the
    template, API access and stored target without a write. At `1.2.7` the website dry run also checks that
-   Actions can read the previous owner's image manifest. It cannot prove a host pull, routing or login.
+   Actions can read the migrated image manifest. It cannot prove a host pull, routing or login.
    Manual runs share queues with release jobs. Let that app's queued builds and deployments finish first
    so a manual check cannot replace a pending release job.
    Check the refreshed release PR bumps **both** image lines before merging it.
@@ -147,5 +147,6 @@ since dispatch, start a fresh run after checking the new release. Verify both ho
 
 There is no automatic rollback. A portal restart ends its in-memory sessions. Before its second successful
 release, the fallback is to stop the portal and withdraw its route while correcting the failure.
-A release before the portal existed cannot restore it. The exact pre-move website image is allowed during
-the transition only. Remove that exception when the rollback window closes.
+A release before the portal existed cannot restore it. For website `1.2.7` only, recovery verifies the original
+tag and uses the [Compose file from #315](https://github.com/knotum/site/blob/999942c97c0d5fb9f3be1a47aefe2099e984b58c/compose.yml).
+The planner checks that only the image path changed. Keep the private copy available until the rollback window closes.
