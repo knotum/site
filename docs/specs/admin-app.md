@@ -897,12 +897,16 @@ SF6-7)_
   `production`. The portal uses `compose.portal.yml` and `production-portal`. The
   [release checklist](../../README.md#before-the-first-portal-release) covers the two raw Dokploy projects,
   their secrets, protected environments, registry access, hosts and dry runs.
-- _Maintainer settings:_ provision the API client with
-  `just bootstrap-client knotum-portal --application "auth:users:login" --delegated "account:self crm:read billing:read billing:write"`.
-  Create an expiring secret via `POST /api/v1/auth/clients/knotum-portal/secrets` and store it only in the portal
-  Compose project (Q7). The account uses the provider's published login address (Q3) and needs the admin role,
-  `billing:read`, `billing:write` and `crm:read`. Confirm the contract rule in the API's `AGENTS.md` and
-  `release-flow.md` (Q17). Only the maintainer deploys.
+- _Maintainer settings:_ use the existing API operator with `auth:clients:manage` to check
+  `GET /api/v1/auth/clients/knotum-portal`. If missing, create the client via `POST /api/v1/auth/clients`.
+  Grant `auth:users:login` in application mode and `account:self crm:read billing:read billing:write` in delegated
+  mode via `POST /api/v1/auth/clients/knotum-portal/scopes`. Keep client management with the operator.
+  Issue the portal secret with `expires_at` via `POST /api/v1/auth/clients/knotum-portal/secrets` and store it
+  only in the portal Compose project (Q7). Skip `bootstrap-client` here because it would also create a secret
+  without an expiry for a new client. Verify existing grants and expiry before rotating a working secret.
+  The account uses the provider's published login address (Q3) and needs the admin role, `billing:read`,
+  `billing:write` and `crm:read`. Confirm the contract rule in the API's `AGENTS.md` and `release-flow.md` (Q17).
+  Only the maintainer deploys.
 - _Check:_ the maintainer verifies the website and portal health versions, login and logout through Cloudflare,
   headers, and refusal of direct origin access. A portal-only change must leave the website running undisturbed.
 - _Tests:_ release selection, recovery and invalid targets in the [test contract](../testing.md#release-selection).
