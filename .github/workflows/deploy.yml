@@ -112,7 +112,7 @@ jobs:
       !cancelled() && needs.plan.result == 'success' &&
       ((needs.plan.outputs.action == 'build' && needs.image.result == 'success') ||
        ((needs.plan.outputs.action == 'manual' || needs.plan.outputs.action == 'dry-run') && needs.image.result == 'skipped'))
-    uses: knotum/workflows/.github/workflows/deploy.yml@8f422eb7e6a5e2aa237eec2c5c35fda7fd6e53f3 # v1 interface with environment_name
+    uses: knotum/workflows/.github/workflows/deploy.yml@cf6b94876a60ff8a06e65bb1bbb01391749a9217 # v1 interface with environment_name
     with:
       version: ${{ inputs.version }}
       sha: ${{ needs.plan.outputs.sha }}
