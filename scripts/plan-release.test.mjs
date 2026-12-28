@@ -17,6 +17,8 @@ const dispatch = {
   dryRun: false,
 };
 const oldWebsite = "c9b81a07d7f690b87c172dd0527aa483634a7906";
+const movedWebsite = "999942c97c0d5fb9f3be1a47aefe2099e984b58c";
+const replica = "ghcr.io/knotum/site:v1.2.7";
 const tags = {
   "1.2.7": oldWebsite,
   "2.8.0": "old",
@@ -32,6 +34,7 @@ function history() {
     releaseCommit: vi.fn((version) => tags[version]),
     changed: vi.fn(() => true),
     file(sha, path) {
+      if (sha === movedWebsite && path === "compose.yml") return image(replica);
       const version = Object.keys(tags).find((tag) => tags[tag] === sha);
       if (path === "package.json") return JSON.stringify({ version });
       if (path === "compose.yml")
@@ -126,32 +129,64 @@ test("manual recovery restores the selected app's tagged file even when main adv
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("the pre-move website release can restore only the website", async () => {
+test("only the website can recover 1.2.7 using the migrated Compose and image", async () => {
   const request = { ...dispatch, version: "1.2.7" };
   await expect(planRelease(request, history())).resolves.toMatchObject({
-    sha: oldWebsite,
-    inspect: formerImage,
+    action: "manual",
+    sha: movedWebsite,
+    inspect: replica,
+    legacy: formerImage,
   });
   await expect(
     planRelease({ ...request, app: "portal" }, history()),
   ).rejects.toThrow("Missing file");
 });
 
-test("the first website dry run checks access to its previous owner's rollback image", async () => {
+function firstWebsiteHistory() {
   const repo = history();
   const file = repo.file;
   repo.file = (sha, path) => {
     if (sha !== "next") return file(sha, path);
     if (path === "package.json") return JSON.stringify({ version: "1.2.7" });
-    return image("ghcr.io/knotum/site:v1.2.7");
+    return image(replica);
   };
-  const request = { ...dispatch, version: "1.2.7", dryRun: true };
-  await expect(planRelease(request, repo)).resolves.toMatchObject({
+  return repo;
+}
+
+const firstDryRun = { ...dispatch, version: "1.2.7", dryRun: true };
+
+test("the first website dry run checks the replica and retains the template on main", async () => {
+  await expect(
+    planRelease(firstDryRun, firstWebsiteHistory()),
+  ).resolves.toMatchObject({
     action: "dry-run",
     sha: "next",
-    inspect: formerImage,
+    inspect: replica,
   });
 });
+
+test("a rollback refuses unrelated changes in the migrated Compose", async () => {
+  const repo = history();
+  const file = repo.file;
+  repo.file = (sha, path) =>
+    sha === movedWebsite
+      ? image(replica) + "\n  privileged: true"
+      : file(sha, path);
+  await expect(
+    planRelease({ ...dispatch, version: "1.2.7" }, repo),
+  ).rejects.toThrow(/migrated Compose/);
+});
+
+test.each([undefined, movedWebsite])(
+  "the website dry run refuses a missing or moved 1.2.7 tag (%s)",
+  async (tag) => {
+    const repo = firstWebsiteHistory();
+    repo.releaseCommit.mockReturnValue(tag);
+    await expect(planRelease(firstDryRun, repo)).rejects.toThrow(
+      /original website release tag/,
+    );
+  },
+);
 
 test("a dry run checks main's template before the first portal image is published", async () => {
   const repo = history();
