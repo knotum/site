@@ -2,12 +2,14 @@
 
 Use the [shared spec pattern](https://github.com/knotum/.github/blob/main/docs/spec-pattern.md) for scope,
 decisions, tests and progress. Follow the [Site guide](../../AGENTS.md) and [local test contract](../testing.md).
-See the [foundation refactor](foundation-refactor.md) for a complete example.
+The [foundation refactor](foundation-refactor.md) shows the format. Its one-PR-per-slice plan applied to that rollout.
 
 ## Shape
 
-Use numbered decisions such as `E-01` with dates, followed by rules, the target structure and phases.
-Give each slice a stable ID such as `D2`, its prerequisites and any shared files.
+Describe the outcome and how to check it. For work across the API and portal, use the same example on both sides.
+Use numbered decisions such as `E-01` with dates, followed by rules, the target structure and any phases.
+When the work needs slices, give each a stable ID such as `D2`, its prerequisites and any shared files.
+One issue can cover several slices and PRs. Keep technical steps in the implementation plan.
 Record whether the spec is also the decision record. Date amendments in the status or decision table.
 
 ## What makes a spec work for agents
