@@ -27,6 +27,8 @@ export function SideNav({
       aria-label={label}
       className={cn(
         "flex h-full flex-col gap-6 bg-navy px-3.5 py-5 text-on-navy",
+        // Dark, navy and the page are nearly one colour: a line marks the edge.
+        "dark:border-line dark:max-lg:border-b dark:lg:border-r",
         className,
       )}
       {...props}

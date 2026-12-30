@@ -7,6 +7,7 @@ import { fontVariables } from "@knotum/ui/shell/fonts";
 
 import "./globals.css";
 import { StyleNonce } from "@/components/layout/style-nonce";
+import { ThemeProvider } from "@/components/layout/theme-provider";
 import { NONCE_HEADER } from "@/lib/csp";
 import { siteMetadata, siteViewport } from "@/lib/metadata";
 
@@ -15,8 +16,8 @@ export const metadata: Metadata = siteMetadata;
 export const viewport: Viewport = siteViewport;
 
 /**
- * No `ThemeProvider` (AD-19): its inline script would need the CSP nonce, and
- * the light tokens sit on `:root`. A page brings its own `<main>`: the admin's shell is one.
+ * The theme follows the system until the navigation's toggle overrides it (AD-19); its script sets `data-theme` on
+ * `<html>` before hydration. A page brings its own `<main>`: the admin's shell is one.
  */
 export default async function RootLayout({
   children,
@@ -24,13 +25,13 @@ export default async function RootLayout({
   // Every route renders per request: Next puts the CSP nonce of `proxy.ts` only into a rendered response, never
   // into a page prerendered at build time.
   await connection();
-  const nonce = (await headers()).get(NONCE_HEADER);
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
 
   return (
-    <html lang="de" className={fontVariables}>
+    <html lang="de" suppressHydrationWarning className={fontVariables}>
       <body className="flex min-h-dvh flex-col">
         {nonce && <StyleNonce nonce={nonce} />}
-        {children}
+        <ThemeProvider nonce={nonce}>{children}</ThemeProvider>
       </body>
     </html>
   );

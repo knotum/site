@@ -10,14 +10,16 @@ export function templatedTitle(title: string): string {
 }
 
 /**
- * The root layout's viewport: light only (AD-19). `global-error.tsx` replaces
- * the layout, where the `viewport` export does not reach, and renders the same
+ * The root layout's viewport. `global-error.tsx` replaces the layout, where the `viewport` export does not reach, and renders the same
  * tags from it.
  */
 export const siteViewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: brandColors.bg,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: brandColors.bg },
+    { media: "(prefers-color-scheme: dark)", color: brandColors.bgDark },
+  ],
 } satisfies Viewport;
 
 /** `siteViewport` as the content of `<meta name="viewport">`, in Next's order. */

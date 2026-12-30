@@ -10,7 +10,7 @@ const buttonVariants = cva(
       variant: {
         primary:
           "bg-coral-gradient text-white shadow-glow-sm [--lift:-0.125rem]",
-        secondary: "bg-navy text-white hover:opacity-90",
+        secondary: "bg-strong text-on-strong hover:opacity-90",
         outline:
           "border-[1.5px] border-line bg-transparent text-ink hover:border-ink",
         inverse: "bg-white text-navy shadow-raised [--lift:-0.125rem]",
