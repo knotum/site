@@ -25,9 +25,9 @@ Each behaviour is guarded on the cheapest layer that can see it, and on one laye
 | Widget    | Playwright against the built Storybook: [`packages/ui/e2e/`](../packages/ui/e2e/) (`just widgets`)                                                                            | each widget's keyboard and screen-reader contract after its [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) pattern: role and name, keys, focus in, out and back, dismissal. The only place for widget behaviour. Smoke: every story renders without console or page errors                                                                                                                                                                                                                                                         | how a page wires the widget                    |
 | Page      | Playwright against the production build: [`apps/marketing/e2e/`](../apps/marketing/e2e/), and `apps/portal/e2e/` against the stub API of `packages/api-client` (`just smoke`) | what only a page shows (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | widget details the widget layer already guards |
 
-An agent session books nothing real: with `CLAUDECODE=1` the server drops the Cal.com key (`parseServerEnv`), and
-turbo passes `CLAUDECODE` and an empty `CAL_API_KEY` through to every task ([`tests/`](../tests/)); both on the
-logic layer.
+Run booking checks without a live Cal.com key in the worktree or shell. The logic tests cover two safeguards.
+With `CLAUDECODE=1`, the server drops the key in `parseServerEnv`. Turbo passes through `CLAUDECODE` and
+`CAL_API_KEY` when supplied ([`tests/`](../tests/)).
 
 The print kit (`packages/print-kit`) stays dependency-free, so its own tests use `node --test` instead of Vitest
 (`just test` runs them): the specimen compiles through the pinned Typst as PDF/A-2a and PDF/UA-1 with the kit's

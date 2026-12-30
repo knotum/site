@@ -300,7 +300,7 @@ it:
 - _Check:_ `/kontakt#kennenlernen` and `/termin`: both forms look and behave as before.
 - _Tests:_ the moved tests, unchanged apart from import paths; none new.
 - _Acceptance criteria:_
-  - [ ] `CAL_API_KEY= just check` green; the booking's tests pass unchanged; `just ratchet` unchanged.
+  - [ ] `just check` green; the booking's tests pass unchanged; `just ratchet` unchanged.
   - [ ] Nothing in `lib/forms/` or `components/forms/` imports from a module.
 
 **F2 - Form widgets in `@knotum/ui`.** _(after F1 and the admin app's U2)_
@@ -311,7 +311,7 @@ it:
 - _Check:_ Storybook: each widget empty, with an error, filled.
 - _Tests:_ widgets: the select's empty state and the error announcement of each widget.
 - _Acceptance criteria:_
-  - [ ] Existing stories and widget tests pass unchanged; `CAL_API_KEY= just check` green.
+  - [ ] Existing stories and widget tests pass unchanged; `just check` green.
 
 **F3 - New kinds, conditions and sections.** _(after F2)_
 
