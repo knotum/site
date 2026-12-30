@@ -104,7 +104,7 @@ export function Pager({
               <SmartLink
                 href={href(current - 1)}
                 aria-label={labels.previous}
-                className={cn(stepClass, "hover:border-navy")}
+                className={cn(stepClass, "hover:border-strong")}
               >
                 <ChevronLeft className="size-3.5" aria-hidden />
               </SmartLink>
@@ -128,7 +128,7 @@ export function Pager({
                   className={cn(
                     pageClass,
                     item === current
-                      ? "bg-navy text-white"
+                      ? "bg-strong text-on-strong"
                       : "text-ink hover:bg-surface-2",
                   )}
                 >
@@ -146,7 +146,7 @@ export function Pager({
               <SmartLink
                 href={href(current + 1)}
                 aria-label={labels.next}
-                className={cn(stepClass, "hover:border-navy")}
+                className={cn(stepClass, "hover:border-strong")}
               >
                 <ChevronRight className="size-3.5" aria-hidden />
               </SmartLink>

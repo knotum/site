@@ -11,6 +11,8 @@
   --bg: #faf6f0;
   --surface: #ffffff;
   --surface-2: #f4ece1;
+  /* The chosen segment or tab on a `--surface-2` track. */
+  --selected: #ffffff;
 
   --ink: #16293d;
   --ink-soft: #55677a;
@@ -50,6 +52,7 @@
   --bg: #0c1825;
   --surface: #13263a;
   --surface-2: #1b3047;
+  --selected: #31506f;
   --ink: #eee7dc;
   --ink-soft: #9fb1c2;
   --line: rgba(255, 255, 255, 0.13);
@@ -85,6 +88,10 @@
   --on-inverse: var(--on-navy);
   --on-inverse-soft: var(--on-navy-soft);
   --on-inverse-muted: var(--on-navy-muted);
+  /* The strongest neutral fill: the secondary button, a pager's current page, the
+     rule under a table's head. */
+  --strong: var(--navy);
+  --on-strong: #ffffff;
 
   /* Status tones: fill and text of a state chip, named by role (see Tag). */
   --status-positive: var(--green-wash);
@@ -112,6 +119,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-selected: var(--selected);
 
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
@@ -210,6 +218,8 @@
   --color-on-inverse: var(--on-inverse);
   --color-on-inverse-soft: var(--on-inverse-soft);
   --color-on-inverse-muted: var(--on-inverse-muted);
+  --color-strong: var(--strong);
+  --color-on-strong: var(--on-strong);
 
   --color-status-positive: var(--status-positive);
   --color-on-status-positive: var(--on-status-positive);

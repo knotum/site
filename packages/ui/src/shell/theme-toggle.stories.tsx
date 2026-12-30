@@ -32,3 +32,13 @@ export const Default: Story = {
     </div>
   ),
 };
+
+/** `fill`: the foot of the admin's side navigation, two equal halves of its column. */
+export const Fill: Story = {
+  args: { fill: true },
+  render: (args) => (
+    <div className="w-58 bg-navy px-6 py-5">
+      <ThemeToggle {...args} />
+    </div>
+  ),
+};

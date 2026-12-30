@@ -6,6 +6,7 @@ import { fontVariables } from "@knotum/ui/shell/fonts";
 import "./globals.css";
 import { useEffect } from "react";
 
+import { ThemeProvider } from "@knotum/ui/shell/theme-provider";
 import { errorPage } from "@/content/status";
 import {
   siteViewport,
@@ -17,8 +18,8 @@ import { ErrorState } from "./_components/error-state";
 
 /**
  * Root error boundary. It replaces the root layout when the layout itself fails,
- * so it renders its own document - the brand fonts, the global styles and the
- * layout's viewport.
+ * so it renders its own document - the brand fonts, the global styles, the
+ * stored theme and the layout's viewport.
  */
 export default function GlobalError({
   error,
@@ -32,16 +33,21 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="de" className={fontVariables}>
+    <html lang="de" suppressHydrationWarning className={fontVariables}>
       <body className="flex min-h-dvh flex-col">
         {/* React hoists these into <head>; the layout's metadata is gone with it. */}
         <title>{templatedTitle(errorPage.eyebrow)}</title>
         <meta name="viewport" content={siteViewportContent} />
-        <meta name="theme-color" content={siteViewport.themeColor} />
+        {siteViewport.themeColor.map(({ media, color }) => (
+          <meta key={media} name="theme-color" media={media} content={color} />
+        ))}
         <meta name="robots" content="noindex, nofollow" />
-        <main id="main" className="flex-1">
-          <ErrorState onRetry={retry} />
-        </main>
+        {/* No nonce reaches this document, so the provider must not inject its transition style: the CSP blocks it. */}
+        <ThemeProvider disableTransitionOnChange={false}>
+          <main id="main" className="flex-1">
+            <ErrorState onRetry={retry} />
+          </main>
+        </ThemeProvider>
       </body>
     </html>
   );

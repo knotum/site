@@ -117,3 +117,31 @@ test("login, the admin's pages with their navigation and logout: no token reache
   expect(stubClient.clientSecret).toMatch(SECRETS);
   expect(problems, "console errors and CSP violations").toEqual([]);
 });
+
+test("the theme follows the system until the toggle overrides it, with no CSP violation after a refresh either", async ({
+  page,
+}) => {
+  const problems = await collectProblems(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await logIn(page, adminAccount);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+
+  // The write refreshes the layout with a new response's nonce; the document's policy keeps the first one.
+  const seen = page.getByRole("button", { name: "Gesehen" });
+  const before = await seen.count();
+  await seen.first().click();
+  await expect(seen).toHaveCount(before - 1);
+
+  const light = page.getByRole("button", { name: "Hell" });
+  await light.click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(light).toHaveAttribute("aria-pressed", "true");
+
+  // Choosing the active one again returns to the system's.
+  await light.click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  expect(problems, "console errors and CSP violations").toEqual([]);
+});

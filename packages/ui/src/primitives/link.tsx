@@ -127,7 +127,7 @@ const navLinkVariants = cva("", {
       active: false,
       class: "text-on-navy-soft hover:bg-overlay-6 hover:text-white",
     },
-    { variant: "tab", active: true, class: "bg-surface text-ink" },
+    { variant: "tab", active: true, class: "bg-selected text-ink" },
     { variant: "tab", active: false, class: "text-ink-soft hover:text-ink" },
   ],
   defaultVariants: { variant: "menu", active: false },
@@ -192,7 +192,13 @@ export function NavLink({
           {count !== undefined ? (
             <>
               {" "}
-              <span className="font-medium text-ink-soft tabular-nums">
+              <span
+                className={cn(
+                  "font-medium text-ink-soft tabular-nums",
+                  // On the dark `selected` fill the soft ink falls below 4.5:1.
+                  active && "dark:text-ink",
+                )}
+              >
                 {count}
               </span>
             </>

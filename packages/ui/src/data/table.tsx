@@ -78,7 +78,7 @@ export function TableHead({
 }: React.ComponentProps<"thead">) {
   return (
     <thead
-      className={cn("border-b-2 border-navy bg-surface-2", className)}
+      className={cn("border-b-2 border-strong bg-surface-2", className)}
       {...props}
     />
   );

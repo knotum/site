@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { AppShell } from "@knotum/ui/shell/app-shell";
 import { Logo } from "@knotum/ui/shell/logo";
+import { ThemeToggle } from "@knotum/ui/shell/theme-toggle";
 import { navigation } from "@/content/navigation";
 import { SideNavigation } from "@/components/layout/side-navigation";
 import { SyncLine } from "@/components/layout/sync-line";
@@ -34,6 +35,7 @@ export default async function AdminLayout({
               <Suspense fallback={null}>
                 <SyncLine session={session} />
               </Suspense>
+              <ThemeToggle fill />
               <LogoutButton
                 label={navigation.logout}
                 variant="inverse"

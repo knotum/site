@@ -3,3 +3,10 @@
 
 /* Generate utilities for classes used inside the shared UI package. */
 @source "../../../../packages/ui/src";
+
+/* On the portal's dark surfaces a navy fill recedes, so the strongest neutral fill turns light. The website keeps
+   navy (AD-19 in docs/specs/admin-app.md). */
+[data-theme="dark"] {
+  --strong: var(--ink);
+  --on-strong: var(--navy);
+}

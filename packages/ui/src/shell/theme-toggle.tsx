@@ -95,8 +95,13 @@ function useThemeIndicator(selectedTheme: ThemeOverride | undefined) {
   };
 }
 
+type ThemeToggleProps = {
+  /** From 1024 px on, fill the column it stands in (a side navigation) with two equal halves. */
+  fill?: boolean;
+};
+
 /** Segmented light/dark override. No active segment means system theme. */
-export function ThemeToggle() {
+export function ThemeToggle({ fill = false }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
   const mounted = useHydrated();
   const resetId = useId();
@@ -115,7 +120,10 @@ export function ThemeToggle() {
       role="group"
       aria-label="Farbschema wählen"
       aria-describedby={hasOverride ? resetId : undefined}
-      className="relative grid grid-cols-2 rounded-full border border-overlay-15 bg-overlay-7 p-1"
+      className={cn(
+        "relative grid grid-cols-2 rounded-full border border-overlay-15 bg-overlay-7 p-1",
+        fill && "lg:w-full",
+      )}
     >
       <span
         aria-hidden
@@ -143,6 +151,7 @@ export function ThemeToggle() {
           onClick={() => toggleTheme(value)}
           className={cn(
             segmentClass,
+            fill && "lg:px-2",
             indicatorTheme === value ? activeClassName : inactiveSegmentClass,
           )}
         >

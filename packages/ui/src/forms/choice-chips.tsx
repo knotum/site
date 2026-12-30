@@ -89,7 +89,7 @@ const chipVariants = cva(
       {
         variant: "segmented",
         active: true,
-        class: "border-line bg-surface text-ink shadow-card",
+        class: "border-line bg-selected text-ink shadow-card",
       },
       {
         variant: "segmented",
