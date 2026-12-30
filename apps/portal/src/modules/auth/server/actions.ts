@@ -13,8 +13,12 @@ import { authenticate, LOGIN_FAILURES } from "./login";
 import { apiClient, endSession, openSession, revoke } from "./session";
 import { countLoginAttempt } from "./throttle";
 
-/** What the login form shows after an attempt: a message, and the e-mail to fill in again. */
-export type LoginState = { message?: string; username?: string };
+/** On refusal the form shows the message and fills the e-mail in again. */
+export type LoginState = {
+  message?: string;
+  username?: string;
+  signedIn?: true;
+};
 
 /** The API's limits, which the form sets as well (docs/specs/admin-app.md, Session, Login). */
 const MAX_USERNAME = 254;
@@ -54,7 +58,8 @@ export async function login(
   }
 
   const username = text(form.get("username")).trim();
-  const attempt = countLoginAttempt(await headers());
+  const requestHeaders = await headers();
+  const attempt = countLoginAttempt(requestHeaders);
   if (!attempt.ok) {
     logAuth("rate_limited", {});
     return {
@@ -97,6 +102,8 @@ export async function login(
 
   openSession(jar, result.grant, config.clientId);
   logAuth("signed_in", { userId: result.grant.userId });
+  // A Server Action redirect after hydration would only change the route in the current document.
+  if (requestHeaders.has("next-action")) return { signedIn: true };
   redirect(routes.home);
 }
 

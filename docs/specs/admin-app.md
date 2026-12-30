@@ -7,6 +7,7 @@
 > [knotum API v1.0.0](https://github.com/knotum/api/releases/tag/v1.0.0) from S6 onwards. It includes the billing
 > operations for goal 1 and both authentication prerequisites for G1 (A-U3 and A-U5). On 2026-12-28 the maintainer
 > chose one release with independent deployments (Q5). G1 still needs the hosting checks below.
+> Amended 2026-12-30 for password managers at sign-in (#483, S5).
 > Builds on the maintainer's [roadmap](../admin/roadmap.md) (goal 1, decisions of 2026-12-09) and the
 > [mockups](../admin/mockups/README.md) A2, A3, A4 and B4; on the knotum API's [`billing.md`][billing], the BFF
 > contract in [`user-authentication.md`][auth] and [ADR 0001][adr-0001]; on
@@ -191,6 +192,9 @@ The API's BFF contract (`user-authentication.md`, "BFF contract") fixes most of 
   `invalid_client` and `unauthorized_client`, checked before the password, show "not available". The form caps the
   e-mail at 254 and the password at 128 characters, as the API does. A login that carries a session cookie deletes and
   revokes that session first.
+- **Login form:** password managers get a stable form id, a POST to `/login` and the autocomplete hints
+  `username` and `current-password`, also after logout. A refusal keeps only the e-mail. A successful login
+  loads a new document so a password manager can offer to save the login. The offer itself is the manager's choice.
 - **After login** always `/`, which sends the admin to `/admin/abrechnen`; a return path only when it equals a route
   of `lib/routes.ts`.
 - **Refresh:** when 60 s or less are left, single-flight per session. `invalid_grant` ends the session; a timeout or a
@@ -528,8 +532,9 @@ its charge as it is, such as a note or another time on the same day.
   secret never goes into a checkout's env file (Q7). Lands as S5a (store, login, logout) and S5b (refresh,
   lifetime, throttle).
 - _Check:_ `/login` against the stub: wrong password, locked account, not configured, an account without the admin
-  role, success, logout, the session gone after a restart.
-- _Tests:_ session, tokens, login gate, throttle, logs.
+  role, success, logout, the session gone after a restart. With automatic saving enabled in 1Password in Zen on
+  macOS, sign in with a fresh stub login and check for the save offer. Repeat after logout. Try login without scripts.
+- _Tests:_ session, tokens, login form, login gate, throttle, logs.
 - _Acceptance criteria:_
   - [x] Every answer of the token and `/auth/me` contract maps to one outcome (logic, table).
   - [x] No cookie and a forged cookie both land on `/login`; after a login no token appears in any HTML, RSC payload
@@ -938,6 +943,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Session        | No page, route handler or action answers without a valid session; a forged or expired cookie lands on `/login`; logout ends the session and revokes it with the login's client                                                                                                                    | page (forged cookie, logout); logic (store, lifetime, refresh)                                                   |
 | Tokens         | No token or secret reaches the browser                                                                                                                                                                                                                                                            | page: scan of HTML, RSC payloads and static assets                                                               |
+| Login form     | Password managers see an identified POST form for username and current password even after logout. A refusal keeps only the e-mail. Success loads a new document                                                                                                                                  | page (form, retry and navigation), manual (save offer)                                                           |
 | Login gate     | Only role `admin` with the billing scopes gets a session; a login of another role looks like a wrong password and is revoked                                                                                                                                                                      | logic                                                                                                            |
 | Throttle       | Per client key, counted at the start, forgiven only when the password was never checked                                                                                                                                                                                                           | logic                                                                                                            |
 | Contract       | The generated schema matches the vendored contract; a wrong path, method or body fails the typecheck                                                                                                                                                                                              | logic, typecheck                                                                                                 |
