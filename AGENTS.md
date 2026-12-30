@@ -19,7 +19,7 @@ The [foundation refactor](docs/specs/foundation-refactor.md) records the origina
 | call the knotum API or change its contract  | `packages/api-client/` (`@knotum/api-client`, server-only): `contract/` vendored from an API release (`pnpm --filter @knotum/api-client sync <tag>`, never edited), `src/schema.ts` generated from it (`generate`), `src/client.ts` (`createKnotumApiClient`), `src/timeouts.ts`, `src/service-token.ts`; `stub/` the synthetic API for dev and e2e (`stub`, data in `stub/fixtures.ts`)                                                                                                                                                                                                                                 |
 | build a component, a token or shared config | `packages/ui/` (`@knotum/ui`, Storybook): `src/<group>/<name>` is `@knotum/ui/<group>/<name>`, `styles/theme.css` imports tokens, base, components, motion; `packages/config/`: tsconfig, ESLint, Prettier presets, Next security headers                                                                                                                                                                                                                                                                                                                                                                                |
 | decide which layer a test belongs to        | [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `apps/portal/e2e/` (against the stub API: smoke, session, not-confirmed lessons, calendar events, adding a lesson, payer blocks), `tests/` (turbo's passthrough of the empty `CAL_API_KEY` and of `CLAUDECODE`, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                             |
+| write a test outside a package              | `apps/marketing/e2e/` (Playwright: smoke, motion, layout, a11y, calendar), `apps/portal/e2e/` (against the stub API: smoke, session, not-confirmed lessons, calendar events, adding a lesson, payer blocks), `tests/` (turbo's passthrough of `CAL_API_KEY` and `CLAUDECODE`, print-kit drift), `scripts/` (the design ratchet)                                                                                                                                                                                                                                                                                          |
 | pick up, open or hand back work             | the [workflow][workflow] in knotum/.github: issues, their status, a PR's open questions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | brief an agent or write a handoff           | the [agent work guide][agent-work] in knotum/.github                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | rely on a Next.js API                       | `apps/marketing/node_modules/next/dist/docs/` - Next.js 16 differs from older versions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -29,7 +29,7 @@ The [foundation refactor](docs/specs/foundation-refactor.md) records the origina
 - `just dev` - the site (`http://localhost:3000`) and the portal (`http://localhost:3001`); `just test` - the tests only; `pnpm storybook` - the workbench.
 - `just verify` - static checks plus logic and component tests: the agent loop, while working and before every
   push. `just check` - the full suite; before a push also when the change touches routes, the booking UI or
-  `packages/ui` widgets: run `just format` first, then `CAL_API_KEY= just check`.
+  `packages/ui` widgets: run `just format` first, then `just check`.
 - `just build` - production build and type check of the apps; `just typecheck` covers the other packages;
   `just docker-build [app]` / `just docker-run [app]` - the production image of an app (`marketing` by default).
 - `just smoke` - smoke test on the production build; `just widgets` - Storybook keyboard checks. Both need, once,
@@ -82,26 +82,17 @@ The [foundation refactor](docs/specs/foundation-refactor.md) records the origina
   maintainer runs; agents see only counts or redacted output.
 - **Secrets**: never read or print `.env` files, only the tracked `*.example` files. No environment dumps, no remote
   shells. A prompt for credentials or a login means stop and ask.
-- **Agent safeguards** catch accidents; they are no security boundary. The deny rules in `.claude/settings.json` block
-  secret reads, environment dumps, remote shells, repo administration (`gh api` on secrets, variables, rulesets,
-  environments, deployments, hooks and releases too), a dispatch of `deploy.yml` and unsigned commits. Its ask rules
-  hold for the maintainer's dialog: merges, reviews (`gh pr review`), workflow runs, enables and disables, edits or
-  deletions of existing comments, `gh api` with `PUT`, `PATCH` or `DELETE`, on a review, a merge or a dispatch route,
-  GraphQL mutations that merge, review or edit comments, and `just docker-run`. Re-running a CI run needs no dialog.
-  In code, under `CLAUDECODE=1`, the server drops the Cal.com key (`parseServerEnv` in
-  `apps/marketing/src/lib/env.ts`). A block or a dialog means stop and ask, never work around it. Approvals, workflow
-  runs and merges an agent starts only when the maintainer asks for it in the session.
+- **Agent permissions** belong in the machine settings described in the [agent work guide][agent-work].
+  Keep permission rules and hooks outside the repository. If a tool blocks an action or asks for approval,
+  stop that step and ask the maintainer. Never work around the block.
 - **The portal's real API secret never goes into a checkout's env file**: it lives only in the deployment; dev, e2e
   and the smoke run against the stub of `packages/api-client` (AD-20, Q7 in `docs/specs/admin-app.md`).
-- **No hooks in `.claude/settings.json`**: machine policy (managed and user settings) lives outside the repository;
-  what it must provide is in the [agent work guide][agent-work] in knotum/.github (_Machine_).
 - **No new external service** without asking. **Legal texts** change only on an explicit request; flag a change that
   may affect one.
-- **No real Cal.com bookings from an agent session.** The real key sits in untracked env files under
-  `apps/marketing/`, which `next dev`, `next build` and `just smoke` load. Run booking flows as
-  `CAL_API_KEY= just dev` (`build`, `smoke`, `check`): turbo passes the empty value through, Next keeps a variable
-  that is set, and availability says `unconfigured`; in an agent session the server drops the key as well. Never
-  send a booking request to a server holding the key, nor to `just docker-run`: its container gets the env file.
+- **No real Cal.com bookings.** Use a worktree and shell without a live Cal.com key. Run `just dev`, `just build`,
+  `just smoke` and `just check` there. Never send booking requests to a server with a live key or to `just docker-run`,
+  which loads the app's env file. The marketing server also drops the key when `CLAUDECODE=1` (`parseServerEnv` in
+  `apps/marketing/src/lib/env.ts`). Other agents may run without that flag.
 - **Booking:** success only once Cal.com confirmed it; an anti-spam hit is a visible error. Never compare client and
   server clocks (the client sends a duration); honeypot names never sound like profile data (company, website,
   name); one `[booking] <outcome>` log line per attempt, with a masked e-mail only.
@@ -188,14 +179,11 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - Open a draft from the PR template. Link a real issue on its own line. Several PRs can share one issue.
   Use `Part of #123` or `Part of knotum/api#123` for partial work or a Feature. Use `Fixes #123` only when
   completing a Task or Bug.
-- **The maintainer merges** (E-16); every PR lands by squash (_Rules of the refactor_). An agent merges only when the
-  maintainer asks for it in the session and confirms the permission dialog, never on its own. Stack only when a PR needs
-  an unmerged change. Use `gh stack` and restack with `gh stack sync` (`--force-with-lease`).
-- **Existing issue, pull request and review comments** (`gh pr comment`/`gh issue comment` with `--edit-last` or
-  `--delete-last`, their `gh api` endpoints and GraphQL mutations) an agent edits or deletes only when the maintainer
-  asks for it in the session and confirms the permission dialog, never on its own. PR titles and descriptions
-  (`gh pr edit --title`, `--body`, `--body-file`) and new comments (`gh pr comment`, `gh issue comment`) need no
-  confirmation.
+- Within the assignment, inspect CI, push signed commits to the working branch and maintain the requested
+  draft PR or issues. Never push to `main`. Rerun failed checks only through the machine's approved CI tooling.
+- **The maintainer merges** (E-16). Every PR lands by squash. Agents need an explicit request in the session
+  to merge a PR, submit a review, start a workflow, deploy, or edit or delete an existing comment.
+  Stack only when a PR needs an unmerged change. Use `gh stack` and restack with `gh stack sync` (`--force-with-lease`).
 - Never tag, release, or change repo settings, rulesets, secrets, variables or deploy configuration; name a needed
   setting in the session and under _Decisions_ in the PR.
 - Plumbing is never `fix:` but `refactor`, `chore`, `ci`, `build`, `docs` or `test`.
@@ -205,8 +193,7 @@ Every PR states `Review: deep | evidence`, telling the maintainer how closely to
 - Conventional and in English. The PR title becomes the squash commit on `main` (GitHub appends `(#N)`) and the
   commit gets no body, so mark a breaking change only with `!` in the title - in knotum/api only once it is used
   in production; 1.0 is the maintainer's call.
-- Commits are signed as configured, never bypassed (no `--no-gpg-sign`, `-c commit.gpgsign=false`, `-c gpg.*`, no
-  `git config` or `GIT_CONFIG_*` for them; deny rules block these); a signing prompt or error means stop and ask.
+- Sign commits as configured. Never bypass signing. Stop and ask on a signing prompt or error.
 - Keep AI attribution and co-author trailers out of commits. Record models, roles and work only
   under _AI Contributions_ in the PR body. Write "Unknown" for a model you cannot verify. Name no person.
 - `feat`, `fix`, `perf` and `revert` cut releases; version, tag and `CHANGELOG.md` come from the release-please PR,

@@ -3,12 +3,13 @@
 > Status: Implemented (2026-12-05) - A1 to C1. Test files 112 -> 100, test lines 17,938 -> 15,396, cases
 > 1,961 -> 1,402; `just check` 142 s -> 135 s; mutation scores unchanged (booking 60.35 %, payment 89.80 %, parser
 > 79.30 %). Full table in [Measurements](#measurements). **Amended 2026-12-12:** the guard hook and its table
-> (E-09, B2) are gone; deny and ask rules in `.claude/settings.json` and a code check under `CLAUDECODE=1` replace
-> them.
+> (E-09, B2) were replaced by permission rules and a code check under `CLAUDECODE=1`.
 > **Amended 2026-12-18.** The rules below record the original rollout. The current [test budget](../../AGENTS.md#test-budget)
 > requires added and deleted test titles, with reasons for deletions, under _Testing_. The `Tests: +N / −M` count
 > from E-05 is no longer required. A [handoff](https://github.com/knotum/.github/blob/main/docs/agent-work.md#handoff)
 > is needed only when unfinished work changes hands and the next contributor lacks context.
+> **Amended 2026-12-30.** The permission rules now live on each machine. The booking check stays in the server.
+> Follow the [current booking instructions](../../AGENTS.md#data-protection-and-secrets).
 > Builds on [`docs/testing.md`](../testing.md) (the test contract, from [`foundation-refactor.md`](foundation-refactor.md)).
 > It is also the decision record for the arc.
 
@@ -270,4 +271,4 @@ None.
 
 [`AGENTS.md`](../../AGENTS.md) applies in full, including the _Test budget_ from A1 on. A deletion that would lower a
 mutation score or touches E-08 is asked about first; everything else is decided, with the reason under _For the
-maintainer_. Booking flows run only as `CAL_API_KEY= just ...`.
+maintainer_. Run booking checks without a live Cal.com key.
