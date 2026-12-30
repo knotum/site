@@ -1,5 +1,62 @@
 # Changelog
 
+## [2.0.0](https://github.com/knotum/site/compare/v1.2.7...v2.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the workspace to @knotum ([#318](https://github.com/knotum/site/issues/318))
+
+### Features
+
+* **api-client:** add the generated knotum API client ([#406](https://github.com/knotum/site/issues/406)) ([d906970](https://github.com/knotum/site/commit/d906970aad74c2f8097793b4c0b75d1b811df56c))
+* offer the AGB, the withdrawal notice and the privacy policy as PDF downloads ([#314](https://github.com/knotum/site/issues/314)) ([df76e08](https://github.com/knotum/site/commit/df76e08fb8c230f7dbbfe27078753591d2d2db04))
+* **portal:** add a lesson from the billing screen ([#413](https://github.com/knotum/site/issues/413)) ([e0388df](https://github.com/knotum/site/commit/e0388df695d2ce41328852ad318e1e7aad5fbf05))
+* **portal:** add the app shell with the side navigation ([#410](https://github.com/knotum/site/issues/410)) ([9282bbf](https://github.com/knotum/site/commit/9282bbf8632bb319eb7f4213a954909edbd332e8))
+* **portal:** add the portal app scaffold ([#401](https://github.com/knotum/site/issues/401)) ([90c54d0](https://github.com/knotum/site/commit/90c54d0d49e50b171eec9dd984142b44f1d6e52e))
+* **portal:** assign or dismiss unassigned calendar events ([#411](https://github.com/knotum/site/issues/411)) ([b214dd3](https://github.com/knotum/site/commit/b214dd34cccc3d50233345291cac82c26780b0c5))
+* **portal:** check a payer block and create its invoice draft ([#421](https://github.com/knotum/site/issues/421)) ([689693e](https://github.com/knotum/site/commit/689693ef77615067741098fc758a2f44734f6a05))
+* **portal:** create every ready block's invoice draft in one run ([#427](https://github.com/knotum/site/issues/427)) ([07c68cd](https://github.com/knotum/site/commit/07c68cd529ba6d3e7bbcf6d7deed58b9f026d37c))
+* **portal:** defer a payer block and bill it now ([#424](https://github.com/knotum/site/issues/424)) ([a645134](https://github.com/knotum/site/commit/a64513403d29c3fd5c46f32a3e6355517ff7fda7))
+* **portal:** edit a lesson from A2's rows (L2) ([#429](https://github.com/knotum/site/issues/429)) ([03752a6](https://github.com/knotum/site/commit/03752a6b56ce68687eb2073d789d358492e7332e))
+* **portal:** follow the API's 30-minute held window ([#423](https://github.com/knotum/site/issues/423)) ([cd9af8c](https://github.com/knotum/site/commit/cd9af8c2e6f0c347a2d4e05c735b8f59b20fe3cd))
+* **portal:** list invoices with tabs, search and paging ([#420](https://github.com/knotum/site/issues/420)) ([3750c1c](https://github.com/knotum/site/commit/3750c1c2760dc816c60bfcf7bd0a494f72ffe899))
+* **portal:** list not-confirmed lessons and confirm them ([#412](https://github.com/knotum/site/issues/412)) ([1668945](https://github.com/knotum/site/commit/1668945871279cd5974a56689adf3b7a719d702e))
+* **portal:** log in and keep the session on the server ([#408](https://github.com/knotum/site/issues/408)) ([f667d05](https://github.com/knotum/site/commit/f667d0556f247006ed55f24e7743e7dba68a1336))
+* **portal:** open an invoice by clicking anywhere on its row ([#444](https://github.com/knotum/site/issues/444)) ([b2660c4](https://github.com/knotum/site/commit/b2660c4a6225309a8f48e0d25ab496a7036987ae))
+* **portal:** record a cancellation in B4 from the popover ([#432](https://github.com/knotum/site/issues/432)) ([a3f6e22](https://github.com/knotum/site/commit/a3f6e2249cd506932d616868886a95e840c04a1a))
+* **portal:** record an invoice's refresh, discard, Storno, reconcile and sevDesk amount from A3 ([#428](https://github.com/knotum/site/issues/428)) ([d5820fd](https://github.com/knotum/site/commit/d5820fd17104003cf525b3ead635c64bc85c77b2))
+* **portal:** renew, expire and throttle the portal session ([#409](https://github.com/knotum/site/issues/409)) ([bffa8a9](https://github.com/knotum/site/commit/bffa8a95dd0a03c42209ab2c22766bcdf368b813))
+* **portal:** say that the lessons are open again after a Storno or a discarded draft ([#456](https://github.com/knotum/site/issues/456)) ([64d95b7](https://github.com/knotum/site/commit/64d95b716bba9f221dba5b68d0a3a84ad1e7baf5))
+* **portal:** settle a prepaid block with its credit account ([#431](https://github.com/knotum/site/issues/431)) ([4ea87d5](https://github.com/knotum/site/commit/4ea87d5d0f28a781f0e034b22f275d4f9a543667))
+* **portal:** show an invoice's detail beside the list ([#426](https://github.com/knotum/site/issues/426)) ([a7a2ee1](https://github.com/knotum/site/commit/a7a2ee12affbe589f31fe05fdfc9fee2b99fc0bd))
+* **portal:** show readable text for sevDesk's placeholders in the invoice check ([#445](https://github.com/knotum/site/issues/445)) ([214ea09](https://github.com/knotum/site/commit/214ea096db8f851d0c7230c4a1d63f446324b34e))
+* **portal:** show the payer blocks to bill ([#414](https://github.com/knotum/site/issues/414)) ([7a097c3](https://github.com/knotum/site/commit/7a097c33f34c129105ddcb160703b70978ccc69d))
+* **ui:** add a checkbox and segmented choice chips ([#402](https://github.com/knotum/site/issues/402)) ([6de4384](https://github.com/knotum/site/commit/6de4384532c5d79cb7face0e2ad62ae1840ef265))
+* **ui:** add a table, a pager, a meter and a search field ([#407](https://github.com/knotum/site/issues/407)) ([f4c791b](https://github.com/knotum/site/commit/f4c791ba11461fbd99f19fffdd79db88278ba628))
+* **ui:** add status tones to Tag ([#399](https://github.com/knotum/site/issues/399)) ([80334fe](https://github.com/knotum/site/commit/80334feede61eca569b88beaeaf93b46e646ad36))
+* **ui:** add the app shell, side navigation and tabs ([#404](https://github.com/knotum/site/issues/404)) ([5ccc1dc](https://github.com/knotum/site/commit/5ccc1dc762ab3b45538e5a452c1dc79a185aa77b))
+
+
+### Bug Fixes
+
+* **agents:** block rsync with a deny rule Claude Code can match ([#359](https://github.com/knotum/site/issues/359)) ([b72e995](https://github.com/knotum/site/commit/b72e9951fcead86936db5d4ad07ae8023f409f83))
+* **portal:** keep a decision saved meanwhile when an outdated row writes ([#452](https://github.com/knotum/site/issues/452)) ([1b5d1b4](https://github.com/knotum/site/commit/1b5d1b4304bdacdce7168f9c48a664b08fb2284b))
+* **portal:** keep a lesson dialog's fields as sent until the answer ([#454](https://github.com/knotum/site/issues/454)) ([3d44b48](https://github.com/knotum/site/commit/3d44b484c7fc74d54206c1873c47b8c46450fc7d))
+* **portal:** keep a row's outcome from overwriting a duration its popover saves ([#453](https://github.com/knotum/site/issues/453)) ([cbf49a1](https://github.com/knotum/site/commit/cbf49a1f86928a6973331ce30f9648eab862ecd0))
+* **portal:** keep an outdated row from billing a lesson the calendar import cancelled ([#459](https://github.com/knotum/site/issues/459)) ([4802f13](https://github.com/knotum/site/commit/4802f13807ad2249ffa30fe30a2444157736dd3e))
+* **portal:** keep the fields of “Zuordnen” as sent until the answer ([#460](https://github.com/knotum/site/issues/460)) ([9664b5d](https://github.com/knotum/site/commit/9664b5d11f2c50a742338ee5cf3c8d7a5bcde366))
+* **portal:** leave “Abgesagt am” empty once the lesson started, however old the page ([#455](https://github.com/knotum/site/issues/455)) ([b9a6d61](https://github.com/knotum/site/commit/b9a6d61c86fa63b604483783c6964f7e6b86e854))
+* **portal:** preselect a held lesson only once its start has arrived ([#476](https://github.com/knotum/site/issues/476)) ([baae162](https://github.com/knotum/site/commit/baae162026949b2d4c5f833eb9507a336732ec38))
+* **portal:** require a matching lesson before reporting a saved change ([#474](https://github.com/knotum/site/issues/474)) ([149a8bf](https://github.com/knotum/site/commit/149a8bf58e9f65c546b46eda495b887c19db38ee))
+* **portal:** show every lesson L1 counts, past the first 100 ([#430](https://github.com/knotum/site/issues/430)) ([706d162](https://github.com/knotum/site/commit/706d162784e718beab8888fd36493c1a1037959b))
+* **portal:** verify the invoice and its state before reporting a recording ([#475](https://github.com/knotum/site/issues/475)) ([44dff83](https://github.com/knotum/site/commit/44dff830b469304678abe9d1b8fb1ddfa5b0e0d4))
+
+
+### Code Refactoring
+
+* rename the workspace to [@knotum](https://github.com/knotum) ([#318](https://github.com/knotum/site/issues/318)) ([47f50af](https://github.com/knotum/site/commit/47f50af4cfb7bf8dae105b6a5432609bf0083e65))
+
 ## [1.2.7](https://github.com/nachhilfe-leon-weimann/skillsite/compare/v1.2.6...v1.2.7) (2026-11-28)
 
 
