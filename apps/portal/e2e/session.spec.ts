@@ -35,6 +35,41 @@ test("no cookie and a forged cookie both land on /login", async ({
   }
 });
 
+test("password managers see a POST form after logout and a new document when sign-in succeeds", async ({
+  page,
+}) => {
+  const username = await logIn(page, adminAccount);
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL("/login");
+
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Passwort") });
+  const email = form.getByLabel("E-Mail");
+  const password = form.getByLabel("Passwort");
+  await expect(form).toHaveAttribute("id", /\S+/);
+  await expect(form).toHaveAttribute("action", "/login");
+  await expect(form).toHaveJSProperty("method", "post");
+  await expect(email).toHaveAttribute("autocomplete", "username");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+
+  await email.fill(username);
+  await password.fill("wrong");
+  await password.press("Enter");
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(email).toHaveValue(username);
+  await expect(password).toHaveValue("");
+
+  const documents: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) documents.push(request.url());
+  });
+  await password.fill(adminAccount.password);
+  await form.evaluate((element: HTMLFormElement) => element.requestSubmit());
+  await expect(page).toHaveURL("/admin/abrechnen");
+  expect(documents).toContain(new URL("/", page.url()).href);
+});
+
 test("login, the admin's pages with their navigation and logout: no token reaches the browser, no CSP violation", async ({
   page,
   context,
