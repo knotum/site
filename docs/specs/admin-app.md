@@ -56,7 +56,8 @@ sevDesk look like today's. Then the time tracker is switched off.
 - The student area of the portal (later, in the same app and with the same login, AD-07) and a family login.
 - Money logic in the site: no rate resolution, no sums, no 24-hour rule, no hours derived from a balance.
 - Writing to sevDesk or the calendar from the site; both stay the API's.
-- Creating and editing students, payers, rates and sevDesk links (goals 4 and 5).
+- Creating and editing students, payers, rates and sevDesk contacts (goals 4 and 5), and creating, renaming or deleting
+  subjects (L12 links them only).
 - A dark theme and analytics.
 
 ## Decisions
@@ -84,6 +85,8 @@ sevDesk look like today's. Then the time tracker is switched off.
 | AD-19 | Light theme only: no `ThemeProvider` (its inline script would need the CSP nonce, and the light tokens sit on `:root`). Designed for 1024 px and wider (iPad landscape, desktop); narrower widths stack the navigation above the page and stay usable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec                                         |
 | AD-20 | Agents never run the portal against a real API or sevDesk: its real client secret lives only in its Dokploy Compose project, never in a checkout's env file, so dev, e2e and smoke run against the stub (Q7). Tests use a standalone HTTP stub typed against `@knotum/api-client`'s `paths`, fed by one synthetic fixture module that component tests read too. Not MSW, as `foundation-refactor.md` chose in July: the production server under Playwright is a separate process MSW cannot intercept. The maintainer checks against the stub or a local API (`just seed-demo`; from SF5-4 also `SEVDESK__MODE=fake`).                                                                                                                                                                                                                                                                                                              | 2026-12-09, this spec; secret 2026-12-12, maintainer (Q7)     |
 | AD-21 | The admin uses the existing type scale: body `text-small`, metadata `text-caption`, page title `text-h4`, region headings `text-title`; no new size tokens in goal 1. Reason: the mockups are denser than the website, and a size outside the scale is a ratcheted bypass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 2026-12-09, this spec                                         |
+
+| AD-22 | The subjects and their sevDesk parts get a screen of their own, `/admin/faecher` with the entry "Fächer" after "Rechnungen" (L12). No mockup draws it; it follows the lists of A2. It extends AD-12's seven entries by one and belongs to goal 1, as lessons without a linked subject cannot be invoiced. | 2026-12-30, maintainer (knotum/api#511); route and place this spec |
 
 ## Rules of the arc
 
@@ -430,7 +433,8 @@ request model's `validation_error` for a combination off the API's table); L7 (`
 `party_not_found`, and from the put's contract `validation_error`); L9 and L11 (`topup_amount_out_of_range`, `prepaid_account_not_found`, and per the API's M19
 `sevdesk_invoice_not_recordable`); L10 (`calendar_event_not_assignable`, `calendar_event_already_assigned`,
 `calendar_alias_already_exists`, and from the assign's contract `lesson_already_exists`, `unknown_student`,
-`calendar_event_not_found` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
+`calendar_event_not_found` and `validation_error`); L12 (`subject_part_changed`, `sevdesk_part_unknown`, `subject_not_found`,
+`sevdesk_unavailable`, `sevdesk_refused` and `validation_error`); the check, A3 and the send (`preview_outdated`, `lesson_charged`, `invoice_blocked`,
 `mixed_payers`, for the check's "Neu ermitteln" `prepaid_account_closed`, `invoice_state`, `invoice_sending_off`, `no_invoice_recipient`, `sevdesk_unavailable`,
 `sevdesk_refused`, and from the recordings' contract `invoice_not_found`, `invoice_reconcile_too_early` and `prepaid_account_closed`); the login (`invalid_grant` and `invalid_scope` share the neutral message; `invalid_request` and
 `validation_error` show it too). The preview's blockers (`lesson_not_open`, `lesson_not_ended`, `payer_ambiguous`,
@@ -824,6 +828,28 @@ SFP-1a, whichever lands second) for prepaid, its SF6-9 (M19) for BuT)_
         `modules/billing/components/settle.test.tsx`, `e2e/settle.spec.ts`); the BuT part
         waits for the API's SF6-9 (M19), as the vendored contract has no `POST /billing/invoices/manual` yet.
 
+**L12 - Subjects and their sevDesk parts.** _(after S6 and the API release carrying SF5-7, knotum/api#511; AD-22)_
+
+- _Technique:_ `modules/subjects/` on `/admin/faecher`: every CRM subject by title from `GET /billing/subject-parts`, the
+  parts' names and the choice from `GET /billing/sevdesk-parts`, which the API reads from sevDesk on each request (upstream
+  timeout). When only the parts cannot be read, the subjects still show, the linked ones by their part's number, and
+  nothing can be linked. "Verknüpfen" and "Ändern" call `PUT /billing/subject-parts/{id}` with the part chosen and the one
+  on the page (`expected_part_id`); an open form closes once the page shows another link. No part is preselected or
+  suggested by name. "Trennen" calls the `DELETE` after a confirmation. A `502` with `sevdesk_unavailable` or
+  `sevdesk_refused` is a refusal, not an open outcome: the API reads sevDesk before it stores.
+- Creating and deleting a subject need `crm:write`, which the portal's login neither asks for nor holds (G1); renaming one
+  would leave its lessons without a part until the API knows aliases (knotum/api#439). Both stay outside the portal.
+- _Check:_ against the stub: "Latein" has no part; link it, find it in "Termin eintragen", unlink it.
+- _Tests:_ subject links.
+- _Acceptance criteria:_
+  - [x] A subject without a part is listed and marked; linked, it is offered for a lesson without a restart
+        (evidence: `e2e/subjects.spec.ts`, `modules/subjects/server/subjects.test.ts`).
+  - [x] A link changed meanwhile, a part sevDesk no longer lists and a failed read are refused, say why and leave the
+        old link (evidence: `modules/subjects/server/subjects.test.ts`).
+  - [x] A linked part missing from sevDesk's list is marked; unreadable parts are not taken for missing ones (evidence:
+        `modules/subjects/components/subject-list.test.tsx`).
+  - [ ] The contract comes from the API release that carries SF5-7.
+
 ### Phase I - Invoices (A3)
 
 **I1 - List.** _(after S6, U1, U3, U4 and the API's SF6-3 and SF6-4, which wait for its SF-PAY and so for its Q19)_
@@ -948,6 +974,7 @@ The admin's rows in `docs/testing.md` (S1 adds them). The money and session rows
 | Lesson writes  | Each action sends only changed fields once. Show refusals. Check status, lesson and changes before claiming success. No row bills or overwrites an unseen decision, duration, mark or start                                                                                                       | logic, component                                                                                                 |
 | Cancellation   | Kind, status, time, channel, the billing decision and the reason reach the API as chosen; the suggestion is the API's                                                                                                                                                                             | logic                                                                                                            |
 | Recordings     | Refresh, discard, cancellation, reconcile, settle, manual invoice and accepted amount send one call. A3 offers actions only in the listed states and asks for confirmation. Verify the invoice id and resulting state. Refusals leave it intact                                                   | logic (action, offer), component (confirmation, answer), page (I3's check against the stub)                      |
+| Subject links  | A subject without a part is listed and marked, never linked by a guess; a link sends the part chosen and the one seen once; a refusal or an open outcome says so and leaves the link; a part gone from sevDesk is marked                                                                          | logic (action, read), component (marks, form, confirmation), page (link, offered for a lesson, unlink)           |
 | Headers        | Every portal response is `noindex`, not frameable and carries the CSP                                                                                                                                                                                                                             | page (smoke)                                                                                                     |
 | Logs           | One line per login attempt and write, ids only                                                                                                                                                                                                                                                    | logic                                                                                                            |
 
@@ -961,7 +988,7 @@ S6 + U2 + API SF2-4, SF2-5 (+ SF4-5) -> L1;  S6 + U2 + API SF2-4, SF5-5 -> L3;  
 S6 + U1 + API SF5-5, SF5-6 -> L4;  L1 + L4 -> L2;  L4 + API SF5-4, SF6-1 -> L5 -> L8
 L5 + API SFP-1a..SFP-2b (+ SFP-2c, M20; M28) -> L9
 L1 + L2 + API SF2-5 (+ SF2-6, M12; SF2-5b, M21) -> L6;  L4 + API SF5-6 -> L7
-L4 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11
+L4 + API SFP-1b, SF5-6 (+ SF6-9, M19) -> L11;  S6 + API SF5-7 -> L12
 S6 + U1 + U3 + U4 + API SF6-3, SF6-4 -> I1 -> I2 (SFP-1c, SF6-6, SF6-7) -> I3 (API SF6-2; SFP-2b)
   -> I4 (+ L5; API SF6-8, M13, M22)
 S3 + S5 + S6 + Q5's deploy + API A-U3, A-U5 -> G1;  G1 + all flows + API SF2-4, SF4-4, SF4-5, CW-1 -> G2
@@ -1210,7 +1237,7 @@ the maintainer's answer to Q11 on 2026-12-12, was answered the same day (#326 at
 ## Rules for implementing agents
 
 - [`AGENTS.md`](../../AGENTS.md) applies in full. `Review: deep` (auth, money: every write that changes status,
-  minutes, rate, deferral or charges): S4, S5, L1, L2, L3, L5, L6, L7, L8, L9, L10, L11, I3 and I4. `Review:
+  minutes, rate, deferral or charges): S4, S5, L1, L2, L3, L5, L6, L7, L8, L9, L10, L11, L12, I3 and I4. `Review:
 evidence`: S1, S2a, S2b, S3, S6, U1 to U4, L4, I1, I2, G1 and G2.
 - Never run the portal against a real knotum API or sevDesk, and never put its real client secret into a checkout's
   env file (AD-20, Q7); the stub or a local API with synthetic data only.

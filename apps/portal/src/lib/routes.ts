@@ -5,6 +5,7 @@ export const routes = {
   admin: {
     billing: "/admin/abrechnen",
     invoices: "/admin/rechnungen",
+    subjects: "/admin/faecher",
   },
 } as const;
 

@@ -110,7 +110,8 @@ export const syncStatus: components["schemas"]["SyncStatusResponse"] = {
 
 type Party = components["schemas"]["PartyListItem"];
 type Lesson = components["schemas"]["LessonResponse"];
-type BillableSubject = components["schemas"]["BillableSubject"];
+type SubjectPart = components["schemas"]["SubjectPartResponse"];
+type SevdeskPart = components["schemas"]["SevdeskPartResponse"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
 
 const student = (id: string, display_name: string): Party => ({
@@ -305,16 +306,27 @@ export const upcomingLesson = (now: number): Lesson => {
   });
 };
 
+/** `GET /billing/sevdesk-parts`: the parts of the synthetic sevDesk account, by name. */
+export const sevdeskParts: readonly SevdeskPart[] = [
+  { id: "7001", name: "Nachhilfe Deutsch" },
+  { id: "7002", name: "Nachhilfe Englisch" },
+  { id: "7006", name: "Nachhilfe Latein" },
+  { id: "7003", name: "Nachhilfe Mathe" },
+  { id: "7004", name: "Nachhilfe Physik" },
+  { id: "7005", name: "Nachhilfe Python" },
+];
+
 /**
- * `GET /billing/subjects`: the subject labels with a sevDesk part, alphabetically. A lesson with one of them never
- * meets `subject_without_part` at the invoice preview.
+ * `GET /billing/subject-parts`: the CRM's subjects by title with their parts (L12). "Latein" has none, so its lesson is
+ * `subject_without_part` and `GET /billing/subjects` leaves it out; the part of "Python" is linked and listed.
  */
-export const billableSubjects: readonly BillableSubject[] = [
-  { label: "Deutsch" },
-  { label: "Englisch" },
-  { label: "Mathe" },
-  { label: "Physik" },
-  { label: "Python" },
+export const subjectParts: readonly SubjectPart[] = [
+  { subject_id: 1, title: "Deutsch", part_id: "7001" },
+  { subject_id: 2, title: "Englisch", part_id: "7002" },
+  { subject_id: 3, title: "Latein", part_id: null },
+  { subject_id: 4, title: "Mathe", part_id: "7003" },
+  { subject_id: 5, title: "Physik", part_id: "7004" },
+  { subject_id: 6, title: "Python", part_id: "7005" },
 ];
 
 /** Calendar names the import already maps to a student (`GET /billing/calendar/aliases`). */

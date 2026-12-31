@@ -9,6 +9,7 @@ export const navigation = {
     registrations: "Anmeldungen",
     billing: "Abrechnen",
     invoices: "Rechnungen",
+    subjects: "Fächer",
     overview: "Übersicht",
   },
   /** The footer's line under the entries: the last calendar import, `{time}` in Berlin time, with the date when not today. */

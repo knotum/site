@@ -10,8 +10,8 @@
  * `deferral.ts`), the settle of a credit account (L11, `prepaid.ts`), the
  * invoice list with its summary (I1), an invoice's detail and the credit
  * accounts with the top-up's statement (I2), an invoice's recordings (I3), the
- * CRM's students and billing's subject labels; a screen slice adds its routes
- * here, typed against `paths`. Each login works on its own copy of the lessons,
+ * CRM's students and subjects with their sevDesk parts (L12); a screen slice adds
+ * its routes here, typed against `paths`. Each login works on its own copy of the lessons,
  * payer blocks (`blocks.ts`), events, aliases and invoices, its own deferrals
  * and balances, so parallel e2e specs never see each other's writes.
  *
@@ -41,12 +41,12 @@ import {
   invoiceRefreshSucceededAt,
   positionOf,
   billableLessons,
-  billableSubjects,
   closedAccountId,
   notConfirmedLessons,
   payerBlocks,
   refusedLessonId,
   settledLesson,
+  sevdeskParts,
   stubAmount,
   stubRate,
   serviceOnlyClient,
@@ -55,6 +55,7 @@ import {
   stubLifetimes,
   stubSevdesk,
   studentList,
+  subjectParts,
   summaryOf,
   syncStatus,
   topupStatement,
@@ -111,6 +112,8 @@ type CancellationPreview = components["schemas"]["CancellationPreview"];
 type CancellationKind = components["schemas"]["CancellationKind"];
 type LessonStatus = components["schemas"]["LessonStatus"];
 type CalendarEvent = components["schemas"]["CalendarEventResponse"];
+type SubjectPart = components["schemas"]["SubjectPartResponse"];
+type SubjectPartBody = components["schemas"]["SubjectPartRequest"];
 type AssignBody = components["schemas"]["CalendarEventAssignRequest"];
 type PayerBlockPage =
   paths["/api/v1/billing/billable-payers"]["get"]["responses"][200]["content"]["application/json"];
@@ -155,6 +158,8 @@ interface Session {
   deferrals: DeferralState;
   /** The balances its settles left (L11). */
   prepaid: PrepaidState;
+  /** Its own copy of the subjects with their parts (L12). */
+  subjects: SubjectPart[];
   /** Its own copy of the invoices with their details, its creates included (L5), as its recordings left them. */
   invoices: Map<string, InvoiceDetail>;
 }
@@ -526,7 +531,7 @@ export function startStub({
   const assignments: StubAssignment[] = [];
   const dismissals: string[] = [];
   const recordings: StubRecording[] = [];
-  /** Occurrences and invoices whose next write answers with a failure (`failNextWrite`). */
+  /** Occurrences, invoices and subjects whose next write answers with a failure (`failNextWrite`). */
   const failing = new Map<string, StubFailure>();
   /** Answers the write with its failure when one waits for `id`, and says whether it did. */
   function failedWrite(res: ServerResponse, id: string): boolean {
@@ -590,6 +595,7 @@ export function startStub({
       invoiceCheck: newInvoiceCheckState(),
       deferrals: newDeferralState(),
       prepaid: newPrepaidState(),
+      subjects: structuredClone([...subjectParts]),
       invoices: new Map(structuredClone([...invoiceDetails])),
     };
     sessions.set(session.current, session);
@@ -1239,12 +1245,83 @@ export function startStub({
     return send(res, 200, page(items, bounds));
   }
 
-  /** `GET /billing/subjects`: the labels a lesson can bill. */
+  /** `GET /billing/subjects`: the labels a lesson can bill, those of the subjects with a part. */
   function handleSubjects(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const bounds = pageOf(url.searchParams);
+    if (!bounds) return fail(res, 422, "validation_error");
+    const labels = session.subjects
+      .filter(({ part_id }) => part_id !== null)
+      .map(({ title }) => ({ label: title }));
+    return send(res, 200, page(labels, bounds));
+  }
+
+  /** `GET /billing/subject-parts`: the login's subjects with their parts, by title (L12). */
+  function handleSubjectParts(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
+    const session = personWith(req, res, "billing:read");
+    if (!session) return;
+    const bounds = pageOf(url.searchParams);
+    if (!bounds) return fail(res, 422, "validation_error");
+    return send(res, 200, page(session.subjects, bounds));
+  }
+
+  /** `GET /billing/sevdesk-parts`; `failNextWrite("sevdesk-parts")` makes sevDesk fail once. */
+  function handleSevdeskParts(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ) {
     if (!personWith(req, res, "billing:read")) return;
     const bounds = pageOf(url.searchParams);
     if (!bounds) return fail(res, 422, "validation_error");
-    return send(res, 200, page(billableSubjects, bounds));
+    if (failedWrite(res, "sevdesk-parts")) return;
+    return send(res, 200, page(sevdeskParts, bounds));
+  }
+
+  /** `PUT /billing/subject-parts/{id}`: a listed part, and only over the link the caller saw. */
+  async function handleSubjectLink(
+    req: IncomingMessage,
+    res: ServerResponse,
+    id: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    const body = (await jsonBody(req)) as Partial<SubjectPartBody> | null;
+    const { part_id: partId, expected_part_id: expected } = body ?? {};
+    if (typeof partId !== "string" || expected === undefined) {
+      return fail(res, 422, "validation_error");
+    }
+    if (failedWrite(res, id)) return;
+    if (!sevdeskParts.some((part) => part.id === partId)) {
+      return fail(res, 422, "sevdesk_part_unknown");
+    }
+    const subject = session.subjects.find((s) => String(s.subject_id) === id);
+    if (!subject) return fail(res, 404, "subject_not_found");
+    if (subject.part_id !== partId && subject.part_id !== expected) {
+      return fail(res, 409, "subject_part_changed");
+    }
+    subject.part_id = partId;
+    return send(res, 200, subject);
+  }
+
+  /** `DELETE /billing/subject-parts/{id}`: idempotent. */
+  function handleSubjectUnlink(
+    req: IncomingMessage,
+    res: ServerResponse,
+    id: string,
+  ) {
+    const session = personWith(req, res, "billing:write");
+    if (!session) return;
+    if (failedWrite(res, id)) return;
+    const subject = session.subjects.find((s) => String(s.subject_id) === id);
+    if (!subject) return fail(res, 404, "subject_not_found");
+    subject.part_id = null;
+    return send(res, 204);
   }
 
   /** `GET /billing/lessons/{id}`: the login's lesson as its writes left it. */
@@ -2100,6 +2177,11 @@ export function startStub({
       /^DELETE \/api\/v1\/billing\/parties\/([^/]+)\/deferral$/,
       handleDeferralDelete,
     ],
+    [/^PUT \/api\/v1\/billing\/subject-parts\/([^/]+)$/, handleSubjectLink],
+    [
+      /^DELETE \/api\/v1\/billing\/subject-parts\/([^/]+)$/,
+      handleSubjectUnlink,
+    ],
     [
       /^POST \/api\/v1\/billing\/prepaid-accounts\/([^/]+)\/settle$/,
       handleSettle,
@@ -2136,6 +2218,10 @@ export function startStub({
         return handleParties(req, res, url);
       case "GET /api/v1/billing/subjects":
         return handleSubjects(req, res, url);
+      case "GET /api/v1/billing/subject-parts":
+        return handleSubjectParts(req, res, url);
+      case "GET /api/v1/billing/sevdesk-parts":
+        return handleSevdeskParts(req, res, url);
       case "POST /api/v1/billing/lessons":
         return handleLessonCreate(req, res);
       case "POST /api/v1/billing/lessons/quote":

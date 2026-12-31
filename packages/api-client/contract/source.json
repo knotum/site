@@ -1,5 +1,6 @@
 {
-  "tag": "v1.0.0",
-  "commit": "2af531c83c425ba724c86059eb274f3086aaabf8",
-  "sha256": "17079984b962e523f0ee0e67168352ca16b8ae6ed674cb17ea6e026def4f3756"
+  "unreleased": true,
+  "branch": "docs/511-subject-part-links",
+  "commit": "35894ea96e58b27794c33646f59b26802284faf7",
+  "sha256": "6f69832f6db7a7587d43979ad82110074f3ab6ec754ae4b650da1ebb4dfc97fe"
 }

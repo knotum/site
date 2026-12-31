@@ -19,7 +19,7 @@ stays as it is; the earlier portal branches are discarded and the admin is built
 - **Designed from scratch:** series (the knotum API then writes to the calendar), availability through Cal.com in
   the knotum API, and the registration as a process of its own. No spec covers them yet.
 - **Order:**
-  1. Billing, invoices and the dialogs, including cancellations
+  1. Billing, invoices and the dialogs, including cancellations and the subjects' sevDesk parts
   2. Calendar week
   3. Series and events
   4. Registrations with the form, and the overview
