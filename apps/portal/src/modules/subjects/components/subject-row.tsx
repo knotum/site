@@ -197,6 +197,8 @@ export function SubjectRow({
   /** The part the open form was opened on; undefined while it is closed. */
   const [openedOn, setOpenedOn] = useState<string | null | undefined>();
   const open = openedOn !== undefined && openedOn === row.partId;
+  // Forgotten with the link it was opened on: the form does not come back when that link does.
+  if (openedOn !== undefined && !open) setOpenedOn(undefined);
   useHoldOnClose(open);
   const link = useWrite(
     (previous, form) => linkSubject(row.id, row.partId, previous, form),
@@ -204,6 +206,16 @@ export function SubjectRow({
   );
   const unlink = useWrite(() => unlinkSubject(row.id), answered);
   const pending = link.pending || unlink.pending;
+  /** The row sends one write at a time: each of its forms waits for the other's as well. */
+  const alone = (write: Write): Write => ({
+    ...write,
+    pending,
+    held: pending || write.held,
+    submit: (event) => {
+      if (pending) event.preventDefault();
+      else write.submit(event);
+    },
+  });
   const openRef = useRef<HTMLButtonElement>(null);
   const describedBy = `${id}-title`;
   const linked = row.partId !== null;
@@ -243,10 +255,7 @@ export function SubjectRow({
           </Button>
         )}
         {linked ? (
-          <UnlinkForm
-            write={{ ...unlink, pending }}
-            describedBy={describedBy}
-          />
+          <UnlinkForm write={alone(unlink)} describedBy={describedBy} />
         ) : null}
       </span>
       {open && parts !== null ? (
@@ -254,7 +263,7 @@ export function SubjectRow({
           id={`${id}-form`}
           row={row}
           parts={parts}
-          write={{ ...link, pending }}
+          write={alone(link)}
           describedBy={describedBy}
           onCancel={() => toggle(false)}
         />

@@ -105,7 +105,8 @@ test("a subject without a part is listed, offered for lessons once it is linked,
   expect(await billable()).not.toContain("Latein");
 
   expect(requireSession).toHaveBeenCalledTimes(2);
-  expect(requireSession).toHaveBeenCalledWith({ role: "admin" });
+  expect(requireSession).toHaveBeenNthCalledWith(1, { role: "admin" });
+  expect(requireSession).toHaveBeenNthCalledWith(2, { role: "admin" });
   expect(refresh).toHaveBeenCalledTimes(2);
   expect(adminLines()).toEqual([
     `[admin] subject_link ok {"subjectId":${LATEIN},"partId":"7006"}`,
@@ -128,6 +129,9 @@ test("without sevDesk's parts the subjects still show, their links without a nam
     partId: "7003",
     partName: null,
   });
+  expect(adminLines()).toEqual([
+    '[admin] subject_parts_read failed {"cause":"sevdesk_unavailable"}',
+  ]);
 });
 
 const { byCode, unknown } = copy.errors;

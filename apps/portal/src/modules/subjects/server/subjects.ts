@@ -3,10 +3,11 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import * as z from "zod/mini";
 
-import type { KnotumApiClient } from "@knotum/api-client";
-import { readAllPages } from "@/lib/read-pages";
+import { KnotumApiError, type KnotumApiClient } from "@knotum/api-client";
+import { ReadFailed, readAllPages } from "@/lib/read-pages";
 
 import type { PartOption, SubjectsView } from "../model/subject";
+import { logAdmin } from "./log";
 
 const LinkedSubject = z.object({
   subject_id: z.int(),
@@ -15,7 +16,10 @@ const LinkedSubject = z.object({
 });
 const Part = z.object({ id: z.string(), name: z.string() });
 
-/** sevDesk's parts, or null when the read failed: sevDesk being away hides no subject. */
+/**
+ * sevDesk's parts, or null when the read failed or took longer than the client's default: sevDesk being away or slow
+ * hides no subject for long.
+ */
 async function readParts(api: KnotumApiClient): Promise<PartOption[] | null> {
   try {
     return await readAllPages(
@@ -29,6 +33,13 @@ async function readParts(api: KnotumApiClient): Promise<PartOption[] | null> {
   } catch (error) {
     // The login's redirect goes on.
     unstable_rethrow(error);
+    // The code, the client's reason or the error's name only: a message may carry data.
+    logAdmin("subject_parts_read failed", {
+      cause:
+        (error instanceof ReadFailed && error.code) ||
+        (error instanceof KnotumApiError && error.reason) ||
+        (error instanceof Error ? error.name : typeof error),
+    });
     return null;
   }
 }

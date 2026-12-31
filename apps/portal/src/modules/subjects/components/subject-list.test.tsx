@@ -106,6 +106,28 @@ test("a form opened on a link that has changed since closes: nobody saves over w
     />,
   );
   expect(screen.queryByRole("form", { name: "Mathe" })).toBeNull();
+
+  // Nor does it come back by itself once the old link does.
+  rerender(<SubjectList rows={[mathe]} parts={parts} />);
+  expect(screen.queryByRole("form", { name: "Mathe" })).toBeNull();
+});
+
+test("a row sends one write at a time: its link waits for its unlink", async () => {
+  const answer = Promise.withResolvers<object>();
+  unlinkSubject.mockReturnValue(answer.promise);
+  render(<SubjectList rows={[mathe]} parts={parts} />);
+  await click(button("Mathe", copy.actions.change));
+  await click(button("Mathe", copy.actions.unlink));
+  await settle();
+  await click(button("Mathe", copy.actions.confirmUnlink));
+  expect(unlinkSubject).toHaveBeenCalledOnce();
+
+  await act(async () => {
+    fireEvent.submit(screen.getByRole("form", { name: "Mathe" }));
+  });
+  expect(linkSubject).not.toHaveBeenCalled();
+  // React holds every later action back while one is open.
+  await act(async () => answer.resolve({}));
 });
 
 test("unlinking asks first, a double click does not confirm, and a refusal shows on the row", async () => {
