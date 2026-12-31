@@ -6,6 +6,7 @@ test("only goal 1's entries are rendered", () => {
   expect(visibleEntries().map(({ label, route }) => [label, route])).toEqual([
     ["Abrechnen", "/admin/abrechnen"],
     ["Rechnungen", "/admin/rechnungen"],
+    ["Fächer", "/admin/faecher"],
   ]);
   expect(visibleEntries([])).toEqual([]);
 });

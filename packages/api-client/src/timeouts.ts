@@ -34,6 +34,9 @@ export const OPERATION_TIMEOUTS_MS: Partial<Record<OperationKey, number>> = {
   "GET /api/v1/billing/payment-requests/{invoice_number}": UPSTREAM_TIMEOUT_MS,
   // Reads sevDesk's parts for the planned invoice (502 when it fails).
   "POST /api/v1/billing/invoices/preview": UPSTREAM_TIMEOUT_MS,
+  // Reads sevDesk's parts before it stores a subject's link (L12). The list of the parts itself keeps the default,
+  // as the screen shows its subjects without it.
+  "PUT /api/v1/billing/subject-parts/{subject_id}": UPSTREAM_TIMEOUT_MS,
   // Sends the draft to sevDesk and reads it back.
   "POST /api/v1/billing/invoices": UPSTREAM_TIMEOUT_MS,
   // A3's recordings (I3): each reads the invoice, or the contact's invoices, from sevDesk first (502 when it

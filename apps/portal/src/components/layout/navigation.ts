@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   CalendarDays,
   CheckSquare,
   Clock,
@@ -23,7 +24,7 @@ export type NavigationEntry = {
 };
 
 /**
- * The goals whose screens exist (docs/admin/roadmap.md). Goal 1 is the billing: A2 and A3. A later goal's entry
+ * The goals whose screens exist (docs/admin/roadmap.md). Goal 1 is the billing: A2, A3 and the subjects (L12). A later goal's entry
  * stays in the model and out of the page, and moves in when its goal is added here.
  */
 export const SHIPPED_GOALS: readonly number[] = [1];
@@ -41,7 +42,7 @@ const entry = (
   goal,
 });
 
-/** All seven entries of the mockups, in their order (docs/admin/mockups/README.md). */
+/** The seven entries of the mockups, in their order (docs/admin/mockups/README.md), and L12's "Fächer". */
 export const navigationEntries: readonly NavigationEntry[] = [
   entry("today", Clock, 6),
   entry("calendar", CalendarDays, 2),
@@ -49,6 +50,7 @@ export const navigationEntries: readonly NavigationEntry[] = [
   entry("registrations", Mail, 4),
   entry("billing", CheckSquare, 1, routes.admin.billing),
   entry("invoices", FileText, 1, routes.admin.invoices),
+  entry("subjects", BookOpen, 1, routes.admin.subjects),
   entry("overview", BarChart3, 4),
 ];
 

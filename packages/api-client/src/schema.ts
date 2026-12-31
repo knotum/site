@@ -809,7 +809,7 @@ export interface paths {
          *
          *     Only a selection without a blocker reads sevDesk, for the parts' names. Lessons of more than one stored payer are
          *     `mixed_payers`; an id without a lesson `lesson_not_found`. A sevDesk read that fails, or answers what the preview
-         *     cannot use - a configured part sevDesk does not list - is `sevdesk_unavailable`; a configuration that is refused
+         *     cannot use - a linked part sevDesk does not list - is `sevdesk_unavailable`; a configuration that is refused
          *     - no token, the account not confirmed - is `sevdesk_refused`.
          */
         post: operations["billing_preview_invoice"];
@@ -1534,6 +1534,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/sevdesk-parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sevdesk Parts
+         * @description List the parts of the configured sevDesk account by name, for the choice of a subject's part. Reads sevDesk and
+         *     stores nothing: a read that fails is `sevdesk_unavailable`, a refused configuration `sevdesk_refused`.
+         */
+        get: operations["billing_list_sevdesk_parts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/students/{party_id}/payer": {
         parameters: {
             query?: never;
@@ -1602,6 +1623,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/subject-parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subject Parts
+         * @description List every CRM subject by title with the sevDesk part it is billed as: `part_id` is `null` while the subject has
+         *     no link in the configured sevDesk account, and its lessons are `subject_without_part`. Calls no sevDesk; the
+         *     parts' names are in `GET /sevdesk-parts`.
+         */
+        get: operations["billing_list_subject_parts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/subject-parts/{subject_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Subject Part
+         * @description Link the subject to a sevDesk part, from now on: a lesson whose label is the subject's title is billed as it,
+         *     without a restart. Stored charges and invoices stay as they are.
+         *
+         *     sevDesk is read first: a part the account does not list is `sevdesk_part_unknown`. When the subject has another
+         *     link than `expected_part_id` by now, it is `subject_part_changed` and nothing changes; the part that is linked
+         *     already is no conflict. Writes nothing to sevDesk. A read that fails is `sevdesk_unavailable`, a refused
+         *     configuration `sevdesk_refused`.
+         */
+        put: operations["billing_put_subject_part"];
+        post?: never;
+        /**
+         * Delete Subject Part
+         * @description Remove the subject's link in the configured sevDesk account; idempotent. Its open lessons are
+         *     `subject_without_part` until it is linked again; stored charges and invoices stay as they are. Without a configured
+         *     account it is `sevdesk_refused`. Calls no sevDesk.
+         */
+        delete: operations["billing_delete_subject_part"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/subjects": {
         parameters: {
             query?: never;
@@ -1611,9 +1686,9 @@ export interface paths {
         };
         /**
          * List Subjects
-         * @description List the subject labels that have a sevDesk part (`SEVDESK__PART_IDS`), alphabetically: a lesson with one of
-         *     them never meets `subject_without_part`. Reads the configuration only - in `SEVDESK__MODE=fake` without
-         *     `SEVDESK__PART_IDS`, the fake's labels, as the invoice preview takes them.
+         * @description List the subject labels that have a sevDesk part, alphabetically: the titles of the CRM subjects linked to one in
+         *     the configured sevDesk account. A lesson with one of them never meets `subject_without_part`. Calls no sevDesk;
+         *     `GET /subject-parts` lists the subjects without a link too.
          */
         get: operations["billing_list_subjects"];
         put?: never;
@@ -4723,6 +4798,52 @@ export interface components {
              */
             total: number;
         };
+        /** Page[SevdeskPartResponse] */
+        Page_SevdeskPartResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["SevdeskPartResponse"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
+        /** Page[SubjectPartResponse] */
+        Page_SubjectPartResponse_: {
+            /**
+             * Items
+             * @description The items of this page, in the order of the list.
+             */
+            items: components["schemas"]["SubjectPartResponse"][];
+            /**
+             * Limit
+             * @description The page size that was applied.
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Number of items skipped before this page.
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Number of items matching the request across all pages.
+             */
+            total: number;
+        };
         /** Page[SubjectResponse] */
         Page_SubjectResponse_: {
             /**
@@ -6208,6 +6329,22 @@ export interface components {
             sevdesk_contact_id: string;
         };
         /**
+         * SevdeskPartResponse
+         * @description A part of the configured sevDesk account.
+         */
+        SevdeskPartResponse: {
+            /**
+             * Id
+             * @description ID of the part in sevDesk.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The part's name in sevDesk, which an invoice position shows.
+             */
+            name: string;
+        };
+        /**
          * StatementRowKind
          * @enum {string}
          */
@@ -6288,6 +6425,44 @@ export interface components {
              * Title
              * @description Title of the subject. Surrounding whitespace is stripped; must be unique regardless of case.
              * @example Mathematics
+             */
+            title: string;
+        };
+        /**
+         * SubjectPartRequest
+         * @description The sevDesk part to bill a subject as.
+         */
+        SubjectPartRequest: {
+            /**
+             * Expected Part Id
+             * @description The `part_id` the caller read for the subject, `null` for none: another link by now is a conflict.
+             */
+            expected_part_id: string | null;
+            /**
+             * Part Id
+             * @description ID of the part in sevDesk, as `GET /sevdesk-parts` lists it.
+             * @example 1234567
+             */
+            part_id: string;
+        };
+        /**
+         * SubjectPartResponse
+         * @description A CRM subject and the sevDesk part it is billed as.
+         */
+        SubjectPartResponse: {
+            /**
+             * Part Id
+             * @description ID of the part in the configured sevDesk account; `null` while the subject is not linked.
+             */
+            part_id: string | null;
+            /**
+             * Subject Id
+             * @description ID of the subject in the CRM.
+             */
+            subject_id: number;
+            /**
+             * Title
+             * @description The subject's title: the label its lessons carry (`Mathe`).
              */
             title: string;
         };
@@ -12440,6 +12615,83 @@ export interface operations {
             };
         };
     };
+    billing_list_sevdesk_parts: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SevdeskPartResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_get_student_payer: {
         parameters: {
             query?: never;
@@ -12730,6 +12982,237 @@ export interface operations {
                      *       ]
                      *     }
                      */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_list_subject_parts: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of items to return. */
+                limit?: number;
+                /** @description Number of items to skip before the first returned item. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SubjectPartResponse_"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_put_subject_part: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the CRM subject. */
+                subject_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectPartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectPartResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Subject not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The subject's sevDesk part was changed meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The sevDesk account has no such part */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sevDesk could not be read / The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    billing_delete_subject_part: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the CRM subject. */
+                subject_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing required scope: billing:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Subject not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "validation_error",
+                     *       "detail": "Request validation failed",
+                     *       "errors": [
+                     *         {
+                     *           "loc": [
+                     *             "query",
+                     *             "limit"
+                     *           ],
+                     *           "message": "Input should be less than or equal to 100",
+                     *           "type": "less_than_equal"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The knotum API refused to use sevDesk: the configuration or the account could not be confirmed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };

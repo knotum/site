@@ -29,7 +29,12 @@ test("no cookie and a forged cookie both land on /login", async ({
       sameSite: "Lax",
     },
   ]);
-  for (const path of ["/", "/admin/abrechnen", "/admin/rechnungen"]) {
+  for (const path of [
+    "/",
+    "/admin/abrechnen",
+    "/admin/rechnungen",
+    "/admin/faecher",
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL("/login");
   }
@@ -73,12 +78,13 @@ test("login, the admin's pages with their navigation and logout: no token reache
   await page.goto("/");
   await expect(page).toHaveURL("/admin/abrechnen");
 
-  // One navigation landmark and one main; of the seven entries only goal 1's are in the DOM.
+  // One navigation landmark and one main; of all entries only goal 1's are in the DOM.
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(navigation.getByRole("link")).toHaveText([
     "Abrechnen",
     "Rechnungen",
+    "Fächer",
   ]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abrechnen");
   await expect(
@@ -102,6 +108,8 @@ test("login, the admin's pages with their navigation and logout: no token reache
   await expect(
     navigation.getByRole("link", { name: "Abrechnen" }),
   ).not.toHaveAttribute("aria-current", "page");
+  await navigation.getByRole("link", { name: "Fächer" }).click();
+  await expect(page.getByRole("listitem", { name: "Mathe" })).toBeVisible();
 
   await navigation.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL("/login");
