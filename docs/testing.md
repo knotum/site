@@ -125,9 +125,9 @@ out takes no hit at exactly 120 ms" is a timing probe and belongs nowhere.
 2. A fixed bug gets one regression test, on the cheapest layer that can see it.
 3. A design change may update tests while the contract holds; changing the contract changes the spec first.
 4. Equivalence checks for a refactor ("nothing changed") are allowed, but they live in that refactor's PR evidence or
-   are removed when it merges; they do not stay in the suites. One exception: the wording fixtures of the legal pages
-   (`apps/marketing/src/app/<route>/page.wording.txt`) stay until the follow-up text PR of
-   [`specs/documents.md`](specs/documents.md) (its open question 1).
+   are removed when it merges. The remaining migration fixtures for `/datenschutz` and `/impressum` retire with
+   each document's next wording change, as the AGB fixture did in January 2027
+   ([documents, question 1](specs/documents.md#for-the-maintainer)). The article and PDF comparisons stay.
 5. The markup comparison of [`specs/documents.md`](specs/documents.md) is such PR evidence:
    `just markup-compare [--base <ref>]` builds the base (default `origin/main`) and the checkout with `CAL_API_KEY=`,
    then diffs every prerendered page's `<head>` and DOM; `just check` does not run it.

@@ -2,89 +2,101 @@
 title: "Allgemeine Geschäfts\u00ADbedingungen"
 shortTitle: AGB
 badge: Nachhilfebedingungen
-lead: Bedingungen für die Nachhilfeleistungen von Nachhilfe Leon Weimann.
-description: Allgemeine Geschäftsbedingungen für die Nachhilfeleistungen von Nachhilfe Leon Weimann.
-version: 2026-07-14
-effectiveDate: 2026-07-14
+lead: für Nachhilfe und Einzelunterricht durch :value[provider.ownerName]
+description: Allgemeine Geschäftsbedingungen für Nachhilfe und Einzelunterricht durch :value[provider.ownerName].
+version: 2027-01-02
+effectiveDate: 2027-01-02
+datePrecision: day
 targets: [web, pdf]
 sections:
-  numbered: true
+  numbered: section-sign
   nav: true
 ---
 
-## Geltungsbereich :anchor{#geltungsbereich}
+## Geltungsbereich und Vertragspartner :anchor{#geltungsbereich nav="Geltungsbereich"}
 
-Diese Allgemeinen Geschäftsbedingungen (AGB) gelten für alle Nachhilfeleistungen, die :value[provider.businessName] (Inhaber: :value[provider.ownerName], im Folgenden „Anbieter“) gegenüber seinen Kundinnen und Kunden erbringt.
-Maßgeblich ist die bei Vertragsschluss gültige Fassung.
+(1) Diese Bedingungen gelten für Verträge über Einzelunterricht zwischen :value[provider.ownerName] (Anbieter) und Privatpersonen, Unternehmen oder Bildungsträgern (Kunden).
 
-Kundinnen und Kunden im Sinne dieser AGB sind Verbraucher (§ 13 BGB).
-Entgegenstehende oder abweichende Bedingungen der Kundinnen und Kunden werden nicht Vertragsbestandteil, es sei denn, der Anbieter stimmt ihrer Geltung ausdrücklich zu.
-Vertragssprache ist Deutsch.
+(2) Bei privater Buchung für Minderjährige schließt eine sorgeberechtigte Person den Vertrag im eigenen Namen.
+Sie kann das Kind bevollmächtigen, in ihrem Namen Termine zu vereinbaren, zu verschieben, zu verlängern oder abzusagen.
 
-## Vertragspartner und Vertragsschluss :anchor{#vertragsschluss nav="Vertragsschluss"}
+## Vertragsschluss :anchor{#vertragsschluss}
 
-Bei der kostenpflichtigen Online-Terminbuchung kommt der Nachhilfevertrag zustande, sobald die Buchung erfolgreich bestätigt wird.
-Bei einer individuellen Anmeldung kommt er zustande, wenn der Anbieter die Anmeldung bestätigt oder mit der Nachhilfe beginnt.
-Ein gesondertes schriftliches Dokument ist dafür nicht erforderlich.
+(1) Das Kennenlerngespräch ist kostenfrei und verpflichtet nicht zur Buchung von Unterricht.
 
-Ist die lernende Person minderjährig, kommt der Vertrag mit den Erziehungsberechtigten zustande.
-Bucht die minderjährige Person einen Termin selbst, bedarf der Vertrag der Zustimmung der Erziehungsberechtigten.
+(2) Bei direkter Buchung kommt der Vertrag mit der Einigung über Leistung, Termin und Preis zustande.
+Bei Buchung über den Onlinekalender wird mit der Buchungsbestätigung ausschließlich der gewählte Einzeltermin verbindlich.
 
-## Leistungen :anchor{#leistungen}
+## Unterrichtsleistungen :anchor{#leistungen}
 
-Der Anbieter erbringt Nachhilfeunterricht ausschließlich online (z. B. über Microsoft Teams oder Discord) in den angebotenen Fächern.
-Der konkrete Umfang ergibt sich aus der jeweiligen Vereinbarung.
+(1) Der Anbieter erteilt Einzelunterricht nach Maßgabe der jeweiligen Vereinbarung.
+Ein bestimmter Lern- oder Prüfungserfolg ist nicht geschuldet.
 
-Die Online-Nachhilfe setzt aufseiten der lernenden Person eine geeignete technische Ausstattung und eine stabile Internetverbindung voraus; hierfür ist die Kundin oder der Kunde verantwortlich.
+(2) Fest vereinbarte Wochentermine gelten auch während der Schulferien.
+Für Ferienpausen teilt der Kunde dem Anbieter Beginn und Ende mit.
+Für jeden betroffenen Termin gilt :ref[termine] gesondert.
 
-Der Nachhilfevertrag ist ein Dienstvertrag (§ 611 BGB).
-Geschuldet ist die fachgerechte Durchführung des Unterrichts, nicht ein bestimmter Lern- oder Prüfungserfolg (etwa eine bestimmte Note).
+## Terminabsagen und Ausfallhonorar :anchor{#termine nav="Terminabsagen"}
 
-## Termine, Absage und Ausfall :anchor{#termine nav="Termine und Ausfall"}
+(1) Der Anbieter hält den vereinbarten Termin ausschließlich für den Kunden frei.
+Die Absage ist kostenfrei, wenn sie dem Anbieter mindestens 24&nbsp;Stunden vor Unterrichtsbeginn zugeht.
+Eine Verlegung bedarf der Zustimmung beider Parteien.
 
-Termine werden individuell vereinbart oder über die Terminbuchung gebucht.
+(2) Das Honorar entfällt, wenn eine Erkrankung oder ein unvorhersehbarer Notfall die Teilnahme verhindert und der Kunde den Anbieter darüber informiert, sobald ihm dies möglich und zumutbar ist.
 
-Eine Absage oder Verschiebung ist bis 24 Stunden vor dem vereinbarten Beginn kostenfrei möglich.
-Bei einer späteren Absage oder bei Nichterscheinen wird das vereinbarte Honorar für den Termin berechnet, es sei denn, die Kundin oder der Kunde weist nach, dass die Absage auf einem wichtigen, nicht zu vertretenden Grund beruht (z. B. Krankheit).
-Gelingt es dem Anbieter, den Termin anderweitig zu vergeben, entfällt die Zahlungspflicht.
+(3) Bei einer Absage weniger als 24&nbsp;Stunden vor Unterrichtsbeginn oder bei Nichterscheinen kann der Anbieter die vereinbarte Vergütung nach §&nbsp;615&nbsp;BGB nur verlangen, wenn der Kunde in Annahmeverzug gerät.
+Dies setzt insbesondere voraus, dass der Anbieter zur vereinbarten Zeit unterrichten kann und dazu bereit ist.
+Der Anbieter muss sich ersparte Aufwendungen sowie den Verdienst anrechnen lassen, den er infolge des Ausfalls anderweitig erzielt oder zu erzielen böswillig unterlässt.
 
-Muss der Anbieter einen Termin absagen, wird nach Möglichkeit ein Ersatztermin angeboten.
-Bereits gezahlte Beträge für nicht erbrachte Stunden werden erstattet.
+(4) Bei Absage durch den Anbieter oder einvernehmlicher Verlegung wird der ursprüngliche Termin nicht berechnet.
 
-## Preise und Zahlung :anchor{#preise}
+## Vergütung und Zahlungsbedingungen :anchor{#preise nav="Vergütung und Zahlung"}
 
-Es gelten die zum Zeitpunkt der Buchung aktuellen Preise gemäß der [Preisübersicht](/preise), soweit nicht im Einzelfall ausdrücklich ein abweichender Preis vereinbart ist.
-Alle Preise sind Endpreise; Umsatzsteuer wird gemäß § 19 UStG nicht erhoben (Kleinunternehmerregelung).
+(1) Die Unterrichtsdauer wird in Einheiten von 15&nbsp;Minuten vereinbart.
+Jede gebuchte Einheit kostet ein Viertel des vereinbarten Stundensatzes für 60&nbsp;Minuten.
+Eine Verlängerung setzt die Zustimmung beider Parteien voraus.
 
-Die Abrechnung erfolgt nach Erbringung der Leistung per Rechnung.
-Rechnungen sind, soweit dort kein anderes Zahlungsziel angegeben ist, innerhalb von 14 Tagen ab Zugang ohne Abzug per PayPal oder Überweisung zu begleichen.
-Bei Zahlungsverzug gelten die gesetzlichen Regelungen.
+(2) Sofern keine Vorauszahlung vereinbart ist, rechnet der Anbieter nachträglich ab.
+Er kann einzelne Termine oder mehrere Termine zusammen in Rechnung stellen.
 
-Bei einer Förderung über das Bildungs- und Teilhabepaket erfolgt die Abrechnung im bewilligten Umfang direkt mit dem zuständigen Kostenträger.
+## Vorauszahlungen und Guthaben :anchor{#guthaben nav="Vorauszahlungen"}
 
-## Laufzeit und Kündigung :anchor{#kuendigung nav="Kündigung"}
+(1) Vorauszahlungen bedürfen einer gesonderten Vereinbarung.
+Der Anbieter verrechnet die fälligen Honorare mit dem Guthaben.
+Reicht das Guthaben für den nächsten vereinbarten Termin nicht aus, kann der Anbieter die Vorauszahlung in vereinbarter Höhe erneut anfordern.
+Das Restguthaben bleibt erhalten.
 
-Es besteht keine Mindestlaufzeit.
-Das Nachhilfeverhältnis kann von beiden Seiten jederzeit formlos – etwa per E-Mail – beendet werden.
-Bereits verbindlich vereinbarte Termine bleiben hiervon unberührt; für deren Absage gilt die Regelung unter „Termine, Absage und Ausfall“.
+(2) Nach Beendigung der Zusammenarbeit wird das verbleibende Guthaben erstattet.
 
-## Widerrufsrecht für Verbraucher :anchor{#widerruf nav="Widerrufsrecht"}
+## Bildung und Teilhabe (BuT) :anchor{#but nav="Bildung und Teilhabe"}
 
-::include{src="widerruf"}
+(1) Bewilligte und erteilte Lernförderung rechnet der Anbieter nach den Vorgaben der zuständigen Stelle ab, soweit vorgesehen unmittelbar mit ihr.
 
-## Haftung :anchor{#haftung}
+(2) Eine private Zahlungspflicht für Zusatzstunden oder Ausfallhonorare nach :ref[termine] besteht nur, soweit die Förderbedingungen dies zulassen und die Parteien die Kostenübernahme vorab ausdrücklich vereinbart haben.
+Die Ablehnung der Kostenübernahme durch die Förderstelle allein begründet keine Zahlungspflicht des Kunden.
 
-Der Anbieter haftet unbeschränkt für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit sowie für Schäden, die auf Vorsatz oder grober Fahrlässigkeit beruhen.
+(3) Eine ausschließlich über BuT geförderte Terminreihe endet, sobald der Bewilligungszeitraum abläuft oder die bewilligten Einheiten ausgeschöpft sind.
+Eine Fortsetzung bedarf gesonderter Vereinbarung.
+:ref[kuendigung]&nbsp;Abs.&nbsp;2 bleibt unberührt.
 
-Bei einfacher Fahrlässigkeit haftet der Anbieter nur für die Verletzung einer wesentlichen Vertragspflicht (Pflicht, deren Erfüllung die ordnungsgemäße Durchführung des Vertrags überhaupt erst ermöglicht und auf deren Einhaltung die Kundin oder der Kunde regelmäßig vertraut).
-In diesem Fall ist die Haftung auf den vertragstypischen, vorhersehbaren Schaden begrenzt.
+## Vertragslaufzeit und Kündigung :anchor{#kuendigung nav="Kündigung"}
 
-Für einen bestimmten Lern- oder Prüfungserfolg übernimmt der Anbieter keine Haftung.
+(1) Die Vereinbarung über regelmäßige Wochentermine läuft vorbehaltlich des :ref[but]&nbsp;Abs.&nbsp;3 auf unbestimmte Zeit.
 
-## Schlussbestimmungen :anchor{#schluss}
+(2) Der Kunde kann die Vereinbarung über Wochentermine jederzeit mit sofortiger Wirkung kündigen.
 
-Es gilt das Recht der Bundesrepublik Deutschland.
+(3) Die Absage einer einzelnen Stunde lässt die übrigen Wochentermine unberührt.
+Die Frist nach :ref[termine]&nbsp;Abs.&nbsp;1 gilt nicht für die Kündigung der Vereinbarung.
 
-Der Anbieter ist nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.
+## Widerrufsrecht :anchor{#widerruf}
 
-Sollte eine Bestimmung dieser AGB unwirksam sein oder werden, bleibt die Wirksamkeit der übrigen Bestimmungen unberührt.
+Das gesetzliche Widerrufsrecht bleibt unberührt.
+Einzelheiten ergeben sich aus der gesonderten [Widerrufsbelehrung](/widerruf.pdf).
+
+:::entry
+
+:value[provider.ownerName], :value[provider.street], :value[provider.city], :value[provider.country]\
+:mailto[provider.email]\
+:tel[provider.phone]
+
+:::

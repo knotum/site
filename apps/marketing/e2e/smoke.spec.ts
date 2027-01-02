@@ -107,14 +107,15 @@ test("a route in running text navigates without a page load", async ({
   page,
 }) => {
   await isolate(page);
-  await page.goto("/agb");
+  await stubAvailability(page);
+  await page.goto("/zahlung");
   // A page load drops this marker; a client-side navigation keeps the document.
   await page.evaluate(() => Object.assign(window, { navigationMarker: true }));
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Preisübersicht" })
+    .getByRole("link", { name: "Alle Kontaktwege" })
     .click();
-  await expect(page).toHaveURL(/\/preise$/);
+  await expect(page).toHaveURL(/\/kontakt$/);
   expect(await page.evaluate(() => "navigationMarker" in window)).toBe(true);
 });
 
@@ -140,12 +141,13 @@ for (const pdfPath of Object.values(pdfPaths)) {
   });
 }
 
-// The labels and targets of open question 5 in docs/specs/documents.md, written out: a swapped link fails here.
+// The hero downloads and the notice linked from § 9. A swapped link fails here.
 // The Impressum has no PDF.
 const pdfLinks: Record<string, [name: string, href: string][]> = {
   "/agb": [
     ["Als PDF herunterladen", "/agb.pdf"],
     ["Widerrufsbelehrung als PDF", "/widerruf.pdf"],
+    ["Widerrufsbelehrung", "/widerruf.pdf"],
   ],
   "/datenschutz": [["Als PDF herunterladen", "/datenschutz.pdf"]],
   "/impressum": [],

@@ -1,12 +1,24 @@
 # Spec: Documents (legal texts from one Markdown source, for the website and as PDF)
 
-> Status: Accepted, 2026-11-28 - A0 to A4 in review. The maintainer accepted every decision and answered the open
-> questions on 2026-11-28.
+> Status: Accepted, 2026-11-28. A0 to A4 delivered. The 2027-01-02 amendment below covers the new tutoring terms.
 > Builds on [`foundation-refactor.md`](foundation-refactor.md): its module rules, foundation E-12 (the manual look
 > check) and V7, which this arc supersedes for legal prose. This spec is also the decision record for the arc. Its
 > decision numbers are its own; the foundation refactor's are cited as "foundation E-12". Facts marked _(probed)_
 > were run on 2026-11-28 in scratch workspaces against Typst 0.15.1, Next.js 16.4.5, remark-directive 4.0.0,
 > Prettier 3.9.10 and veraPDF 1.30.4; everything else is a plan.
+
+## Amendment of 2027-01-02 — tutoring terms
+
+The wording freeze below covered the migration from JSX. The AGB now use the nine sections of the
+2 January 2027 edition. Both outputs preserve its paragraph numbers, cross-references, date and provider
+details. Paid bookings record the new version through E-15.
+
+Section 9 links to the separate notice and model form at `/widerruf.pdf`. The notice keeps its own date
+and wording. The shared-partial rule still applies when two documents include the same text.
+The AGB migration fixture retires with this change (question 1). The article and PDF comparisons stay.
+
+_Check:_ Open `/agb` and `/agb.pdf`. Follow the references between sections 7 and 8 and the reference
+from section 8 to section 4. Check the withdrawal download both at the top and at `/agb#widerruf`.
 
 ## Problem statement
 
@@ -65,7 +77,7 @@ spec and accepted by the maintainer on 2026-11-28.
 | E-12 | The provider data (business name, owner, address, e-mail, phone), the site domains and the brand's name and tagline move to `@knotum/documents/provider`: a plain module with no JSON, no zod and no imports. `content/legal-contact.ts` and the `brand` in `content/site.ts` re-export it. The site, the JSON-LD, the parser and both renderers then read one source, and the navbar pulls no legal tree into the client bundle.                                                                                                                                                                             | 2026-11-28, maintainer |
 | E-13 | Repeated phrases (`dpaSentence`, `lawfulBasisContract`) are written out in the Markdown. A legal reader reads the text as it stands, and a macro would hide the wording. Placeholders are only for data that also appears outside the legal texts (E-12) and for the document's own date.                                                                                                                                                                                                                                                                                                                     | 2026-11-28, maintainer |
 | E-14 | Labels that both renderers print around legal text ("Rechtsgrundlage:", "Abschnitt N", "Stand", "Kontakt", "Seite x / y") live once in `packages/documents/src/labels.ts` and reach both renderers through the JSON. Web-only chrome ("Auf dieser Seite", the download-link texts) stays in `apps/marketing/src/content/`.                                                                                                                                                                                                                                                                                    | 2026-11-28, maintainer |
-| E-15 | The booking keeps recording `agbVersion: "2026-07-14"`. It reads the AGB's `version` from `@knotum/documents/meta` (generated, versions and dates only, client-safe) instead of `agbEffectiveDate`. Today both hold the same value. A new AGB version updates the literal in the booking test on purpose, in the same PR.                                                                                                                                                                                                                                                                                     | 2026-11-28, maintainer |
+| E-15 | Paid bookings record `agbVersion` from the AGB's `version` in `@knotum/documents/meta` (generated, versions and dates only, client-safe). A new AGB version updates the literal in the booking test in the same PR.                                                                                                                                                                                                                                                                                                                                                                                           | 2026-11-28, maintainer |
 | E-16 | `packages/documents/content/**/*.md` goes into `.prettierignore`, because the parser owns that format. Prettier leaves directives alone only with blank lines around every fence, and never with `proseWrap: always`. _(probed)_                                                                                                                                                                                                                                                                                                                                                                              | 2026-11-28, maintainer |
 | E-17 | A change under `packages/documents/` runs the full CI suite and the Docker build, Markdown included. Today every area filter excludes `**/*.md`, so a text-only change would get the format check alone. A new filter area `documents: ['packages/documents/**']` has no Markdown exclusion and is ORed into the `full` and `docker` outputs.                                                                                                                                                                                                                                                                 | 2026-11-28, maintainer |
 | E-18 | Directive guard: a bare text directive with an unknown name and no `[]` or `{}` stays text, such as `16:00`, `1:2:3` or `Hinweis:Text`. Every other unknown directive fails the build, and so does any wrong use of a registered one. This narrows the brief's "an unknown directive breaks the build" (open question 8).                                                                                                                                                                                                                                                                                     | 2026-11-28, maintainer |
@@ -130,7 +142,7 @@ packages/print-kit/                 @knotum/print-kit - no workspace dependencie
 
 packages/documents/                 @knotum/documents
   content/agb.md, datenschutz.md, impressum.md, widerruf.md
-  content/partials/widerruf.md      the AGB's withdrawal section body, once in the repo
+  content/partials/widerruf.md      the notice and model form included by widerruf.md
   src/provider.ts                   export ./provider: provider, domains, brand (E-12)
   src/labels.ts                     shared labels (E-14)
   src/schema/                       frontmatter + node schemas = the registry (E-04)
@@ -167,22 +179,21 @@ schema or renderer change.
 The fields are zod-validated. `badge`, `shortTitle`, `lead` and `description` are required for `web` targets
 only (open question 4).
 
-| Field           | Meaning                                                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`         | the h1 and the PDF title. It may hold U+00AD, written as YAML's `\u00AD` escape so that a diff shows it (today's `Geschäfts&shy;bedingungen`). The Typst walker drops U+00AD when it sets the title.                                                    |
-| `shortTitle`    | the `<title>` segment ("AGB", "Datenschutz", "Impressum")                                                                                                                                                                                               |
-| `badge`         | the hero pill, and the PDF's eyebrow                                                                                                                                                                                                                    |
-| `lead`          | the hero lead, and the PDF's subtitle                                                                                                                                                                                                                   |
-| `description`   | the meta description                                                                                                                                                                                                                                    |
-| `version`       | the identifier the booking records (E-15)                                                                                                                                                                                                               |
-| `effectiveDate` | an ISO date. The parser adds `effectiveDateLabel`, formatted once with `Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })` ("Juli 2026"). Hero, PDF "Stand:" and `:value[document.effectiveDate]` print only the label. |
-| `targets`       | `[web, pdf]` for AGB and privacy policy, `[web]` for the Impressum, `[pdf]` for the withdrawal notice                                                                                                                                                   |
-| `sections`      | `{ numbered, nav }`: AGB and privacy policy are numbered and have navigation; the Impressum has neither                                                                                                                                                 |
+| Field           | Meaning                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`         | the h1 and the PDF title. It may hold U+00AD, written as YAML's `\u00AD` escape so that a diff shows it (today's `Geschäfts&shy;bedingungen`). The Typst walker drops U+00AD when it sets the title. |
+| `shortTitle`    | the `<title>` segment ("AGB", "Datenschutz", "Impressum")                                                                                                                                            |
+| `badge`         | the hero pill, and the PDF's eyebrow                                                                                                                                                                 |
+| `lead`          | the hero lead and PDF subtitle. It accepts `:value[key]` for shared data                                                                                                                             |
+| `description`   | the meta description. It accepts the same placeholders as the lead                                                                                                                                   |
+| `version`       | the identifier the booking records (E-15)                                                                                                                                                            |
+| `effectiveDate` | an ISO date. The parser formats `effectiveDateLabel` once in German and UTC. The hero, the PDF and `:value[document.effectiveDate]` use this label.                                                  |
+| `datePrecision` | `month` by default ("Juli 2026") or `day` for a dated edition ("2. Januar 2027")                                                                                                                     |
+| `targets`       | `[web, pdf]` for AGB and privacy policy, `[web]` for the Impressum, `[pdf]` for the withdrawal notice                                                                                                |
+| `sections`      | `numbered` selects bare titles (`false`), decimal headings (`true`) or the section sign (`section-sign`). `nav` lists the headings on the page.                                                      |
 
-Today's values: AGB and privacy policy both have `version` and `effectiveDate` `2026-07-14` (`agb.ts:4`,
-`privacy.ts:4`). The withdrawal notice has the AGB's values, enforced by the partial rule. Its title is
-"Widerrufsbelehrung und Muster-Widerrufsformular". The Impressum prints no date; the schema still needs both
-fields, so it carries `2026-07-14`, the day of its last wording change; no page shows it, and it has no PDF.
+The AGB carry `2027-01-02` as both `version` and `effectiveDate`. The withdrawal notice, privacy policy and
+Impressum still carry `2026-07-14`. The Impressum prints no date and has no PDF.
 
 ### Node types and their source
 
@@ -214,8 +225,10 @@ the same classes.
 - **`text`**.
 - **`break`**: a backslash at the end of a line.
 - **`link`**: has a `kind` set by the parser.
-  - `route`: `[Preisübersicht](/preise)`. The PDF makes it absolute from the site domain.
-  - `anchor`: `:ref[id]` becomes the link "Abschnitt N" to `#id`. The PDF links to the section's label.
+  - `route`: a site path such as `/preise` or `/widerruf.pdf`. The web link downloads a PDF. The PDF
+    renderer makes the path absolute using the site domain.
+  - `anchor`: `:ref[id]` becomes "Abschnitt N" or "§ N" to match the numbering style. It links to `#id` on
+    the page and the section's label in the PDF.
   - `mailto`: `:mailto[provider.email]` for E-12 data. Any other address is written out, as
     `[a@b](mailto:a@b)` or a bare `a@b` that GFM links; the text equals the address.
   - `tel`: `:tel[provider.phone]`.

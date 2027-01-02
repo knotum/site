@@ -206,7 +206,7 @@ outside a field's options leaves the field empty.
 | Zustimmung | `agb`, `datenschutz`, `widerruf`, `earlyStart` | consent (Q3)                                                            | yes; `earlyStart` no | always                          | the consent list (RF-09), not a target                              |
 
 With "für mich" the `contact.*` targets map onto the student, who is the payer; with "für mein Kind" the guardian is
-contact, payer and contracting party (AGB, "Vertragspartner und Vertragsschluss"). A payer of another kind (an
+contact, payer and contracting party ([AGB § 1(2)](../../packages/documents/content/agb.md)). A payer of another kind (an
 authority for BuT, a company) the maintainer sets at takeover. The API sets `parent_of` for "Mutter" and "Vater"
 only; another guardian stays in the answers and still pays (`pays_for`, its decisions O and W; Q2). Its takeover
 blockers `registrant_missing` and `meeting_tool_missing` clear only by a resubmit, so both fields are required.
@@ -472,9 +472,12 @@ The maintainer answered these questions on 2026-12-12; the body of this spec fol
 4. **Contract confirmation (R4, the admin).** **Decided 2026-12-12:** as proposed: at takeover the maintainer sends a
    confirmation with the PDFs of the stored AGB and withdrawal-notice versions and the early-start choice, by WhatsApp
    or e-mail, and the admin records that it was sent (`POST .../confirmation`, the API's decision DD); whether that
-   record suffices as evidence stays the API's Q15. Reason: the AGB let the contract form when the maintainer confirms
-   the registration, and a distance contract needs a confirmation on a durable medium at the latest when teaching
-   starts (§ 312f BGB), while no e-mail sending exists.
+   record suffices as evidence stays the API's Q15. Under the July 2026 AGB the contract could form when the
+   maintainer confirmed the registration. The original decision calls for confirmation on a durable medium at the
+   latest when teaching starts (§ 312f BGB), while no e-mail sending exists.
+   **2027-01-02** The takeover assumption in Q3 and Q4 refers to that earlier edition.
+   [AGB § 2(2)](../../packages/documents/content/agb.md) now describes agreement on the service, date and
+   price for direct bookings.
 5. **What the link may show, and how long (R2, R3).** **Decided 2026-12-12:** as proposed: the link expires after 30
    days, and a new link from the maintainer ends the old one (a reminder only logs; the API's Q14 proposes the same 30
    days and a cap of 20 changed submits); the token rotates at the first submit, so the messaged link then shows only
