@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 
+import { sectionHeading } from "../labels.ts";
 import { bodyBlock, lineText, sectionId, type BodyBlock } from "./nodes.ts";
 
 export const targets = ["web", "pdf"] as const;
@@ -34,6 +35,8 @@ const frontmatterFields = {
   effectiveDate: z.iso.date({
     error: "effectiveDate is an ISO date, YYYY-MM-DD",
   }),
+  /** Show the day as well as the month when an edition names it. */
+  datePrecision: z.enum(["month", "day"]).optional(),
   targets: z
     .array(z.enum(targets))
     .min(1, "targets names web, pdf or both")
@@ -41,8 +44,11 @@ const frontmatterFields = {
       (list) => new Set(list).size === list.length,
       "a target is listed twice",
     ),
-  /** `numbered`: sections carry numbers; `nav`: the page lists them. */
-  sections: z.strictObject({ numbered: z.boolean(), nav: z.boolean() }),
+  sections: z.strictObject({
+    /** Bare titles, "1. Title" or "§ 1 Title". */
+    numbered: z.union([z.boolean(), z.literal("section-sign")]),
+    nav: z.boolean(),
+  }),
 };
 
 /** A `web` target needs every field of `webFields`. */
@@ -69,6 +75,7 @@ export const frontmatterSchema = z
   .superRefine(requireWebFields);
 
 export type Frontmatter = z.infer<typeof frontmatterSchema>;
+export type SectionNumbering = Frontmatter["sections"]["numbered"];
 
 /** The frontmatter plus what the parser derives from it. */
 export const documentMetaSchema = z
@@ -185,8 +192,11 @@ export const documentTreeSchema = z
       if (section.number !== number) {
         issue(["body", index, "number"], `the section's number is ${number}`);
       }
-      const heading =
-        number === null ? section.title : `${number}. ${section.title}`;
+      const heading = sectionHeading(
+        tree.meta.sections.numbered,
+        number,
+        section.title,
+      );
       if (section.heading !== heading) {
         issue(
           ["body", index, "heading"],

@@ -147,13 +147,31 @@ describe("a missing or malformed frontmatter field stops the build at its line",
     },
   );
 
-  test("a section setting that is no boolean", () => {
+  test("an unknown section numbering style", () => {
     expect(
       parseError(inSection("Text"), {
         fields: { sections: "\n  numbered: ja\n  nav: true" },
       }),
     ).toMatch(
       new RegExp(`^${FILE}:11: frontmatter field "sections\\.numbered": `),
+    );
+  });
+
+  test("an unknown placeholder in a page field", () => {
+    const fields = { description: "Von :value[provider.missing]" };
+    expect(parseError(inSection("Text"), { fields })).toBe(
+      `${FILE}:6: unknown placeholder "provider.missing"`,
+    );
+  });
+
+  test.each([
+    "Von :valeu[provider.ownerName]",
+    "Von :value[provider.ownerName",
+    "Stand ::value[document.effectiveDate]",
+    "Stand :value[document.effectiveDate]{#foo}",
+  ])("a malformed placeholder in %s", (lead) => {
+    expect(parseError(inSection("Text"), { fields: { lead } })).toBe(
+      `${FILE}:5: frontmatter field "lead" only accepts :value[key]`,
     );
   });
 

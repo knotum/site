@@ -134,20 +134,28 @@ describe("links get their kind from the source", () => {
     ]);
   });
 
-  test("a section reference reads “Abschnitt N” and links to the section", () => {
-    const tree = parse(
-      "## A :anchor{#a}\n\nSiehe :ref[b].\n\n## B :anchor{#b}\n\nText.\n",
-    );
-    expect(blocksOf(tree)[0]).toEqual({
-      type: "paragraph",
-      weight: "regular",
-      children: [
-        { type: "text", value: "Siehe " },
-        { type: "link", kind: "anchor", href: "#b", text: "Abschnitt 2" },
-        { type: "text", value: "." },
-      ],
-    });
-  });
+  test.each([
+    ["true", "2. B", "Abschnitt 2"],
+    ["section-sign", "§\u00a02 B", "§\u00a02"],
+  ])(
+    "sections.numbered: %s ties a reference to its heading",
+    (style, heading, text) => {
+      const tree = parse(
+        "## A :anchor{#a}\n\nSiehe :ref[b].\n\n## B :anchor{#b}\n\nText.\n",
+        { fields: { sections: `\n  numbered: ${style}\n  nav: true` } },
+      );
+      expect(tree.body[1]).toMatchObject({ heading });
+      expect(blocksOf(tree)[0]).toEqual({
+        type: "paragraph",
+        weight: "regular",
+        children: [
+          { type: "text", value: "Siehe " },
+          { type: "link", kind: "anchor", href: "#b", text },
+          { type: "text", value: "." },
+        ],
+      });
+    },
+  );
 
   test("a section reference in an unnumbered document fails", () => {
     expect(
@@ -155,7 +163,7 @@ describe("links get their kind from the source", () => {
         fields: { sections: "\n  numbered: false\n  nav: false" },
       }),
     ).toMatch(
-      /:\d+: :ref needs numbered sections \(sections\.numbered: true\)$/,
+      /:\d+: :ref needs numbered sections \(sections\.numbered: true or section-sign\)$/,
     );
   });
 
@@ -193,6 +201,15 @@ describe("links get their kind from the source", () => {
 });
 
 describe("placeholders", () => {
+  test("the lead and description use the same provider data as the body", () => {
+    const text = "Von :value[provider.ownerName]";
+    const { meta } = parse(inSection("Text"), {
+      fields: { lead: text, description: text },
+    });
+    expect(meta.lead).toBe(`Von ${provider.ownerName}`);
+    expect(meta.description).toBe(meta.lead);
+  });
+
   test(":value resolves the shared data and the document's date", () => {
     expect(
       paragraphOf(
@@ -208,6 +225,13 @@ describe("placeholders", () => {
 });
 
 describe("effective date", () => {
+  test("an edition can print the day in its date label", () => {
+    const { meta } = parse(inSection("Text"), {
+      fields: { datePrecision: "day" },
+    });
+    expect(meta.effectiveDateLabel).toBe("14. Juli 2026");
+  });
+
   test("2026-07-14 is labelled “Juli 2026”", () => {
     expect(effectiveDateLabel("2026-07-14")).toBe("Juli 2026");
     expect(parse(inSection("Text")).meta).toMatchObject({

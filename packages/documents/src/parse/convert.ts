@@ -22,7 +22,7 @@ import type {
   TextDirective,
 } from "mdast-util-directive";
 
-import { labels } from "../labels.ts";
+import { labels, sectionHeading, sectionReference } from "../labels.ts";
 import { provider } from "../provider.ts";
 import type {
   BodyBlock,
@@ -34,6 +34,7 @@ import type {
   LinkKind,
   NavEntry,
   Section,
+  SectionNumbering,
 } from "../schema/index.ts";
 import { showDirective, type Directive } from "./guard.ts";
 import type { Location, Sources } from "./sources.ts";
@@ -43,7 +44,7 @@ export interface ConvertOptions {
   /** The placeholder keys and their text. */
   values: ReadonlyMap<string, string>;
   /** `sections.numbered` of the frontmatter. */
-  numbered: boolean;
+  numbered: SectionNumbering;
   /** `sections.nav` of the frontmatter. */
   nav: boolean;
   /** Receives the source place of every node written, for schema errors. */
@@ -101,7 +102,7 @@ export function convertBody(
 class Converter {
   private readonly sources: Sources;
   private readonly values: ReadonlyMap<string, string>;
-  private readonly numbered: boolean;
+  private readonly numbered: SectionNumbering;
   private readonly withNav: boolean;
   private readonly locations: WeakMap<object, Location>;
   private readonly sectionNumbers = new Map<string, number | null>();
@@ -142,8 +143,7 @@ class Converter {
           id: head.id,
           number: head.number,
           title: head.title,
-          heading:
-            head.number === null ? head.title : `${head.number}. ${head.title}`,
+          heading: sectionHeading(this.numbered, head.number, head.title),
           navLabel: head.navLabel,
           children: [],
         });
@@ -555,7 +555,7 @@ class Converter {
       if (!this.numbered)
         this.fail(
           node,
-          ":ref needs numbered sections (sections.numbered: true)",
+          ":ref needs numbered sections (sections.numbered: true or section-sign)",
         );
       const number = this.sectionNumbers.get(key);
       if (number === undefined || number === null)
@@ -564,7 +564,7 @@ class Converter {
         type: "link",
         kind: "anchor",
         href: `#${key}`,
-        text: `${labels.sectionRef} ${number}`,
+        text: sectionReference(this.numbered, number),
       });
     }
 
