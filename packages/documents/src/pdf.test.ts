@@ -107,10 +107,6 @@ describe.each(documents.map((tree) => [tree.slug, tree] as const))(
       );
     });
 
-    test("it shows its date as the effective date's label", () => {
-      expect(pdfOf(slug).contents.lines).toContain("Stand: Juli 2026");
-    });
-
     test("every link goes to an https:, mailto: or tel: address or to a section of the PDF itself", () => {
       const { links } = pdfOf(slug).contents;
       const expected = linksOf(tree);
@@ -180,6 +176,14 @@ describe.each(documents.map((tree) => [tree.slug, tree] as const))(
     });
   },
 );
+
+test.each([
+  ["agb", "2. Januar 2027"],
+  ["widerruf", "Juli 2026"],
+  ["datenschutz", "Juli 2026"],
+])("%s.pdf identifies its own edition", (slug, date) => {
+  expect(pdfOf(slug).contents.lines).toContain(`Stand: ${date}`);
+});
 
 test("two builds give the same bytes", () => {
   const again = build();

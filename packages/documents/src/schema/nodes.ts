@@ -42,19 +42,19 @@ export const breakNode = z.strictObject({
 
 /** A link; the parser sets its `kind` from the source. */
 export const linkNode = z.discriminatedUnion("kind", [
-  /** `[Preisübersicht](/preise)`; the PDF makes it absolute from the site domain. */
+  /** A page or PDF on the site. The PDF renderer makes the path absolute. */
   z.strictObject({
     type: z.literal("link"),
     kind: z.literal("route"),
     href: z
       .string()
       .regex(
-        /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/,
-        "a route is a site path such as /preise",
+        /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*(?:\.pdf)?)?$/,
+        "a route is a site path such as /preise or /widerruf.pdf",
       ),
     text: lineText,
   }),
-  /** `:ref[id]`: the link "Abschnitt N" to `#id`. */
+  /** `:ref[id]`: a numbered reference to `#id`. */
   z.strictObject({
     type: z.literal("link"),
     kind: z.literal("anchor"),

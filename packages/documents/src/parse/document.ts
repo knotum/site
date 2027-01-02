@@ -1,9 +1,8 @@
 import { labels } from "../labels.ts";
 import { documentTreeSchema, type DocumentTree } from "../schema/index.ts";
 import { convertBody } from "./convert.ts";
-import { effectiveDateLabel, readFrontmatter } from "./frontmatter.ts";
+import { readFrontmatter } from "./frontmatter.ts";
 import { loadFile, resolveIncludes, type IncludeRecord } from "./include.ts";
-import { placeholderValues } from "./placeholders.ts";
 import {
   DocumentError,
   Sources,
@@ -63,17 +62,13 @@ export function parseDocument(
 ): ParsedDocument {
   const sources = new Sources(document);
   const root = loadFile(document, sources);
-  const frontmatter = readFrontmatter(root, document);
-  const meta = {
-    ...frontmatter,
-    effectiveDateLabel: effectiveDateLabel(frontmatter.effectiveDate),
-  };
+  const { meta, values } = readFrontmatter(root, document);
   const includes = resolveIncludes(root, partials, sources);
 
   const locations = new WeakMap<object, Location>();
   const { body, nav } = convertBody(root, {
     sources,
-    values: placeholderValues(meta),
+    values,
     numbered: meta.sections.numbered,
     nav: meta.sections.nav,
     locations,

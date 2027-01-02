@@ -36,7 +36,7 @@ test("a paid lesson records the confirmed agreements in Cal.com's metadata", () 
   assert.equal(recorded.termsAccepted, "true");
   assert.equal(recorded.earlyPerformanceRequested, "true");
   // The AGB in force (packages/documents/content/agb.md); a new AGB version updates this literal on purpose (E-15).
-  assert.equal(recorded.agbVersion, "2026-07-14");
+  assert.equal(recorded.agbVersion, "2027-01-02");
 });
 
 test("the metadata records the checked booleans, never a raw value that was sent", () => {

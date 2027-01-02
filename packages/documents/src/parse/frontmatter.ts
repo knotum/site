@@ -11,17 +11,25 @@ import {
 } from "yaml";
 
 import { frontmatterSchema, type Frontmatter } from "../schema/index.ts";
+import { placeholderValues } from "./placeholders.ts";
 import { DocumentError, type SourceFile } from "./sources.ts";
 
-const dateLabel = new Intl.DateTimeFormat("de-DE", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+// Plain YAML fields accept only :value[key]. Do not consume part of a block
+// directive or a placeholder with attributes, so the guard can report it.
+const PAGE_VALUE = /(?<!:):value\[([\w.]+)\](?!\{)/g;
+const UNRESOLVED_DIRECTIVE = /:value\b|:[\w-]+(?:\[|\{)/;
 
-/** An ISO date as the texts print it: `2026-07-14` is "Juli 2026" (spec "Frontmatter"). */
-export function effectiveDateLabel(isoDate: string): string {
-  return dateLabel.format(new Date(`${isoDate}T00:00:00Z`));
+/** The printed date, down to the month unless the document specifies the day. */
+export function effectiveDateLabel(
+  isoDate: string,
+  precision: Frontmatter["datePrecision"] = "month",
+): string {
+  return new Intl.DateTimeFormat("de-DE", {
+    day: precision === "day" ? "numeric" : undefined,
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 /**
@@ -29,7 +37,7 @@ export function effectiveDateLabel(isoDate: string): string {
  * keeps `2026-07-14` a string. An error names the line of the field at fault,
  * or the opening `---` for a missing field.
  */
-export function readFrontmatter(tree: Root, file: SourceFile): Frontmatter {
+export function readFrontmatter(tree: Root, file: SourceFile) {
   const [first] = tree.children;
   if (first?.type !== "yaml") {
     throw new DocumentError(
@@ -87,7 +95,29 @@ export function readFrontmatter(tree: Root, file: SourceFile): Frontmatter {
     return fail(undefined, `frontmatter: ${(error as Error).message}`);
   }
   const result = frontmatterSchema.safeParse(data);
-  if (result.success) return result.data;
+  if (result.success) {
+    const { effectiveDate, datePrecision } = result.data;
+    const meta = {
+      ...result.data,
+      effectiveDateLabel: effectiveDateLabel(effectiveDate, datePrecision),
+    };
+    const values = placeholderValues(meta);
+    for (const field of ["lead", "description"] as const) {
+      const text = meta[field];
+      if (!text) continue;
+      const node = yaml.get(field, true) as YamlNode;
+      const resolved = text.replace(
+        PAGE_VALUE,
+        (_, key: string) =>
+          values.get(key) ?? fail(node, `unknown placeholder "${key}"`),
+      );
+      if (UNRESOLVED_DIRECTIVE.test(resolved)) {
+        fail(node, `frontmatter field "${field}" only accepts :value[key]`);
+      }
+      meta[field] = resolved;
+    }
+    return { meta, values };
+  }
 
   const [issue] = result.error.issues;
   if (!issue) return fail(undefined, "the frontmatter is invalid");
